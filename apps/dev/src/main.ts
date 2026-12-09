@@ -1,4 +1,10 @@
-import { createScene, type DirectionalLight, type LightInput, type Quality } from "penumbra";
+import {
+  createScene,
+  type DirectionalLight,
+  type LightInput,
+  type Quality,
+  type ThemeOption,
+} from "penumbra";
 
 const status = document.querySelector<HTMLOutputElement>("#status");
 const button = document.querySelector<HTMLButtonElement>("#click-me");
@@ -21,21 +27,34 @@ for (const key of ["angle", "elevation", "softness", "strength"] as const) {
   if (value !== null) light[key] = Number(value);
 }
 
-// Sky light (contact shadows): ?ambient=0 turns it off, ?ambient=0.4 sets its strength.
+// Sky light (contact shadows): ?ambient=0 turns it off, ?ambient=0.4 sets its
+// strength. Either way the lights are then explicit, so the theme's rig is
+// not used.
 const ambient = params.get("ambient");
-const lights: LightInput[] = [
-  { type: "directional", ...light },
-  ...(ambient === "0"
-    ? []
-    : [{ type: "ambient" as const, ...(ambient && { strength: Number(ambient) }) }]),
-];
+const lights: LightInput[] | null =
+  ambient === null
+    ? null
+    : [
+        { type: "directional", ...light },
+        ...(ambient === "0" ? [] : [{ type: "ambient" as const, strength: Number(ambient) }]),
+      ];
+
+// ?theme=light|dark forces a theme (page colours and light rig); default
+// "auto" follows the OS setting.
+const theme = (params.get("theme") ?? "auto") as ThemeOption;
+const applyPageTheme = (t: ThemeOption) => {
+  if (t === "auto") delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = t;
+};
+applyPageTheme(theme);
 
 const quality = (params.get("quality") ?? "auto") as Quality;
 
 const scene = await createScene({
   quality,
   // No slabs given: the engine finds [data-depth] elements and keeps them in sync.
-  lights,
+  ...(lights ? { lights } : { light }),
+  theme,
   // Premultiplied alpha: a 25%-opaque magenta is (0.25, 0, 0.25, 0.25).
   ...(debug && { clearColor: { r: 0.25, g: 0, b: 0.25, a: 0.25 } }),
 });
@@ -55,6 +74,15 @@ if (scene) {
   if (select) {
     select.value = quality === "auto" ? "medium" : quality;
     select.addEventListener("change", () => scene.setQuality(select.value as Quality));
+  }
+  const themeSelect = controls?.querySelector<HTMLSelectElement>("select[name=theme]");
+  if (themeSelect) {
+    themeSelect.value = theme;
+    themeSelect.addEventListener("change", () => {
+      const t = themeSelect.value as ThemeOption;
+      applyPageTheme(t);
+      scene.setTheme(t);
+    });
   }
 
   // Wire the light controls both ways.

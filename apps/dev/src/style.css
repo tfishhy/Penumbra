@@ -1,7 +1,32 @@
 :root {
   font-family: system-ui, sans-serif;
-  color: #1d1d1f;
-  background: #eceef2;
+  --page: #eceef2;
+  --text: #1d1d1f;
+  --card: #fff;
+  --button: #1d1d1f;
+  --button-text: #fff;
+  --panel: rgb(255 255 255 / 0.9);
+  color: var(--text);
+  background: var(--page);
+}
+/* Dark palette: follows the OS setting unless ?theme= forces one (data-theme). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page: #16171b;
+    --text: #e6e6ea;
+    --card: #26282e;
+    --button: #464b57;
+    --button-text: #fff;
+    --panel: rgb(38 40 46 / 0.9);
+  }
+}
+:root[data-theme="dark"] {
+  --page: #16171b;
+  --text: #e6e6ea;
+  --card: #26282e;
+  --button: #464b57;
+  --button-text: #fff;
+  --panel: rgb(38 40 46 / 0.9);
 }
 body {
   margin: 0;
@@ -19,7 +44,7 @@ header {
 }
 .card {
   position: relative;
-  background: #fff;
+  background: var(--card);
   border-radius: 16px;
   padding: 24px;
 }
@@ -42,8 +67,8 @@ button {
   padding: 8px 16px;
   border-radius: 10px;
   border: 0;
-  background: #1d1d1f;
-  color: #fff;
+  background: var(--button);
+  color: var(--button-text);
   cursor: pointer;
 }
 .controls {
@@ -53,7 +78,7 @@ button {
   display: grid;
   gap: 6px;
   padding: 12px 14px;
-  background: rgb(255 255 255 / 0.9);
+  background: var(--panel);
   border-radius: 12px;
   font-size: 13px;
 }

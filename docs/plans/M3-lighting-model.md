@@ -60,10 +60,10 @@ An ambient term: each higher element blocks part of the sky above a surface. App
 
 ### 4. Themes: light, dark, auto; reduced motion; contrast
 
-- `theme: "light" | "dark" | "auto"`. Auto follows `prefers-color-scheme` and reacts to changes.
+- `theme: "light" | "dark" | "auto"`. Auto follows `prefers-color-scheme` and reacts to changes. Default "light": "auto" suits only pages that follow the OS setting themselves. A theme is the default light rig; explicit `lights` are left alone.
 - On dark pages, multiply shadows barely show, so the dark preset leans on rims and sheen and uses fainter, wider shadows.
-- `prefers-contrast: more` reduces the effect.
-- `prefers-reduced-motion` freezes the cursor light.
+- `prefers-contrast: more` reduces the effect (every light's strength and intensity × 0.5).
+- `prefers-reduced-motion` switches cursor lights off. (Planned: freeze them. But a frozen cursor light leaves a stray lit spot where the pointer last was, so it is dropped instead.)
 
 ### 5. Material showcase page and ADR 0004
 

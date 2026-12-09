@@ -1,0 +1,117 @@
+/**
+ * Themes and user preferences.
+ *
+ * A theme is the default *light rig*: the sun and sky a scene gets when the
+ * app doesn't pass its own `lights`. Lights an app sets explicitly are left
+ * alone by themes, but every light set is adapted to the reader's
+ * accessibility preferences (adaptLights).
+ *
+ * Why dark pages need their own rig: shadows multiply the page's colour, and
+ * a near-black page multiplied by anything stays near black. So on dark UIs
+ * depth has to come from the lit side instead: brighter rims and sheen, with
+ * wider, softer shadows that read as a gentle falloff rather than a hard
+ * dark edge nobody can see.
+ */
+
+import type { AmbientLight, DirectionalLight, Light } from "./light.ts";
+
+/** A resolved theme. */
+export type Theme = "light" | "dark";
+/** "auto" follows the reader's `prefers-color-scheme` and reacts to changes. */
+export type ThemeOption = Theme | "auto";
+
+/** The default lights per theme, as overrides of DEFAULT_LIGHT and DEFAULT_AMBIENT_LIGHT. */
+export const THEME_LIGHTS: Record<
+  Theme,
+  { sun: Partial<DirectionalLight>; sky: Partial<AmbientLight> }
+> = {
+  light: { sun: {}, sky: {} },
+  dark: {
+    sun: { softness: 0.9, strength: 0.5, intensity: 1.4 },
+    sky: { spread: 1.4, strength: 0.35 },
+  },
+};
+
+/** The reader's preferences that change how a scene is lit. */
+export interface Preferences {
+  /** `prefers-color-scheme: dark` (used by theme "auto"). */
+  dark: boolean;
+  /** `prefers-contrast: more`: a calmer page, so every effect is toned down. */
+  moreContrast: boolean;
+  /** `prefers-reduced-motion: reduce`: no light follows the pointer. */
+  reducedMotion: boolean;
+}
+
+/** How much `prefers-contrast: more` keeps of every shadow and highlight. */
+export const CONTRAST_GAIN = 0.5;
+
+/**
+ * Adapt lights to the reader's preferences:
+ *  - more contrast: shadows and highlights at CONTRAST_GAIN of their
+ *    strength. Soft shadows and glints lower the contrast between text and
+ *    its background, and add visual noise; readers who ask for more contrast
+ *    get a quieter version (still there, so the layout reads the same);
+ *  - reduced motion: cursor lights are switched off. A light that follows
+ *    every pointer move animates the whole page; freezing it where it was
+ *    would leave a stray lit spot, so it is dropped instead.
+ */
+export function adaptLights(
+  lights: readonly Light[],
+  prefs: Pick<Preferences, "moreContrast" | "reducedMotion">,
+): Light[] {
+  return lights
+    .filter((l) => !(prefs.reducedMotion && l.type === "cursor"))
+    .map((l) =>
+      prefs.moreContrast
+        ? { ...l, strength: l.strength * CONTRAST_GAIN, intensity: l.intensity * CONTRAST_GAIN }
+        : l,
+    );
+}
+
+/** The theme a ThemeOption stands for, given the reader's preferences. */
+export function resolveTheme(option: ThemeOption, prefs: Pick<Preferences, "dark">): Theme {
+  return option === "auto" ? (prefs.dark ? "dark" : "light") : option;
+}
+
+const QUERIES = {
+  dark: "(prefers-color-scheme: dark)",
+  moreContrast: "(prefers-contrast: more)",
+  reducedMotion: "(prefers-reduced-motion: reduce)",
+} as const;
+
+/**
+ * Read the reader's preferences and call `onChange` whenever one changes
+ * (an OS theme switch at sunset, say). Returns the current values and a stop
+ * function. Without matchMedia (non-browser environments) all are false.
+ */
+export function watchPreferences(onChange: (prefs: Preferences) => void): {
+  readonly current: Preferences;
+  stop(): void;
+} {
+  const lists =
+    typeof matchMedia === "function"
+      ? (Object.entries(QUERIES).map(([key, query]) => [key, matchMedia(query)]) as [
+          keyof Preferences,
+          MediaQueryList,
+        ][])
+      : [];
+  const read = (): Preferences => {
+    const prefs: Preferences = { dark: false, moreContrast: false, reducedMotion: false };
+    for (const [key, list] of lists) prefs[key] = list.matches;
+    return prefs;
+  };
+  let current = read();
+  const listener = () => {
+    current = read();
+    onChange(current);
+  };
+  for (const [, list] of lists) list.addEventListener("change", listener);
+  return {
+    get current() {
+      return current;
+    },
+    stop() {
+      for (const [, list] of lists) list.removeEventListener("change", listener);
+    },
+  };
+}

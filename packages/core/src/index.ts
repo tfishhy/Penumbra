@@ -12,6 +12,7 @@ export {
   type PointLight,
   shadowStep,
 } from "./light.ts";
+export { MATERIAL_NAMES, MATERIALS, type Material, type MaterialName } from "./material.ts";
 export {
   createOverlay,
   type FrameCallback,
@@ -30,3 +31,10 @@ export {
 export { sdRoundedBox } from "./sdf.ts";
 export type { GpuTimings } from "./shadow-pass.ts";
 export type { Slab } from "./slab.ts";
+export {
+  CONTRAST_GAIN,
+  type Preferences,
+  THEME_LIGHTS,
+  type Theme,
+  type ThemeOption,
+} from "./theme.ts";

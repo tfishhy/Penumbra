@@ -10,6 +10,14 @@ import { createOverlay, type Overlay, type OverlayOptions } from "./overlay.ts";
 import type { Quality } from "./quality.ts";
 import { createShadowPass, type GpuTimings } from "./shadow-pass.ts";
 import type { Slab } from "./slab.ts";
+import {
+  adaptLights,
+  resolveTheme,
+  THEME_LIGHTS,
+  type Theme,
+  type ThemeOption,
+  watchPreferences,
+} from "./theme.ts";
 
 /** Main-thread cost of one rendered frame. */
 export interface FrameStats {
@@ -46,17 +54,21 @@ export interface SceneStats {
 export interface SceneOptions extends OverlayOptions {
   /**
    * The lights (up to 8): directional, point, cursor and ambient. Missing
-   * fields take each type's defaults. Default: a sun (DEFAULT_LIGHT) plus
-   * sky light (DEFAULT_AMBIENT_LIGHT), i.e. cast shadows plus contact
-   * shadows.
+   * fields take each type's defaults. Default: the theme's sun and sky light
+   * (cast shadows plus contact shadows; see theme.ts).
    */
   lights?: readonly LightInput[];
   /**
-   * Shorthand: override the default sun's fields (merged over
-   * DEFAULT_LIGHT; the default ambient light stays). Ignored if `lights`
-   * is given.
+   * Shorthand: override the default sun's fields (merged over the theme's
+   * sun; the sky light stays). Ignored if `lights` is given.
    */
   light?: Partial<DirectionalLight>;
+  /**
+   * Which default light rig to use: "light" (default), "dark", or "auto" to
+   * follow the reader's `prefers-color-scheme` (for pages that do too).
+   * Has no effect on explicit `lights`.
+   */
+  theme?: ThemeOption;
   /**
    * Element whose `[data-depth]` descendants are lit and kept in sync.
    * Defaults to `document.body`. Ignored when `slabs` is given.
@@ -84,6 +96,10 @@ export interface Scene {
   setLight(light: Partial<DirectionalLight>): void;
   /** The first directional light (or the default, if there is none). */
   readonly light: Readonly<DirectionalLight>;
+  /** Change the theme (see SceneOptions.theme). */
+  setTheme(theme: ThemeOption): void;
+  /** The theme in effect ("auto" resolved). */
+  readonly theme: Theme;
   /** Change the lighting resolution preset. */
   setQuality(quality: Quality): void;
   /** Current numbers: slab count, last frame's CPU cost, GPU pass times. */
@@ -106,9 +122,22 @@ export async function createScene(options: SceneOptions = {}): Promise<Scene | n
   if (!overlay) return null;
 
   const shadows = createShadowPass(overlay.device, overlay.format, options.quality);
-  let lights: Light[] = (
-    options.lights ?? [{ ...options.light, type: "directional" }, { type: "ambient" }]
-  ).map(resolveLight);
+  // Lights: either the app's own (`explicit`), or the theme's rig with the
+  // app's tweaks to its sun (`sunOverride`). Either way they are adapted to
+  // the reader's preferences (reduced motion, contrast) before use.
+  let explicit: Light[] | null = options.lights ? options.lights.map(resolveLight) : null;
+  let sunOverride: Partial<DirectionalLight> = { ...options.light };
+  let themeOption: ThemeOption = options.theme ?? "light";
+  const prefs = watchPreferences(() => applyLights());
+  const currentTheme = () => resolveTheme(themeOption, prefs.current);
+  const configuredLights = (): Light[] => {
+    if (explicit) return explicit;
+    const rig = THEME_LIGHTS[currentTheme()];
+    return [
+      resolveLight({ ...rig.sun, ...sunOverride, type: "directional" }),
+      resolveLight({ ...rig.sky, type: "ambient" }),
+    ];
+  };
 
   // Cursor lights follow the pointer, in viewport px. Until the pointer has
   // moved over the page (or after it leaves), they're switched off.
@@ -146,6 +175,7 @@ export async function createScene(options: SceneOptions = {}): Promise<Scene | n
   let shown = { width: 0, height: 0, pxPerCss: 0, scrollX: Number.NaN, scrollY: Number.NaN };
 
   function applyLights() {
+    const lights = adaptLights(configuredLights(), prefs.current);
     trackPointer(lights.some((l) => l.type === "cursor"));
     shadows.setLights(lights, pointer);
     sceneDirty = true;
@@ -226,14 +256,17 @@ export async function createScene(options: SceneOptions = {}): Promise<Scene | n
   return {
     overlay,
     get lights() {
-      return lights;
+      return configuredLights();
     },
     setLights(next) {
-      lights = next.map(resolveLight);
+      explicit = next.map(resolveLight);
       applyLights();
     },
     get light() {
-      return lights.find((l): l is DirectionalLight => l.type === "directional") ?? DEFAULT_LIGHT;
+      return (
+        configuredLights().find((l): l is DirectionalLight => l.type === "directional") ??
+        DEFAULT_LIGHT
+      );
     },
     setSlabs(slabs) {
       shadows.setSlabs(slabs);
@@ -242,10 +275,22 @@ export async function createScene(options: SceneOptions = {}): Promise<Scene | n
       overlay.invalidate();
     },
     setLight(next) {
-      const i = lights.findIndex((l) => l.type === "directional");
-      const current = lights[i] ?? DEFAULT_LIGHT;
-      const updated = resolveLight({ ...current, ...next, type: "directional" });
-      lights = i >= 0 ? lights.map((l, j) => (j === i ? updated : l)) : [updated, ...lights];
+      if (!explicit) {
+        sunOverride = { ...sunOverride, ...next };
+      } else {
+        const i = explicit.findIndex((l) => l.type === "directional");
+        const current = explicit[i] ?? DEFAULT_LIGHT;
+        const updated = resolveLight({ ...current, ...next, type: "directional" });
+        explicit =
+          i >= 0 ? explicit.map((l, j) => (j === i ? updated : l)) : [updated, ...explicit];
+      }
+      applyLights();
+    },
+    get theme() {
+      return currentTheme();
+    },
+    setTheme(next) {
+      themeOption = next;
       applyLights();
     },
     setQuality(next) {
@@ -271,6 +316,7 @@ export async function createScene(options: SceneOptions = {}): Promise<Scene | n
     destroy() {
       window.removeEventListener("scroll", onScroll);
       trackPointer(false);
+      prefs.stop();
       sync?.destroy();
       overlay.setFrameCallback(null);
       shadows.destroy();
