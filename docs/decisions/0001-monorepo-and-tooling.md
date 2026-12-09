@@ -37,6 +37,11 @@ GitHub Actions runners have no GPU. Chromium ships **SwiftShader**, a CPU implem
 
 `--use-angle=vulkan` matters. With `--use-angle=swiftshader` (SwiftShader's GL path) the WebGPU device is created, but canvas frames never reach the composited page, and in some runs the device is lost. The compositor and WebGPU must share the Vulkan backend. Found by testing four flag sets against a canvas cleared to red.
 
+Two things are required, and both were found by experiment, testing flag sets and environments against a canvas cleared to red, on this dev container and on GitHub's runners:
+
+1. **Flags:** `--use-angle=vulkan` matters. With `--use-angle=swiftshader` (SwiftShader's GL path), the WebGPU device is created but canvas frames never reach the composited page. The compositor and WebGPU must share the Vulkan backend.
+2. **The system Vulkan loader (`libvulkan1`) must be installed.** Without it (stock `ubuntu-latest`, and even the official Playwright Docker image), *every* flag set fails: the device is created, then immediately lost ("Device was destroyed" / "A valid external Instance reference no longer exists"). With it installed, rendering works in both headless and headed (xvfb) mode. Mesa's own software Vulkan (lavapipe, `--use-vulkan=native`) did *not* present frames. SwiftShader is the path that works.
+
 Consequence: visual regression tests can check **real rendered pixels from the real pipeline** in CI. M0's smoke test already asserts a premultiplied-alpha blend result to ±3/255. SwiftShader is slow, so performance numbers must come from real hardware (M2 bench), never from CI.
 
 ## Consequences

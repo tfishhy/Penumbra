@@ -28,6 +28,11 @@ jobs:
       # Browser tests: headless Chromium with software WebGPU (SwiftShader).
       - name: Install Playwright Chromium
         run: pnpm --filter @penumbra/dev exec playwright install --with-deps chromium
+      # Chromium's GPU process needs the system Vulkan loader to start
+      # SwiftShader's software Vulkan. GitHub's runner image lacks it, and then
+      # every WebGPU device is lost right after creation (see ADR 0001).
+      - name: Install Vulkan loader
+        run: sudo apt-get install -y --no-install-recommends libvulkan1
       - run: pnpm test:e2e
       - name: Upload screenshots and report
         if: always()
