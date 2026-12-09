@@ -12,7 +12,7 @@
     "bench": "node run.ts"
   },
   "dependencies": {
-    "penumbra": "workspace:*"
+    "penumbra-light": "workspace:*"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",

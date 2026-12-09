@@ -1,4 +1,4 @@
-import { createScene, type Quality, type Theme } from "penumbra";
+import { createScene, type Quality, type Theme } from "penumbra-light";
 
 // Bounce-light bench page (glow.html). URL options:
 //   ?bounce=0         no bounce light (the comparison baseline)

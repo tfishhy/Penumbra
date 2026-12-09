@@ -23,7 +23,7 @@ importers:
 
   apps/dev:
     dependencies:
-      penumbra:
+      penumbra-light:
         specifier: workspace:*
         version: link:../../packages/core
     devDependencies:
@@ -39,7 +39,7 @@ importers:
 
   bench:
     dependencies:
-      penumbra:
+      penumbra-light:
         specifier: workspace:*
         version: link:../packages/core
     devDependencies:
@@ -58,6 +58,12 @@ importers:
 
   packages/core:
     devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+      vite:
+        specifier: ^8.4.2
+        version: 8.4.2(@types/node@26.6.11)
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.11)(vite@8.4.2(@types/node@26.6.11))

@@ -28,6 +28,10 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      # Bundle-size budget (brief §8): the core ≤ 30 KB gzip, lazy chunks
+      # (bounce light) excluded. Fails the build if exceeded.
+      - name: Bundle size
+        run: pnpm --filter penumbra-light size
 
       # Browser tests: headless Chromium with software WebGPU (SwiftShader).
       - name: Install Playwright Chromium

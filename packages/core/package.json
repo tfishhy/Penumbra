@@ -1,19 +1,52 @@
 {
-  "name": "penumbra",
+  "name": "penumbra-light",
   "version": "0.0.0",
-  "private": true,
   "description": "Real lighting for the web: WebGPU shadows, AO and bounce light over live HTML.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
+  "keywords": [
+    "webgpu",
+    "lighting",
+    "shadows",
+    "ui",
+    "css",
+    "box-shadow",
+    "radiance-cascades"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tfishhy/Penumbra.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://github.com/tfishhy/Penumbra#readme",
+  "bugs": "https://github.com/tfishhy/Penumbra/issues",
   "exports": {
     ".": "./src/index.ts"
   },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      }
+    },
+    "types": "./dist/index.d.ts",
+    "access": "public"
+  },
   "scripts": {
+    "build": "vite build && tsc -p tsconfig.build.json && node scripts/fix-dts.ts",
     "typecheck": "tsc -p .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "size": "node scripts/size.ts"
   },
   "devDependencies": {
+    "@types/node": "^26.6.11",
+    "vite": "^8.4.2",
     "vitest": "^5.1.2"
   }
 }

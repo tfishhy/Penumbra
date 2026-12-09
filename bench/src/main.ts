@@ -1,4 +1,10 @@
-import { createScene, type FrameStats, type GpuTimings, type Quality, type Scene } from "penumbra";
+import {
+  createScene,
+  type FrameStats,
+  type GpuTimings,
+  type Quality,
+  type Scene,
+} from "penumbra-light";
 import { droppedFrames, estimateRefreshMs, round, type Summary, summarize } from "./report.ts";
 
 /**

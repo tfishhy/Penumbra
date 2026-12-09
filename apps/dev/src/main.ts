@@ -4,7 +4,7 @@ import {
   type LightInput,
   type Quality,
   type ThemeOption,
-} from "penumbra";
+} from "penumbra-light";
 
 const status = document.querySelector<HTMLOutputElement>("#status");
 const button = document.querySelector<HTMLButtonElement>("#click-me");
