@@ -1,0 +1,185 @@
+/**
+ * The overlay: a full-viewport WebGPU canvas layered over the page.
+ *
+ * Design constraints (PROJECT_BRIEF §4.4):
+ *  - Never affect layout: `position: fixed; inset: 0`, so the canvas takes no
+ *    space in the document flow.
+ *  - Never affect hit-testing: `pointer-events: none`, so clicks, hovers and
+ *    text selection go straight through to the real HTML underneath.
+ *  - Never affect accessibility: `aria-hidden`, so screen readers skip it.
+ *  - Never break the page: if WebGPU is missing or fails, return `null` and
+ *    let the caller fall back (the CSS fallback arrives in M5).
+ *
+ * Rendering is on demand: nothing runs per frame until `invalidate()` is
+ * called, and several invalidations in one frame coalesce into one render.
+ * That is what keeps the idle main-thread cost near zero (budget: ≤ 1 ms).
+ */
+
+export interface OverlayOptions {
+  /** Element to mount the canvas in. Defaults to `document.body`. */
+  parent?: HTMLElement;
+  /**
+   * Upper bound on the device pixel ratio the canvas renders at. Lighting is
+   * low-frequency, so rendering a 3x phone screen at full resolution wastes
+   * GPU time. Defaults to 2.
+   */
+  maxDpr?: number;
+  /**
+   * Colour the canvas clears to, as *premultiplied* RGBA (each of r, g, b must
+   * be ≤ a). Defaults to fully transparent. A visible tint is handy to check
+   * that the canvas is really drawing (the dev page's `?debug` mode uses it).
+   */
+  clearColor?: GPUColorDict;
+}
+
+export interface Overlay {
+  readonly canvas: HTMLCanvasElement;
+  readonly device: GPUDevice;
+  readonly context: GPUCanvasContext;
+  readonly format: GPUTextureFormat;
+  /** Ask for a frame. Calls within one animation frame coalesce into one render. */
+  invalidate(): void;
+  /** Remove the canvas, stop observers and release the GPU device. */
+  destroy(): void;
+}
+
+const TRANSPARENT: GPUColorDict = { r: 0, g: 0, b: 0, a: 0 };
+
+/**
+ * Create the overlay, or return `null` if WebGPU is unavailable.
+ *
+ * Async because acquiring a GPU adapter and device is async in WebGPU.
+ */
+export async function createOverlay(options: OverlayOptions = {}): Promise<Overlay | null> {
+  const device = await requestDevice();
+  if (!device) return null;
+
+  const parent = options.parent ?? document.body;
+  const maxDpr = options.maxDpr ?? 2;
+  const clearColor = options.clearColor ?? TRANSPARENT;
+
+  const canvas = document.createElement("canvas");
+  canvas.setAttribute("aria-hidden", "true");
+  canvas.dataset.penumbraOverlay = "";
+  Object.assign(canvas.style, {
+    position: "fixed",
+    inset: "0",
+    width: "100%",
+    height: "100%",
+    pointerEvents: "none",
+    // Highest possible z-index so the lighting sits over everything. Stacking
+    // contexts created by the page (transforms, filters, `isolation`) are a
+    // known limitation of a single overlay; see PROJECT_BRIEF §10.
+    zIndex: "2147483647",
+  } satisfies Partial<CSSStyleDeclaration>);
+
+  const context = canvas.getContext("webgpu");
+  if (!context) {
+    device.destroy();
+    return null;
+  }
+
+  const format = navigator.gpu.getPreferredCanvasFormat();
+  // "premultiplied" lets the browser composite the canvas over the page with
+  // its alpha channel, which is what an overlay needs. With "opaque" the
+  // canvas would hide the page.
+  context.configure({ device, format, alphaMode: "premultiplied" });
+
+  let destroyed = false;
+  let frameRequested = false;
+
+  const render = () => {
+    frameRequested = false;
+    if (destroyed || canvas.width === 0 || canvas.height === 0) return;
+
+    const encoder = device.createCommandEncoder({ label: "penumbra frame" });
+    // M0 draws nothing: one render pass that only clears. Later milestones add
+    // the heightfield, shadow and lighting passes before this composite step.
+    const pass = encoder.beginRenderPass({
+      label: "penumbra composite",
+      colorAttachments: [
+        {
+          view: context.getCurrentTexture().createView(),
+          clearValue: clearColor,
+          loadOp: "clear",
+          storeOp: "store",
+        },
+      ],
+    });
+    pass.end();
+    device.queue.submit([encoder.finish()]);
+  };
+
+  const invalidate = () => {
+    if (destroyed || frameRequested) return;
+    frameRequested = true;
+    requestAnimationFrame(render);
+  };
+
+  // Size the drawing buffer to the canvas's on-screen size in *device* pixels.
+  // `devicePixelContentBoxSize` gives the exact device-pixel size, with no
+  // rounding error from multiplying CSS pixels by DPR. Safari lacks it, so
+  // fall back to the CSS size × DPR.
+  const maxDim = device.limits.maxTextureDimension2D;
+  const resizeObserver = new ResizeObserver(([entry]) => {
+    if (!entry) return;
+    const dpr = window.devicePixelRatio || 1;
+    const scale = Math.min(dpr, maxDpr) / dpr;
+    const deviceSize = entry.devicePixelContentBoxSize?.[0];
+    const cssSize = entry.contentBoxSize[0];
+    const width = deviceSize ? deviceSize.inlineSize : (cssSize?.inlineSize ?? 0) * dpr;
+    const height = deviceSize ? deviceSize.blockSize : (cssSize?.blockSize ?? 0) * dpr;
+    canvas.width = clamp(Math.round(width * scale), 1, maxDim);
+    canvas.height = clamp(Math.round(height * scale), 1, maxDim);
+    invalidate();
+  });
+
+  parent.append(canvas);
+  try {
+    resizeObserver.observe(canvas, { box: "device-pixel-content-box" });
+  } catch {
+    resizeObserver.observe(canvas); // browsers without device-pixel-content-box
+  }
+
+  device.lost.then((info) => {
+    // "destroyed" means we called device.destroy() ourselves. Anything else
+    // (driver reset, GPU process crash) is unexpected. Recovering by
+    // re-creating the device is future work; for now, get out of the way.
+    if (info.reason !== "destroyed") {
+      console.warn(`[penumbra] GPU device lost: ${info.message}`);
+      overlay.destroy();
+    }
+  });
+
+  const overlay: Overlay = {
+    canvas,
+    device,
+    context,
+    format,
+    invalidate,
+    destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      resizeObserver.disconnect();
+      canvas.remove();
+      device.destroy();
+    },
+  };
+  return overlay;
+}
+
+/** Feature-detect WebGPU and acquire a device, or return null. Never throws. */
+async function requestDevice(): Promise<GPUDevice | null> {
+  if (typeof navigator === "undefined" || !("gpu" in navigator)) return null;
+  try {
+    const adapter = await navigator.gpu.requestAdapter();
+    if (!adapter) return null;
+    return await adapter.requestDevice({ label: "penumbra" });
+  } catch {
+    return null;
+  }
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max);
+}
