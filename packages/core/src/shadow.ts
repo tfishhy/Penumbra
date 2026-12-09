@@ -1,0 +1,81 @@
+/**
+ * CPU reference for the shadow maths in shaders/shadows.wgsl.
+ *
+ * The shader runs this exact algorithm per pixel. Keeping a TypeScript copy
+ * lets unit tests pin its behaviour down, and gives an oracle for debugging
+ * the GPU. If you change one, change the other.
+ *
+ * Technique: Evan Wallace, "Fast Rounded Rectangle Shadows" (2015).
+ * A shadow is the occluder's shape convolved with (blurred by) the light's
+ * shape. We model the light as a Gaussian, so a shadow is a Gaussian-blurred
+ * rounded rectangle, and that has a near-closed form.
+ */
+
+/**
+ * Error function, Abramowitz & Stegun 7.1.27 (max error ≈ 5e-4).
+ * erf is the integral of a Gaussian: the "how much of the bell curve lies
+ * to the left of x" function, rescaled to −1..1.
+ */
+export function erf(x: number): number {
+  const s = Math.sign(x);
+  const a = Math.abs(x);
+  let t = 1 + (0.278393 + (0.230389 + 0.078108 * a * a) * a) * a;
+  t *= t;
+  return s - s / (t * t);
+}
+
+/** Normal-distribution density at x, standard deviation sigma. */
+export function gaussian(x: number, sigma: number): number {
+  return Math.exp(-(x * x) / (2 * sigma * sigma)) / (Math.sqrt(2 * Math.PI) * sigma);
+}
+
+/**
+ * Blur along x only, for one horizontal line of the rounded rectangle.
+ *
+ * At height y, a rounded rect is a horizontal segment [−w, w]: the straight
+ * sides give w = halfW, but near the top/bottom the corner arcs pull it in
+ * (circle equation). A 1D box [−w, w] blurred by a Gaussian is exactly
+ * Φ(x + w) − Φ(x − w), with Φ the Gaussian's cumulative function, written
+ * here with erf.
+ */
+function shadowX(x: number, y: number, sigma: number, r: number, halfW: number, halfH: number) {
+  const delta = Math.min(halfH - r - Math.abs(y), 0); // < 0 only inside a corner band
+  const w = halfW - r + Math.sqrt(Math.max(0, r * r - delta * delta));
+  const k = Math.SQRT1_2 / sigma;
+  return 0.5 * (erf((x + w) * k) - erf((x - w) * k));
+}
+
+/** Samples of the y-integral. Wallace: "surprisingly few" are needed; 4 is plenty for UI. */
+const SAMPLES = 4;
+
+/**
+ * Shadow coverage (0..1) at point (px, py), relative to the shadow's centre,
+ * for a rounded rect of half-size (halfW, halfH), corner radius r, blurred by
+ * a Gaussian of standard deviation sigma.
+ *
+ * The x-blur is exact (shadowX). The y-blur is a numerical integral: sum
+ * shadowX over a few rows, weighted by the Gaussian. The Gaussian is ~0
+ * beyond 3σ, and the shape is empty beyond ±halfH, so only the overlap of
+ * those two ranges is sampled.
+ */
+export function roundedBoxShadow(
+  px: number,
+  py: number,
+  halfW: number,
+  halfH: number,
+  r: number,
+  sigma: number,
+): number {
+  const low = py - halfH;
+  const high = py + halfH;
+  const start = Math.min(Math.max(-3 * sigma, low), high);
+  const end = Math.min(Math.max(3 * sigma, low), high);
+  const step = (end - start) / SAMPLES;
+  let y = start + step / 2; // midpoint rule
+  let value = 0;
+  for (let i = 0; i < SAMPLES; i++) {
+    value += shadowX(px, py - y, sigma, r, halfW, halfH) * gaussian(y, sigma) * step;
+    y += step;
+  }
+  return value;
+}

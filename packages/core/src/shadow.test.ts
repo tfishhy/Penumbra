@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import { erf, roundedBoxShadow } from "./shadow.ts";
+
+describe("erf", () => {
+  it("matches known values within the approximation's error", () => {
+    expect(erf(0)).toBeCloseTo(0, 6);
+    expect(erf(0.5)).toBeCloseTo(0.5205, 3);
+    expect(erf(1)).toBeCloseTo(0.8427, 3);
+    expect(erf(-1)).toBeCloseTo(-0.8427, 3);
+    expect(erf(4)).toBeCloseTo(1, 3);
+  });
+});
+
+describe("roundedBoxShadow", () => {
+  // A 200x100 box with 16px corners, blurred with sigma 8.
+  const cov = (x: number, y: number) => roundedBoxShadow(x, y, 100, 50, 16, 8);
+
+  it("is fully dark deep inside and zero far outside", () => {
+    expect(cov(0, 0)).toBeCloseTo(1, 2);
+    expect(cov(200, 0)).toBeCloseTo(0, 4);
+    expect(cov(0, 150)).toBeCloseTo(0, 4);
+  });
+
+  it("is half dark exactly on a straight edge (a symmetric blur splits it 50/50)", () => {
+    expect(cov(100, 0)).toBeCloseTo(0.5, 2);
+    expect(cov(0, 50)).toBeCloseTo(0.5, 2);
+  });
+
+  it("fades monotonically across the edge", () => {
+    let prev = 1.01;
+    for (let x = 60; x <= 140; x += 4) {
+      const c = cov(x, 0);
+      expect(c).toBeLessThan(prev);
+      prev = c;
+    }
+  });
+
+  it("a wider blur gives a wider penumbra", () => {
+    // Coverage 4px outside the edge: more light leaks out with a bigger sigma.
+    expect(roundedBoxShadow(104, 0, 100, 50, 16, 16)).toBeGreaterThan(cov(104, 0));
+  });
+
+  it("rounded corners let light in compared with sharp ones", () => {
+    const sharp = roundedBoxShadow(96, 46, 100, 50, 0, 2);
+    const round = roundedBoxShadow(96, 46, 100, 50, 30, 2);
+    expect(round).toBeLessThan(sharp);
+  });
+
+  it("a small slab with a big blur never reaches full darkness", () => {
+    // 20x20 slab, sigma 20: the physical "high badge casts a faint shadow" effect.
+    expect(roundedBoxShadow(0, 0, 10, 10, 4, 20)).toBeLessThan(0.25);
+  });
+});
