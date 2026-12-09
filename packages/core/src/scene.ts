@@ -1,6 +1,7 @@
 import { createDomSync, type DomSync } from "./dom-sync.ts";
 import { DEFAULT_LIGHT, type DirectionalLight } from "./light.ts";
 import { createOverlay, type Overlay, type OverlayOptions } from "./overlay.ts";
+import type { Quality } from "./quality.ts";
 import { createShadowPass } from "./shadow-pass.ts";
 import type { Slab } from "./slab.ts";
 
@@ -14,6 +15,8 @@ export interface SceneOptions extends OverlayOptions {
   root?: Element;
   /** Manual mode: light these slabs instead of syncing from the DOM. */
   slabs?: readonly Slab[];
+  /** Lighting resolution preset (see quality.ts). Default "auto". */
+  quality?: Quality;
 }
 
 export interface Scene {
@@ -23,6 +26,8 @@ export interface Scene {
   /** Update the light; omitted fields keep their current value. */
   setLight(light: Partial<DirectionalLight>): void;
   readonly light: Readonly<DirectionalLight>;
+  /** Change the lighting resolution preset. */
+  setQuality(quality: Quality): void;
   /**
    * DOM mode: re-scan and re-read everything next frame. For layout changes
    * no observer can see (e.g. a hover style that moves a sibling).
@@ -40,7 +45,7 @@ export async function createScene(options: SceneOptions = {}): Promise<Scene | n
   const overlay = await createOverlay(options);
   if (!overlay) return null;
 
-  const shadows = createShadowPass(overlay.device, overlay.format);
+  const shadows = createShadowPass(overlay.device, overlay.format, options.quality);
   let light: DirectionalLight = { ...DEFAULT_LIGHT, ...options.light };
   shadows.setLight(light);
 
@@ -83,6 +88,10 @@ export async function createScene(options: SceneOptions = {}): Promise<Scene | n
     setLight(next) {
       light = { ...light, ...next };
       shadows.setLight(light);
+      overlay.invalidate();
+    },
+    setQuality(quality) {
+      shadows.setQuality(quality);
       overlay.invalidate();
     },
     refresh() {

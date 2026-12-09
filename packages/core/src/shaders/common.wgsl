@@ -23,6 +23,8 @@ struct Uniforms {
   // Tile grid size (tiles of TILE_SIZE lighting pixels; see bin.wgsl).
   tilesX: u32,
   tilesY: u32,
+  // Lighting-buffer pixels per canvas pixel: 1 ("high"), ½ or ¼.
+  scale: f32,
 }
 
 struct Slab {

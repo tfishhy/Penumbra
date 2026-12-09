@@ -142,9 +142,12 @@ test("data-depth-animated elements are re-read every frame", async ({ page }) =>
         fill: "forwards",
       }),
   );
-  await page.waitForTimeout(400);
-  // Rendering kept going on its own (at 60fps ~24 frames; SwiftShader is slower).
-  expect((await frames(page)) - before).toBeGreaterThanOrEqual(5);
+  await page.waitForTimeout(600);
+  // Rendering kept going on its own: ~36 frames at 60fps on real hardware;
+  // software WebGPU under parallel test load manages far fewer. Without
+  // polling the count is exactly 0, so a small threshold still separates
+  // working from broken.
+  expect((await frames(page)) - before).toBeGreaterThanOrEqual(3);
   await expectPixel(page, 1225, 290, "lit");
   await expectPixel(page, 1225, 150, "shadowed");
 });

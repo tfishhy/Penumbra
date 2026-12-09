@@ -1,4 +1,4 @@
-import { createScene, type DirectionalLight } from "penumbra";
+import { createScene, type DirectionalLight, type Quality } from "penumbra";
 
 const status = document.querySelector<HTMLOutputElement>("#status");
 const button = document.querySelector<HTMLButtonElement>("#click-me");
@@ -21,7 +21,10 @@ for (const key of ["angle", "elevation", "softness", "strength"] as const) {
   if (value !== null) light[key] = Number(value);
 }
 
+const quality = (params.get("quality") ?? "auto") as Quality;
+
 const scene = await createScene({
+  quality,
   // No slabs given: the engine finds [data-depth] elements and keeps them in sync.
   light,
   // Premultiplied alpha: a 25%-opaque magenta is (0.25, 0, 0.25, 0.25).
@@ -38,6 +41,12 @@ if (status) {
 if (scene) {
   // Handle for tests and console experiments.
   (window as unknown as { penumbra: typeof scene }).penumbra = scene;
+
+  const select = controls?.querySelector<HTMLSelectElement>("select[name=quality]");
+  if (select) {
+    select.value = quality === "auto" ? "medium" : quality;
+    select.addEventListener("change", () => scene.setQuality(select.value as Quality));
+  }
 
   // Wire the light controls both ways.
   for (const input of controls?.querySelectorAll("input") ?? []) {

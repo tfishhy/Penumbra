@@ -16,9 +16,12 @@ export async function samplePixels(page: Page, points: [number, number][]): Prom
       if (!ctx) throw new Error("no 2d context");
       ctx.drawImage(bitmap, 0, 0);
       const scale = bitmap.width / window.innerWidth; // screenshot px per CSS px
+      // One getImageData for the whole image, then index into it: per-point
+      // calls are far too slow for dense grids.
+      const data = ctx.getImageData(0, 0, bitmap.width, bitmap.height).data;
       return points.map(([x, y]) => {
-        const d = ctx.getImageData(Math.floor(x * scale), Math.floor(y * scale), 1, 1).data;
-        return [d[0], d[1], d[2]] as [number, number, number];
+        const i = (Math.floor(y * scale) * bitmap.width + Math.floor(x * scale)) * 4;
+        return [data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0] as [number, number, number];
       });
     },
     { png, points },
