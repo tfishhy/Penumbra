@@ -19,7 +19,9 @@
  *  - transmission: 0..1, how much light passes through the element, which
  *                  lightens the shadows it casts (glass);
  *  - fresnel:      a bright rim all around, whatever the lights: glass
- *                  reflects its surroundings at grazing angles.
+ *                  reflects its surroundings at grazing angles;
+ *  - emission:     0..1, how much of its own colour the element emits as
+ *                  light onto its surroundings (bounce light, see bounce.ts).
  */
 export interface Material {
   rim: number;
@@ -29,6 +31,7 @@ export interface Material {
   metal: number;
   transmission: number;
   fresnel: number;
+  emission: number;
 }
 
 export const MATERIAL_NAMES = ["matte", "gloss", "metal", "glass", "frosted", "emissive"] as const;
@@ -36,7 +39,16 @@ export type MaterialName = (typeof MATERIAL_NAMES)[number];
 
 export const MATERIALS: Record<MaterialName, Material> = {
   // Paper, plastic with a rough finish: a faint rim, no glint.
-  matte: { rim: 0.35, bevel: 1.5, sheen: 0, shininess: 1, metal: 0, transmission: 0, fresnel: 0 },
+  matte: {
+    rim: 0.35,
+    bevel: 1.5,
+    sheen: 0,
+    shininess: 1,
+    metal: 0,
+    transmission: 0,
+    fresnel: 0,
+    emission: 0,
+  },
   // Polished plastic or lacquer: a crisp white rim and a sharp glint.
   gloss: {
     rim: 0.6,
@@ -46,9 +58,19 @@ export const MATERIALS: Record<MaterialName, Material> = {
     metal: 0,
     transmission: 0,
     fresnel: 0.04,
+    emission: 0,
   },
   // Brushed metal: strong highlights in the element's own colour.
-  metal: { rim: 0.8, bevel: 2, sheen: 0.25, shininess: 24, metal: 1, transmission: 0, fresnel: 0 },
+  metal: {
+    rim: 0.8,
+    bevel: 2,
+    sheen: 0.25,
+    shininess: 24,
+    metal: 1,
+    transmission: 0,
+    fresnel: 0,
+    emission: 0,
+  },
   // Clear glass: lets most light through (light shadows), bright all-round rim.
   glass: {
     rim: 0.5,
@@ -58,6 +80,7 @@ export const MATERIALS: Record<MaterialName, Material> = {
     metal: 0,
     transmission: 0.65,
     fresnel: 0.35,
+    emission: 0,
   },
   // Frosted glass: like glass, but scatters: softer rim and glint.
   frosted: {
@@ -68,8 +91,10 @@ export const MATERIALS: Record<MaterialName, Material> = {
     metal: 0,
     transmission: 0.45,
     fresnel: 0.18,
+    emission: 0,
   },
-  // Glows and lights its neighbours (M4). For now: a gloss surface.
+  // A glowing surface: emits its colour onto its neighbours (bounce light),
+  // with a gloss finish of its own.
   emissive: {
     rim: 0.6,
     bevel: 1.5,
@@ -78,8 +103,12 @@ export const MATERIALS: Record<MaterialName, Material> = {
     metal: 0,
     transmission: 0,
     fresnel: 0.04,
+    emission: 1,
   },
 };
+
+/** Table index of the emissive material (CPU checks for emitters use it). */
+export const EMISSIVE = MATERIAL_NAMES.indexOf("emissive");
 
 /** Index of a material name in the GPU table; unknown names fall back to matte. */
 export function materialId(name: string | undefined): number {
@@ -98,7 +127,7 @@ export function packMaterials(): Float32Array<ArrayBuffer> {
   MATERIAL_NAMES.forEach((name, i) => {
     const m = MATERIALS[name];
     out.set(
-      [m.rim, m.bevel, m.sheen, m.shininess, m.metal, m.transmission, m.fresnel, 0],
+      [m.rim, m.bevel, m.sheen, m.shininess, m.metal, m.transmission, m.fresnel, m.emission],
       i * MATERIAL_FLOATS,
     );
   });

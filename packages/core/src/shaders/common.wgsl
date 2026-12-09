@@ -70,7 +70,7 @@ struct SlabRecord {
 // One row of the material table; see src/material.ts for what each knob does.
 struct Material {
   a: vec4f, // rim, bevel (CSS px), sheen, shininess
-  b: vec4f, // metal, transmission, fresnel, unused
+  b: vec4f, // metal, transmission, fresnel, emission
 }
 
 const MAX_MATERIALS = 8u;

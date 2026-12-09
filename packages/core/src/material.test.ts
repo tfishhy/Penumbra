@@ -24,9 +24,16 @@ describe("packMaterials", () => {
     const data = packMaterials();
     const i = MATERIAL_NAMES.indexOf("glass") * MATERIAL_FLOATS;
     const g = MATERIALS.glass;
-    expect(Array.from(data.slice(i, i + 7))).toEqual(
-      [g.rim, g.bevel, g.sheen, g.shininess, g.metal, g.transmission, g.fresnel].map(Math.fround),
+    expect(Array.from(data.slice(i, i + 8))).toEqual(
+      [g.rim, g.bevel, g.sheen, g.shininess, g.metal, g.transmission, g.fresnel, g.emission].map(
+        Math.fround,
+      ),
     );
+  });
+  it("only the emissive material emits", () => {
+    for (const name of MATERIAL_NAMES) {
+      expect(MATERIALS[name].emission > 0).toBe(name === "emissive");
+    }
   });
   it("only glass-like materials let light through", () => {
     expect(MATERIALS.matte.transmission).toBe(0);

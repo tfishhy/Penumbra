@@ -132,6 +132,7 @@ export function createDomSync(root: Element, onDirty: () => void): DomSync {
       "data-depth",
       "data-depth-animated",
       "data-material",
+      "data-emission",
       "class",
       "style",
       "hidden",
@@ -215,7 +216,9 @@ export function createDomSync(root: Element, onDirty: () => void): DomSync {
         sticky,
         animated: el.closest("[data-depth-animated]") !== null,
         material: materialId(el.dataset.material),
-        albedo: parseColor(style.backgroundColor) ?? [1, 1, 1],
+        // An emitter's colour is the light it gives off: data-emission if
+        // set, else its background, like any other element's albedo.
+        albedo: parseColor(el.dataset.emission) ?? parseColor(style.backgroundColor) ?? [1, 1, 1],
       });
     }
 
