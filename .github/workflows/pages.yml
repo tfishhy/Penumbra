@@ -1,0 +1,61 @@
+# Publishes the dev page and the benchmark to GitHub Pages, so they can be
+# run on real GPUs (the only way to check the GPU budget; CI has none):
+#   https://<owner>.github.io/<repo>/        dev page
+#   https://<owner>.github.io/<repo>/bench/  benchmark
+# One-time setup: Settings → Pages → Source: "GitHub Actions". Until then
+# this workflow builds, notices Pages is off and skips the deploy (no failure).
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      enabled: ${{ steps.pages.outcome == 'success' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Assemble site
+        run: |
+          mkdir -p site/bench
+          cp -r apps/dev/dist/. site/
+          cp -r bench/dist/. site/bench/
+      # Fails when Pages isn't enabled for the repository yet: tolerate that,
+      # and skip the upload and deploy.
+      - id: pages
+        uses: actions/configure-pages@v5
+        continue-on-error: true
+      - if: steps.pages.outcome == 'success'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
