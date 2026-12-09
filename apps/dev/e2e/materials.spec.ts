@@ -43,7 +43,9 @@ async function rims(page: Page) {
   // part card, part button).
   const top = steps(b.y + 0.5, b.y + 4);
   const bottom = steps(b.bottom - 4, b.bottom - 0.5);
-  const px = await samplePixels(page, [[x, b.cy - 6], [b.cx, b.y - 2], ...top, ...bottom]);
+  // The face: inside the 8 px padding, past the widest bevel (3 px) and
+  // clear of the label (whose glyphs depend on the machine's fonts).
+  const px = await samplePixels(page, [[x, b.y + 5], [b.cx, b.y - 2], ...top, ...bottom]);
   const red = px.map((p) => p[0]);
   const face = red[0] ?? 0;
   return {
@@ -77,15 +79,16 @@ test.beforeEach(async ({ page }) => {
 test("matte rims: lit edge facing the light, shaded edge away from it", async ({ page }) => {
   // Default lights: the sun is up and to the left (135°), plus sky light.
   const matte = await rimsFor(page, "matte");
-  expect(matte.top).toBeGreaterThan(4);
-  expect(matte.bottom).toBeLessThan(-3);
+  const values = JSON.stringify(matte); // printed if an assertion fails
+  expect(matte.top, values).toBeGreaterThan(4);
+  expect(matte.bottom, values).toBeLessThan(-3);
   test.info().annotations.push({ type: "matte rims", description: JSON.stringify(matte) });
 });
 
 test("gloss catches more light on its rim than matte", async ({ page }) => {
   const matte = await rimsFor(page, "matte");
   const gloss = await rimsFor(page, "gloss");
-  expect(gloss.top).toBeGreaterThan(matte.top + 5);
+  expect(gloss.top, JSON.stringify({ matte, gloss })).toBeGreaterThan(matte.top + 5);
   expect(gloss.face).toBeLessThanOrEqual(matte.face + 2); // the flat face is unchanged
   test.info().annotations.push({ type: "gloss rims", description: JSON.stringify(gloss) });
 });
@@ -93,8 +96,11 @@ test("gloss catches more light on its rim than matte", async ({ page }) => {
 test("glass lets light through (paler contact shadow) and glints all round", async ({ page }) => {
   const matte = await rimsFor(page, "matte");
   const glass = await rimsFor(page, "glass");
-  // Its contact shadow on the card above is lighter: light passes through.
-  expect(glass.above).toBeGreaterThan(matte.above + 6);
+  // Its contact shadow on the (white) card above is lighter: 65% of the
+  // light passes through, so it should be about 0.35 as deep as matte's.
+  const depth = (r: { above: number }) => 255 - r.above;
+  expect(depth(matte), JSON.stringify({ matte, glass })).toBeGreaterThan(6);
+  expect(depth(glass), JSON.stringify({ matte, glass })).toBeLessThan(depth(matte) * 0.6);
   // Fresnel: grazing edges reflect, on the side away from the light too.
   expect(glass.bottomMax).toBeGreaterThan(15);
   test.info().annotations.push({ type: "glass rims", description: JSON.stringify(glass) });

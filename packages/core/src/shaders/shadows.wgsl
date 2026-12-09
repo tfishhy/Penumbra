@@ -228,7 +228,14 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     glow += c * tint * (m.a.x * max(diffuse, 0.0));
     k *= 1.0 - RIM_SHADE * m.a.x * reach * v * max(-diffuse, 0.0);
     let h = normalize(ldir + vec3f(0.0, 0.0, 1.0));
-    glow += c * tint * (m.a.z * pow(max(dot(surf.normal, h), 0.0), m.a.w));
+    var spec = pow(max(dot(surf.normal, h), 0.0), m.a.w);
+    if (lightKind(l) == KIND_DIRECTIONAL) {
+      // A sun reflects evenly off a whole flat top (h is the same
+      // everywhere), which would only shift the element's own colour. Keep
+      // just the change from the flat top, as for diffuse: a glint on the rim.
+      spec = max(spec - pow(h.z, m.a.w), 0.0);
+    }
+    glow += c * tint * (m.a.z * spec);
   }
   if (highlights) {
     glow += vec3f(m.b.z * surf.steepness * surf.steepness); // Fresnel rim
@@ -269,7 +276,25 @@ fn fs_main(@builtin(position) frag: vec4f) -> @location(0) vec4f {
   // Convert to CSS px, then to document space, where the slabs live.
   let p = frag.xy / u.pxPerCss + u.scroll;
   let tile = tileAt(frag.xy);
-  return shadeExact(p, tile, receiverAt(p, tile, u.pxPerCss));
+  return dither(shadeExact(p, tile, receiverAt(p, tile, u.pxPerCss)), frag.xy);
+}
+
+// The canvas stores 8 bits per channel. A faint, slowly varying highlight
+// then steps every 1/255, and colour and alpha step at different places,
+// which composites into visible stripes. Adding ±½ step of noise before the
+// GPU rounds turns the steps into fine grain the eye averages away.
+// Interleaved gradient noise (Jimenez 2014): cheap, no texture, and
+// deterministic per pixel (frames that don't change stay identical).
+// The same offset on colour and alpha keeps colour ≤ alpha (premultiplied);
+// pixels with no effect at all stay exactly transparent.
+fn dither(c: vec4f, px: vec2f) -> vec4f {
+  if (c.a <= 0.0) {
+    return c;
+  }
+  let noise = fract(52.9829189 * fract(dot(px, vec2f(0.06711056, 0.00583715))));
+  let d = (noise - 0.5) / 255.0;
+  let a = saturate(c.a + d);
+  return vec4f(min(saturate(c.rgb + d), vec3f(a)), a);
 }
 
 // --- Entry point 2: low-resolution lighting texture ------------------------
@@ -336,12 +361,12 @@ fn fs_composite(@builtin(position) frag: vec4f) -> @location(0) vec4f {
   // The same 2×2 footprint that bilinear filtering uses.
   let z4 = textureGather(0, surfaces, lightingSampler, uv);
   if (z4.x >= 0.0 && all(abs(z4 - z4.x) < vec4f(0.25))) {
-    return textureSampleLevel(lighting, lightingSampler, uv, 0.0);
+    return dither(textureSampleLevel(lighting, lightingSampler, uv, 0.0), frag.xy);
   }
 
   // Near an edge: find this pixel's surface and shade it exactly.
   let canvasPxPerCss = u.pxPerCss / u.scale;
   let p = frag.xy / canvasPxPerCss + u.scroll;
   let tile = tileAt(lxy);
-  return shadeExact(p, tile, receiverAt(p, tile, canvasPxPerCss));
+  return dither(shadeExact(p, tile, receiverAt(p, tile, canvasPxPerCss)), frag.xy);
 }

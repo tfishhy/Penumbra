@@ -7,7 +7,12 @@
  *                  along the element's outline turns toward a light (and of
  *                  the shade where it turns away);
  *  - bevel:        width of that bevel, CSS px;
- *  - sheen:        strength of the specular highlight (Blinn–Phong);
+ *  - sheen:        strength of the specular highlight (Blinn–Phong): a
+ *                  glint on lit rims, and a hotspot under a lamp or the
+ *                  cursor light. The overlay draws over text too, so the
+ *                  hotspot's peak is kept near 0.15: lightening muted grey
+ *                  text on white by more than that drops it below WCAG AA
+ *                  contrast (4.5:1) at the hotspot's centre;
  *  - shininess:    its exponent: high = small, sharp glint;
  *  - metal:        0..1, tints highlights with the element's own colour
  *                  (metals reflect in their colour; plastics reflect white);
@@ -36,19 +41,19 @@ export const MATERIALS: Record<MaterialName, Material> = {
   gloss: {
     rim: 0.6,
     bevel: 1.5,
-    sheen: 0.45,
+    sheen: 0.15,
     shininess: 48,
     metal: 0,
     transmission: 0,
     fresnel: 0.04,
   },
   // Brushed metal: strong highlights in the element's own colour.
-  metal: { rim: 0.8, bevel: 2, sheen: 0.7, shininess: 24, metal: 1, transmission: 0, fresnel: 0 },
+  metal: { rim: 0.8, bevel: 2, sheen: 0.25, shininess: 24, metal: 1, transmission: 0, fresnel: 0 },
   // Clear glass: lets most light through (light shadows), bright all-round rim.
   glass: {
     rim: 0.5,
     bevel: 2,
-    sheen: 0.5,
+    sheen: 0.2,
     shininess: 64,
     metal: 0,
     transmission: 0.65,
@@ -58,7 +63,7 @@ export const MATERIALS: Record<MaterialName, Material> = {
   frosted: {
     rim: 0.4,
     bevel: 3,
-    sheen: 0.2,
+    sheen: 0.1,
     shininess: 10,
     metal: 0,
     transmission: 0.45,
@@ -68,7 +73,7 @@ export const MATERIALS: Record<MaterialName, Material> = {
   emissive: {
     rim: 0.6,
     bevel: 1.5,
-    sheen: 0.45,
+    sheen: 0.15,
     shininess: 48,
     metal: 0,
     transmission: 0,
