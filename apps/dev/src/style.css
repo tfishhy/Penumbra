@@ -46,3 +46,19 @@ button {
   color: #fff;
   cursor: pointer;
 }
+.controls {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  background: rgb(255 255 255 / 0.9);
+  border-radius: 12px;
+  font-size: 13px;
+}
+.controls label {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}

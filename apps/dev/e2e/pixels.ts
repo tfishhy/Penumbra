@@ -1,0 +1,45 @@
+import type { Page } from "@playwright/test";
+
+export type Rgb = [number, number, number];
+
+/**
+ * Take one screenshot and read the RGB of several CSS-pixel points from it.
+ * The PNG is decoded inside the browser (no image library needed).
+ */
+export async function samplePixels(page: Page, points: [number, number][]): Promise<Rgb[]> {
+  const png = (await page.screenshot()).toString("base64");
+  return page.evaluate(
+    async ({ png, points }) => {
+      const blob = await (await fetch(`data:image/png;base64,${png}`)).blob();
+      const bitmap = await createImageBitmap(blob);
+      const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d");
+      if (!ctx) throw new Error("no 2d context");
+      ctx.drawImage(bitmap, 0, 0);
+      const scale = bitmap.width / window.innerWidth; // screenshot px per CSS px
+      return points.map(([x, y]) => {
+        const d = ctx.getImageData(Math.floor(x * scale), Math.floor(y * scale), 1, 1).data;
+        return [d[0], d[1], d[2]] as [number, number, number];
+      });
+    },
+    { png, points },
+  );
+}
+
+/** Wait until the dev page reports the scene ready. */
+export async function waitForScene(page: Page, path = "/"): Promise<void> {
+  await page.goto(path);
+  await page.locator("#status[data-state='ready']").waitFor();
+}
+
+/** Bounding box of a selector, as plain numbers. */
+export async function box(page: Page, selector: string) {
+  const b = await page.locator(selector).first().boundingBox();
+  if (!b) throw new Error(`${selector} not laid out`);
+  return {
+    ...b,
+    right: b.x + b.width,
+    bottom: b.y + b.height,
+    cx: b.x + b.width / 2,
+    cy: b.y + b.height / 2,
+  };
+}

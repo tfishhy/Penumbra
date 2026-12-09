@@ -9,25 +9,31 @@
   <body>
     <header>
       <h1>Penumbra dev page</h1>
-      <p>Plain HTML underneath; the WebGPU overlay sits on top. <code>?debug</code> tints the overlay.</p>
+      <p>Plain HTML underneath; WebGPU shadows on top. Heights come from <code>data-depth</code> (relative to the nearest lit ancestor). <code>?debug</code> tints the overlay.</p>
       <p>Overlay status: <output id="status">starting…</output></p>
     </header>
     <main class="grid">
-      <article class="card">
-        <span class="badge">New</span>
+      <article class="card" data-depth="8">
+        <span class="badge" data-depth="4">New</span>
         <h2>Card with a badge</h2>
-        <p>In M1 the badge casts a shadow onto this card, and the card onto the page.</p>
+        <p>The badge (depth 4) casts onto this card; the card (depth 8) casts onto the page.</p>
       </article>
-      <article class="card">
+      <article class="card" data-depth="8">
         <h2>Selectable text</h2>
         <p>Select this text and click the button: the overlay must not get in the way.</p>
-        <button id="click-me" type="button">Clicked 0 times</button>
+        <button id="click-me" type="button" data-depth="2">Clicked 0 times</button>
       </article>
-      <article class="card tall">
-        <h2>Taller card</h2>
-        <p>Different heights get different shadow softness.</p>
+      <article class="card tall" data-depth="24">
+        <h2>Higher card</h2>
+        <p>Depth 24: its shadow falls further away and is softer.</p>
       </article>
     </main>
+    <form id="controls" class="controls" aria-label="Light controls">
+      <label>Angle <input name="angle" type="range" min="0" max="360" step="1" /></label>
+      <label>Elevation <input name="elevation" type="range" min="5" max="90" step="1" /></label>
+      <label>Softness <input name="softness" type="range" min="0" max="2" step="0.05" /></label>
+      <label>Strength <input name="strength" type="range" min="0" max="1" step="0.05" /></label>
+    </form>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

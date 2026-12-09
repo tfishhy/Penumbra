@@ -1,21 +1,11 @@
 import { expect, type Page, test } from "@playwright/test";
+import { samplePixels } from "./pixels.ts";
 
 const overlay = "canvas[data-penumbra-overlay]";
 
-/** Read one pixel of a full-page screenshot (decoded in the browser, no PNG dependency). */
 async function screenshotPixel(page: Page, x: number, y: number): Promise<number[]> {
-  const png = (await page.screenshot()).toString("base64");
-  return page.evaluate(
-    async ({ png, x, y }) => {
-      const blob = await (await fetch(`data:image/png;base64,${png}`)).blob();
-      const bitmap = await createImageBitmap(blob);
-      const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d");
-      if (!ctx) throw new Error("no 2d context");
-      ctx.drawImage(bitmap, 0, 0);
-      return Array.from(ctx.getImageData(x, y, 1, 1).data.slice(0, 3));
-    },
-    { png, x, y },
-  );
+  const [px] = await samplePixels(page, [[x, y]]);
+  return px ?? [];
 }
 
 test("overlay is created and stays out of layout, hit-testing and a11y", async ({ page }) => {
