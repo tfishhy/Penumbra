@@ -44,6 +44,11 @@ jobs:
       - name: Install Vulkan loader and Mesa drivers
         run: sudo apt-get install -y --no-install-recommends libvulkan1 mesa-vulkan-drivers
       - run: pnpm test:e2e
+      # M5's exit criterion, automated: pack penumbra-light, npm-install the
+      # tarball into a fresh Vite app outside the workspace, type-check and
+      # build it, and check in Chromium that a card casts a shadow.
+      - name: Consumer smoke test (packed tarball in a fresh Vite app)
+        run: pnpm --filter @penumbra/dev smoke
       # Benchmark smoke run. Software rendering says nothing about real GPU
       # speed, but it does check the budgets that don't depend on the GPU:
       # zero frames while idle, no redraws for DOM changes that move nothing

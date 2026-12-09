@@ -64,3 +64,9 @@ It looks like a good design-system elevation scale. It knows nothing about lamps
 - **Package name.** `penumbra-light` is free on npm today; `@penumbra/*` would need an npm org the owner may not be able to get. It can be renamed before the first publish.
 - **Worker default.** It stays opt-in unless the measurements show no scroll lag.
 - **Browsers.** The CSS fallback covers browsers without WebGPU (Firefox stable on some platforms, older Safari). Visual regression across WebKit and Firefox (brief §5) runs against the fallback there.
+
+## Outcome
+
+- **Worker:** measured, and kept opt-in (ADR 0007). The engine CPU p50 went from 0.2 to 0.0–0.1 ms per changed frame (SwiftShader, n = 100 and 500), a small saving against a frame of scroll lag.
+- **Exit criterion:** `pnpm --filter @penumbra/dev smoke` runs in CI. It packs the tarball, `npm install`s it into a fresh Vite app outside the workspace, type-checks against the published `.d.ts`, builds, and checks the card's shadow in Chromium (mode `webgpu`, luminance 172 under the card vs 240 on the open page). User code: one `data-depth` attribute and two lines of script. A Next.js app is not covered yet; the React bindings' server rendering is unit-tested instead.
+- **Publishing** waits for the owner: add an `NPM_TOKEN` repository secret, then merge the "Version packages" pull request the release workflow opens.

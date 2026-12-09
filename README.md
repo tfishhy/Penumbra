@@ -6,9 +6,13 @@ A WebGPU engine that renders cast shadows, ambient occlusion, highlights and bou
 
 ![Material showcase: tiles lit by Penumbra on the left, the same markup with a layered CSS box-shadow on the right](docs/images/showcase-sun-light.png)
 
-> 🚧 Early development: **M4 (bounce light)** built. Suns, lamps, a cursor light and sky light (contact shadows), edge highlights and sheen, and materials (matte, gloss, metal, glass, frosted, emissive). Glowing elements tint their surroundings through 2D radiance cascades, with glow shadows behind tall elements. There are light and dark themes, and the engine respects reduced-motion and contrast preferences. See the [material showcase](https://tfishhy.github.io/Penumbra/showcase.html) next to plain CSS shadows, and run the [benchmark](https://tfishhy.github.io/Penumbra/bench/) on your machine (real-hardware numbers are pending). [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md) has the vision and roadmap; [`docs/decisions`](docs/decisions) has the architecture decisions.
+> 🚧 Early development: **M5 (package v0.1)** built: the npm package `penumbra-light` (first release pending), with React bindings, a CSS fallback and opt-in worker rendering. Suns, lamps, a cursor light and sky light (contact shadows), edge highlights and sheen, and materials (matte, gloss, metal, glass, frosted, emissive). Glowing elements tint their surroundings through 2D radiance cascades, with glow shadows behind tall elements. There are light and dark themes, and the engine respects reduced-motion and contrast preferences. See the [material showcase](https://tfishhy.github.io/Penumbra/showcase.html) next to plain CSS shadows, and run the [benchmark](https://tfishhy.github.io/Penumbra/bench/) on your machine (real-hardware numbers are pending). [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md) has the vision and roadmap; [`docs/decisions`](docs/decisions) has the architecture decisions.
 
 ## Use (the v0.1 API: [`docs/api.md`](docs/api.md))
+
+```sh
+npm i penumbra-light
+```
 
 ```html
 <article class="card" data-depth="12" data-material="gloss">
@@ -16,7 +20,7 @@ A WebGPU engine that renders cast shadows, ambient occlusion, highlights and bou
   <button data-depth="3">Raised button</button> <!-- 3 px above the card -->
 </article>
 <script type="module">
-  import { createScene } from "penumbra";
+  import { createScene } from "penumbra-light";
   const scene = createScene({ theme: "auto" }); // CSS fallback without WebGPU
   // Optional: your own lights (sun, lamps, cursor, sky)
   scene.setLights([{ type: "directional", angle: 135 }, { type: "cursor" }, { type: "ambient" }]);
@@ -24,6 +28,8 @@ A WebGPU engine that renders cast shadows, ambient occlusion, highlights and bou
 ```
 
 `data-depth` is a height in CSS px, relative to the nearest lit ancestor. `data-material` is one of `matte` (default), `gloss`, `metal`, `glass`, `frosted` or `emissive`.
+
+React: `<DepthProvider>` creates the scene, and `<Depth z={12}>` raises an element (see [`docs/api.md`](docs/api.md#react-penumbra-lightreact)).
 
 An emissive element glows in its background colour, or in `data-emission="#00b4ff"`, and tints the surfaces around it. `createScene({ bounce: { strength: 1, reach: 512 } })` tunes this, and `bounce: false` turns it off. The bounce code is a separate chunk, loaded only once an emissive element appears.
 
@@ -46,6 +52,8 @@ pnpm test:e2e     # browser tests (Playwright, software WebGPU)
 pnpm --filter @penumbra/dev screenshots          # regenerate docs/images from the showcase
 pnpm lint         # Biome
 pnpm typecheck
+pnpm --filter @penumbra/dev smoke                # pack the package, install it into a fresh Vite app, check a shadow
+pnpm changeset                                   # describe a change to the published package (see .changeset/README.md)
 pnpm --filter @penumbra/bench dev                # benchmark page (?n=100&quality=medium&auto)
 pnpm --filter @penumbra/bench bench              # benchmark matrix on this machine's GPU (headed)
 pnpm --filter @penumbra/bench bench --software   # same with SwiftShader, as CI runs it
@@ -56,7 +64,7 @@ Online (GitHub Pages, deployed from `main`): [dev page](https://tfishhy.github.i
 ## Layout
 
 ```
-packages/core   the engine (published later as `penumbra`)
+packages/core   the engine, published as `penumbra-light`
 apps/dev        dev page (plain HTML cards with the overlay on top) and material showcase
 bench           benchmark page + Playwright harness (results as JSON)
 docs/decisions  architecture decision records (ADRs)
