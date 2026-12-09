@@ -1,5 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
-import { samplePixels } from "./pixels.ts";
+import { samplePixels, waitForScene } from "./pixels.ts";
+
+// waitForScene waits for "ready" with the full test timeout. The first test
+// of a run pays for SwiftShader's cold start, which can take longer than
+// expect()'s default 5 s on a 2-core CI runner (it did once).
 
 const overlay = "canvas[data-penumbra-overlay]";
 
@@ -9,8 +13,7 @@ async function screenshotPixel(page: Page, x: number, y: number): Promise<number
 }
 
 test("overlay is created and stays out of layout, hit-testing and a11y", async ({ page }) => {
-  await page.goto("/");
-  await expect(page.locator("#status")).toHaveAttribute("data-state", "ready");
+  await waitForScene(page, "/");
 
   const canvas = page.locator(overlay);
   await expect(canvas).toHaveCount(1);
@@ -39,13 +42,11 @@ test("debug mode: the GPU really draws, blended over the page", async ({ page })
   if (!vp) throw new Error("no viewport");
   const [x, y] = [vp.width - 5, vp.height - 5];
 
-  await page.goto("/");
-  await expect(page.locator("#status")).toHaveAttribute("data-state", "ready");
+  await waitForScene(page, "/");
   const plain = await screenshotPixel(page, x, y);
   expect(plain).toEqual([236, 238, 242]); // the page background, #eceef2: overlay is invisible
 
-  await page.goto("/?debug");
-  await expect(page.locator("#status")).toHaveAttribute("data-state", "ready");
+  await waitForScene(page, "/?debug");
   // Premultiplied "over" blending: out = src + dst × (1 − srcAlpha).
   // src = (0.25, 0, 0.25) × 255, srcAlpha = 0.25, dst = (236, 238, 242).
   const expected = [63.75 + 236 * 0.75, 0 + 238 * 0.75, 63.75 + 242 * 0.75];
