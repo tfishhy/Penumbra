@@ -6,7 +6,7 @@ A WebGPU engine that renders cast shadows, ambient occlusion, highlights and bou
 
 ![Cards and a badge casting soft, height-dependent shadows rendered by WebGPU over plain HTML](docs/images/m1-low-sun.png)
 
-> 🚧 Early development: **M2 (live DOM sync + performance)** built: it tracks a live page by itself, lights at half resolution with pin-sharp edges, and does no work while idle. Real-hardware numbers are pending: try the [benchmark](https://tfishhy.github.io/penumbra/bench/) on your machine. See [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md) for the vision and roadmap, and [`docs/decisions`](docs/decisions) for architecture decisions.
+> 🚧 Early development: **M2 (live DOM sync + performance)** built: it tracks a live page by itself, lights at half resolution with pin-sharp edges, and does no work while idle. Real-hardware numbers are pending: try the [benchmark](https://tfishhy.github.io/Penumbra/bench/) on your machine. See [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md) for the vision and roadmap, and [`docs/decisions`](docs/decisions) for architecture decisions.
 
 ## Develop
 
@@ -24,7 +24,7 @@ pnpm --filter @penumbra/bench bench              # benchmark matrix on this mach
 pnpm --filter @penumbra/bench bench --software   # same with SwiftShader, as CI runs it
 ```
 
-Online (GitHub Pages, deployed from `main`): [dev page](https://tfishhy.github.io/penumbra/) · [benchmark](https://tfishhy.github.io/penumbra/bench/).
+Online (GitHub Pages, deployed from `main`): [dev page](https://tfishhy.github.io/Penumbra/) · [benchmark](https://tfishhy.github.io/Penumbra/bench/).
 
 ## Layout
 
