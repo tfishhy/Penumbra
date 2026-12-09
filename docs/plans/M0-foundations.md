@@ -1,4 +1,4 @@
-# M0 — Foundations (plan, awaiting approval)
+# M0 — Foundations (plan, approved 2026-12-09: Biome, name "Penumbra", Node 22 + pnpm 10, MIT)
 
 **Exit criterion (brief §7):** `pnpm dev` shows a blank WebGPU canvas over an HTML page; CI green.
 
