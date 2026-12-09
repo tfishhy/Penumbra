@@ -48,3 +48,13 @@ Consequence: visual regression tests can check **real rendered pixels from the r
 
 - One `pnpm install` and `pnpm dev` for everything. CI runs `lint → typecheck → test → build → e2e`.
 - WebKit/Firefox jobs are added when there is rendering to compare (M1+). Their headless WebGPU support may limit them to the fallback path.
+
+## Addendum (M1): Turborepo strips environment variables
+
+Turborepo runs tasks in *strict env mode*: a task only sees environment variables declared for it. `test:e2e` therefore declares `passThroughEnv`:
+
+- `CI`: the Playwright config switches reporters and server reuse on it.
+- `PLAYWRIGHT_*`: e.g. `PLAYWRIGHT_BROWSERS_PATH`, where preinstalled browsers live on some machines.
+- `CHROMIUM_WEBGL_*`: on the cloud dev container the preinstalled Chromium is a wrapper script that reads `CHROMIUM_WEBGL_RENDERER` to pick its software-GPU setup. Without it, the WebGPU device is lost and every pixel test fails. Found by bisecting the stripped variables; the variable doesn't exist on GitHub runners.
+
+Also noted: running `playwright test` repeatedly in quick succession can fail with "Found another Vite preview process". The previous run's preview server is still exiting. It's harmless in CI (one run per job). Locally, wait a second between runs.
