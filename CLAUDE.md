@@ -1,0 +1,21 @@
+# CLAUDE.md — Penumbra
+
+Real-time WebGPU lighting (shadows, AO, highlights, bounce light) over live HTML.
+**`PROJECT_BRIEF.md` is the source of truth** for vision, architecture, milestones and budgets. Read it before starting work.
+
+## Working rules
+
+- **One milestone at a time** (M0 → M8, brief §7). Each milestone has an exit criterion; don't skip ahead.
+  At the start of each: write a short plan + open questions, get approval, then build.
+- **ADRs** for significant decisions: `docs/decisions/NNNN-title.md` (Context, Options, Decision, Consequences).
+- **Verify visually**: Playwright screenshots of dev/bench pages, not just unit tests.
+- **Measure before optimising.** Put numbers in commit/PR descriptions.
+- **Comment shaders thoroughly** — explain the math (SDFs, penumbra estimation, cascades) so every line can be explained in an interview.
+- **No resume-keyword dependencies.** Every tool/dependency must solve a real problem.
+- **Small, reviewable commits.** Explain non-obvious code to Lucas as you go — he must understand and own all of it.
+
+## Hard constraints (from the brief)
+
+- The engine never affects layout, hit-testing, focus order or accessibility (overlay canvas, `pointer-events: none`).
+- Never require cross-origin isolation (SharedArrayBuffer is an optional fast path only).
+- Budgets: ≤ 4 ms GPU at "medium" on integrated graphics; ≤ 1 ms main-thread JS when idle; core ≤ ~30 KB gzip.
