@@ -1,5 +1,9 @@
 # M1 — Static shadows prototype (plan + rendering explainer)
 
+> **Status: done (2026-12-09).** Exit criterion met and asserted on real pixels in CI (`apps/dev/e2e/shadows.spec.ts`): the badge shadows its card on the side away from the light; cards shadow the page; the penumbra widens with height (11px at depth 8 vs 33px at depth 24). Screenshots: `docs/images/m1-default.png`, `docs/images/m1-low-sun.png`. Decision record: ADR 0002.
+>
+> Deviations from the plan: edge pixels blend two receivers by SDF coverage (fixes stair-stepped corners). Carried into M2: tile binning, and edge-aware upsampling (also needed at >2× DPR).
+
 **Exit criterion (brief §7):** screenshots where a small badge visibly casts a shadow onto the card beneath it, and cards cast onto the background with height-dependent softness.
 
 ## The rendering approach, explained
