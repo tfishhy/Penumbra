@@ -17,12 +17,14 @@ const sets = {
   angleSwiftshader: [...base, "--use-angle=swiftshader", "--use-webgpu-adapter=swiftshader"],
   angleVulkanNoAdapterFlag: [...base, "--use-angle=vulkan", "--use-vulkan=swiftshader"],
   angleVulkanDisableSurface: [...base, "--use-angle=vulkan", "--use-vulkan=swiftshader", "--use-webgpu-adapter=swiftshader", "--disable-vulkan-surface"],
-  angleVulkanNoGpuSandbox: [...base, "--use-angle=vulkan", "--use-vulkan=swiftshader", "--use-webgpu-adapter=swiftshader", "--disable-gpu-sandbox"],
+  nativeVulkan: [...base, "--use-angle=vulkan", "--use-vulkan=native", "--disable-vulkan-surface"],
+  nativeVulkanSurface: [...base, "--use-angle=vulkan", "--use-vulkan=native"],
 };
+const headless = process.env.HEADED !== "1";
 for (const channel of [undefined, "chromium"]) for (const [name, args] of Object.entries(sets)) {
   let line = `${channel ?? "headless-shell"} ${name}: `;
   try {
-    const b = await chromium.launch({ args, ...(channel && { channel }) });
+    const b = await chromium.launch({ args, headless, ...(channel && { channel }) });
     const p = await b.newPage();
     const errs = []; p.on("console", (m) => errs.push(m.text().slice(0, 160)));
     await p.route("http://localhost:9/", (r) => r.fulfill({ contentType: "text/html", body: page_ }));

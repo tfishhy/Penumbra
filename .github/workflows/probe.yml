@@ -1,7 +1,8 @@
 name: webgpu-probe
 on: { push: { branches: [ci-webgpu-probe] } }
 jobs:
-  probe:
+  runner:
+    strategy: { fail-fast: false, matrix: { mode: [lavapipe, xvfb-headed] } }
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -10,4 +11,15 @@ jobs:
         with: { node-version-file: .nvmrc, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @penumbra/dev exec playwright install --with-deps chromium chromium-headless-shell
+      - run: sudo apt-get install -y mesa-vulkan-drivers vulkan-tools xvfb && vulkaninfo --summary 2>&1 | grep -E 'deviceName|driverName' || true
+      - if: matrix.mode == 'lavapipe'
+        run: cp probe/probe.mjs apps/dev/ && cd apps/dev && DEBUG=pw:browser node probe.mjs 2>&1 | grep -iE '^(headless|chromium) |gpu|vulkan|dawn' | head -80
+      - if: matrix.mode == 'xvfb-headed'
+        run: cp probe/probe.mjs apps/dev/ && cd apps/dev && HEADED=1 xvfb-run -a node probe.mjs
+  docker:
+    runs-on: ubuntu-latest
+    container: { image: "mcr.microsoft.com/playwright:v1.63.0-noble", options: --ipc=host }
+    steps:
+      - uses: actions/checkout@v4
+      - run: corepack enable && pnpm install --frozen-lockfile
       - run: cp probe/probe.mjs apps/dev/ && cd apps/dev && node probe.mjs
