@@ -89,6 +89,7 @@ const server = spawn(
   {
     cwd: dir,
     stdio: ["ignore", "pipe", "inherit"],
+  env: { ...process.env, NO_COLOR: "1" },
     detached: true,
   },
 );
@@ -97,7 +98,8 @@ const server = spawn(
 const listening = new Promise<void>((ok, fail) => {
   let out = "";
   server.stdout?.on("data", (chunk: Buffer) => {
-    out += chunk.toString();
+    // Strip colour codes: vite colours its output on CI runners.
+    out += chunk.toString().replace(/\x1b\[[0-9;]*m/g, "");
     if (out.includes(`127.0.0.1:${PORT}`)) ok();
   });
   server.on("exit", (code) => fail(new Error(`vite preview exited (${code})`)));
