@@ -12,6 +12,10 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # A normal run takes ~2-3 minutes. Without a limit, a hung step (it has
+    # happened in the browser install) holds a runner for GitHub's default of
+    # 6 hours.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4 # reads the version from package.json "packageManager"
@@ -27,6 +31,7 @@ jobs:
 
       # Browser tests: headless Chromium with software WebGPU (SwiftShader).
       - name: Install Playwright Chromium
+        timeout-minutes: 8
         run: pnpm --filter @penumbra/dev exec playwright install --with-deps chromium
       # Chromium's GPU process needs a system Vulkan setup to run SwiftShader's
       # software Vulkan. GitHub's runner image has none, and then every WebGPU
