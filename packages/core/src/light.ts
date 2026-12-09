@@ -32,6 +32,13 @@ interface LightBase {
   intensity: number;
   /** Colour of those highlights, as a CSS hex or rgb() string. Default white. */
   color: string;
+  /**
+   * Haze, 0..1 (default 0): light scattered by the air above the page, so the
+   * light itself becomes visible, and elements cut shadow shafts ("god
+   * rays") through it. In the light's colour; best on dark pages. See
+   * `airLight` in shaders/shadows.wgsl.
+   */
+  haze?: number;
 }
 
 export interface DirectionalLight extends LightBase {
@@ -252,8 +259,9 @@ export function falloff(distance: number, radius: number): number {
  *           z = softness (directional), spread (ambient) or size
  *           (positioned), w = radius (0 = unlimited).
  *   color   rgb + intensity, for highlights.
+ *   extra   x = haze (0..1), yzw unused.
  */
-export const LIGHT_FLOATS = 12;
+export const LIGHT_FLOATS = 16;
 
 /** Light kinds on the GPU (params.x). Must match KIND_* in common.wgsl. */
 export const LIGHT_KIND = { directional: 0, positioned: 1, ambient: 2 } as const;
@@ -302,6 +310,7 @@ export function packLights(
       );
     }
     out.set([...(parseColor(light.color) ?? [1, 1, 1]), Math.max(light.intensity, 0)], o + 8);
+    out[o + 12] = Math.min(Math.max(light.haze ?? 0, 0), 1);
     n++;
   }
   return { data: out, count: n };

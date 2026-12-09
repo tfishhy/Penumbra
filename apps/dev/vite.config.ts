@@ -19,6 +19,7 @@ export default defineConfig({
         showcase: resolve(import.meta.dirname, "showcase.html"),
         glow: resolve(import.meta.dirname, "glow.html"),
         react: resolve(import.meta.dirname, "react.html"),
+        lab: resolve(import.meta.dirname, "lab.html"),
       },
     },
   },

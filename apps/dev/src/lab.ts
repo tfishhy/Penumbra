@@ -1,0 +1,81 @@
+import { createScene, type LightInput, type Theme } from "penumbra-light";
+
+// Light lab: the newest lighting effects on one page.
+// URL: ?light=cursor|lamp|sun&haze=0..1&theme=dark|light (the toolbar edits them).
+
+type Mode = "cursor" | "lamp" | "sun";
+
+const params = new URLSearchParams(location.search);
+let mode = (params.get("light") ?? "cursor") as Mode;
+let haze = Number(params.get("haze") ?? 0.6);
+let theme = (params.get("theme") ?? "dark") as Theme;
+let lamp = { x: innerWidth * 0.36, y: innerHeight * 0.42 };
+
+function lights(): LightInput[] {
+  const sky: LightInput = { type: "ambient", strength: theme === "dark" ? 0.35 : 0.25 };
+  switch (mode) {
+    case "lamp":
+      return [
+        { type: "point", ...lamp, height: 220, size: 40, radius: 1100, strength: 0.7, haze },
+        sky,
+      ];
+    case "sun":
+      return [
+        { type: "directional", angle: 135, elevation: 35, softness: 0.3, strength: 0.6, haze },
+        sky,
+      ];
+    default:
+      return [
+        { type: "directional", angle: 135, strength: 0.25, intensity: 0.4 },
+        { type: "cursor", height: 220, size: 40, radius: 900, strength: 0.6, haze },
+        sky,
+      ];
+  }
+}
+
+document.documentElement.dataset.theme = theme;
+const scene = createScene({
+  lights: lights(),
+  theme,
+  quality: params.get("quality") === "high" ? "high" : "auto",
+});
+(window as unknown as { penumbra: typeof scene }).penumbra = scene;
+
+const status = document.querySelector<HTMLOutputElement>("#status");
+void scene.ready.then((m) => {
+  if (!status) return;
+  status.textContent = m === "webgpu" ? "WebGPU" : "No WebGPU: CSS fallback";
+  status.dataset.state = "ready";
+  status.dataset.mode = m;
+});
+
+function update() {
+  document.documentElement.dataset.theme = theme;
+  scene.setTheme(theme);
+  scene.setLights(lights());
+  const url = new URL(location.href);
+  url.searchParams.set("light", mode);
+  url.searchParams.set("haze", String(haze));
+  url.searchParams.set("theme", theme);
+  history.replaceState(null, "", url);
+}
+
+const form = document.querySelector<HTMLFormElement>("#toolbar");
+if (form) {
+  const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
+  field("light").value = mode;
+  field("haze").value = String(haze);
+  field("theme").value = theme;
+  form.addEventListener("input", () => {
+    mode = field("light").value as Mode;
+    haze = Number(field("haze").value);
+    theme = field("theme").value as Theme;
+    update();
+  });
+}
+
+addEventListener("click", (e) => {
+  if (mode !== "lamp" || (e.target as Element).closest("form")) return;
+  lamp = { x: e.pageX, y: e.pageY };
+  update();
+});

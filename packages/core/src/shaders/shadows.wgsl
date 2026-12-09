@@ -166,24 +166,148 @@ fn toLight(l: Light, p: vec2f, z: f32) -> vec3f {
 // --- Shading -----------------------------------------------------------------
 
 // How much of light l reaches a surface at height z at point p, past every
-// higher slab in the tile (1 = fully lit). Light that gets past one slab can
-// still be blocked by the next, so visibilities multiply. Glass lets part of
-// the light through, so it blocks only (1 − transmission) of it.
-fn visibility(p: vec2f, z: f32, tile: u32, l: Light) -> f32 {
-  var v = 1.0;
+// higher slab in the tile (1 = fully lit), per colour channel. Light that
+// gets past one slab can still be blocked by the next, so visibilities
+// multiply.
+//
+// Glass lets part of the light through, and coloured glass filters what it
+// lets through (stained glass): of the light inside the shadow, a share
+// `transmission × filter` gets through, per channel (glassFilter: the
+// glass's hue). So the slab blocks 1 − transmission × filter; for clear
+// glass that is the plain opacity, 1 − transmission.
+//
+// Cost: opaque slabs, the common case, stay on one scalar product; only
+// glass pays for the colour load and the per-channel maths. (On a software
+// rasteriser, making the whole loop per-channel cost ~35% more shading time.)
+fn visibility(p: vec2f, z: f32, tile: u32, l: Light) -> vec3f {
+  var v = 1.0;               // through opaque slabs
+  var filtered = vec3f(1.0); // through glass
   let count = tileCounts[tile];
   for (var i = 0u; i < count; i++) {
-    let s = slabAt(tileSlabs[tile * MAX_PER_TILE + i]);
+    let index = tileSlabs[tile * MAX_PER_TILE + i];
+    let s = slabAt(index);
     if (s.params.y <= z) {
       continue; // level with or below the receiver: can't shadow it
     }
     let sh = castShadow(s, l, z);
     if (sh.sigma > 0.0) {
+      let cover = roundedBoxShadow(p - sh.center, sh.halfSize, sh.radius, sh.sigma);
       let opacity = s.params.w;
-      v *= 1.0 - opacity * roundedBoxShadow(p - sh.center, sh.halfSize, sh.radius, sh.sigma);
+      if (TINT && opacity < 1.0) {
+        filtered *= 1.0 - cover * (1.0 - (1.0 - opacity) * glassFilter(index));
+      } else {
+        v *= 1.0 - opacity * cover;
+      }
     }
   }
-  return v;
+  return v * filtered;
+}
+
+// --- Haze: light made visible by the air ------------------------------------
+//
+// In clear air a light is invisible until it hits something. In hazy air,
+// every bit of air the light reaches scatters some of it toward the viewer,
+// so the light's whole volume glows, and anything in the way leaves a dark
+// shaft in that glow: sunbeams through a window, "god rays".
+//
+// Technique: screen-space light scattering (Mitchell, GPU Gems 3, ch. 13),
+// adapted to a page of slabs. For each pixel, march toward the light and
+// ask at each sample "is there an element here, higher than this pixel's
+// surface?". The glow at the pixel is the light's brightness times the
+// share of samples that are clear. A pixel behind an element (seen from the
+// light) has blocked samples, so it gets less glow: a shaft that streams
+// away from the light behind every element.
+//
+// Three changes from the classic version, which marches over a rendered
+// occluder image:
+//  - the occluders are the slabs themselves, found through the tile lists
+//    (a slab is in every tile its outline touches);
+//  - height: a slab blocks in proportion to how far it rises above the
+//    surface the pixel is on (up to SHAFT_HEIGHT), so tall elements cut
+//    dark shafts and low ones faint ones, and nothing blocks the glow on
+//    a surface from below;
+//  - colour: glass lets through `transmission × colour`, per channel, as
+//    for its shadow, so stained glass throws coloured rays.
+// Samples nearer the pixel weigh more (weights fall off along the march),
+// so shafts fade with distance from the element that casts them.
+//
+// Brightness: haze × colour × how much light reaches that air. For a lamp,
+// that falls off with distance like the light on a surface below it,
+// h² / (h² + d²) (h the lamp's height, d the horizontal distance), times
+// the lamp's reach window. A sun lights all the air evenly, so its haze is
+// one even veil; SUN_HAZE scales it down so the same setting reads alike.
+// Pipelines are compiled with HAZE = false unless a light uses haze (see
+// shadow-pass.ts). The constant is fixed at pipeline creation, so the
+// compiler drops the haze code entirely when it is off: just having it in
+// the shader, never run, made shading ~25% slower on a software rasteriser.
+override HAZE: bool = false;
+// Likewise TINT: true only while some glass on the page has a colour (see
+// visibility()); without it every glass shadow is grey and the loop stays
+// scalar.
+override TINT: bool = false;
+const HAZE_SAMPLES = 16u;
+const HAZE_GAIN = 0.6;
+const SUN_HAZE = 0.35;
+const SHAFT_HEIGHT = 40.0; // CSS px of rise for a slab to block fully
+const SHAFT_LENGTH = 700.0; // CSS px: the longest march (and a sun's)
+const SHAFT_FADE = 2.0; // weight falls by e^-2 from the pixel to the march's end
+
+// How much of the haze light the slabs at document point q block, per
+// channel, for a surface at height z.
+fn occlusionAt(q: vec2f, z: f32) -> vec3f {
+  let tile = tileAt((q - u.scroll) * u.pxPerCss);
+  var clear = vec3f(1.0);
+  let count = tileCounts[tile];
+  for (var i = 0u; i < count; i++) {
+    let index = tileSlabs[tile * MAX_PER_TILE + i];
+    let s = slabAt(index);
+    let rise = s.params.y - z;
+    if (rise <= 0.0) {
+      continue;
+    }
+    // Soft outline (a few px), so shafts have soft edges.
+    let inside = saturate(0.5 - sdRoundedBox(q - slabCenter(s), s.rect.zw, s.params.x) / 4.0);
+    if (inside <= 0.0) {
+      continue;
+    }
+    let opacity = s.params.w;
+    var block = vec3f(opacity);
+    if (TINT && opacity < 1.0) {
+      block = 1.0 - (1.0 - opacity) * glassFilter(index);
+    }
+    clear *= 1.0 - block * (inside * saturate(rise / SHAFT_HEIGHT));
+  }
+  return 1.0 - clear;
+}
+
+// `noise` (0..1, per pixel) jitters where the samples fall, turning the
+// banding of a few samples into fine grain.
+fn airLight(p: vec2f, z: f32, l: Light, reach: f32, noise: f32) -> vec3f {
+  var toward: vec2f;
+  var light = reach;
+  if (lightKind(l) == KIND_POSITIONED) {
+    let d = lightPos(l) - p;
+    let h2 = l.geom.z * l.geom.z;
+    light *= h2 / (h2 + dot(d, d));
+    let len = length(d);
+    toward = d * (min(len, SHAFT_LENGTH) / max(len, 1e-3));
+  } else {
+    // geom.xy points away from the sun.
+    toward = -normalize(l.geom.xy + vec2f(1e-6, 0.0)) * SHAFT_LENGTH;
+    light = SUN_HAZE;
+  }
+  if (light <= 0.001) {
+    return vec3f(0.0);
+  }
+  var clear = vec3f(0.0);
+  var total = 0.0;
+  for (var j = 0u; j < HAZE_SAMPLES; j++) {
+    let t = (f32(j) + noise) / f32(HAZE_SAMPLES);
+    let w = exp(-SHAFT_FADE * t);
+    clear += w * (1.0 - occlusionAt(p + toward * t, z));
+    total += w;
+  }
+  return l.color.rgb * (l.extra.x * HAZE_GAIN * light) * (clear / total);
 }
 
 // Light and shade for the surface at height z (slab `index`, or -1 for the
@@ -195,7 +319,7 @@ fn visibility(p: vec2f, z: f32, tile: u32, l: Light) -> f32 {
 // keeps each light's knob independent and the result within 0..1.
 // `sd` is the signed distance to that slab's outline (from receiverAt).
 fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
-  var k = 1.0;           // fraction of the page's own colour kept
+  var k = vec3f(1.0);    // fraction of the page's own colour kept, per channel
   var glow = vec3f(0.0); // highlight colour added on top
   var look = Look(1.0, 1.0, 1.0, 0.0);
   var m: Material;
@@ -215,8 +339,14 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     if (reach <= 0.0) {
       continue; // out of this light's range: no shadow, no highlight
     }
-    let v = visibility(p, z, tile, l);
-    k *= 1.0 - l.params.y * reach * (1.0 - v);
+    let vc = visibility(p, z, tile, l);
+    k *= 1.0 - l.params.y * reach * (1.0 - vc);
+    // Highlights use the brightest channel: a rim lit through red glass is
+    // still lit.
+    let v = max(vc.r, max(vc.g, vc.b));
+    if (HAZE && l.extra.x > 0.0 && lightKind(l) != KIND_AMBIENT) {
+      glow += airLight(p, z, l, reach, hazeNoise(p));
+    }
 
     if (!highlights || lightKind(l) == KIND_AMBIENT || l.color.w <= 0.0) {
       continue; // highlights: only on slabs, only from lights with a direction
@@ -244,7 +374,7 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   if (highlights) {
     glow += vec3f(m.b.z * surf.steepness * surf.steepness); // Fresnel rim
   }
-  let c = compose(saturate(k), min(glow, vec3f(1.0)));
+  let c = tinted(saturate(k), min(glow, vec3f(1.0)));
   // Emitters are the source of the glow: they aren't veiled by it.
   if (u.bounceGain <= 0.0 || (index >= 0 && m.b.w > 0.0)) {
     return c;
@@ -285,6 +415,38 @@ fn veil(c: vec4f, p: vec2f) -> vec4f {
 fn compose(k: f32, L: vec3f) -> vec4f {
   let lmax = max(L.r, max(L.g, L.b));
   return vec4f(L, 1.0 - k * (1.0 - lmax));
+}
+
+// Shadows through coloured glass darken each channel by a different amount,
+// k = (kr, kg, kb), but one canvas with "over" blending has a single alpha.
+// Split k into a grey darken by its brightest channel, kmax, and a colour
+// filter t = k / kmax (t's largest channel is 1). The filter goes on as a
+// second "over" layer with colour C and opacity β, chosen to be exact on a
+// white page:  C + (1 − β)·kmax = kmax·t  for every channel, with
+//   β = 1 − min(t),  C = kmax·(t − min(t)).
+// On darker page colours the layer keeps min(t) of their contrast, so text
+// under a coloured shadow stays readable. For uncoloured shadows t = 1:
+// β = 0 and this is just compose().
+fn tinted(k: vec3f, L: vec3f) -> vec4f {
+  let kmax = max(k.r, max(k.g, k.b));
+  let c = compose(kmax, L);
+  if (kmax <= 0.0) {
+    return c;
+  }
+  let t = k / kmax;
+  let tmin = min(t.r, min(t.g, t.b));
+  if (tmin >= 1.0) {
+    return c;
+  }
+  let beta = 1.0 - tmin;
+  return vec4f(kmax * (t - tmin), beta) + c * (1.0 - beta);
+}
+
+// Per-pixel jitter for the haze march: interleaved gradient noise on the
+// document position (see dither()), so it stays put while scrolling.
+fn hazeNoise(p: vec2f) -> f32 {
+  let q = p * u.pxPerCss;
+  return fract(52.9829189 * fract(dot(q, vec2f(0.06711056, 0.00583715))));
 }
 
 // Exact shading at p: on the top surface, and on edge pixels blended with

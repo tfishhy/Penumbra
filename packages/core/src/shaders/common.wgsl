@@ -45,6 +45,8 @@ struct Light {
   params: vec4f,
   // rgb + intensity, for highlights (not used for shadows).
   color: vec4f,
+  // x = haze (0..1): light scattered by the air (see airLight in shadows.wgsl).
+  extra: vec4f,
 }
 
 // A slab's geometry: everything the shadow loops need. Kept to two vec4s
@@ -92,6 +94,16 @@ fn slabAt(i: u32) -> Slab {
 
 fn lookOf(i: u32) -> Look {
   return slabs[i].look;
+}
+
+// The colour filter of glass slab i: its colour's hue, scaled so the
+// brightest channel is 1. Only the hue tints the light that passes through;
+// how much passes is the material's transmission. So grey or black glass
+// (a dark "glass" button) stays neutral, and red glass passes all of the
+// red and less of the rest.
+fn glassFilter(i: u32) -> vec3f {
+  let c = slabs[i].look.rgb;
+  return c / max(max(c.r, max(c.g, c.b)), 1e-3);
 }
 
 fn materialOf(look: Look) -> Material {

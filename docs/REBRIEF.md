@@ -1,0 +1,83 @@
+# Penumbra — rebrief (state of the project)
+
+Hand this file to any AI or person to explain what the product is and where it stands.
+`PROJECT_BRIEF.md` is the original brief; `docs/decisions/` holds the architecture decision records (ADRs 0001–0007); `docs/api.md` is the API.
+
+## What it is
+
+**Penumbra** (npm name `penumbra-light`, not published yet) is a WebGPU lighting engine for ordinary HTML.
+- **Usage:** add `data-depth="12"` (a height in CSS px) to an element and call `createScene()`.
+- **What it draws:** real cast shadows, contact shadows (ambient occlusion), rim highlights, sheen and glow.
+- **How it draws them:** onto one transparent canvas over the page, with `pointer-events: none`. The DOM, text selection, focus and accessibility stay untouched.
+
+## How it works (pipeline)
+
+1. **Read the DOM** (`dom-sync.ts`). Each `[data-depth]` element becomes a *slab*: its rounded rectangle, absolute height, material and colour. Observers re-read only what changed; an idle page renders 0 frames.
+2. **Bin** (`bin.wgsl`). A compute pass sorts slabs into 16 px screen tiles, so each pixel only tests nearby slabs.
+3. **Shade** (`shadows.wgsl`):
+   - Each light gives an analytic soft shadow: a Gaussian-blurred rounded rectangle, using an SDF and the erf function.
+   - Lighting is computed at full, ½ or ¼ resolution (quality high, medium or low), then upsampled edge-aware.
+4. **Composite.** Shadows (a multiply) and highlights (a screen) are packed into one premultiplied colour.
+
+## Features done
+
+- **Lights:** directional (sun), point (lamp), cursor and ambient (sky / contact shadows); up to 8.
+- **Materials:** matte, gloss, metal, glass, frosted, emissive.
+- **Themes and preferences:** light/dark themes; `prefers-reduced-motion` and `prefers-contrast` are respected.
+- **Bounce light** (M4): emissive elements tint their surroundings through 2D radiance cascades, a lazy-loaded chunk (ADR 0005).
+- **Package** (M5):
+  - Synchronous `createScene()` with modes webgpu, css or none.
+  - CSS `box-shadow` fallback without WebGPU.
+  - React bindings (`penumbra-light/react`: `DepthProvider`, `Depth`, `useScene`).
+  - Opt-in worker rendering (`worker: true`, OffscreenCanvas).
+  - Core ~15 KB gzip.
+- **Release tooling:**
+  - Changesets and a release workflow, idle until an `NPM_TOKEN` secret is added.
+  - CI: lint, types, unit tests, Playwright with software WebGPU, a bundle-size budget, the bench, and a consumer smoke test.
+- **New lighting** (this session, see the Light lab):
+  - **Haze / light shafts ("god rays"):** each light takes `haze: 0..1`. Screen-space light scattering marches toward the light; taller elements cut darker shafts. The shader code is compiled in only when a light uses haze (WGSL `override HAZE`), so pages without it pay nothing.
+  - **Stained-glass shadows:** coloured glass casts coloured light. The tint is the colour's hue, how much light passes is the material's transmission, and grey glass stays neutral. Compiled in only when coloured glass exists (`override TINT`).
+  - **Cost:** without haze or coloured glass, GPU time is about 5% above before (277 vs 264 ms per frame on the software renderer). Real-GPU numbers are still unmeasured.
+- **Site draft** (`apps/site`, Astro):
+  - a landing page lit by the engine, with a lights on/off switch;
+  - a CodeMirror playground with share links in the URL;
+  - deliberately not deployed. No Cloudflare.
+
+## How to run it locally
+
+```sh
+pnpm install
+pnpm --filter penumbra-light build   # the site and the bench use the built package
+pnpm dev                             # http://localhost:5173
+```
+
+Pages on the dev server (`pnpm dev`):
+- `/lab.html`: **Light lab** with the newest lighting.
+  - Pick Cursor, Lamp (click to move it) or Sun.
+  - Drag the Haze slider.
+  - See the red and blue glass cast coloured light.
+  - URL parameters: `?light=lamp&haze=1&theme=dark`.
+- `/showcase.html`: materials next to plain CSS shadows.
+- `/glow.html`: bounce light.
+- `/`: the dev page.
+
+The site draft runs with `pnpm --filter @penumbra/site dev`. Use Chrome or Edge, which have WebGPU.
+
+## Open items
+
+- **Real-hardware numbers.** Run `pnpm --filter @penumbra/bench bench` (headed) on a real GPU. The budget is ≤ 4 ms GPU at "medium" on integrated graphics.
+- **New lighting work in progress:**
+  - finish and record ADR 0008 (haze and tinted glass);
+  - **emitter rim light:** glowing elements catch the rims of nearby elements, using the gradient of the bounce fluence;
+  - more ideas: a time-of-day sun, coloured shadow tint (cool shadows under warm light), caustics at glass edges.
+- **M6 (site):** the draft exists; deploying is the owner's decision.
+- **M7 (AI layer):**
+  - a Claude skill that adds depth to UI components by their role;
+  - `llms.txt`;
+  - an MCP server that renders a page and returns before/after screenshots.
+- **M8 (launch):** demo video, posts, write-up. The owner decides when.
+- **Owner decisions:**
+  - publish to npm (add the `NPM_TOKEN` secret);
+  - the package name `penumbra-light`;
+  - whether to keep the GitHub Pages workflow;
+  - stale `ci-webgpu-probe*` branches can be deleted.

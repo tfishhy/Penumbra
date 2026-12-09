@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { changedRange, packSlabs, SLAB_FLOATS } from "./slab.ts";
+import { MATERIAL_NAMES } from "./material.ts";
+import { changedRange, isTintedGlass, packSlabs, SLAB_FLOATS } from "./slab.ts";
 
 describe("packSlabs", () => {
   it("converts top-left rects to centre + half-size", () => {
@@ -55,5 +56,19 @@ describe("changedRange", () => {
   it("treats appended slabs as changed and ignores removed ones", () => {
     expect(changedRange(pack(1, 2), 2, pack(1, 2, 3), 3)).toEqual([2, 3]);
     expect(changedRange(pack(1, 2, 3), 3, pack(1, 2), 2)).toBeNull();
+  });
+});
+
+describe("isTintedGlass", () => {
+  const glass = MATERIAL_NAMES.indexOf("glass");
+  const rect = { x: 0, y: 0, width: 10, height: 10, radius: 0, z: 4 };
+  it("is true for coloured glass only", () => {
+    expect(isTintedGlass({ ...rect, material: glass, albedo: [1, 0.3, 0.3] })).toBe(true);
+    // Grey or near-white glass: no tint (only the hue counts, not brightness).
+    expect(isTintedGlass({ ...rect, material: glass, albedo: [0.11, 0.11, 0.12] })).toBe(false);
+    expect(isTintedGlass({ ...rect, material: glass, albedo: [1, 1, 1] })).toBe(false);
+    expect(isTintedGlass({ ...rect, material: glass })).toBe(false);
+    // Opaque materials never tint, whatever their colour.
+    expect(isTintedGlass({ ...rect, material: 0, albedo: [1, 0, 0] })).toBe(false);
   });
 });

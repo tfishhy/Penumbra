@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Penumbra · light lab</title>
+    <link rel="stylesheet" href="/src/lab.css" />
+  </head>
+  <body>
+    <form id="toolbar" class="toolbar" aria-label="Light lab settings">
+      <strong>Light lab</strong>
+      <label>Light
+        <select name="light">
+          <option value="cursor">Cursor</option>
+          <option value="lamp">Lamp (click to move)</option>
+          <option value="sun">Sun</option>
+        </select>
+      </label>
+      <label>Haze <input type="range" name="haze" min="0" max="1" step="0.05" value="0.6" /></label>
+      <label>Theme
+        <select name="theme">
+          <option value="dark">Dark</option>
+          <option value="light">Light</option>
+        </select>
+      </label>
+      <output id="status" data-state="starting">starting…</output>
+    </form>
+
+    <main class="stage">
+      <article class="card tall" data-depth="48" data-material="gloss" style="left: 12%; top: 22%">
+        <h2>Tall</h2>
+        <p>48 px up: a deep shadow volume, a dark shaft through the haze.</p>
+      </article>
+      <article class="card" data-depth="14" style="left: 62%; top: 16%">
+        <h2>Low</h2>
+        <p>14 px: a short, faint shaft.</p>
+      </article>
+      <div class="glass red" data-depth="36" data-material="glass" style="left: 34%; top: 52%">
+        Red glass
+      </div>
+      <div class="glass blue" data-depth="36" data-material="glass" style="left: 52%; top: 58%">
+        Blue glass
+      </div>
+      <div class="glass clear" data-depth="30" data-material="frosted" style="left: 74%; top: 52%">
+        Clear
+      </div>
+      <div class="orb" data-depth="18" data-material="emissive" style="left: 18%; top: 68%"></div>
+      <div class="pillar" data-depth="80" style="left: 44%; top: 20%"></div>
+    </main>
+    <script type="module" src="/src/lab.ts"></script>
+  </body>
+</html>

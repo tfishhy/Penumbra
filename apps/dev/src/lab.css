@@ -1,0 +1,112 @@
+:root {
+  --bg: #121117;
+  --card: #1f1e26;
+  --ink: #f2f0ea;
+  --muted: #a7a3b0;
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  --bg: #f3efe7;
+  --card: #fffdf9;
+  --ink: #1b1a17;
+  --muted: #615c52;
+  color-scheme: light;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    15px / 1.5 system-ui,
+    sans-serif;
+}
+
+.toolbar {
+  position: fixed;
+  z-index: 1;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.5rem 0.9rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--card) 85%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+.toolbar label {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  color: var(--muted);
+}
+
+.stage {
+  position: relative;
+  height: 100vh;
+  min-height: 640px;
+  overflow: hidden;
+}
+
+.stage > * {
+  position: absolute;
+}
+
+.card {
+  width: 220px;
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: var(--card);
+}
+
+.card h2 {
+  margin: 0 0 6px;
+  font-size: 1.1rem;
+}
+
+.card p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.glass {
+  width: 150px;
+  height: 110px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  font-weight: 600;
+  border: 1px solid rgb(255 255 255 / 0.25);
+}
+
+/* Stained glass: the element's own colour tints the light passing through. */
+.glass.red {
+  background: rgb(255 70 70 / 0.35);
+}
+
+.glass.blue {
+  background: rgb(60 120 255 / 0.35);
+}
+
+.glass.clear {
+  background: rgb(255 255 255 / 0.18);
+}
+
+.orb {
+  width: 70px;
+  height: 70px;
+  border-radius: 50%;
+  background: #ff8a1f;
+}
+
+.pillar {
+  width: 26px;
+  height: 160px;
+  border-radius: 13px;
+  background: var(--card);
+}

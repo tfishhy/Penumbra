@@ -30,6 +30,19 @@ export interface Slab {
 /** Share of light each material blocks, by material index. */
 const OPACITY = MATERIAL_NAMES.map((name) => 1 - MATERIALS[name].transmission);
 
+/**
+ * Whether a slab is glass with a colour, which tints the light through it
+ * (stained glass). The tint is the colour's hue: the colour divided by its
+ * brightest channel (glassFilter() in common.wgsl), so grey is no tint.
+ */
+export function isTintedGlass(s: Slab): boolean {
+  if ((OPACITY[s.material ?? 0] ?? 1) >= 1 || !s.albedo) return false;
+  const [r, g, b] = s.albedo;
+  const max = Math.max(r, g, b);
+  // Below 0.9: a visible hue. Near-greys (#1d1d1f is 0.935) count as grey.
+  return max > 0 && Math.min(r, g, b) / max < 0.9;
+}
+
 /** Floats per slab in the GPU storage buffer. Must match `struct SlabRecord` in common.wgsl. */
 export const SLAB_FLOATS = 12;
 
