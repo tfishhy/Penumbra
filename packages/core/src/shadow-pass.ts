@@ -1,42 +1,59 @@
 import { type DirectionalLight, shadowStep } from "./light.ts";
 import type { FrameInfo } from "./overlay.ts";
-import shaderSource from "./shaders/shadows.wgsl?raw";
+import binSource from "./shaders/bin.wgsl?raw";
+import commonSource from "./shaders/common.wgsl?raw";
+import shadowSource from "./shaders/shadows.wgsl?raw";
 import { packSlabs, SLAB_FLOATS, type Slab } from "./slab.ts";
+import { MAX_PER_TILE, TILE_SIZE } from "./tiles.ts";
 
 /**
- * GPU resources for the shadow pass: pipeline, uniform buffer, slab storage
- * buffer. It doesn't own the render pass; the overlay hands one in each frame.
+ * GPU resources and per-frame commands for shadows:
+ *   1. bin (compute): build each screen tile's list of relevant slabs;
+ *   2. shade (render): full-screen pass that reads its tile's list.
  */
 export interface ShadowPass {
   setSlabs(slabs: readonly Slab[]): void;
   setLight(light: DirectionalLight): void;
-  draw(pass: GPURenderPassEncoder, frame: FrameInfo, scrollX: number, scrollY: number): void;
+  encode(encoder: GPUCommandEncoder, frame: FrameInfo, scrollX: number, scrollY: number): void;
   destroy(): void;
 }
 
 /**
- * Uniform block layout, mirroring `struct Uniforms` in shadows.wgsl. WGSL
- * aligns vec2f to 8 bytes; this order packs with no padding:
+ * Uniform block layout, mirroring `struct Uniforms` in common.wgsl. WGSL
+ * aligns vec2f to 8 bytes; this order packs with no padding (40 bytes used,
+ * buffer rounded up to 48):
  *
- *   byte  0  scroll      vec2f
- *   byte  8  shadowStep  vec2f
- *   byte 16  pxPerCss    f32
- *   byte 20  softness    f32
- *   byte 24  strength    f32
- *   byte 28  slabCount   u32
+ *   byte  0  scroll      vec2f        byte 24  strength   f32
+ *   byte  8  shadowStep  vec2f        byte 28  slabCount  u32
+ *   byte 16  pxPerCss    f32          byte 32  tilesX     u32
+ *   byte 20  softness    f32          byte 36  tilesY     u32
  */
-const UNIFORM_BYTES = 32;
+const UNIFORM_BYTES = 48;
 const SLAB_BYTES = SLAB_FLOATS * 4;
 
 export function createShadowPass(device: GPUDevice, format: GPUTextureFormat): ShadowPass {
-  const module = device.createShaderModule({ label: "penumbra shadows", code: shaderSource });
+  // WGSL has no #include: each pass is the shared code + its own entry points.
+  const binModule = device.createShaderModule({
+    label: "penumbra bin",
+    code: commonSource + binSource,
+  });
+  const shadeModule = device.createShaderModule({
+    label: "penumbra shade",
+    code: commonSource + shadowSource,
+  });
 
-  const pipeline = device.createRenderPipeline({
-    label: "penumbra shadows",
+  const binPipeline = device.createComputePipeline({
+    label: "penumbra bin",
     layout: "auto",
-    vertex: { module, entryPoint: "vs_main" },
+    compute: { module: binModule, entryPoint: "bin_main" },
+  });
+
+  const shadePipeline = device.createRenderPipeline({
+    label: "penumbra shade",
+    layout: "auto",
+    vertex: { module: shadeModule, entryPoint: "vs_main" },
     fragment: {
-      module,
+      module: shadeModule,
       entryPoint: "fs_main",
       targets: [
         {
@@ -58,7 +75,7 @@ export function createShadowPass(device: GPUDevice, format: GPUTextureFormat): S
   const uniformF32 = new Float32Array(uniformData);
   const uniformU32 = new Uint32Array(uniformData);
   const uniformBuffer = device.createBuffer({
-    label: "penumbra shadow uniforms",
+    label: "penumbra uniforms",
     size: UNIFORM_BYTES,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
@@ -66,39 +83,80 @@ export function createShadowPass(device: GPUDevice, format: GPUTextureFormat): S
   let light: DirectionalLight | null = null;
   let slabCount = 0;
   let slabData = new Float32Array(0);
-  let slabBuffer: GPUBuffer;
-  let bindGroup: GPUBindGroup;
 
-  // The storage buffer grows by powers of two, so adding elements one by one
-  // doesn't re-allocate every time. WebGPU can't bind a zero-size buffer, so
-  // the minimum capacity is one slab.
-  let capacity = 0;
-  const ensureCapacity = (count: number) => {
-    if (count <= capacity) return;
-    capacity = Math.max(1, 2 ** Math.ceil(Math.log2(count)));
+  // Buffers that get re-created when they must grow. Bind groups reference
+  // buffers, so they're rebuilt (lazily, at the next frame) whenever one is.
+  let slabBuffer: GPUBuffer | null = null;
+  let slabCapacity = 0;
+  let tileCountsBuffer: GPUBuffer | null = null;
+  let tileSlabsBuffer: GPUBuffer | null = null;
+  let tileCapacity = 0;
+  let bindGroups: { bin: GPUBindGroup; shade: GPUBindGroup } | null = null;
+
+  // Grow by powers of two so adding elements one at a time doesn't
+  // re-allocate every time. WebGPU can't bind a zero-size buffer: min 1.
+  const ensureSlabCapacity = (count: number) => {
+    if (slabBuffer && count <= slabCapacity) return;
+    slabCapacity = Math.max(1, 2 ** Math.ceil(Math.log2(Math.max(count, 1))));
     slabBuffer?.destroy();
     slabBuffer = device.createBuffer({
       label: "penumbra slabs",
-      size: capacity * SLAB_BYTES,
+      size: slabCapacity * SLAB_BYTES,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     });
-    bindGroup = device.createBindGroup({
-      label: "penumbra shadows",
-      layout: pipeline.getBindGroupLayout(0),
-      entries: [
-        { binding: 0, resource: { buffer: uniformBuffer } },
-        { binding: 1, resource: { buffer: slabBuffer } },
-      ],
-    });
+    bindGroups = null;
   };
-  ensureCapacity(1);
+
+  const ensureTileCapacity = (tiles: number) => {
+    if (tileCountsBuffer && tiles <= tileCapacity) return;
+    tileCapacity = 2 ** Math.ceil(Math.log2(Math.max(tiles, 1)));
+    tileCountsBuffer?.destroy();
+    tileSlabsBuffer?.destroy();
+    tileCountsBuffer = device.createBuffer({
+      label: "penumbra tile counts",
+      size: tileCapacity * 4,
+      usage: GPUBufferUsage.STORAGE,
+    });
+    tileSlabsBuffer = device.createBuffer({
+      label: "penumbra tile slabs",
+      size: tileCapacity * MAX_PER_TILE * 4,
+      usage: GPUBufferUsage.STORAGE,
+    });
+    bindGroups = null;
+  };
+
+  const getBindGroups = () => {
+    if (bindGroups) return bindGroups;
+    if (!slabBuffer || !tileCountsBuffer || !tileSlabsBuffer) throw new Error("buffers missing");
+    const entries: GPUBindGroupEntry[] = [
+      { binding: 0, resource: { buffer: uniformBuffer } },
+      { binding: 1, resource: { buffer: slabBuffer } },
+      { binding: 2, resource: { buffer: tileCountsBuffer } },
+      { binding: 3, resource: { buffer: tileSlabsBuffer } },
+    ];
+    bindGroups = {
+      bin: device.createBindGroup({
+        label: "penumbra bin",
+        layout: binPipeline.getBindGroupLayout(0),
+        entries,
+      }),
+      shade: device.createBindGroup({
+        label: "penumbra shade",
+        layout: shadePipeline.getBindGroupLayout(0),
+        entries,
+      }),
+    };
+    return bindGroups;
+  };
+
+  ensureSlabCapacity(1);
 
   return {
     setSlabs(slabs) {
-      ensureCapacity(slabs.length);
+      ensureSlabCapacity(slabs.length);
       slabData = packSlabs(slabs, slabData);
       slabCount = slabs.length;
-      if (slabCount > 0) {
+      if (slabCount > 0 && slabBuffer) {
         device.queue.writeBuffer(slabBuffer, 0, slabData, 0, slabCount * SLAB_FLOATS);
       }
     },
@@ -107,8 +165,31 @@ export function createShadowPass(device: GPUDevice, format: GPUTextureFormat): S
       light = { ...next };
     },
 
-    draw(pass, frame, scrollX, scrollY) {
-      if (!light || slabCount === 0) return;
+    encode(encoder, frame, scrollX, scrollY) {
+      const pass = (draw: boolean) => {
+        const rp = encoder.beginRenderPass({
+          label: "penumbra shade",
+          colorAttachments: [
+            { view: frame.view, clearValue: frame.clearValue, loadOp: "clear", storeOp: "store" },
+          ],
+        });
+        if (draw) {
+          rp.setPipeline(shadePipeline);
+          rp.setBindGroup(0, getBindGroups().shade);
+          rp.draw(3); // the full-screen triangle
+        }
+        rp.end();
+      };
+
+      if (!light || slabCount === 0) {
+        pass(false); // nothing to light: just clear
+        return;
+      }
+
+      const tilesX = Math.ceil(frame.width / TILE_SIZE);
+      const tilesY = Math.ceil(frame.height / TILE_SIZE);
+      ensureTileCapacity(tilesX * tilesY);
+
       const [stepX, stepY] = shadowStep(light);
       uniformF32[0] = scrollX;
       uniformF32[1] = scrollY;
@@ -118,15 +199,26 @@ export function createShadowPass(device: GPUDevice, format: GPUTextureFormat): S
       uniformF32[5] = Math.max(light.softness, 0);
       uniformF32[6] = Math.min(Math.max(light.strength, 0), 1);
       uniformU32[7] = slabCount;
+      uniformU32[8] = tilesX;
+      uniformU32[9] = tilesY;
+      // queue.writeBuffer is ordered before the submit of this encoder, so
+      // both passes see these values.
       device.queue.writeBuffer(uniformBuffer, 0, uniformData);
 
-      pass.setPipeline(pipeline);
-      pass.setBindGroup(0, bindGroup);
-      pass.draw(3); // the full-screen triangle
+      const groups = getBindGroups();
+      const cp = encoder.beginComputePass({ label: "penumbra bin" });
+      cp.setPipeline(binPipeline);
+      cp.setBindGroup(0, groups.bin);
+      cp.dispatchWorkgroups(Math.ceil(tilesX / 8), Math.ceil(tilesY / 8)); // 8×8 tiles per group
+      cp.end();
+
+      pass(true);
     },
 
     destroy() {
-      slabBuffer.destroy();
+      slabBuffer?.destroy();
+      tileCountsBuffer?.destroy();
+      tileSlabsBuffer?.destroy();
       uniformBuffer.destroy();
     },
   };

@@ -34,6 +34,10 @@ export interface OverlayOptions {
 
 /** Per-frame information handed to the frame callback. */
 export interface FrameInfo {
+  /** The canvas texture to draw this frame into. */
+  view: GPUTextureView;
+  /** What the canvas must be cleared to (the callback owns the clear). */
+  clearValue: GPUColorDict;
   /** Drawing-buffer size in canvas pixels. */
   width: number;
   height: number;
@@ -41,8 +45,12 @@ export interface FrameInfo {
   pxPerCss: number;
 }
 
-/** Draws into the overlay's render pass, after the clear. */
-export type FrameCallback = (pass: GPURenderPassEncoder, frame: FrameInfo) => void;
+/**
+ * Records this frame's GPU work into `encoder`. It may run compute passes
+ * first, and must end with a render pass that clears `frame.view` to
+ * `frame.clearValue` and draws into it.
+ */
+export type FrameCallback = (encoder: GPUCommandEncoder, frame: FrameInfo) => void;
 
 export interface Overlay {
   readonly canvas: HTMLCanvasElement;
@@ -109,20 +117,24 @@ export async function createOverlay(options: OverlayOptions = {}): Promise<Overl
     if (destroyed || canvas.width === 0 || canvas.height === 0) return;
 
     const encoder = device.createCommandEncoder({ label: "penumbra frame" });
-    // Clear, then let the frame callback (e.g. the shadow pass) draw on top.
-    const pass = encoder.beginRenderPass({
-      label: "penumbra composite",
-      colorAttachments: [
-        {
-          view: context.getCurrentTexture().createView(),
-          clearValue: clearColor,
-          loadOp: "clear",
-          storeOp: "store",
-        },
-      ],
-    });
-    onFrame?.(pass, { width: canvas.width, height: canvas.height, pxPerCss });
-    pass.end();
+    const view = context.getCurrentTexture().createView();
+    if (onFrame) {
+      onFrame(encoder, {
+        view,
+        clearValue: clearColor,
+        width: canvas.width,
+        height: canvas.height,
+        pxPerCss,
+      });
+    } else {
+      // Nothing to draw: just clear.
+      encoder
+        .beginRenderPass({
+          label: "penumbra clear",
+          colorAttachments: [{ view, clearValue: clearColor, loadOp: "clear", storeOp: "store" }],
+        })
+        .end();
+    }
     device.queue.submit([encoder.finish()]);
   };
 

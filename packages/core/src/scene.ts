@@ -38,8 +38,8 @@ export async function createScene(options: SceneOptions = {}): Promise<Scene | n
   // Slabs are in document space, so scrolling only re-renders with a new
   // scroll offset; no scene data changes. Read scroll at render time so the
   // frame uses the latest value.
-  overlay.setFrameCallback((pass, frame) => {
-    shadows.draw(pass, frame, window.scrollX, window.scrollY);
+  overlay.setFrameCallback((encoder, frame) => {
+    shadows.encode(encoder, frame, window.scrollX, window.scrollY);
   });
   const onScroll = () => overlay.invalidate();
   window.addEventListener("scroll", onScroll, { passive: true });
