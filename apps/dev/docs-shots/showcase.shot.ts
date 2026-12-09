@@ -48,3 +48,22 @@ test.describe("close-up", () => {
     }
   });
 });
+
+// Bounce light (M4): the glow bench page, light and dark, and the same page
+// without bounce for comparison.
+const glowShots = [
+  ["glow-light", "theme=light"],
+  ["glow-dark", "theme=dark"],
+  ["glow-off", "theme=light&bounce=0"],
+] as const;
+test.describe("bounce", () => {
+  test.use({ viewport: { width: 1280, height: 520 } });
+  for (const [name, query] of glowShots) {
+    test(name, async ({ page }) => {
+      await page.goto(`/glow.html?${query}`);
+      await page.locator("#status[data-state='ready']").waitFor();
+      await page.waitForTimeout(1500); // the bounce chunk loads, then a frame
+      await page.screenshot({ path: out(`${name}.png`) });
+    });
+  }
+});

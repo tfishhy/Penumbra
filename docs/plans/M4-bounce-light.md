@@ -1,5 +1,7 @@
 # M4 — Bounce light (plan)
 
+> **Status: built.** Decisions and measurements: [ADR 0005](../decisions/0005-bounce-light-radiance-cascades.md). One addition to this plan: a reach window, (1 − t²/reach²)², on emission (ADR 0005, Decision 4). Without it, 2D light's ~1/distance fade tinted half the page.
+
 **Exit criterion (brief §7):** a glowing button visibly tints neighbouring cards; within the perf budget at "high" quality; degrades gracefully at lower qualities.
 
 As in M3, the milestones run without stopping for approval. The open questions at the end record the defaults chosen.
@@ -50,9 +52,9 @@ The number of cascades follows from the glow's reach: n = ceil(log2(reach / spac
 
 | quality | probe spacing (CSS px) | 1280×720 grid | samples / frame (≈ 4 × texels × cascades) |
 |---|---|---|---|
-| high | 2 | 640×360 | ~7.4 M (8 cascades, reach 512) |
-| medium | 4 | 320×180 | ~1.6 M (7 cascades) |
-| low | 8 | 160×90 | ~0.35 M (6 cascades) |
+| high | 2 | 640×360 | ~8.3 M (9 cascades, reach 512) |
+| medium | 4 | 320×180 | ~1.8 M (8 cascades) |
+| low | 8 | 160×90 | ~0.4 M (7 cascades) |
 
 Each sample is one bilinear texture read. Merges add 8 buffer reads per ray. No emitters means no GI passes at all.
 

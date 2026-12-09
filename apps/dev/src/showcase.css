@@ -160,6 +160,19 @@ h1 {
   background: var(--action);
   color: var(--action-text);
 }
+/* The emissive button: the engine spreads its colour over the tile (bounce
+   light); the CSS column gets the usual glow imitation, a coloured shadow. */
+.action.glow {
+  background: #ff7a1a;
+  color: #fff;
+  font-weight: 600;
+}
+.side.css .action.glow {
+  box-shadow:
+    var(--rim),
+    0 0 12px rgb(255 122 26 / 0.55),
+    0 0 32px rgb(255 122 26 / 0.3);
+}
 .toast {
   position: absolute;
   left: 12%;

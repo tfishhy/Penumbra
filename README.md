@@ -6,7 +6,7 @@ A WebGPU engine that renders cast shadows, ambient occlusion, highlights and bou
 
 ![Material showcase: tiles lit by Penumbra on the left, the same markup with a layered CSS box-shadow on the right](docs/images/showcase-sun-light.png)
 
-> 🚧 Early development: **M3 (lighting model)** built. Suns, lamps, a cursor light and sky light (contact shadows), edge highlights and sheen, and materials (matte, gloss, metal, glass, frosted). There are light and dark themes, and the engine respects reduced-motion and contrast preferences. See the [material showcase](https://tfishhy.github.io/Penumbra/showcase.html) next to plain CSS shadows, and run the [benchmark](https://tfishhy.github.io/Penumbra/bench/) on your machine (real-hardware numbers are pending). [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md) has the vision and roadmap; [`docs/decisions`](docs/decisions) has the architecture decisions.
+> 🚧 Early development: **M4 (bounce light)** built. Suns, lamps, a cursor light and sky light (contact shadows), edge highlights and sheen, and materials (matte, gloss, metal, glass, frosted, emissive). Glowing elements tint their surroundings through 2D radiance cascades, with glow shadows behind tall elements. There are light and dark themes, and the engine respects reduced-motion and contrast preferences. See the [material showcase](https://tfishhy.github.io/Penumbra/showcase.html) next to plain CSS shadows, and run the [benchmark](https://tfishhy.github.io/Penumbra/bench/) on your machine (real-hardware numbers are pending). [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md) has the vision and roadmap; [`docs/decisions`](docs/decisions) has the architecture decisions.
 
 ## Use (preview; the API freezes in M5)
 
@@ -23,11 +23,15 @@ A WebGPU engine that renders cast shadows, ambient occlusion, highlights and bou
 </script>
 ```
 
-`data-depth` is a height in CSS px, relative to the nearest lit ancestor. `data-material` is one of `matte` (default), `gloss`, `metal`, `glass` or `frosted`.
+`data-depth` is a height in CSS px, relative to the nearest lit ancestor. `data-material` is one of `matte` (default), `gloss`, `metal`, `glass`, `frosted` or `emissive`.
+
+An emissive element glows in its background colour, or in `data-emission="#00b4ff"`, and tints the surfaces around it. `createScene({ bounce: { strength: 1, reach: 512 } })` tunes this, and `bounce: false` turns it off. The bounce code is a separate chunk, loaded only once an emissive element appears.
 
 | Dark theme, cursor light | Lamp |
 |---|---|
 | ![Dark theme with a cursor light over a gloss tile](docs/images/showcase-cursor-dark.png) | ![A lamp casting shadows away from itself](docs/images/showcase-lamp-light.png) |
+| **Bounce light** (dark) | **Bounce light** (light) |
+| ![An orange emissive button lights the page and the card beside it; a tall wall below casts a glow shadow](docs/images/glow-dark.png) | ![The same in the light theme: the near card picks up an orange tint](docs/images/glow-light.png) |
 
 ## Develop
 
