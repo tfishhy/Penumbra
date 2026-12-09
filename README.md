@@ -4,9 +4,30 @@
 
 A WebGPU engine that renders cast shadows, ambient occlusion, highlights and bounced light *over live HTML*. The page stays real HTML: text selection, clicks, accessibility and SEO are untouched.
 
-![Cards and a badge casting soft, height-dependent shadows rendered by WebGPU over plain HTML](docs/images/m1-low-sun.png)
+![Material showcase: tiles lit by Penumbra on the left, the same markup with a layered CSS box-shadow on the right](docs/images/showcase-sun-light.png)
 
-> 🚧 Early development: **M2 (live DOM sync + performance)** built: it tracks a live page by itself, lights at half resolution with pin-sharp edges, and does no work while idle. Real-hardware numbers are pending: try the [benchmark](https://tfishhy.github.io/Penumbra/bench/) on your machine. See [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md) for the vision and roadmap, and [`docs/decisions`](docs/decisions) for architecture decisions.
+> 🚧 Early development: **M3 (lighting model)** built. Suns, lamps, a cursor light and sky light (contact shadows), edge highlights and sheen, and materials (matte, gloss, metal, glass, frosted). There are light and dark themes, and the engine respects reduced-motion and contrast preferences. See the [material showcase](https://tfishhy.github.io/Penumbra/showcase.html) next to plain CSS shadows, and run the [benchmark](https://tfishhy.github.io/Penumbra/bench/) on your machine (real-hardware numbers are pending). [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md) has the vision and roadmap; [`docs/decisions`](docs/decisions) has the architecture decisions.
+
+## Use (preview; the API freezes in M5)
+
+```html
+<article class="card" data-depth="12" data-material="gloss">
+  <h2>Raised card</h2>
+  <button data-depth="3">Raised button</button> <!-- 3 px above the card -->
+</article>
+<script type="module">
+  import { createScene } from "penumbra";
+  const scene = await createScene({ theme: "auto" }); // null without WebGPU
+  // Optional: your own lights (sun, lamps, cursor, sky)
+  scene?.setLights([{ type: "directional", angle: 135 }, { type: "cursor" }, { type: "ambient" }]);
+</script>
+```
+
+`data-depth` is a height in CSS px, relative to the nearest lit ancestor. `data-material` is one of `matte` (default), `gloss`, `metal`, `glass` or `frosted`.
+
+| Dark theme, cursor light | Lamp |
+|---|---|
+| ![Dark theme with a cursor light over a gloss tile](docs/images/showcase-cursor-dark.png) | ![A lamp casting shadows away from itself](docs/images/showcase-lamp-light.png) |
 
 ## Develop
 
@@ -14,9 +35,11 @@ Requires Node 22 and pnpm 10.
 
 ```sh
 pnpm install
-pnpm dev          # dev page at http://localhost:5173 (?debug tints the overlay; ?angle=&elevation=&softness=&strength= set the light)
+pnpm dev          # dev page at http://localhost:5173 (?debug tints the overlay; ?angle=&elevation=&softness=&strength= set the light; ?theme=)
+                  # showcase at http://localhost:5173/showcase.html (?light=sun|lamp|cursor&theme=light|dark)
 pnpm test         # unit tests (Vitest)
 pnpm test:e2e     # browser tests (Playwright, software WebGPU)
+pnpm --filter @penumbra/dev screenshots          # regenerate docs/images from the showcase
 pnpm lint         # Biome
 pnpm typecheck
 pnpm --filter @penumbra/bench dev                # benchmark page (?n=100&quality=medium&auto)
@@ -24,13 +47,13 @@ pnpm --filter @penumbra/bench bench              # benchmark matrix on this mach
 pnpm --filter @penumbra/bench bench --software   # same with SwiftShader, as CI runs it
 ```
 
-Online (GitHub Pages, deployed from `main`): [dev page](https://tfishhy.github.io/Penumbra/) · [benchmark](https://tfishhy.github.io/Penumbra/bench/).
+Online (GitHub Pages, deployed from `main`): [dev page](https://tfishhy.github.io/Penumbra/) · [material showcase](https://tfishhy.github.io/Penumbra/showcase.html) · [benchmark](https://tfishhy.github.io/Penumbra/bench/).
 
 ## Layout
 
 ```
 packages/core   the engine (published later as `penumbra`)
-apps/dev        sandbox page: plain HTML cards with the overlay on top
+apps/dev        dev page (plain HTML cards with the overlay on top) and material showcase
 bench           benchmark page + Playwright harness (results as JSON)
 docs/decisions  architecture decision records (ADRs)
 docs/plans      one plan per milestone

@@ -1,5 +1,7 @@
 # M3 — Lighting model (plan)
 
+**Status: built** (commits def7b38 … this one). Decisions and measurements: [ADR 0004](../decisions/0004-lighting-model-and-materials.md). Deviations from this plan are marked *(changed)*.
+
 **Exit criterion (brief §7):** a material showcase page that looks clearly better than CSS shadows.
 
 Lucas asked for the milestones to run without stopping for approval, so the open questions below record the defaults chosen, to be revisited at the M5 API freeze.
@@ -21,7 +23,7 @@ The engine can't change the page's colours. So it expresses all of this as one *
 - `lights: Light[]` replaces the single `light`.
 - **Directional** works as now.
 - **Point** lights sit at `(x, y)` in document space, `height` above the page, with a `radius` of influence.
-- **Cursor** is a point light whose `(x, y)` follows the pointer, in viewport space like fixed elements. It stays put under `prefers-reduced-motion`.
+- **Cursor** is a point light whose `(x, y)` follows the pointer, in viewport space like fixed elements. It stays put under `prefers-reduced-motion`. *(changed: it is switched off instead, see step 4.)*
 
 **Shadow geometry for a point light.** The shadow of a rectangle under a point light is that rectangle *scaled about the light's footprint* by s = (h_light − z_receiver) / (h_light − z_occluder), so the existing Gaussian-blurred rounded-rect formula still applies. The light's `size` (an area light's radius) sets the penumbra: σ grows with size × (z_occ − z_recv) / (h_light − z_occ).
 
