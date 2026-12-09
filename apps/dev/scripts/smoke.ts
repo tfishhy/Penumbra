@@ -24,6 +24,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const core = resolve(here, "../../../packages/core");
 const keep = process.argv.includes("--keep");
 const PORT = 4190;
+/** Terminal colour codes (ESC [ … m). */
+const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
 
 function run(cmd: string, args: string[], cwd: string) {
   console.log(`$ ${cmd} ${args.join(" ")}`);
@@ -89,7 +91,7 @@ const server = spawn(
   {
     cwd: dir,
     stdio: ["ignore", "pipe", "inherit"],
-  env: { ...process.env, NO_COLOR: "1" },
+    env: { ...process.env, NO_COLOR: "1" },
     detached: true,
   },
 );
@@ -99,7 +101,7 @@ const listening = new Promise<void>((ok, fail) => {
   let out = "";
   server.stdout?.on("data", (chunk: Buffer) => {
     // Strip colour codes: vite colours its output on CI runners.
-    out += chunk.toString().replace(/\x1b\[[0-9;]*m/g, "");
+    out += chunk.toString().replace(ANSI, "");
     if (out.includes(`127.0.0.1:${PORT}`)) ok();
   });
   server.on("exit", (code) => fail(new Error(`vite preview exited (${code})`)));
