@@ -19,6 +19,7 @@ import {
   type ThemeOption,
   watchPreferences,
 } from "./theme.ts";
+import { createWorkerRenderer } from "./worker-renderer.ts";
 
 export type { FrameStats, SceneStats } from "./renderer.ts";
 
@@ -68,6 +69,12 @@ export interface SceneOptions extends OverlayOptions {
    * becomes "none" without WebGPU); "css" always uses the fallback.
    */
   renderer?: "auto" | "webgpu" | "css";
+  /**
+   * Run the GPU work in a worker (OffscreenCanvas). The main thread keeps
+   * only the layout reads. Off by default: see ADR 0007 for the trade-off.
+   * Where workers can't use WebGPU, the scene renders on the main thread.
+   */
+  worker?: boolean;
   /** Called after every rendered frame (benchmarks, debugging overlays). WebGPU only. */
   onFrameStats?: (stats: FrameStats) => void;
 }
@@ -87,7 +94,7 @@ export interface Scene {
   readonly mode: SceneMode;
   /** Resolves with the mode once the renderer is chosen and running. */
   readonly ready: Promise<SceneMode>;
-  /** The WebGPU device and canvas, for diagnostics; null in other modes. */
+  /** The WebGPU device and canvas, for diagnostics; null in other modes and with `worker`. */
   readonly gpu: { device: GPUDevice; format: GPUTextureFormat; canvas: HTMLCanvasElement } | null;
   /** Manual mode: replace all slabs. (In DOM mode, edit the DOM instead.) WebGPU only. */
   setSlabs(slabs: readonly Slab[]): void;
@@ -196,7 +203,19 @@ export function createScene(options: SceneOptions = {}): Scene {
     const want = options.renderer ?? "auto";
     let next: Renderer | null = null;
     let nextMode: SceneMode = "none";
-    if (want !== "css") {
+    if (want !== "css" && options.worker) {
+      next = await createWorkerRenderer({
+        root,
+        ...(slabs && { slabs }),
+        quality,
+        ...(options.parent && { parent: options.parent }),
+        ...(options.maxDpr !== undefined && { maxDpr: options.maxDpr }),
+        ...(options.clearColor && { clearColor: options.clearColor }),
+        ...(options.onFrameStats && { onFrameStats: options.onFrameStats }),
+      });
+      if (next) nextMode = "webgpu"; // gpu stays null: the device is in the worker
+    }
+    if (!next && want !== "css" && !destroyed) {
       const overlay = await createOverlay(options);
       if (overlay && destroyed) overlay.destroy();
       else if (overlay) {

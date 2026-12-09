@@ -13,6 +13,7 @@ if (color) document.documentElement.style.setProperty("--glow", color);
 
 const strength = params.get("strength");
 const scene = createScene({
+  worker: params.has("worker"),
   renderer: (params.get("renderer") ?? "auto") as "auto" | "webgpu" | "css",
   quality: (params.get("quality") ?? "auto") as Quality,
   theme,

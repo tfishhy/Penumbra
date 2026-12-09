@@ -255,6 +255,7 @@ const engineFrames: FrameStats[] = [];
 const scene = createScene({
   quality,
   renderer: "webgpu",
+  worker: params.has("worker"),
   onFrameStats: (f) => engineFrames.push(f),
 });
 

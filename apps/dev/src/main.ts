@@ -53,8 +53,10 @@ const quality = (params.get("quality") ?? "auto") as Quality;
 // ?renderer=css forces the fallback (what browsers without WebGPU get).
 const renderer = (params.get("renderer") ?? "auto") as "auto" | "webgpu" | "css";
 
+// ?worker renders in a worker (OffscreenCanvas).
 const scene = createScene({
   renderer,
+  worker: params.has("worker"),
   quality,
   // No slabs given: the engine finds [data-depth] elements and keeps them in sync.
   ...(lights ? { lights } : { light }),

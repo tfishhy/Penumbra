@@ -1,0 +1,47 @@
+import { expect, type Page, test } from "@playwright/test";
+import { box, type Rgb, samplePixels, waitForScene } from "./pixels.ts";
+
+// createScene({ worker: true }): the GPU work runs in a worker on an
+// OffscreenCanvas. It must draw what the main-thread renderer draws.
+
+/** A grid of points over the cards, sampled once the frame has settled. */
+async function grid(page: Page, selector: string): Promise<Rgb[]> {
+  const b = await box(page, selector);
+  const points: [number, number][] = [];
+  for (let y = b.y - 30; y < b.bottom + 40; y += 9)
+    for (let x = b.x - 30; x < b.right + 40; x += 9) points.push([x, y]);
+  await page.waitForTimeout(500); // the worker draws asynchronously
+  return samplePixels(page, points);
+}
+
+const maxDiff = (a: Rgb[], b: Rgb[]) =>
+  Math.max(...a.map((p, i) => Math.max(...p.map((v, c) => Math.abs(v - (b[i]?.[c] ?? 0))))));
+
+test("the worker renders the same shadows as the main thread", async ({ page }) => {
+  await waitForScene(page, "/?theme=light");
+  const main = await grid(page, ".card");
+  await waitForScene(page, "/?theme=light&worker");
+  expect(
+    await page.evaluate(() => (window as unknown as { penumbra: { mode: string } }).penumbra.mode),
+  ).toBe("webgpu");
+  await expect(page.locator("canvas[data-penumbra-overlay]")).toHaveCount(1);
+  const worker = await grid(page, ".card");
+  // Dithering is per pixel and identical; allow 2 for rounding.
+  expect(maxDiff(main, worker)).toBeLessThanOrEqual(2);
+});
+
+test("bounce light works in the worker (its chunk loads there)", async ({ page }) => {
+  await waitForScene(page, "/glow.html?quality=medium");
+  await page.waitForTimeout(800);
+  const main = await grid(page, "#near");
+  await waitForScene(page, "/glow.html?quality=medium&worker");
+  await page.waitForTimeout(800);
+  expect(maxDiff(main, await grid(page, "#near"))).toBeLessThanOrEqual(2);
+});
+
+test("the worker follows scroll and DOM changes", async ({ page }) => {
+  await waitForScene(page, "/?theme=light&worker");
+  const before = await grid(page, ".card");
+  await page.evaluate(() => document.querySelector(".card")?.setAttribute("data-depth", "40"));
+  await expect.poll(async () => maxDiff(before, await grid(page, ".card"))).toBeGreaterThan(10);
+});

@@ -32,6 +32,14 @@ const wgsl = (): Plugin => ({
 // a separate chunk (it is imported dynamically).
 export default defineConfig({
   plugins: [wgsl()],
+  base: "./",
+  // The worker is inlined as a blob (worker-inline.ts), where relative
+  // imports can't resolve: bundle it as one file, bounce code included.
+  worker: {
+    format: "es",
+    plugins: () => [wgsl()],
+    rollupOptions: { output: { codeSplitting: false } },
+  },
   build: {
     target: "es2022",
     outDir: "dist",

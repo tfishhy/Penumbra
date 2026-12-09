@@ -98,21 +98,7 @@ export async function createOverlay(options: OverlayOptions = {}): Promise<Overl
   const maxDpr = options.maxDpr ?? 2;
   const clearColor = options.clearColor ?? TRANSPARENT;
 
-  const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-hidden", "true");
-  canvas.dataset.penumbraOverlay = "";
-  Object.assign(canvas.style, {
-    position: "fixed",
-    inset: "0",
-    width: "100%",
-    height: "100%",
-    pointerEvents: "none",
-    // Highest possible z-index so the lighting sits over everything. Stacking
-    // contexts created by the page (transforms, filters, `isolation`) are a
-    // known limitation of a single overlay; see PROJECT_BRIEF §10.
-    zIndex: "2147483647",
-  } satisfies Partial<CSSStyleDeclaration>);
-
+  const canvas = createOverlayCanvas();
   const context = canvas.getContext("webgpu");
   if (!context) {
     device.destroy();
@@ -184,32 +170,18 @@ export async function createOverlay(options: OverlayOptions = {}): Promise<Overl
     requestAnimationFrame(render);
   };
 
-  // Size the drawing buffer to the canvas's on-screen size in *device* pixels.
-  // `devicePixelContentBoxSize` gives the exact device-pixel size, with no
-  // rounding error from multiplying CSS pixels by DPR. Safari lacks it, so
-  // fall back to the CSS size × DPR.
-  const maxDim = device.limits.maxTextureDimension2D;
-  const resizeObserver = new ResizeObserver(([entry]) => {
-    if (!entry) return;
-    const dpr = window.devicePixelRatio || 1;
-    const scale = Math.min(dpr, maxDpr) / dpr;
-    const deviceSize = entry.devicePixelContentBoxSize?.[0];
-    const cssSize = entry.contentBoxSize[0];
-    const width = deviceSize ? deviceSize.inlineSize : (cssSize?.inlineSize ?? 0) * dpr;
-    const height = deviceSize ? deviceSize.blockSize : (cssSize?.blockSize ?? 0) * dpr;
-    canvas.width = clamp(Math.round(width * scale), 1, maxDim);
-    canvas.height = clamp(Math.round(height * scale), 1, maxDim);
-    const cssWidth = cssSize?.inlineSize || width / dpr;
-    pxPerCss = cssWidth > 0 ? canvas.width / cssWidth : 1;
-    invalidate();
-  });
-
   parent.append(canvas);
-  try {
-    resizeObserver.observe(canvas, { box: "device-pixel-content-box" });
-  } catch {
-    resizeObserver.observe(canvas); // browsers without device-pixel-content-box
-  }
+  const stopObserving = observeCanvasSize(
+    canvas,
+    maxDpr,
+    device.limits.maxTextureDimension2D,
+    (width, height, ratio) => {
+      canvas.width = width;
+      canvas.height = height;
+      pxPerCss = ratio;
+      invalidate();
+    },
+  );
 
   device.lost.then((info) => {
     // "destroyed" means we called device.destroy() ourselves. Anything else
@@ -243,7 +215,7 @@ export async function createOverlay(options: OverlayOptions = {}): Promise<Overl
     destroy() {
       if (destroyed) return;
       destroyed = true;
-      resizeObserver.disconnect();
+      stopObserving();
       canvas.remove();
       device.destroy();
     },
@@ -252,7 +224,8 @@ export async function createOverlay(options: OverlayOptions = {}): Promise<Overl
 }
 
 /** Feature-detect WebGPU and acquire a device, or return null. Never throws. */
-async function requestDevice(): Promise<GPUDevice | null> {
+/** A GPU device (with timestamp queries where available), or null. Works in workers too. */
+export async function requestDevice(): Promise<GPUDevice | null> {
   if (typeof navigator === "undefined" || !("gpu" in navigator)) return null;
   try {
     const adapter = await navigator.gpu.requestAdapter();
@@ -266,6 +239,62 @@ async function requestDevice(): Promise<GPUDevice | null> {
   } catch {
     return null;
   }
+}
+
+/**
+ * The overlay canvas element: fixed over the viewport, invisible to layout,
+ * hit-testing and assistive technology. Not yet in the document.
+ */
+export function createOverlayCanvas(): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.setAttribute("aria-hidden", "true");
+  canvas.dataset.penumbraOverlay = "";
+  Object.assign(canvas.style, {
+    position: "fixed",
+    inset: "0",
+    width: "100%",
+    height: "100%",
+    pointerEvents: "none",
+    // Highest possible z-index so the lighting sits over everything. Stacking
+    // contexts created by the page (transforms, filters, `isolation`) are a
+    // known limitation of a single overlay; see PROJECT_BRIEF §10.
+    zIndex: "2147483647",
+  } satisfies Partial<CSSStyleDeclaration>);
+  return canvas;
+}
+
+/**
+ * Report the drawing-buffer size a canvas should have: its on-screen size
+ * in *device* pixels, capped at `maxDpr`. `devicePixelContentBoxSize` gives
+ * the exact device-pixel size, with no rounding error from multiplying CSS
+ * pixels by DPR. Safari lacks it, so fall back to the CSS size × DPR.
+ * Returns a function that stops observing.
+ */
+export function observeCanvasSize(
+  canvas: HTMLCanvasElement,
+  maxDpr: number,
+  maxDim: number,
+  onSize: (width: number, height: number, pxPerCss: number) => void,
+): () => void {
+  const observer = new ResizeObserver(([entry]) => {
+    if (!entry) return;
+    const dpr = window.devicePixelRatio || 1;
+    const scale = Math.min(dpr, maxDpr) / dpr;
+    const deviceSize = entry.devicePixelContentBoxSize?.[0];
+    const cssSize = entry.contentBoxSize[0];
+    const width = deviceSize ? deviceSize.inlineSize : (cssSize?.inlineSize ?? 0) * dpr;
+    const height = deviceSize ? deviceSize.blockSize : (cssSize?.blockSize ?? 0) * dpr;
+    const w = clamp(Math.round(width * scale), 1, maxDim);
+    const h = clamp(Math.round(height * scale), 1, maxDim);
+    const cssWidth = cssSize?.inlineSize || width / dpr;
+    onSize(w, h, cssWidth > 0 ? w / cssWidth : 1);
+  });
+  try {
+    observer.observe(canvas, { box: "device-pixel-content-box" });
+  } catch {
+    observer.observe(canvas); // browsers without device-pixel-content-box
+  }
+  return () => observer.disconnect();
 }
 
 function clamp(value: number, min: number, max: number): number {

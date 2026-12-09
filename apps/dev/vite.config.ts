@@ -5,6 +5,9 @@ export default defineConfig({
   // Relative asset URLs: the build works from any path, such as the
   // /penumbra/ subpath on GitHub Pages.
   base: "./",
+  // The engine's rendering worker is inlined as a blob (worker-inline.ts in
+  // the core), where relative imports can't resolve: one file, no splits.
+  worker: { format: "es", rollupOptions: { output: { codeSplitting: false } } },
   build: {
     // Top-level await (awaiting the GPU device) needs ES2022 output.
     target: "es2022",

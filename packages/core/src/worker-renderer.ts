@@ -1,0 +1,170 @@
+import { createDomSync, type DomSync } from "./dom-sync.ts";
+import { createOverlayCanvas, observeCanvasSize } from "./overlay.ts";
+import type { Quality } from "./quality.ts";
+import type { FrameStats, Renderer, SceneStats } from "./renderer.ts";
+import type { Slab } from "./slab.ts";
+import type { FromWorker, ToWorker, WorkerView } from "./worker-protocol.ts";
+
+export interface WorkerRendererOptions {
+  root: Element;
+  slabs?: readonly Slab[];
+  quality: Quality;
+  parent?: HTMLElement;
+  maxDpr?: number;
+  clearColor?: GPUColorDict;
+  onFrameStats?: (stats: FrameStats) => void;
+}
+
+/**
+ * The WebGPU renderer with its GPU work in a worker (see worker.ts). The
+ * main thread keeps what needs the DOM: layout reads (dom-sync), the
+ * canvas element's size, scroll. Each animation frame it posts the slabs
+ * that changed and the view; the worker encodes and submits.
+ *
+ * Resolves to null where it can't run (no OffscreenCanvas, or no WebGPU in
+ * workers); the scene then tries the main-thread renderer.
+ */
+export async function createWorkerRenderer(
+  options: WorkerRendererOptions,
+): Promise<Renderer | null> {
+  if (
+    typeof Worker === "undefined" ||
+    !("transferControlToOffscreen" in HTMLCanvasElement.prototype)
+  )
+    return null;
+
+  const { startWorker } = await import("./worker-inline.ts");
+  const worker = startWorker();
+  const send = (message: ToWorker, transfer: Transferable[] = []) =>
+    worker.postMessage(message, transfer);
+
+  const canvas = createOverlayCanvas();
+  (options.parent ?? document.body).append(canvas);
+  const offscreen = canvas.transferControlToOffscreen();
+  send(
+    {
+      type: "init",
+      canvas: offscreen,
+      quality: options.quality,
+      clearColor: options.clearColor ?? { r: 0, g: 0, b: 0, a: 0 },
+    },
+    [offscreen],
+  );
+
+  const ready = await new Promise<Extract<FromWorker, { type: "ready" }> | null>((resolve) => {
+    worker.addEventListener("error", () => resolve(null), { once: true });
+    worker.addEventListener("message", function first(event: MessageEvent<FromWorker>) {
+      if (event.data.type === "ready") resolve(event.data);
+      else if (event.data.type === "failed") resolve(null);
+      else return;
+      worker.removeEventListener("message", first);
+    });
+  });
+  if (!ready) {
+    worker.terminate();
+    canvas.remove();
+    return null;
+  }
+
+  let quality = options.quality;
+  let stats: Omit<SceneStats, "quality" | "slabs" | "lastFrame"> = {
+    frames: 0,
+    skippedFrames: 0,
+    lightingSize: [0, 0],
+    gpu: null,
+  };
+  worker.addEventListener("message", (event: MessageEvent<FromWorker>) => {
+    if (event.data.type === "stats") stats = event.data;
+  });
+
+  let destroyed = false;
+  let requested = false;
+  let size = { width: 0, height: 0, pxPerCss: 1 };
+  let slabCount = options.slabs?.length ?? 0;
+  let pendingSlabs: readonly Slab[] | null = options.slabs ?? null;
+  let lastFrame: FrameStats | null = null;
+  let posted = 0;
+
+  const sync: DomSync | null = options.slabs
+    ? null
+    : createDomSync(options.root, () => invalidate());
+
+  // One frame: read layout (the only DOM work), post, done. Whether
+  // anything is drawn is up to the worker (it skips unchanged frames).
+  const frame = () => {
+    requested = false;
+    if (destroyed || size.width === 0) return;
+    const start = performance.now();
+    const slabs = sync ? sync.read() : pendingSlabs;
+    pendingSlabs = null;
+    const readMs = performance.now() - start;
+    if (slabs) slabCount = slabs.length;
+    if (sync?.animating) invalidate();
+    const view: WorkerView = { ...size, scrollX: window.scrollX, scrollY: window.scrollY };
+    send({ type: "frame", slabs, view });
+    posted++;
+    lastFrame = {
+      frame: posted,
+      cpuMs: performance.now() - start,
+      readMs,
+      uploaded: slabs?.length ?? 0,
+      drawn: true, // posted; the worker may still skip it
+    };
+    options.onFrameStats?.(lastFrame);
+  };
+  const invalidate = () => {
+    if (destroyed || requested) return;
+    requested = true;
+    requestAnimationFrame(frame);
+  };
+
+  const stopObserving = observeCanvasSize(
+    canvas,
+    options.maxDpr ?? 2,
+    ready.maxTextureDimension,
+    (width, height, pxPerCss) => {
+      size = { width, height, pxPerCss };
+      invalidate();
+    },
+  );
+  const onScroll = () => {
+    sync?.scrolled();
+    invalidate();
+  };
+  window.addEventListener("scroll", onScroll, { passive: true });
+
+  return {
+    setLights(lights, pointer) {
+      send({ type: "lights", lights, pointer });
+      invalidate();
+    },
+    setQuality(next) {
+      quality = next;
+      send({ type: "quality", quality: next });
+      invalidate();
+    },
+    setBounce(bounce) {
+      send({ type: "bounce", bounce });
+      invalidate();
+    },
+    setSlabs(slabs) {
+      pendingSlabs = slabs;
+      invalidate();
+    },
+    stats() {
+      return { ...stats, slabs: slabCount, quality, lastFrame };
+    },
+    refresh() {
+      sync?.refresh();
+    },
+    destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      window.removeEventListener("scroll", onScroll);
+      stopObserving();
+      sync?.destroy();
+      send({ type: "destroy" });
+      canvas.remove();
+    },
+  };
+}

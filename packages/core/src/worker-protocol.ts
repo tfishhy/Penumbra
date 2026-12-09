@@ -1,0 +1,43 @@
+import type { Light } from "./light.ts";
+import type { Quality } from "./quality.ts";
+import type { BounceSettings, GpuTimings } from "./shadow-pass.ts";
+import type { Slab } from "./slab.ts";
+
+/**
+ * Messages between the main thread (worker-renderer.ts) and the rendering
+ * worker (worker.ts). The main thread keeps everything that needs the DOM
+ * (layout reads, the canvas element's size, scroll, the pointer); the
+ * worker owns the GPU device and does all GPU work.
+ */
+
+/** What the canvas should show: its size and the page's scroll position. */
+export interface WorkerView {
+  /** Drawing-buffer size, canvas pixels. */
+  width: number;
+  height: number;
+  /** Canvas pixels per CSS pixel. */
+  pxPerCss: number;
+  scrollX: number;
+  scrollY: number;
+}
+
+export type ToWorker =
+  | { type: "init"; canvas: OffscreenCanvas; quality: Quality; clearColor: GPUColorDict }
+  /** One frame: new slabs if any changed (null otherwise), and the view. */
+  | { type: "frame"; slabs: readonly Slab[] | null; view: WorkerView }
+  | { type: "lights"; lights: readonly Light[]; pointer: { x: number; y: number } | null }
+  | { type: "quality"; quality: Quality }
+  | { type: "bounce"; bounce: BounceSettings | null }
+  | { type: "destroy" };
+
+export type FromWorker =
+  | { type: "ready"; format: GPUTextureFormat; maxTextureDimension: number }
+  | { type: "failed"; reason: string }
+  /** Sent after each frame the worker drew. */
+  | {
+      type: "stats";
+      frames: number;
+      skippedFrames: number;
+      lightingSize: readonly [number, number];
+      gpu: GpuTimings | null;
+    };

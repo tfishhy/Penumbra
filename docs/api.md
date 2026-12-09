@@ -31,6 +31,7 @@ Returns at once. The renderer starts asynchronously, and every setting made befo
 | `quality` | `"low" \| "medium" \| "high" \| "auto"` | `"auto"` | Lighting resolution: ¼, ½ or full. `"auto"` is currently medium. |
 | `bounce` | `false \| { strength?, reach? }` | `{ strength: 1, reach: 512 }` | Bounce light from emissive elements. |
 | `renderer` | `"auto" \| "webgpu" \| "css"` | `"auto"` | `"auto"`: WebGPU, else the CSS fallback. |
+| `worker` | `boolean` | `false` | Run the GPU work in a worker (OffscreenCanvas). Falls back to the main thread where unsupported. Strict CSPs need `worker-src blob:`. See [ADR 0007](decisions/0007-opt-in-worker-rendering.md). |
 | `slabs` | `Slab[]` | — | Manual mode: light these rectangles instead of the DOM (WebGPU only). |
 | `maxDpr` | `number` | `2` | Cap on the canvas's device-pixel ratio. |
 | `parent` | `HTMLElement` | `document.body` | Where the canvas is mounted. |
@@ -51,7 +52,7 @@ Returns at once. The renderer starts asynchronously, and every setting made befo
 | `setSlabs(slabs)` | Manual mode: replace all slabs. |
 | `refresh()` | Re-scan the DOM next frame, for layout changes no observer can see. |
 | `stats()` | `{ frames, skippedFrames, slabs, quality, lightingSize, lastFrame, gpu }`; `gpu` holds pass times in ms where the browser supports timestamp queries. |
-| `gpu` | `{ device, format, canvas }` with WebGPU, else `null`. |
+| `gpu` | `{ device, format, canvas }` with WebGPU on the main thread, else `null` (also with `worker`). |
 | `destroy()` | Remove the canvas or stylesheet and stop all work. Safe to call at any time. |
 
 ## Lights
