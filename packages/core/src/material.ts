@@ -1,0 +1,131 @@
+/**
+ * Materials: how an element's surface responds to light. Chosen per element
+ * with `data-material`. Every value here is a knob of the shader's lighting
+ * model (shaders/shadows.wgsl, "Highlights"):
+ *
+ *  - rim:          strength of the edge highlight, where the rounded bevel
+ *                  along the element's outline turns toward a light (and of
+ *                  the shade where it turns away);
+ *  - bevel:        width of that bevel, CSS px;
+ *  - sheen:        strength of the specular highlight (Blinn–Phong);
+ *  - shininess:    its exponent: high = small, sharp glint;
+ *  - metal:        0..1, tints highlights with the element's own colour
+ *                  (metals reflect in their colour; plastics reflect white);
+ *  - transmission: 0..1, how much light passes through the element, which
+ *                  lightens the shadows it casts (glass);
+ *  - fresnel:      a bright rim all around, whatever the lights: glass
+ *                  reflects its surroundings at grazing angles.
+ */
+export interface Material {
+  rim: number;
+  bevel: number;
+  sheen: number;
+  shininess: number;
+  metal: number;
+  transmission: number;
+  fresnel: number;
+}
+
+export const MATERIAL_NAMES = ["matte", "gloss", "metal", "glass", "frosted", "emissive"] as const;
+export type MaterialName = (typeof MATERIAL_NAMES)[number];
+
+export const MATERIALS: Record<MaterialName, Material> = {
+  // Paper, plastic with a rough finish: a faint rim, no glint.
+  matte: { rim: 0.35, bevel: 1.5, sheen: 0, shininess: 1, metal: 0, transmission: 0, fresnel: 0 },
+  // Polished plastic or lacquer: a crisp white rim and a sharp glint.
+  gloss: {
+    rim: 0.6,
+    bevel: 1.5,
+    sheen: 0.45,
+    shininess: 48,
+    metal: 0,
+    transmission: 0,
+    fresnel: 0.04,
+  },
+  // Brushed metal: strong highlights in the element's own colour.
+  metal: { rim: 0.8, bevel: 2, sheen: 0.7, shininess: 24, metal: 1, transmission: 0, fresnel: 0 },
+  // Clear glass: lets most light through (light shadows), bright all-round rim.
+  glass: {
+    rim: 0.5,
+    bevel: 2,
+    sheen: 0.5,
+    shininess: 64,
+    metal: 0,
+    transmission: 0.65,
+    fresnel: 0.35,
+  },
+  // Frosted glass: like glass, but scatters: softer rim and glint.
+  frosted: {
+    rim: 0.4,
+    bevel: 3,
+    sheen: 0.2,
+    shininess: 10,
+    metal: 0,
+    transmission: 0.45,
+    fresnel: 0.18,
+  },
+  // Glows and lights its neighbours (M4). For now: a gloss surface.
+  emissive: {
+    rim: 0.6,
+    bevel: 1.5,
+    sheen: 0.45,
+    shininess: 48,
+    metal: 0,
+    transmission: 0,
+    fresnel: 0.04,
+  },
+};
+
+/** Index of a material name in the GPU table; unknown names fall back to matte. */
+export function materialId(name: string | undefined): number {
+  const i = MATERIAL_NAMES.indexOf((name ?? "").trim().toLowerCase() as MaterialName);
+  return Math.max(i, 0); // indexOf gives -1 for unknown names
+}
+
+/** Floats per material in the GPU table (two vec4f). Must match `struct Material`. */
+export const MATERIAL_FLOATS = 8;
+/** Entries in the GPU table (fixed-size uniform array). */
+export const MAX_MATERIALS = 8;
+
+/** Pack the material table in MATERIAL_NAMES order. */
+export function packMaterials(): Float32Array<ArrayBuffer> {
+  const out = new Float32Array(MAX_MATERIALS * MATERIAL_FLOATS);
+  MATERIAL_NAMES.forEach((name, i) => {
+    const m = MATERIALS[name];
+    out.set(
+      [m.rim, m.bevel, m.sheen, m.shininess, m.metal, m.transmission, m.fresnel, 0],
+      i * MATERIAL_FLOATS,
+    );
+  });
+  return out;
+}
+
+/**
+ * Parse a CSS colour as computed styles report it ("rgb(…)", "rgba(…)",
+ * also "#rgb"/"#rrggbb" for light colours given in JS) to linear-ish 0..1
+ * RGB, or null if it isn't one of those forms or is fully transparent.
+ * (Exact colour-space handling isn't worth a dependency here: highlights
+ * only need the hue.)
+ */
+export function parseColor(css: string | null | undefined): [number, number, number] | null {
+  if (!css) return null;
+  const s = css.trim().toLowerCase();
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/.exec(s)?.[1];
+  if (hex) {
+    const full = hex.length === 3 ? [...hex].map((c) => c + c).join("") : hex;
+    const n = Number.parseInt(full, 16);
+    return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+  }
+  const fn = /^rgba?\(([^)]*)\)$/.exec(s)?.[1];
+  if (!fn) return null;
+  // Both "r, g, b, a" and the modern "r g b / a" syntax.
+  const parts = fn
+    .split(/[\s,/]+/)
+    .filter(Boolean)
+    .map(Number.parseFloat);
+  const [r, g, b, a = 1] = parts;
+  if (r === undefined || g === undefined || b === undefined || parts.some(Number.isNaN))
+    return null;
+  if (a <= 0) return null;
+  return [r / 255, g / 255, b / 255];
+}

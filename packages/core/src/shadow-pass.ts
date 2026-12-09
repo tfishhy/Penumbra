@@ -1,5 +1,6 @@
 import { createGpuTimer } from "./gpu-timer.ts";
 import { LIGHT_FLOATS, type Light, MAX_LIGHTS, packLights } from "./light.ts";
+import { packMaterials } from "./material.ts";
 import type { FrameInfo } from "./overlay.ts";
 import { lightingScale, lightingSize, type Quality } from "./quality.ts";
 import binSource from "./shaders/bin.wgsl?raw";
@@ -64,8 +65,9 @@ const UNIFORM_BYTES = 32;
 const LIGHTS_BYTES = MAX_LIGHTS * LIGHT_FLOATS * 4;
 const SLAB_BYTES = SLAB_FLOATS * 4;
 
-/** Lighting texture: r = shadow alpha, g = surface height (or −1 = mixed). */
-const LIGHTING_FORMAT: GPUTextureFormat = "rg16float";
+/** Low-res lighting: premultiplied colour, plus the surface height (or −1 = mixed). */
+const LIGHTING_FORMAT: GPUTextureFormat = "rgba16float";
+const SURFACE_FORMAT: GPUTextureFormat = "r16float";
 
 export function createShadowPass(
   device: GPUDevice,
@@ -98,26 +100,26 @@ export function createShadowPass(
   const fullScreenPipeline = (
     label: string,
     entryPoint: string,
-    target: GPUColorTargetState,
+    targets: GPUColorTargetState[],
   ): GPURenderPipeline =>
     device.createRenderPipeline({
       label,
       layout: "auto",
       vertex: { module: shadeModule, entryPoint: "vs_main" },
-      fragment: { module: shadeModule, entryPoint, targets: [target] },
+      fragment: { module: shadeModule, entryPoint, targets },
       primitive: { topology: "triangle-list" },
     });
-  const directPipeline = fullScreenPipeline("penumbra shade (direct)", "fs_main", {
-    format,
-    blend: over,
-  });
-  const lowresPipeline = fullScreenPipeline("penumbra shade (low-res)", "fs_lowres", {
-    format: LIGHTING_FORMAT, // written, not blended
-  });
-  const compositePipeline = fullScreenPipeline("penumbra composite", "fs_composite", {
-    format,
-    blend: over,
-  });
+  const directPipeline = fullScreenPipeline("penumbra shade (direct)", "fs_main", [
+    { format, blend: over },
+  ]);
+  // Two render targets, written (not blended): colour, and surface height.
+  const lowresPipeline = fullScreenPipeline("penumbra shade (low-res)", "fs_lowres", [
+    { format: LIGHTING_FORMAT },
+    { format: SURFACE_FORMAT },
+  ]);
+  const compositePipeline = fullScreenPipeline("penumbra composite", "fs_composite", [
+    { format, blend: over },
+  ]);
 
   const uniformData = new ArrayBuffer(UNIFORM_BYTES);
   const uniformF32 = new Float32Array(uniformData);
@@ -134,6 +136,14 @@ export function createShadowPass(
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   let lightData = new Float32Array(MAX_LIGHTS * LIGHT_FLOATS);
+  // The material table is fixed for now: written once.
+  const materialData = packMaterials();
+  const materialsBuffer = device.createBuffer({
+    label: "penumbra materials",
+    size: materialData.byteLength,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+  device.queue.writeBuffer(materialsBuffer, 0, materialData);
   let lightCount = 0;
   let slabCount = 0;
   // What the GPU buffer currently holds, and a scratch array for the next
@@ -149,6 +159,7 @@ export function createShadowPass(
   let tileSlabsBuffer: GPUBuffer | null = null;
   let tileCapacity = 0;
   let lightingTexture: GPUTexture | null = null;
+  let surfaceTexture: GPUTexture | null = null;
   // Bilinear filtering for the composite's upsample. Clamp so the screen
   // border reads the edge texel instead of wrapping to the opposite side.
   const lightingSampler = device.createSampler({
@@ -200,24 +211,35 @@ export function createShadowPass(
     bindGroups = null;
   };
 
-  // The lighting texture is (re)created when the lighting size changes.
-  const ensureLightingTexture = (width: number, height: number) => {
-    if (lightingTexture && lightingTexture.width === width && lightingTexture.height === height) {
-      return lightingTexture;
+  // The lighting textures are (re)created when the lighting size changes.
+  const ensureLightingTextures = (width: number, height: number) => {
+    if (
+      !lightingTexture ||
+      !surfaceTexture ||
+      lightingTexture.width !== width ||
+      lightingTexture.height !== height
+    ) {
+      lightingTexture?.destroy();
+      surfaceTexture?.destroy();
+      const texture = (label: string, format: GPUTextureFormat) =>
+        device.createTexture({
+          label,
+          size: [width, height],
+          format,
+          usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+        });
+      lightingTexture = texture("penumbra lighting", LIGHTING_FORMAT);
+      surfaceTexture = texture("penumbra surfaces", SURFACE_FORMAT);
+      if (bindGroups) bindGroups.composite = null;
     }
-    lightingTexture?.destroy();
-    lightingTexture = device.createTexture({
-      label: "penumbra lighting",
-      size: [width, height],
-      format: LIGHTING_FORMAT,
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-    });
-    if (bindGroups) bindGroups.composite = null;
-    return lightingTexture;
+    return { color: lightingTexture, surface: surfaceTexture };
   };
 
   const getBindGroups = () => {
     if (!slabBuffer || !tileCountsBuffer || !tileSlabsBuffer) throw new Error("buffers missing");
+    // "auto" layouts contain exactly the bindings each pipeline's shaders
+    // use, and a bind group must match its layout: the bin pass doesn't
+    // read materials, and only the composite reads the lighting textures.
     const entries: GPUBindGroupEntry[] = [
       { binding: 0, resource: { buffer: uniformBuffer } },
       { binding: 1, resource: { buffer: slabBuffer } },
@@ -225,22 +247,21 @@ export function createShadowPass(
       { binding: 3, resource: { buffer: tileSlabsBuffer } },
       { binding: 6, resource: { buffer: lightsBuffer } },
     ];
-    const group = (label: string, pipeline: GPUPipelineBase, extra: GPUBindGroupEntry[] = []) =>
-      device.createBindGroup({
-        label,
-        layout: pipeline.getBindGroupLayout(0),
-        entries: [...entries, ...extra],
-      });
+    const shading = [...entries, { binding: 7, resource: { buffer: materialsBuffer } }];
+    const group = (label: string, pipeline: GPUPipelineBase, list: GPUBindGroupEntry[]) =>
+      device.createBindGroup({ label, layout: pipeline.getBindGroupLayout(0), entries: list });
     bindGroups ??= {
-      bin: group("penumbra bin", binPipeline),
-      direct: group("penumbra shade (direct)", directPipeline),
-      lowres: group("penumbra shade (low-res)", lowresPipeline),
+      bin: group("penumbra bin", binPipeline, entries),
+      direct: group("penumbra shade (direct)", directPipeline, shading),
+      lowres: group("penumbra shade (low-res)", lowresPipeline, shading),
       composite: null,
     };
-    if (!bindGroups.composite && lightingTexture) {
+    if (!bindGroups.composite && lightingTexture && surfaceTexture) {
       bindGroups.composite = group("penumbra composite", compositePipeline, [
+        ...shading,
         { binding: 4, resource: lightingTexture.createView() },
         { binding: 5, resource: lightingSampler },
+        { binding: 8, resource: surfaceTexture.createView() },
       ]);
     }
     return bindGroups;
@@ -286,16 +307,21 @@ export function createShadowPass(
     },
 
     encode(encoder, frame, scrollX, scrollY) {
-      // A full-screen pass into `view`: clear, then (optionally) one draw.
+      // A full-screen pass into one or more targets: clear each, then
+      // (optionally) one draw.
       const fullScreenPass = (
         label: string,
-        view: GPUTextureView,
-        clearValue: GPUColorDict,
+        targets: { view: GPUTextureView; clearValue: GPUColorDict }[],
         draw?: { pipeline: GPURenderPipeline; group: GPUBindGroup; timing: number },
       ) => {
         const rp = encoder.beginRenderPass({
           label,
-          colorAttachments: [{ view, clearValue, loadOp: "clear", storeOp: "store" }],
+          colorAttachments: targets.map(({ view, clearValue }) => ({
+            view,
+            clearValue,
+            loadOp: "clear",
+            storeOp: "store",
+          })),
           ...(draw && timer?.writes(draw.timing)),
         });
         if (draw) {
@@ -306,18 +332,20 @@ export function createShadowPass(
         rp.end();
       };
 
+      const canvas = { view: frame.view, clearValue: frame.clearValue };
       if (lightCount === 0 || slabCount === 0) {
-        fullScreenPass("penumbra clear", frame.view, frame.clearValue); // nothing to light
+        fullScreenPass("penumbra clear", [canvas]); // nothing to light
         return;
       }
 
       // Lighting resolution. At scale 1 the lighting buffer *is* the canvas.
+      // (frame.view is only read now that the frame really draws.)
       const [lw, lh] = lightingSize(frame.width, frame.height, scale);
       currentLightingSize = [lw, lh];
       const tilesX = Math.ceil(lw / TILE_SIZE);
       const tilesY = Math.ceil(lh / TILE_SIZE);
       ensureTileCapacity(tilesX * tilesY);
-      const texture = scale < 1 ? ensureLightingTexture(lw, lh) : null;
+      const textures = scale < 1 ? ensureLightingTextures(lw, lh) : null;
 
       uniformF32[0] = scrollX;
       uniformF32[1] = scrollY;
@@ -338,8 +366,8 @@ export function createShadowPass(
       cp.dispatchWorkgroups(Math.ceil(tilesX / 8), Math.ceil(tilesY / 8)); // 8×8 tiles per group
       cp.end();
 
-      if (!texture) {
-        fullScreenPass("penumbra shade (direct)", frame.view, frame.clearValue, {
+      if (!textures) {
+        fullScreenPass("penumbra shade (direct)", [canvas], {
           pipeline: directPipeline,
           group: groups.direct,
           timing: PASS_SHADE,
@@ -347,10 +375,13 @@ export function createShadowPass(
         timer?.resolve(encoder);
         return;
       }
+      const none = { r: 0, g: 0, b: 0, a: 0 };
       fullScreenPass(
         "penumbra shade (low-res)",
-        texture.createView(),
-        { r: 0, g: 0, b: 0, a: 0 },
+        [
+          { view: textures.color.createView(), clearValue: none },
+          { view: textures.surface.createView(), clearValue: none },
+        ],
         {
           pipeline: lowresPipeline,
           group: groups.lowres,
@@ -359,7 +390,7 @@ export function createShadowPass(
       );
       const composite = groups.composite;
       if (!composite) throw new Error("composite bind group missing");
-      fullScreenPass("penumbra composite", frame.view, frame.clearValue, {
+      fullScreenPass("penumbra composite", [canvas], {
         pipeline: compositePipeline,
         group: composite,
         timing: PASS_COMPOSITE,
@@ -389,6 +420,8 @@ export function createShadowPass(
       tileCountsBuffer?.destroy();
       tileSlabsBuffer?.destroy();
       lightingTexture?.destroy();
+      surfaceTexture?.destroy();
+      materialsBuffer.destroy();
       timer?.destroy();
       uniformBuffer.destroy();
       lightsBuffer.destroy();

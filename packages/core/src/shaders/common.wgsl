@@ -43,17 +43,56 @@ struct Light {
   color: vec4f,
 }
 
+// A slab's geometry: everything the shadow loops need. Kept to two vec4s
+// because those loops read it for every slab in the tile, for every pixel
+// and light: on the GPU, bytes read there are the cost (measured: loading a
+// third, unused vec4 made shading ~15% slower on SwiftShader).
 struct Slab {
   // centre.xy, halfSize.xy in document CSS px (viewport px if fixed).
   rect: vec4f,
   // x = corner radius (pre-clamped on the CPU), y = absolute height z,
-  // z = 1 if the slab is position: fixed, else 0.
+  // z = 1 if the slab is position: fixed, else 0,
+  // w = opacity: the share of light it blocks (1 − its material's transmission).
   params: vec4f,
 }
 
+// How the slab's own surface looks, read only for the receiving surface.
+// rgb = the element's own colour (albedo), w = material index.
+alias Look = vec4f;
+
+// The storage layout, one record per slab (see packSlabs in src/slab.ts).
+struct SlabRecord {
+  rect: vec4f,
+  params: vec4f,
+  look: vec4f,
+}
+
+// One row of the material table; see src/material.ts for what each knob does.
+struct Material {
+  a: vec4f, // rim, bevel (CSS px), sheen, shininess
+  b: vec4f, // metal, transmission, fresnel, unused
+}
+
+const MAX_MATERIALS = 8u;
+
 @group(0) @binding(0) var<uniform> u: Uniforms;
-@group(0) @binding(1) var<storage, read> slabs: array<Slab>;
+@group(0) @binding(1) var<storage, read> slabs: array<SlabRecord>;
 @group(0) @binding(6) var<uniform> lights: array<Light, MAX_LIGHTS>;
+@group(0) @binding(7) var<uniform> materials: array<Material, MAX_MATERIALS>;
+
+// Load only the geometry of slab i. Reading `slabs[i]` whole would also
+// load `look`; even when unused, not every shader compiler drops that read.
+fn slabAt(i: u32) -> Slab {
+  return Slab(slabs[i].rect, slabs[i].params);
+}
+
+fn lookOf(i: u32) -> Look {
+  return slabs[i].look;
+}
+
+fn materialOf(look: Look) -> Material {
+  return materials[min(u32(look.w), MAX_MATERIALS - 1u)];
+}
 
 // Centre of a slab in document space. A fixed slab's rect is stored in
 // viewport coordinates, so adding the scroll offset puts it in the document
@@ -71,6 +110,23 @@ fn slabCenter(s: Slab) -> vec2f {
 fn sdRoundedBox(p: vec2f, halfSize: vec2f, r: f32) -> f32 {
   let q = abs(p) - halfSize + r;
   return length(max(q, vec2f(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+// The same distance plus its gradient (x = distance, yz = unit gradient,
+// pointing outward), after Inigo Quilez's "sdgBox". Outside the shrunk box
+// the nearest point is on a corner arc or a side, and the gradient points
+// from it to p; inside, it points out through the nearest side. The quadrant
+// fold (abs) is undone by multiplying with the sign of p. See
+// sdgRoundedBox() in src/sdf.ts.
+fn sdgRoundedBox(p: vec2f, halfSize: vec2f, r: f32) -> vec3f {
+  let s = select(vec2f(-1.0), vec2f(1.0), p >= vec2f(0.0)); // sign, with sign(0) = +1
+  let w = abs(p) - halfSize + r;
+  let g = max(w.x, w.y);
+  let q = max(w, vec2f(0.0));
+  let l = length(q);
+  let inside = select(vec2f(0.0, 1.0), vec2f(1.0, 0.0), w.x > w.y);
+  let grad = s * select(inside, q / max(l, 1e-6), g > 0.0);
+  return vec3f(select(g, l, g > 0.0) - r, grad);
 }
 
 // --- Gaussian-blurred rounded rectangle (Evan Wallace) ---------------------

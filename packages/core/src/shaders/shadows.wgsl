@@ -1,15 +1,16 @@
-// Penumbra shading: soft cast shadows from directional, point and cursor
-// lights.
+// Penumbra shading: shadows and highlights from directional, point, cursor
+// and ambient lights.
 //
 // For every pixel:
 //   1. find which surface we're looking at (the top-most slab here, or the
 //      page at height 0): that is the *receiver*. Edge pixels blend two;
-//   2. for every light, and every slab higher than the receiver, compute how
-//      much of that light the slab blocks at this point (a Gaussian-blurred
-//      rounded rectangle: shifted away from a sun, or scaled away from a
-//      lamp, by the height gap);
-//   3. combine those into one darkness value and output a translucent black
-//      that darkens the page underneath.
+//   2. for every light: how much of it reaches the receiver past every
+//      higher slab (Gaussian-blurred rounded rectangles: shifted away from a
+//      sun, scaled away from a lamp, centred for sky light), and, on a slab,
+//      what its material reflects toward the viewer (rim and sheen);
+//   3. express the result as one *darken* factor k (shadows, a multiply)
+//      and one *lighten* colour L (highlights, a screen), packed into a
+//      single premultiplied colour (see `compose`).
 //
 // Only slabs in this pixel's tile list are considered (built by bin.wgsl),
 // so cost per pixel depends on local density, not on the total slab count.
@@ -27,8 +28,9 @@
 @group(0) @binding(3) var<storage, read> tileSlabs: array<u32>;
 // Only fs_composite reads these; "auto" pipeline layouts include a binding
 // only for the pipelines whose shaders actually use it.
-@group(0) @binding(4) var lighting: texture_2d<f32>;
+@group(0) @binding(4) var lighting: texture_2d<f32>; // premultiplied colour
 @group(0) @binding(5) var lightingSampler: sampler; // bilinear, clamp to edge
+@group(0) @binding(8) var surfaces: texture_2d<f32>; // r = surface height or MIXED
 
 // --- Vertex stage: one triangle that covers the whole screen ---------------
 //
@@ -42,7 +44,7 @@ fn vs_main(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
   return vec4f(uv * 2.0 - 1.0, 0.0, 1.0);
 }
 
-// --- Shared fragment code --------------------------------------------------
+// --- Which surface is this pixel on? ---------------------------------------
 
 // Index of the tile containing a point given in lighting-buffer pixels.
 fn tileAt(lightingPx: vec2f) -> u32 {
@@ -52,8 +54,12 @@ fn tileAt(lightingPx: vec2f) -> u32 {
 
 struct Receiver {
   topZ: f32,     // the highest slab touching this pixel (0 = the page)
+  top: i32,      // its slab index (-1 = the page)
+  topSd: f32,    // signed distance to its outline, CSS px (< 0 inside)
   cover: f32,    // how much of the pixel it covers (0..1)
   belowZ: f32,   // the highest *other* surface fully under the pixel
+  below: i32,    // its slab index (-1 = the page)
+  belowSd: f32,  // signed distance to its outline, CSS px
   edgeDist: f32, // distance to the nearest slab edge, in the caller's pixels
 }
 
@@ -65,11 +71,13 @@ struct Receiver {
 // half a pixel, so cover = clamp(0.5 − sd_in_pixels, 0, 1). `pxPerCss` is the
 // size of "a pixel" for the caller (canvas or lighting-buffer pixels).
 fn receiverAt(p: vec2f, tile: u32, pxPerCss: f32) -> Receiver {
-  var r = Receiver(0.0, 0.0, 0.0, 1e9);
+  var r = Receiver(0.0, -1, 0.0, 0.0, 0.0, -1, 0.0, 1e9);
   let count = tileCounts[tile];
   for (var i = 0u; i < count; i++) {
-    let s = slabs[tileSlabs[tile * MAX_PER_TILE + i]];
-    let sd = sdRoundedBox(p - slabCenter(s), s.rect.zw, s.params.x) * pxPerCss;
+    let index = tileSlabs[tile * MAX_PER_TILE + i];
+    let s = slabAt(index);
+    let sdCss = sdRoundedBox(p - slabCenter(s), s.rect.zw, s.params.x);
+    let sd = sdCss * pxPerCss;
     r.edgeDist = min(r.edgeDist, abs(sd));
     let c = clamp(0.5 - sd, 0.0, 1.0);
     if (c <= 0.0) {
@@ -78,67 +86,179 @@ fn receiverAt(p: vec2f, tile: u32, pxPerCss: f32) -> Receiver {
     let z = s.params.y;
     if (z > r.topZ) {
       if (r.cover >= 1.0) {
-        r.belowZ = r.topZ; // the previous top fully covers the pixel: it's underneath
+        // The previous top fully covers the pixel: it's underneath.
+        r.belowZ = r.topZ;
+        r.below = r.top;
+        r.belowSd = r.topSd;
       }
       r.topZ = z;
+      r.top = i32(index);
+      r.topSd = sdCss;
       r.cover = c;
-    } else if (c >= 1.0) {
-      r.belowZ = max(r.belowZ, z);
+    } else if (c >= 1.0 && z > r.belowZ) {
+      r.belowZ = z;
+      r.below = i32(index);
+      r.belowSd = sdCss;
     }
   }
   return r;
 }
 
-// Shadow darkness (alpha) seen by a surface at height receiverZ, at point p.
+// --- Highlights: what a slab's material reflects toward the viewer ---------
 //
-// Per light: every slab higher than the receiver blocks some of it. Light
-// that gets past one slab can still be blocked by the next, so visibilities
-// multiply. The light's share of the darkness is then strength × falloff ×
-// (1 − visibility).
+// The viewer looks straight down at a flat page, so a flat top reflects the
+// same everywhere under a sun, and the page's own colours already show it.
+// What makes an element *look* raised is its rim: every element gets a thin
+// rounded bevel along its outline, and there the surface tilts toward or
+// away from each light.
 //
-// Across lights: each one darkens what the others left, so the lit fractions
-// multiply too: lit = Π (1 − darknessᵢ). That keeps every light's knob
-// independent and the result in 0..1 however many lights overlap.
-fn shadowAlpha(p: vec2f, receiverZ: f32, tile: u32) -> f32 {
-  var lit = 1.0;
+// Bevel profile: a quarter circle of radius `bevel`. At distance t inside
+// the outline the surface tilts outward by θ with sin θ = 1 − t/bevel
+// (vertical at the very edge, flat at t = bevel). With g the outward
+// direction (the SDF gradient), the normal is n = (g·sin θ, cos θ).
+//
+// Per light, with ℓ the unit vector toward it:
+//   diffuse  n·ℓ − ℓ.z: the change from the flat top. Positive on rims
+//            facing the light (lighten), negative facing away (darken);
+//   specular Blinn–Phong (n·h)^shininess, h = normalize(ℓ + view), view =
+//            straight up. On a bevel this is a glint along the lit rim;
+//            under a lamp it is also a hotspot on the flat top that moves
+//            with the lamp (the "sheen" that follows the cursor).
+// Plus, light-independent, a Fresnel rim for glass: bright where the bevel
+// is steepest (glass reflects its surroundings at grazing angles).
+// CPU reference: src/highlight.ts.
+
+// How much of the diffuse change darkens the rim facing away (a softer
+// touch than the lighten side reads better on white UI surfaces).
+const RIM_SHADE = 0.35;
+
+struct Surface {
+  normal: vec3f,
+  steepness: f32, // sin θ: 0 on the flat top, 1 at the very edge
+}
+
+// `sd` is the signed distance to the slab's outline, already known from
+// receiverAt: most pixels are on a flat top, and skip the gradient.
+fn surfaceAt(p: vec2f, s: Slab, m: Material, sd: f32) -> Surface {
+  let bevel = m.a.y;
+  let t = -sd; // inward distance from the outline
+  if (bevel <= 0.0 || t >= bevel) {
+    return Surface(vec3f(0.0, 0.0, 1.0), 0.0);
+  }
+  let g = sdgRoundedBox(p - slabCenter(s), s.rect.zw, s.params.x).yz;
+  let sinT = saturate(1.0 - max(t, 0.0) / bevel);
+  return Surface(vec3f(g * sinT, sqrt(1.0 - sinT * sinT)), sinT);
+}
+
+// Unit vector from a surface point at height z toward light l.
+fn toLight(l: Light, p: vec2f, z: f32) -> vec3f {
+  if (lightKind(l) == KIND_DIRECTIONAL) {
+    // geom.xy = dir·cot(e) points *away* from the sun; × sin(e) gives
+    // dir·cos(e), the horizontal part of the vector toward it, negated.
+    return vec3f(-l.geom.xy * l.geom.z, l.geom.z);
+  }
+  return normalize(vec3f(lightPos(l) - p, l.geom.z - z));
+}
+
+// --- Shading -----------------------------------------------------------------
+
+// How much of light l reaches a surface at height z at point p, past every
+// higher slab in the tile (1 = fully lit). Light that gets past one slab can
+// still be blocked by the next, so visibilities multiply. Glass lets part of
+// the light through, so it blocks only (1 − transmission) of it.
+fn visibility(p: vec2f, z: f32, tile: u32, l: Light) -> f32 {
+  var v = 1.0;
   let count = tileCounts[tile];
+  for (var i = 0u; i < count; i++) {
+    let s = slabAt(tileSlabs[tile * MAX_PER_TILE + i]);
+    if (s.params.y <= z) {
+      continue; // level with or below the receiver: can't shadow it
+    }
+    let sh = castShadow(s, l, z);
+    if (sh.sigma > 0.0) {
+      let opacity = s.params.w;
+      v *= 1.0 - opacity * roundedBoxShadow(p - sh.center, sh.halfSize, sh.radius, sh.sigma);
+    }
+  }
+  return v;
+}
+
+// Light and shade for the surface at height z (slab `index`, or -1 for the
+// page) at point p, as a premultiplied colour for the overlay.
+//
+// Darken: each light darkens by strength × falloff × (its blocked share);
+// lights darken what the others left, so the lit fractions multiply. That
+// keeps each light's knob independent and the result within 0..1.
+// `sd` is the signed distance to that slab's outline (from receiverAt).
+fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
+  var k = 1.0;           // fraction of the page's own colour kept
+  var glow = vec3f(0.0); // highlight colour added on top
+  var look = Look(1.0, 1.0, 1.0, 0.0);
+  var m: Material;
+  var surf = Surface(vec3f(0.0, 0.0, 1.0), 0.0);
+  if (index >= 0) {
+    look = lookOf(u32(index));
+    m = materialOf(look);
+    surf = surfaceAt(p, slabAt(u32(index)), m, sd);
+  }
+  // On a flat top n = up, so n·ℓ − ℓ.z = 0: no rim light or shade, and the
+  // only highlight left is the sheen. Most pixels of a matte page (all of
+  // them but the bevels) therefore skip the highlight maths entirely.
+  let highlights = index >= 0 && (surf.steepness > 0.0 || m.a.z > 0.0);
   for (var li = 0u; li < u.lightCount; li++) {
     let l = lights[li];
-    let reach = l.params.y * lightFalloff(l, p);
+    let reach = lightFalloff(l, p);
     if (reach <= 0.0) {
-      continue; // out of this light's range: it can't be blocked either
+      continue; // out of this light's range: no shadow, no highlight
     }
-    var visibility = 1.0;
-    for (var i = 0u; i < count; i++) {
-      let s = slabs[tileSlabs[tile * MAX_PER_TILE + i]];
-      if (s.params.y <= receiverZ) {
-        continue; // level with or below the receiver: can't shadow it
-      }
-      let sh = castShadow(s, l, receiverZ);
-      if (sh.sigma > 0.0) {
-        visibility *= 1.0 - roundedBoxShadow(p - sh.center, sh.halfSize, sh.radius, sh.sigma);
-      }
+    let v = visibility(p, z, tile, l);
+    k *= 1.0 - l.params.y * reach * (1.0 - v);
+
+    if (!highlights || lightKind(l) == KIND_AMBIENT || l.color.w <= 0.0) {
+      continue; // highlights: only on slabs, only from lights with a direction
     }
-    lit *= 1.0 - reach * (1.0 - visibility);
+    if (lightKind(l) == KIND_POSITIONED && l.geom.z <= z) {
+      continue; // a lamp below this surface can't light its top
+    }
+    let ldir = toLight(l, p, z);
+    // Highlights fade with the light's reach and vanish in its shadow.
+    let c = l.color.rgb * (l.color.w * reach * v);
+    let tint = mix(vec3f(1.0), look.rgb, m.b.x); // metal reflects in its colour
+    let diffuse = dot(surf.normal, ldir) - ldir.z;
+    glow += c * tint * (m.a.x * max(diffuse, 0.0));
+    k *= 1.0 - RIM_SHADE * m.a.x * reach * v * max(-diffuse, 0.0);
+    let h = normalize(ldir + vec3f(0.0, 0.0, 1.0));
+    glow += c * tint * (m.a.z * pow(max(dot(surf.normal, h), 0.0), m.a.w));
   }
-  return 1.0 - lit;
+  if (highlights) {
+    glow += vec3f(m.b.z * surf.steepness * surf.steepness); // Fresnel rim
+  }
+  return compose(saturate(k), min(glow, vec3f(1.0)));
 }
 
-// Exact shadow at p: on the top surface, and on edge pixels blended with the
-// shadow on the surface below by coverage (only edge pixels pay twice).
-fn shadeExact(p: vec2f, tile: u32, r: Receiver) -> f32 {
-  var a = shadowAlpha(p, r.topZ, tile);
+// Pack "multiply the page by k, then screen L on top" into one premultiplied
+// colour, so a single canvas composited with ordinary "over" blending does
+// both. "Over" gives out = rgb + page × (1 − a). Screen after multiply is
+// L + page·k·(1 − L). For white light (L the same in every channel) these
+// match exactly with rgb = L and a = 1 − k(1 − L). For tinted light the
+// single alpha must use the brightest channel, which darkens the weaker
+// channels by page·k·(max L − L), slightly: small for the faint, near-white
+// highlights a UI wants (ADR 0004). rgb ≤ a holds, as premultiplied requires.
+// See compose() in src/highlight.ts.
+fn compose(k: f32, L: vec3f) -> vec4f {
+  let lmax = max(L.r, max(L.g, L.b));
+  return vec4f(L, 1.0 - k * (1.0 - lmax));
+}
+
+// Exact shading at p: on the top surface, and on edge pixels blended with
+// the surface below by coverage (only edge pixels pay twice). Premultiplied
+// colours blend linearly, so mixing them is correct.
+fn shadeExact(p: vec2f, tile: u32, r: Receiver) -> vec4f {
+  var c = shade(p, tile, r.topZ, r.top, r.topSd);
   if (r.cover < 1.0) {
-    a = mix(shadowAlpha(p, r.belowZ, tile), a, r.cover);
+    c = mix(shade(p, tile, r.belowZ, r.below, r.belowSd), c, r.cover);
   }
-  return a;
-}
-
-// Black at alpha a, premultiplied, so its colour is 0. Composited "over" the
-// page this gives page × (1 − a): a pure multiply, so text and images inside
-// a shadow darken exactly like the background does.
-fn darken(a: f32) -> vec4f {
-  return vec4f(0.0, 0.0, 0.0, a);
+  return c;
 }
 
 // --- Entry point 1: direct, full resolution ("high") -----------------------
@@ -149,30 +269,45 @@ fn fs_main(@builtin(position) frag: vec4f) -> @location(0) vec4f {
   // Convert to CSS px, then to document space, where the slabs live.
   let p = frag.xy / u.pxPerCss + u.scroll;
   let tile = tileAt(frag.xy);
-  return darken(shadeExact(p, tile, receiverAt(p, tile, u.pxPerCss)));
+  return shadeExact(p, tile, receiverAt(p, tile, u.pxPerCss));
 }
 
 // --- Entry point 2: low-resolution lighting texture ------------------------
 
 // Marks a texel near a slab edge: interpolating it onto neighbouring pixels
-// could put one surface's shadow on another surface (see fs_composite).
+// could put one surface's light on another surface (see fs_composite).
 const MIXED = -1.0;
 
-// Output (rg16float): r = shadow alpha, g = height of the surface it was
-// computed for, or MIXED if any slab edge passes within 1 lighting pixel of
-// the texel centre. Half floats store any height a UI uses (integers up to
-// 2048 exactly) far more precisely than the 0.25 match tolerance below.
+struct LowresOut {
+  // Premultiplied colour (rgba16float).
+  @location(0) color: vec4f,
+  // r = height of the surface it was computed for, or MIXED if a slab edge,
+  // or a bevel (highlights change fast there), is within reach of the texel
+  // centre (r16float: stores any height a UI uses, integers up to 2048
+  // exactly, far more precisely than the 0.25 match tolerance below).
+  @location(1) surface: vec4f,
+}
+
 @fragment
-fn fs_lowres(@builtin(position) frag: vec4f) -> @location(0) vec4f {
+fn fs_lowres(@builtin(position) frag: vec4f) -> LowresOut {
   let p = frag.xy / u.pxPerCss + u.scroll; // u.pxPerCss = lighting px per CSS px
   let tile = tileAt(frag.xy);
   let r = receiverAt(p, tile, u.pxPerCss);
-  return vec4f(shadeExact(p, tile, r), select(r.topZ, MIXED, r.edgeDist < 1.0), 0.0, 1.0);
+  // Widen the band by the bevel of the surface this texel is on (none on
+  // the page): an interpolated pixel on a bevel would need a texel on the
+  // same surface within 0.71 texels of it, which lies within this band.
+  var bevel = 0.0;
+  if (r.top >= 0) {
+    bevel = materialOf(lookOf(u32(r.top))).a.y;
+  }
+  let band = 1.0 + bevel * u.pxPerCss; // in lighting px
+  let z = select(r.topZ, MIXED, r.edgeDist < band);
+  return LowresOut(shadeExact(p, tile, r), vec4f(z, 0.0, 0.0, 1.0));
 }
 
 // --- Entry point 3: edge-aware upsample to the canvas ----------------------
 //
-// Shadows are smooth *within* one surface but jump at surface edges (the
+// Light is smooth *within* one surface but jumps at surface edges (the
 // card's own shadow ends exactly at the card). Plain bilinear upsampling
 // would smear that jump across a lighting texel, i.e. 2–4 canvas pixels of
 // halo. So a pixel may only interpolate texels that lit *its* surface.
@@ -185,24 +320,28 @@ fn fs_lowres(@builtin(position) frag: vec4f) -> @location(0) vec4f {
 //   segment from q's nearest texel centre c to q crosses an edge. That
 //   segment is at most half the cell diagonal long, √2/2 ≈ 0.71 texels, so
 //   the edge passes within 0.71 < 1 texel of c, and c would be MIXED.
+// A texel on a slab widens its MIXED band by that slab's bevel width, so by
+// the same argument no interpolated pixel is on a bevel either (if it were,
+// its nearest texel would be on the same surface, within 0.71 texels of the
+// bevel, so within the band): rims are always shaded exactly.
 //
 // So: one textureGather reads the 4 heights; if they agree (and none is
-// MIXED, −1), one hardware-filtered sample gives the bilinear shadow. Only
-// pixels within ~1 texel of an edge (a thin band) fall back to working out
-// their surface and shading exactly at full resolution.
+// MIXED, −1), one hardware-filtered sample gives the bilinear colour. Only
+// pixels in a thin band around edges fall back to working out their surface
+// and shading exactly at full resolution.
 @fragment
 fn fs_composite(@builtin(position) frag: vec4f) -> @location(0) vec4f {
   let lxy = frag.xy * u.scale; // this pixel's position in lighting pixels
   let uv = lxy / vec2f(textureDimensions(lighting));
-  // Component 1 (g) of the same 2×2 footprint that bilinear filtering uses.
-  let z4 = textureGather(1, lighting, lightingSampler, uv);
+  // The same 2×2 footprint that bilinear filtering uses.
+  let z4 = textureGather(0, surfaces, lightingSampler, uv);
   if (z4.x >= 0.0 && all(abs(z4 - z4.x) < vec4f(0.25))) {
-    return darken(textureSampleLevel(lighting, lightingSampler, uv, 0.0).r);
+    return textureSampleLevel(lighting, lightingSampler, uv, 0.0);
   }
 
   // Near an edge: find this pixel's surface and shade it exactly.
   let canvasPxPerCss = u.pxPerCss / u.scale;
   let p = frag.xy / canvasPxPerCss + u.scroll;
   let tile = tileAt(lxy);
-  return darken(shadeExact(p, tile, receiverAt(p, tile, canvasPxPerCss)));
+  return shadeExact(p, tile, receiverAt(p, tile, canvasPxPerCss));
 }

@@ -37,3 +37,38 @@ export function sdRoundedBox(
   const inside = Math.min(Math.max(qx, qy), 0);
   return outside + inside - r;
 }
+
+/**
+ * The same distance plus its gradient: [distance, gx, gy], where (gx, gy)
+ * is the unit vector pointing *outward* (the direction in which the
+ * distance grows fastest). After Inigo Quilez's "sdgBox".
+ *
+ * Outside the shrunk inner box, the nearest point of the outline lies on a
+ * corner arc or a side, and the gradient points from there toward p: q
+ * normalised. Inside it, the distance is set by the nearest side, so the
+ * gradient points straight out through that side. Folding with abs() is
+ * undone by multiplying by the sign of p.
+ *
+ * Highlights use it as the outward direction of the bevel (see highlight.ts).
+ */
+export function sdgRoundedBox(
+  px: number,
+  py: number,
+  halfW: number,
+  halfH: number,
+  radius: number,
+): [number, number, number] {
+  const r = Math.min(Math.max(radius, 0), halfW, halfH);
+  const sx = px >= 0 ? 1 : -1;
+  const sy = py >= 0 ? 1 : -1;
+  const wx = Math.abs(px) - halfW + r;
+  const wy = Math.abs(py) - halfH + r;
+  const g = Math.max(wx, wy);
+  if (g > 0) {
+    const qx = Math.max(wx, 0);
+    const qy = Math.max(wy, 0);
+    const l = Math.hypot(qx, qy);
+    return [l - r, (sx * qx) / l, (sy * qy) / l];
+  }
+  return wx > wy ? [g - r, sx, 0] : [g - r, 0, sy];
+}

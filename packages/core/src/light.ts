@@ -19,10 +19,19 @@
  * conventionally assume.
  */
 
+import { parseColor } from "./material.ts";
+
 /** Fields every light has. */
 interface LightBase {
   /** Darkness of a surface fully shadowed from this light, 0..1. */
   strength: number;
+  /**
+   * Brightness of the highlights this light puts on element rims and glossy
+   * tops, 0..1+ (ambient light makes none).
+   */
+  intensity: number;
+  /** Colour of those highlights, as a CSS hex or rgb() string. Default white. */
+  color: string;
 }
 
 export interface DirectionalLight extends LightBase {
@@ -98,6 +107,8 @@ export const DEFAULT_LIGHT: DirectionalLight = {
   elevation: 40,
   softness: 0.6,
   strength: 0.4,
+  intensity: 0.8,
+  color: "#ffffff",
 };
 
 export const DEFAULT_POINT_LIGHT: PointLight = {
@@ -108,6 +119,8 @@ export const DEFAULT_POINT_LIGHT: PointLight = {
   size: 160,
   radius: 0,
   strength: 0.4,
+  intensity: 1,
+  color: "#ffffff",
 };
 
 export const DEFAULT_CURSOR_LIGHT: CursorLight = {
@@ -116,12 +129,16 @@ export const DEFAULT_CURSOR_LIGHT: CursorLight = {
   size: 100,
   radius: 500,
   strength: 0.25,
+  intensity: 0.9,
+  color: "#ffffff",
 };
 
 export const DEFAULT_AMBIENT_LIGHT: AmbientLight = {
   type: "ambient",
   spread: 1,
   strength: 0.25,
+  intensity: 0,
+  color: "#ffffff",
 };
 
 /** Fill in a light's missing fields from its type's defaults. */
@@ -227,13 +244,14 @@ export function falloff(distance: number, radius: number): number {
 /**
  * GPU layout of one light, mirroring `struct Light` in common.wgsl:
  *
- *   geom    directional: xy = shadowStep.
+ *   geom    directional: xy = shadowStep, z = sin(elevation) (the shader
+ *           rebuilds the unit vector toward the sun from these two).
  *           point/cursor: xy = position, z = height, w = 1 if xy is in
  *           viewport px (cursor; the shader adds scroll) else 0.
  *   params  x = kind (LIGHT_KIND), y = strength,
  *           z = softness (directional), spread (ambient) or size
  *           (positioned), w = radius (0 = unlimited).
- *   color   rgb + intensity, for highlights (M3.3). Unused yet.
+ *   color   rgb + intensity, for highlights.
  */
 export const LIGHT_FLOATS = 12;
 
@@ -258,7 +276,11 @@ export function packLights(
     const strength = Math.min(Math.max(light.strength, 0), 1);
     if (light.type === "directional") {
       const [sx, sy] = shadowStep(light);
-      out.set([sx, sy, 0, 0, LIGHT_KIND.directional, strength, Math.max(light.softness, 0), 0], o);
+      const sinE = Math.sin((Math.min(Math.max(light.elevation, 1), 90) * Math.PI) / 180);
+      out.set(
+        [sx, sy, sinE, 0, LIGHT_KIND.directional, strength, Math.max(light.softness, 0), 0],
+        o,
+      );
     } else if (light.type === "ambient") {
       out.set([0, 0, 0, 0, LIGHT_KIND.ambient, strength, Math.max(light.spread, 0), 0], o);
     } else {
@@ -279,7 +301,7 @@ export function packLights(
         o,
       );
     }
-    out.set([1, 1, 1, 1], o + 8); // colour: white, intensity 1 (M3.3)
+    out.set([...(parseColor(light.color) ?? [1, 1, 1]), Math.max(light.intensity, 0)], o + 8);
     n++;
   }
   return { data: out, count: n };

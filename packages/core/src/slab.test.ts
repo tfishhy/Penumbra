@@ -4,7 +4,17 @@ import { changedRange, packSlabs, SLAB_FLOATS } from "./slab.ts";
 describe("packSlabs", () => {
   it("converts top-left rects to centre + half-size", () => {
     const data = packSlabs([{ x: 10, y: 20, width: 100, height: 40, radius: 8, z: 6 }]);
-    expect(Array.from(data)).toEqual([60, 40, 50, 20, 8, 6, 0, 0]);
+    // Default material 0 (matte, opaque), default albedo white.
+    expect(Array.from(data)).toEqual([60, 40, 50, 20, 8, 6, 0, 1, 1, 1, 1, 0]);
+  });
+
+  it("packs albedo and material index, and the material's opacity with the geometry", () => {
+    const data = packSlabs([
+      { x: 0, y: 0, width: 2, height: 2, radius: 0, z: 1, material: 3, albedo: [0.5, 0.25, 1] },
+    ]);
+    // Material 3 is glass: transmission 0.65, so it blocks 35% of the light.
+    expect(data[7]).toBeCloseTo(0.35);
+    expect(Array.from(data.slice(8, 12))).toEqual([0.5, 0.25, 1, 3]);
   });
 
   it("clamps the radius to a pill", () => {

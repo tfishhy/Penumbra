@@ -1,3 +1,4 @@
+import { materialId, parseColor } from "./material.ts";
 import type { Slab } from "./slab.ts";
 
 /**
@@ -52,6 +53,10 @@ interface Entry {
   sticky: boolean;
   /** data-depth-animated itself or via an ancestor: re-read every frame. */
   animated: boolean;
+  /** Material table index, from data-material. */
+  material: number;
+  /** Computed background colour (0..1 RGB), or white if it has none. */
+  albedo: [number, number, number];
 }
 
 const SELECTOR = "[data-depth]";
@@ -91,8 +96,8 @@ export function createDomSync(root: Element, onDirty: () => void): DomSync {
     switch (r.type) {
       case "attributes":
         // data-depth* changes membership or z (even when the attribute was
-        // just removed, so the target no longer matches). class/style/hidden
-        // restyle the target and its subtree only.
+        // just removed, so the target no longer matches). data-material,
+        // class, style and hidden restyle the target and its subtree only.
         return r.attributeName?.startsWith("data-depth") || containsLit(r.target)
           ? "rescan"
           : "reread";
@@ -123,7 +128,14 @@ export function createDomSync(root: Element, onDirty: () => void): DomSync {
     childList: true,
     characterData: true,
     attributes: true,
-    attributeFilter: ["data-depth", "data-depth-animated", "class", "style", "hidden"],
+    attributeFilter: [
+      "data-depth",
+      "data-depth-animated",
+      "data-material",
+      "class",
+      "style",
+      "hidden",
+    ],
   });
   // Stylesheets added to <head> at runtime (CSS-in-JS, lazy-loaded routes)
   // can restyle lit elements. (Rules inserted with CSSOM's insertRule fire no
@@ -202,6 +214,8 @@ export function createDomSync(root: Element, onDirty: () => void): DomSync {
         fixed,
         sticky,
         animated: el.closest("[data-depth-animated]") !== null,
+        material: materialId(el.dataset.material),
+        albedo: parseColor(style.backgroundColor) ?? [1, 1, 1],
       });
     }
 
@@ -238,6 +252,8 @@ export function createDomSync(root: Element, onDirty: () => void): DomSync {
       radius,
       z: e.z,
       fixed: e.fixed,
+      material: e.material,
+      albedo: e.albedo,
     };
   };
 

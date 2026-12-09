@@ -1,3 +1,5 @@
+import { MATERIAL_NAMES, MATERIALS } from "./material.ts";
+
 /**
  * A slab: a lit element, modelled as a rounded rectangle floating at height z.
  * Rectangles are in *document* coordinates (CSS px), so scrolling only changes
@@ -19,19 +21,31 @@ export interface Slab {
    * *viewport* coordinates and it doesn't move when the page scrolls.
    */
   fixed?: boolean;
+  /** Index into the material table (see material.ts). Default 0, matte. */
+  material?: number;
+  /** The element's own colour, 0..1 RGB (tints metal highlights). Default white. */
+  albedo?: readonly [number, number, number];
 }
 
-/** Floats per slab in the GPU storage buffer. Must match `struct Slab` in shadows.wgsl. */
-export const SLAB_FLOATS = 8;
+/** Share of light each material blocks, by material index. */
+const OPACITY = MATERIAL_NAMES.map((name) => 1 - MATERIALS[name].transmission);
+
+/** Floats per slab in the GPU storage buffer. Must match `struct SlabRecord` in common.wgsl. */
+export const SLAB_FLOATS = 12;
 
 /**
- * Pack slabs into the GPU layout. Per slab, two vec4f:
+ * Pack slabs into the GPU layout. Per slab, three vec4f:
  *
- *   [0..3]  centre.x, centre.y, halfWidth, halfHeight
- *   [4..7]  radius, z, fixed (0 or 1), 0   (last one: padding to 16 bytes)
+ *   [0..3]   centre.x, centre.y, halfWidth, halfHeight
+ *   [4..7]   radius, z, fixed (0 or 1), opacity
+ *   [8..11]  albedo r, g, b, material index
  *
- * Centre + half-size is what the SDF maths wants, so it's converted once on
- * the CPU instead of in every pixel.
+ * The first two are the geometry the shadow loops read for every slab near
+ * every pixel; the third is read only for the surface a pixel is on. So the
+ * one material property shadows need, how much light the slab blocks
+ * (opacity = 1 − transmission), is looked up here once instead of in those
+ * loops. Centre + half-size is what the SDF maths wants, so it's converted
+ * once on the CPU too.
  */
 export function packSlabs(
   slabs: readonly Slab[],
@@ -54,7 +68,13 @@ export function packSlabs(
     // The shader adds `fixed × scroll` to the centre: fixed slabs follow
     // the viewport, the rest stay put in the document.
     data[o + 6] = s.fixed ? 1 : 0;
-    data[o + 7] = 0;
+    const material = s.material ?? 0;
+    data[o + 7] = OPACITY[material] ?? 1;
+    const [r, g, b] = s.albedo ?? [1, 1, 1];
+    data[o + 8] = r;
+    data[o + 9] = g;
+    data[o + 10] = b;
+    data[o + 11] = material;
   });
   return data;
 }
@@ -65,7 +85,7 @@ export function packSlabs(
  * null if nothing changed. Slabs past the end of `prev` count as changed.
  *
  * One span rather than a list keeps uploads to a single writeBuffer. When
- * changes are scattered the span covers some unchanged slabs too; at 32
+ * changes are scattered the span covers some unchanged slabs too; at 48
  * bytes per slab that's cheaper than many small writes.
  */
 export function changedRange(

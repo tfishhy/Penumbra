@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import {
+  MATERIAL_FLOATS,
+  MATERIAL_NAMES,
+  MATERIALS,
+  materialId,
+  packMaterials,
+  parseColor,
+} from "./material.ts";
+
+describe("materialId", () => {
+  it("maps names to table indices, case- and space-insensitively", () => {
+    expect(materialId("matte")).toBe(0);
+    expect(materialId(" Glass ")).toBe(MATERIAL_NAMES.indexOf("glass"));
+  });
+  it("falls back to matte for unknown or missing names", () => {
+    expect(materialId("velvet")).toBe(0);
+    expect(materialId(undefined)).toBe(0);
+  });
+});
+
+describe("packMaterials", () => {
+  it("lays out each material as two vec4s in name order", () => {
+    const data = packMaterials();
+    const i = MATERIAL_NAMES.indexOf("glass") * MATERIAL_FLOATS;
+    const g = MATERIALS.glass;
+    expect(Array.from(data.slice(i, i + 7))).toEqual(
+      [g.rim, g.bevel, g.sheen, g.shininess, g.metal, g.transmission, g.fresnel].map(Math.fround),
+    );
+  });
+  it("only glass-like materials let light through", () => {
+    expect(MATERIALS.matte.transmission).toBe(0);
+    expect(MATERIALS.glass.transmission).toBeGreaterThan(MATERIALS.frosted.transmission);
+  });
+});
+
+describe("parseColor", () => {
+  it("parses computed-style rgb() and rgba(), both syntaxes", () => {
+    expect(parseColor("rgb(255, 0, 51)")).toEqual([1, 0, 0.2]);
+    expect(parseColor("rgba(0, 255, 0, 0.5)")).toEqual([0, 1, 0]);
+    expect(parseColor("rgb(0 0 255 / 50%)")).toEqual([0, 0, 1]);
+  });
+  it("parses short and long hex", () => {
+    expect(parseColor("#fff")).toEqual([1, 1, 1]);
+    expect(parseColor("#7c5cff")).toEqual([0x7c / 255, 0x5c / 255, 1]);
+  });
+  it("treats fully transparent and unknown forms as no colour", () => {
+    expect(parseColor("rgba(0, 0, 0, 0)")).toBeNull();
+    expect(parseColor("transparent")).toBeNull();
+    expect(parseColor("")).toBeNull();
+  });
+});
