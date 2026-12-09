@@ -3,6 +3,7 @@ import {
   DEFAULT_LIGHT,
   falloff,
   LIGHT_FLOATS,
+  LIGHT_KIND,
   MAX_LIGHTS,
   MAX_SHADOW_SCALE,
   packLights,
@@ -133,6 +134,17 @@ describe("packLights", () => {
       data[2 * LIGHT_FLOATS + 1],
       data[2 * LIGHT_FLOATS + 3],
     ]).toEqual([300, 40, 1]);
+  });
+
+  it("packs ambient light as an overhead light: no offset, blur = gap × spread", () => {
+    const { data } = packLights(
+      [resolveLight({ type: "ambient", spread: 0.8, strength: 0.3 })],
+      null,
+    );
+    expect([data[0], data[1]]).toEqual([0, 0]);
+    expect(data[4]).toBe(LIGHT_KIND.ambient);
+    expect(data[5]).toBeCloseTo(0.3);
+    expect(data[6]).toBeCloseTo(0.8);
   });
 
   it("leaves out a cursor light until the pointer has a position, and caps the count", () => {

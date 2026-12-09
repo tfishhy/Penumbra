@@ -2,12 +2,15 @@
  * Lights, and the CPU reference for the shadow geometry each one produces
  * (the GPU versions are in shaders/common.wgsl; unit tests in light.test.ts).
  *
- * Three kinds of light cast shadows:
+ * Four kinds of light cast shadows:
  *  - directional: a distant sun. Every shadow shifts by the same amount per
  *    px of height gap.
  *  - point: a lamp at (x, y) in the document, `height` px above the page.
  *    Shadows grow and point away from it.
  *  - cursor: a point light that follows the pointer.
+ *  - ambient: light from the whole sky. Anything above a surface hides part
+ *    of the sky, so the surface just around and under an element darkens:
+ *    ambient occlusion, or "contact shadows".
  *
  * Angle convention (directional): `angle` is the direction shadows are cast
  * *toward*, in CSS degrees: 0° = up, 90° = right, clockwise, as in
@@ -60,13 +63,34 @@ export interface CursorLight extends PositionedLight {
   type: "cursor";
 }
 
-export type Light = DirectionalLight | PointLight | CursorLight;
+/**
+ * Sky light. Geometrically it behaves like a sun straight overhead with a
+ * huge apparent size: the shadow sits right under the element (no offset)
+ * and its blur grows with the height gap, σ = gap × spread. So low elements
+ * get a tight, dark contact line and high ones a wide, faint pool.
+ *
+ * Why that is a good model: for a large flat element at height h, the
+ * fraction of the sky hidden from a point d px outside its edge is
+ * ½(1 − d/√(d² + h²)). That is ½ at the edge whatever the height, about
+ * 0.15 at d = h, and fades with distance in proportion to h. A blurred
+ * rectangle with σ = h gives ½ at the edge and 0.16 at d = σ: a close
+ * match, and small elements come out fainter on their own (a small shape
+ * blurred wide never reaches ½).
+ */
+export interface AmbientLight extends LightBase {
+  type: "ambient";
+  /** Blur per px of height gap (1 ≈ physical sky occlusion). */
+  spread: number;
+}
+
+export type Light = DirectionalLight | PointLight | CursorLight | AmbientLight;
 
 /** A light as accepted by the API: `type` plus any fields to override. */
 export type LightInput =
   | (Partial<DirectionalLight> & { type?: "directional" })
   | (Partial<PointLight> & { type: "point" })
-  | (Partial<CursorLight> & { type: "cursor" });
+  | (Partial<CursorLight> & { type: "cursor" })
+  | (Partial<AmbientLight> & { type: "ambient" });
 
 export const DEFAULT_LIGHT: DirectionalLight = {
   type: "directional",
@@ -94,6 +118,12 @@ export const DEFAULT_CURSOR_LIGHT: CursorLight = {
   strength: 0.25,
 };
 
+export const DEFAULT_AMBIENT_LIGHT: AmbientLight = {
+  type: "ambient",
+  spread: 1,
+  strength: 0.25,
+};
+
 /** Fill in a light's missing fields from its type's defaults. */
 export function resolveLight(input: LightInput): Light {
   switch (input.type) {
@@ -101,6 +131,8 @@ export function resolveLight(input: LightInput): Light {
       return { ...DEFAULT_POINT_LIGHT, ...input };
     case "cursor":
       return { ...DEFAULT_CURSOR_LIGHT, ...input };
+    case "ambient":
+      return { ...DEFAULT_AMBIENT_LIGHT, ...input };
     default:
       return { ...DEFAULT_LIGHT, ...input, type: "directional" };
   }
@@ -198,12 +230,15 @@ export function falloff(distance: number, radius: number): number {
  *   geom    directional: xy = shadowStep.
  *           point/cursor: xy = position, z = height, w = 1 if xy is in
  *           viewport px (cursor; the shader adds scroll) else 0.
- *   params  x = kind (0 directional, 1 positioned), y = strength,
- *           z = softness (directional) or size (positioned),
- *           w = radius (0 = unlimited).
+ *   params  x = kind (LIGHT_KIND), y = strength,
+ *           z = softness (directional), spread (ambient) or size
+ *           (positioned), w = radius (0 = unlimited).
  *   color   rgb + intensity, for highlights (M3.3). Unused yet.
  */
 export const LIGHT_FLOATS = 12;
+
+/** Light kinds on the GPU (params.x). Must match KIND_* in common.wgsl. */
+export const LIGHT_KIND = { directional: 0, positioned: 1, ambient: 2 } as const;
 
 /**
  * Pack lights into `out` (resized as needed). Cursor lights use `pointer`
@@ -223,7 +258,9 @@ export function packLights(
     const strength = Math.min(Math.max(light.strength, 0), 1);
     if (light.type === "directional") {
       const [sx, sy] = shadowStep(light);
-      out.set([sx, sy, 0, 0, 0, strength, Math.max(light.softness, 0), 0], o);
+      out.set([sx, sy, 0, 0, LIGHT_KIND.directional, strength, Math.max(light.softness, 0), 0], o);
+    } else if (light.type === "ambient") {
+      out.set([0, 0, 0, 0, LIGHT_KIND.ambient, strength, Math.max(light.spread, 0), 0], o);
     } else {
       const pos = light.type === "point" ? { x: light.x, y: light.y } : pointer;
       if (!pos) continue;
@@ -234,7 +271,7 @@ export function packLights(
           pos.y,
           Math.max(light.height, 1),
           viewport,
-          1,
+          LIGHT_KIND.positioned,
           strength,
           Math.max(light.size, 0),
           Math.max(light.radius, 0),

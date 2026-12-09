@@ -1,5 +1,7 @@
 export {
+  type AmbientLight,
   type CursorLight,
+  DEFAULT_AMBIENT_LIGHT,
   DEFAULT_CURSOR_LIGHT,
   DEFAULT_LIGHT,
   DEFAULT_POINT_LIGHT,

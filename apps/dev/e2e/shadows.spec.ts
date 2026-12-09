@@ -4,6 +4,8 @@ import { box, samplePixels, waitForScene } from "./pixels.ts";
 // M1 exit criterion, as measurements on real rendered pixels. All positions
 // come from the DOM, so the tests don't depend on fonts or exact layout.
 // Default light: shadows fall toward the bottom-right (angle 135°).
+// These test the directional model alone, so the page runs with ?ambient=0:
+// sky light (contact shadows, ambient.spec.ts) darkens *every* side.
 
 const BACKGROUND = 238; // green channel of the page background, #eceef2
 const WHITE = 255; // card surface
@@ -14,7 +16,7 @@ const LIT_TOLERANCE = 4;
 const SHADOW_MARGIN = 15;
 
 test.beforeEach(async ({ page }) => {
-  await waitForScene(page);
+  await waitForScene(page, "/?ambient=0");
 });
 
 test("the badge casts a shadow onto the card beneath it, away from the light", async ({ page }) => {
@@ -86,7 +88,7 @@ test("higher elements cast softer shadows (height-dependent penumbra)", async ({
 
 test("light direction follows the angle setting", async ({ page }) => {
   // Light from the right (shadows toward 270° = left): the lit side swaps.
-  await waitForScene(page, "/?angle=270");
+  await waitForScene(page, "/?angle=270&ambient=0");
   const card = await box(page, ".card");
   await expect(async () => {
     const [right, left] = await samplePixels(page, [

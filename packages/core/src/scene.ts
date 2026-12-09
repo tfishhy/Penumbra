@@ -45,11 +45,17 @@ export interface SceneStats {
 
 export interface SceneOptions extends OverlayOptions {
   /**
-   * The lights (up to 8): directional, point and cursor. Missing fields take
-   * each type's defaults. Default: one directional light (DEFAULT_LIGHT).
+   * The lights (up to 8): directional, point, cursor and ambient. Missing
+   * fields take each type's defaults. Default: a sun (DEFAULT_LIGHT) plus
+   * sky light (DEFAULT_AMBIENT_LIGHT), i.e. cast shadows plus contact
+   * shadows.
    */
   lights?: readonly LightInput[];
-  /** Shorthand for a single directional light: fields merged over DEFAULT_LIGHT. Ignored if `lights` is given. */
+  /**
+   * Shorthand: override the default sun's fields (merged over
+   * DEFAULT_LIGHT; the default ambient light stays). Ignored if `lights`
+   * is given.
+   */
   light?: Partial<DirectionalLight>;
   /**
    * Element whose `[data-depth]` descendants are lit and kept in sync.
@@ -100,9 +106,9 @@ export async function createScene(options: SceneOptions = {}): Promise<Scene | n
   if (!overlay) return null;
 
   const shadows = createShadowPass(overlay.device, overlay.format, options.quality);
-  let lights: Light[] = (options.lights ?? [{ ...options.light, type: "directional" }]).map(
-    resolveLight,
-  );
+  let lights: Light[] = (
+    options.lights ?? [{ ...options.light, type: "directional" }, { type: "ambient" }]
+  ).map(resolveLight);
 
   // Cursor lights follow the pointer, in viewport px. Until the pointer has
   // moved over the page (or after it leaves), they're switched off.

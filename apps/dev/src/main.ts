@@ -1,4 +1,4 @@
-import { createScene, type DirectionalLight, type Quality } from "penumbra";
+import { createScene, type DirectionalLight, type LightInput, type Quality } from "penumbra";
 
 const status = document.querySelector<HTMLOutputElement>("#status");
 const button = document.querySelector<HTMLButtonElement>("#click-me");
@@ -21,12 +21,21 @@ for (const key of ["angle", "elevation", "softness", "strength"] as const) {
   if (value !== null) light[key] = Number(value);
 }
 
+// Sky light (contact shadows): ?ambient=0 turns it off, ?ambient=0.4 sets its strength.
+const ambient = params.get("ambient");
+const lights: LightInput[] = [
+  { type: "directional", ...light },
+  ...(ambient === "0"
+    ? []
+    : [{ type: "ambient" as const, ...(ambient && { strength: Number(ambient) }) }]),
+];
+
 const quality = (params.get("quality") ?? "auto") as Quality;
 
 const scene = await createScene({
   quality,
   // No slabs given: the engine finds [data-depth] elements and keeps them in sync.
-  light,
+  lights,
   // Premultiplied alpha: a 25%-opaque magenta is (0.25, 0, 0.25, 0.25).
   ...(debug && { clearColor: { r: 0.25, g: 0, b: 0.25, a: 0.25 } }),
 });

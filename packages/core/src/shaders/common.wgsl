@@ -9,6 +9,10 @@ const TILE_SIZE = 16u;
 const MAX_PER_TILE = 64u;
 const MAX_LIGHTS = 8u;
 const MAX_SHADOW_SCALE = 8.0;
+// Light kinds (Light.params.x); must match LIGHT_KIND in src/light.ts.
+const KIND_DIRECTIONAL = 0u;
+const KIND_POSITIONED = 1u; // point and cursor
+const KIND_AMBIENT = 2u;
 
 struct Uniforms {
   // Document position of the viewport's top-left corner (window.scrollX/Y).
@@ -31,9 +35,9 @@ struct Light {
   // (direction × cot(elevation)). Point/cursor: xy = position, z = height,
   // w = 1 if xy is in viewport px (the cursor), else document px.
   geom: vec4f,
-  // x = kind (0 directional, 1 point/cursor), y = strength (darkness of a
-  // fully shadowed surface), z = softness (directional) or lamp size
-  // (point), w = reach radius (0 = unlimited).
+  // x = kind (KIND_*), y = strength (darkness of a fully shadowed surface),
+  // z = softness (directional), spread (ambient) or lamp size (point),
+  // w = reach radius (0 = unlimited).
   params: vec4f,
   // rgb + intensity, for highlights (not used for shadows).
   color: vec4f,
@@ -116,8 +120,8 @@ fn roundedBoxShadow(p: vec2f, halfSize: vec2f, r: f32, sigma: f32) -> f32 {
 
 // --- Lights and the shadows they cast --------------------------------------
 
-fn isDirectional(l: Light) -> bool {
-  return l.params.x < 0.5;
+fn lightKind(l: Light) -> u32 {
+  return u32(l.params.x + 0.5);
 }
 
 // A positioned light's footprint in document space (the cursor's position is
@@ -131,7 +135,7 @@ fn lightPos(l: Light) -> vec2f {
 // at the radius. See falloff() in src/light.ts.
 fn lightFalloff(l: Light, p: vec2f) -> f32 {
   let radius = l.params.w;
-  if (isDirectional(l) || radius <= 0.0) {
+  if (lightKind(l) != KIND_POSITIONED || radius <= 0.0) {
     return 1.0;
   }
   let d = p - lightPos(l);
@@ -154,11 +158,13 @@ fn castShadow(s: Slab, l: Light, receiverZ: f32) -> CastShadow {
   let z = s.params.y;
   let dz = z - receiverZ;
   let c = slabCenter(s);
-  if (isDirectional(l)) {
-    // The slab's own shape, slid away from the light by dz·cot(elevation)
-    // and blurred by a penumbra that widens linearly with the gap (similar
-    // triangles from the sun's apparent size). The 0.5px floor keeps a
-    // softness-0 shadow anti-aliased instead of a jagged step.
+  if (lightKind(l) != KIND_POSITIONED) {
+    // Directional: the slab's own shape, slid away from the light by
+    // dz·cot(elevation) and blurred by a penumbra that widens linearly with
+    // the gap (similar triangles from the sun's apparent size). The 0.5px
+    // floor keeps a softness-0 shadow anti-aliased instead of a jagged step.
+    // Ambient is the same with no slide (geom.xy = 0) and blur = gap ×
+    // spread: a huge overhead light (see AmbientLight in src/light.ts).
     return CastShadow(c + l.geom.xy * dz, s.rect.zw, s.params.x, max(dz * l.params.z, 0.5));
   }
   // Point light at height h: the shadow is the slab scaled about the light's
