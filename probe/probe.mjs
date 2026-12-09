@@ -16,6 +16,7 @@ const sets = {
   once: [...base, "--use-angle=vulkan", "--use-vulkan=swiftshader", "--use-webgpu-adapter=swiftshader"],
   twice: [...base, "--use-angle=vulkan", "--use-vulkan=swiftshader", "--use-webgpu-adapter=swiftshader"],
 };
+const headless = true;
 for (const channel of [undefined, "chromium"]) for (const [name, args] of Object.entries(sets)) {
   let line = `${channel ?? "headless-shell"} ${name}: `;
   try {
