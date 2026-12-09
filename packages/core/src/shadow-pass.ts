@@ -1,6 +1,7 @@
+import type { Bounce } from "./bounce.ts";
 import { createGpuTimer } from "./gpu-timer.ts";
 import { LIGHT_FLOATS, type Light, MAX_LIGHTS, packLights } from "./light.ts";
-import { packMaterials } from "./material.ts";
+import { EMISSIVE, packMaterials } from "./material.ts";
 import type { FrameInfo } from "./overlay.ts";
 import { lightingScale, lightingSize, type Quality } from "./quality.ts";
 import binSource from "./shaders/bin.wgsl?raw";
@@ -19,6 +20,8 @@ import { MAX_PER_TILE, TILE_SIZE } from "./tiles.ts";
  */
 export interface ShadowPass {
   setQuality(quality: Quality): void;
+  /** Bounce-light settings, or null to switch it off. */
+  setBounce(bounce: BounceSettings | null): void;
   /** Upload slabs; only the changed range is written. Returns slabs uploaded. */
   setSlabs(slabs: readonly Slab[]): number;
   /**
@@ -36,8 +39,17 @@ export interface ShadowPass {
   destroy(): void;
 }
 
+export interface BounceSettings {
+  /** Veil strength: 0 = none, 1 = default. */
+  strength: number;
+  /** How far glow reaches, CSS px. */
+  reach: number;
+}
+
 export interface GpuTimings {
   binMs: number;
+  /** Bounce light (radiance cascades); null when no emitter is on the page. */
+  bounceMs: number | null;
   /** Shading (direct or low-res). */
   shadeMs: number;
   /** Upsample/composite; null at quality "high" (no composite pass). */
@@ -49,6 +61,7 @@ export interface GpuTimings {
 const PASS_BIN = 0;
 const PASS_SHADE = 1;
 const PASS_COMPOSITE = 2;
+const PASS_BOUNCE = 3;
 
 /**
  * Uniform block layout, mirroring `struct Uniforms` in common.wgsl. WGSL
@@ -58,9 +71,17 @@ const PASS_COMPOSITE = 2;
  *   byte  8  pxPerCss    f32          byte 20  tilesX      u32
  *   byte 12  scale       f32          byte 24  tilesY      u32
  *                                     byte 28  lightCount  u32
+ *   byte 32  bounceScale vec2f        byte 40  bounceGain  f32
+ *                                     byte 44  (padding)
  * (pxPerCss is *lighting* pixels per CSS px.)
  */
-const UNIFORM_BYTES = 32;
+const UNIFORM_BYTES = 48;
+/**
+ * Veil gain per unit of strength: opacity = 1 − exp(−gain × luminance of
+ * the fluence). Tuned so a white button's light tints the card beside it
+ * clearly but leaves its text legible (see docs/plans/M4-bounce-light.md).
+ */
+const BOUNCE_GAIN = 3;
 /** The light array: always MAX_LIGHTS entries (a fixed-size uniform array). */
 const LIGHTS_BYTES = MAX_LIGHTS * LIGHT_FLOATS * 4;
 const SLAB_BYTES = SLAB_FLOATS * 4;
@@ -69,10 +90,15 @@ const SLAB_BYTES = SLAB_FLOATS * 4;
 const LIGHTING_FORMAT: GPUTextureFormat = "rgba16float";
 const SURFACE_FORMAT: GPUTextureFormat = "r16float";
 
+/**
+ * `onChange` is called when the pass needs a redraw by itself: when the
+ * bounce-light chunk has finished loading.
+ */
 export function createShadowPass(
   device: GPUDevice,
   format: GPUTextureFormat,
   initialQuality: Quality = "auto",
+  onChange?: () => void,
 ): ShadowPass {
   // WGSL has no #include: each pass is the shared code + its own entry points.
   const binModule = device.createShaderModule({
@@ -170,6 +196,7 @@ export function createShadowPass(
     addressModeV: "clamp-to-edge",
   });
   let bindGroups: {
+    shared: GPUBindGroupEntry[];
     bin: GPUBindGroup;
     direct: GPUBindGroup;
     lowres: GPUBindGroup;
@@ -177,7 +204,40 @@ export function createShadowPass(
   } | null = null;
   let scale = lightingScale(initialQuality);
   let currentLightingSize: [number, number] = [0, 0];
-  const timer = createGpuTimer(device, 3);
+  const timer = createGpuTimer(device, 4);
+
+  // Bounce light. The code is a separate chunk, loaded the first time an
+  // emitter appears. Until then (and with bounce off, or no emitter on the
+  // page) shading samples a 1×1 black texture with gain 0.
+  let bounceSettings: BounceSettings | null = null;
+  let hasEmitters = false;
+  let bounce: Bounce | null = null;
+  let bounceLoading = false;
+  let destroyed = false;
+  const blankFluence = device.createTexture({
+    label: "penumbra fluence (none)",
+    size: [1, 1],
+    format: "rgba16float",
+    usage: GPUTextureUsage.TEXTURE_BINDING,
+  });
+  const blankView = blankFluence.createView();
+  let boundFluence = blankView;
+  const loadBounce = () => {
+    if (bounce || bounceLoading || !bounceSettings || !hasEmitters) return;
+    bounceLoading = true;
+    import("./bounce.ts").then(
+      (m) => {
+        if (destroyed) return;
+        bounce = m.createBounce(device);
+        onChange?.();
+      },
+      (error: unknown) => {
+        // Offline, or the chunk is missing: the page just has no glow.
+        console.warn("penumbra: bounce light failed to load", error);
+      },
+    );
+  };
+  const bounceActive = () => !!(bounce && bounceSettings && hasEmitters);
 
   // Grow by powers of two so adding elements one at a time doesn't
   // re-allocate every time. WebGPU can't bind a zero-size buffer: min 1.
@@ -247,10 +307,16 @@ export function createShadowPass(
       { binding: 3, resource: { buffer: tileSlabsBuffer } },
       { binding: 6, resource: { buffer: lightsBuffer } },
     ];
-    const shading = [...entries, { binding: 7, resource: { buffer: materialsBuffer } }];
+    const shared = [...entries, { binding: 7, resource: { buffer: materialsBuffer } }];
+    const shading = [
+      ...shared,
+      { binding: 5, resource: lightingSampler },
+      { binding: 9, resource: boundFluence },
+    ];
     const group = (label: string, pipeline: GPUPipelineBase, list: GPUBindGroupEntry[]) =>
       device.createBindGroup({ label, layout: pipeline.getBindGroupLayout(0), entries: list });
     bindGroups ??= {
+      shared,
       bin: group("penumbra bin", binPipeline, entries),
       direct: group("penumbra shade (direct)", directPipeline, shading),
       lowres: group("penumbra shade (low-res)", lowresPipeline, shading),
@@ -260,7 +326,6 @@ export function createShadowPass(
       bindGroups.composite = group("penumbra composite", compositePipeline, [
         ...shading,
         { binding: 4, resource: lightingTexture.createView() },
-        { binding: 5, resource: lightingSampler },
         { binding: 8, resource: surfaceTexture.createView() },
       ]);
     }
@@ -292,6 +357,8 @@ export function createShadowPass(
       }
       [current, scratch] = [scratch, current];
       slabCount = slabs.length;
+      hasEmitters = slabs.some((s) => s.material === EMISSIVE);
+      loadBounce();
       return range ? range[1] - range[0] : 0;
     },
 
@@ -304,6 +371,11 @@ export function createShadowPass(
 
     setQuality(quality) {
       scale = lightingScale(quality);
+    },
+
+    setBounce(settings) {
+      bounceSettings = settings;
+      loadBounce();
     },
 
     encode(encoder, frame, scrollX, scrollY) {
@@ -333,7 +405,7 @@ export function createShadowPass(
       };
 
       const canvas = { view: frame.view, clearValue: frame.clearValue };
-      if (lightCount === 0 || slabCount === 0) {
+      if (slabCount === 0 || (lightCount === 0 && !bounceActive())) {
         fullScreenPass("penumbra clear", [canvas]); // nothing to light
         return;
       }
@@ -355,6 +427,23 @@ export function createShadowPass(
       uniformU32[5] = tilesX;
       uniformU32[6] = tilesY;
       uniformU32[7] = lightCount;
+      // Bounce light: sized for this view now; its pass is recorded after
+      // the bin pass (it reads the tile lists) and before shading (which
+      // samples its fluence texture).
+      const glow = bounceActive() && bounceSettings ? bounce : null;
+      glow?.prepare({
+        width: frame.width / frame.pxPerCss,
+        height: frame.height / frame.pxPerCss,
+        lightingScale: scale,
+        reach: bounceSettings?.reach ?? 0,
+      });
+      const fluence = glow?.fluence ?? blankView;
+      if (fluence !== boundFluence) {
+        boundFluence = fluence;
+        bindGroups = null; // the shading groups bind the fluence texture
+      }
+      [uniformF32[8], uniformF32[9]] = glow ? glow.uvScale : [0, 0];
+      uniformF32[10] = glow ? BOUNCE_GAIN * (bounceSettings?.strength ?? 0) : 0;
       // queue.writeBuffer is ordered before the submit of this encoder, so
       // every pass sees these values.
       device.queue.writeBuffer(uniformBuffer, 0, uniformData);
@@ -365,6 +454,7 @@ export function createShadowPass(
       cp.setBindGroup(0, groups.bin);
       cp.dispatchWorkgroups(Math.ceil(tilesX / 8), Math.ceil(tilesY / 8)); // 8×8 tiles per group
       cp.end();
+      glow?.encode(encoder, groups.shared, timer?.writes(PASS_BOUNCE).timestampWrites);
 
       if (!textures) {
         fullScreenPass("penumbra shade (direct)", [canvas], {
@@ -408,7 +498,9 @@ export function createShadowPass(
       const binMs = t[PASS_BIN] ?? 0;
       const shadeMs = t[PASS_SHADE] ?? 0;
       const compositeMs = t[PASS_COMPOSITE] ?? null;
-      return { binMs, shadeMs, compositeMs, totalMs: binMs + shadeMs + (compositeMs ?? 0) };
+      const bounceMs = t[PASS_BOUNCE] ?? null;
+      const totalMs = binMs + shadeMs + (compositeMs ?? 0) + (bounceMs ?? 0);
+      return { binMs, bounceMs, shadeMs, compositeMs, totalMs };
     },
 
     get lightingSize() {
@@ -425,6 +517,9 @@ export function createShadowPass(
       timer?.destroy();
       uniformBuffer.destroy();
       lightsBuffer.destroy();
+      blankFluence.destroy();
+      bounce?.destroy();
+      destroyed = true;
     },
   };
 }

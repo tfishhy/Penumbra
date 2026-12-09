@@ -22,7 +22,9 @@ export {
 } from "./overlay.ts";
 export type { Quality } from "./quality.ts";
 export {
+  type BounceOptions,
   createScene,
+  DEFAULT_BOUNCE,
   type FrameStats,
   type Scene,
   type SceneOptions,

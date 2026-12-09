@@ -31,6 +31,9 @@
 @group(0) @binding(4) var lighting: texture_2d<f32>; // premultiplied colour
 @group(0) @binding(5) var lightingSampler: sampler; // bilinear, clamp to edge
 @group(0) @binding(8) var surfaces: texture_2d<f32>; // r = surface height or MIXED
+// Bounce light arriving at each point of the viewport (bounce.wgsl), or a
+// 1×1 black texture when there is none (then u.bounceGain = 0).
+@group(0) @binding(9) var fluence: texture_2d<f32>;
 
 // --- Vertex stage: one triangle that covers the whole screen ---------------
 //
@@ -184,7 +187,8 @@ fn visibility(p: vec2f, z: f32, tile: u32, l: Light) -> f32 {
 }
 
 // Light and shade for the surface at height z (slab `index`, or -1 for the
-// page) at point p, as a premultiplied colour for the overlay.
+// page) at point p, as a premultiplied colour for the overlay, with the
+// bounce light's veil on top.
 //
 // Darken: each light darkens by strength × falloff × (its blocked share);
 // lights darken what the others left, so the lit fractions multiply. That
@@ -240,7 +244,33 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   if (highlights) {
     glow += vec3f(m.b.z * surf.steepness * surf.steepness); // Fresnel rim
   }
-  return compose(saturate(k), min(glow, vec3f(1.0)));
+  let c = compose(saturate(k), min(glow, vec3f(1.0)));
+  // Emitters are the source of the glow: they aren't veiled by it.
+  if (u.bounceGain <= 0.0 || (index >= 0 && m.b.w > 0.0)) {
+    return c;
+  }
+  return veil(c, p);
+}
+
+// --- Bounce light: a coloured veil ----------------------------------------
+//
+// Coloured light on a white card looks tinted because the card's other
+// channels are relatively darker. The overlay can only blend over the page,
+// and a lighten (screen) can't tint white, but an "over" can: out =
+// page·(1 − β) + colour·β. The colour is the light's own hue (fluence
+// normalised to its brightest channel); its opacity grows with the
+// light's brightness, β = 1 − exp(−gain·luminance): linear for faint glow,
+// saturating smoothly next to the emitter.
+// The veil goes over the shadow/highlight colour c, and two "over"s
+// combine into one premultiplied colour: veil + c·(1 − β).
+fn veil(c: vec4f, p: vec2f) -> vec4f {
+  let f = textureSampleLevel(fluence, lightingSampler, (p - u.scroll) * u.bounceScale, 0.0).rgb;
+  let peak = max(f.r, max(f.g, f.b));
+  if (peak <= 0.0) {
+    return c;
+  }
+  let beta = 1.0 - exp(-u.bounceGain * dot(f, vec3f(0.2126, 0.7152, 0.0722)));
+  return vec4f(f / peak * beta, beta) + c * (1.0 - beta);
 }
 
 // Pack "multiply the page by k, then screen L on top" into one premultiplied

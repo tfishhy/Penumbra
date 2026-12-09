@@ -27,6 +27,10 @@ struct Uniforms {
   tilesX: u32,
   tilesY: u32,
   lightCount: u32,
+  // Bounce light (see bounce.wgsl): viewport CSS px × bounceScale = uv in
+  // the fluence texture; bounceGain = veil strength, 0 when off.
+  bounceScale: vec2f,
+  bounceGain: f32,
 }
 
 // One light; see LIGHT_FLOATS in src/light.ts for the packing.

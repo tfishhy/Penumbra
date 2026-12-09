@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Penumbra · bounce light</title>
+    <link rel="stylesheet" href="/src/glow.css" />
+  </head>
+  <body>
+    <!--
+      Bounce-light test bench: one glowing button, cards around it, and a
+      tall wall that should cast a "glow shadow". Fixed positions so tests
+      can sample known points. ?bounce=0 turns it off, ?quality=, ?theme=,
+      ?color= (the button's colour), ?strength=.
+    -->
+    <p class="status">Overlay: <output id="status">starting…</output></p>
+    <button id="glow" type="button" data-depth="4" data-material="emissive">Glowing button</button>
+    <article id="near" class="card" data-depth="4">
+      <h2>Near card</h2>
+      <p>Right next to the glowing button: it should pick up its colour.</p>
+    </article>
+    <article id="far" class="card" data-depth="4">
+      <h2>Far card</h2>
+      <p>Too far away to be tinted much.</p>
+    </article>
+    <div id="wall" class="wall" data-depth="40"></div>
+  </body>
+  <script type="module" src="/src/glow.ts"></script>
+</html>

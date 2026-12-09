@@ -78,9 +78,25 @@ export interface SceneOptions extends OverlayOptions {
   slabs?: readonly Slab[];
   /** Lighting resolution preset (see quality.ts). Default "auto". */
   quality?: Quality;
+  /**
+   * Bounce light: emissive elements (`data-material="emissive"`) tint the
+   * surfaces around them in their colour. On by default; `false` turns it
+   * off. Its code is loaded only once an emissive element appears.
+   */
+  bounce?: false | BounceOptions;
   /** Called after every rendered frame (benchmarks, debugging overlays). */
   onFrameStats?: (stats: FrameStats) => void;
 }
+
+export interface BounceOptions {
+  /** How strongly glow tints its surroundings: 0 = not at all, 1 = default. */
+  strength?: number;
+  /** How far glow reaches, CSS px. Default 512. */
+  reach?: number;
+}
+
+/** Defaults for `SceneOptions.bounce`. */
+export const DEFAULT_BOUNCE: Required<BounceOptions> = { strength: 1, reach: 512 };
 
 export interface Scene {
   readonly overlay: Overlay;
@@ -102,6 +118,8 @@ export interface Scene {
   readonly theme: Theme;
   /** Change the lighting resolution preset. */
   setQuality(quality: Quality): void;
+  /** Change the bounce light (see SceneOptions.bounce). */
+  setBounce(bounce: false | BounceOptions): void;
   /** Current numbers: slab count, last frame's CPU cost, GPU pass times. */
   stats(): SceneStats;
   /**
@@ -121,7 +139,12 @@ export async function createScene(options: SceneOptions = {}): Promise<Scene | n
   const overlay = await createOverlay(options);
   if (!overlay) return null;
 
-  const shadows = createShadowPass(overlay.device, overlay.format, options.quality);
+  const shadows = createShadowPass(overlay.device, overlay.format, options.quality, () => {
+    sceneDirty = true; // the bounce chunk arrived: draw the glow
+    overlay.invalidate();
+  });
+  const bounceSettings = (b: false | BounceOptions | undefined) =>
+    b === false ? null : { ...DEFAULT_BOUNCE, ...b };
   // Lights: either the app's own (`explicit`), or the theme's rig with the
   // app's tweaks to its sun (`sunOverride`). Either way they are adapted to
   // the reader's preferences (reduced motion, contrast) before use.
@@ -182,6 +205,8 @@ export async function createScene(options: SceneOptions = {}): Promise<Scene | n
     overlay?.invalidate();
   }
   applyLights();
+
+  shadows.setBounce(bounceSettings(options.bounce));
 
   let sync: DomSync | null = null;
   if (options.slabs) {
@@ -296,6 +321,11 @@ export async function createScene(options: SceneOptions = {}): Promise<Scene | n
     setQuality(next) {
       quality = next;
       shadows.setQuality(next);
+      sceneDirty = true;
+      overlay.invalidate();
+    },
+    setBounce(next) {
+      shadows.setBounce(bounceSettings(next));
       sceneDirty = true;
       overlay.invalidate();
     },
