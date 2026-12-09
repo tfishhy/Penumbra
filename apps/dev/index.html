@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Penumbra · dev</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Penumbra dev page</h1>
+      <p>Plain HTML underneath; the WebGPU overlay sits on top. <code>?debug</code> tints the overlay.</p>
+      <p>Overlay status: <output id="status">starting…</output></p>
+    </header>
+    <main class="grid">
+      <article class="card">
+        <span class="badge">New</span>
+        <h2>Card with a badge</h2>
+        <p>In M1 the badge casts a shadow onto this card, and the card onto the page.</p>
+      </article>
+      <article class="card">
+        <h2>Selectable text</h2>
+        <p>Select this text and click the button: the overlay must not get in the way.</p>
+        <button id="click-me" type="button">Clicked 0 times</button>
+      </article>
+      <article class="card tall">
+        <h2>Taller card</h2>
+        <p>Different heights get different shadow softness.</p>
+      </article>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

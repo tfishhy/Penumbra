@@ -1,0 +1,48 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #1d1d1f;
+  background: #eceef2;
+}
+body {
+  margin: 0;
+  padding: 32px;
+}
+header {
+  max-width: 760px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 32px;
+  max-width: 960px;
+  margin-top: 32px;
+}
+.card {
+  position: relative;
+  background: #fff;
+  border-radius: 16px;
+  padding: 24px;
+}
+.card.tall {
+  min-height: 260px;
+}
+.badge {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  background: #7c5cff;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 4px 10px;
+}
+button {
+  font: inherit;
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: 0;
+  background: #1d1d1f;
+  color: #fff;
+  cursor: pointer;
+}
