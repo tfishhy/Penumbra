@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { packSlabs, SLAB_FLOATS } from "./slab.ts";
+import { changedRange, packSlabs, SLAB_FLOATS } from "./slab.ts";
 
 describe("packSlabs", () => {
   it("converts top-left rects to centre + half-size", () => {
@@ -18,5 +18,32 @@ describe("packSlabs", () => {
     const data = packSlabs([slab, { ...slab, z: 9 }], out);
     expect(data).toBe(out);
     expect(data[SLAB_FLOATS + 5]).toBe(9);
+  });
+});
+
+describe("fixed flag", () => {
+  it("is packed into the third param", () => {
+    const slab = { x: 0, y: 0, width: 2, height: 2, radius: 0, z: 1 };
+    expect(packSlabs([slab])[6]).toBe(0);
+    expect(packSlabs([{ ...slab, fixed: true }])[6]).toBe(1);
+  });
+});
+
+describe("changedRange", () => {
+  const slab = (z: number) => ({ x: 0, y: 0, width: 10, height: 10, radius: 0, z });
+  const pack = (...zs: number[]) => packSlabs(zs.map(slab));
+
+  it("is null when nothing changed", () => {
+    expect(changedRange(pack(1, 2, 3), 3, pack(1, 2, 3), 3)).toBeNull();
+  });
+
+  it("spans from the first to the last changed slab", () => {
+    expect(changedRange(pack(1, 2, 3, 4), 4, pack(1, 9, 3, 9), 4)).toEqual([1, 4]);
+    expect(changedRange(pack(1, 2, 3), 3, pack(1, 2, 7), 3)).toEqual([2, 3]);
+  });
+
+  it("treats appended slabs as changed and ignores removed ones", () => {
+    expect(changedRange(pack(1, 2), 2, pack(1, 2, 3), 3)).toEqual([2, 3]);
+    expect(changedRange(pack(1, 2, 3), 3, pack(1, 2), 2)).toBeNull();
   });
 });

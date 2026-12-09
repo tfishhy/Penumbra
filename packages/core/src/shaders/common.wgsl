@@ -26,14 +26,23 @@ struct Uniforms {
 }
 
 struct Slab {
-  // centre.xy, halfSize.xy in document CSS px.
+  // centre.xy, halfSize.xy in document CSS px (viewport px if fixed).
   rect: vec4f,
-  // x = corner radius (pre-clamped on the CPU), y = absolute height z.
+  // x = corner radius (pre-clamped on the CPU), y = absolute height z,
+  // z = 1 if the slab is position: fixed, else 0.
   params: vec4f,
 }
 
 @group(0) @binding(0) var<uniform> u: Uniforms;
 @group(0) @binding(1) var<storage, read> slabs: array<Slab>;
+
+// Centre of a slab in document space. A fixed slab's rect is stored in
+// viewport coordinates, so adding the scroll offset puts it in the document
+// wherever the viewport currently is. `params.z` is 0 or 1, so this is a
+// branch-free "if fixed".
+fn slabCenter(s: Slab) -> vec2f {
+  return s.rect.xy + s.params.z * u.scroll;
+}
 
 // --- Signed distance to a rounded box (Inigo Quilez) -----------------------
 //
@@ -97,7 +106,8 @@ fn influenceBox(s: Slab) -> vec4f {
   let z = s.params.y;
   let off = u.shadowStep * z;
   let margin = 3.0 * max(z * u.softness, 0.5) + 1.0;
-  let lo = s.rect.xy - s.rect.zw + min(off, vec2f(0.0)) - margin;
-  let hi = s.rect.xy + s.rect.zw + max(off, vec2f(0.0)) + margin;
+  let c = slabCenter(s);
+  let lo = c - s.rect.zw + min(off, vec2f(0.0)) - margin;
+  let hi = c + s.rect.zw + max(off, vec2f(0.0)) + margin;
   return vec4f(lo, hi);
 }

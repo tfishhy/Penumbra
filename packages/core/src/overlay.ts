@@ -59,6 +59,8 @@ export interface Overlay {
   readonly format: GPUTextureFormat;
   /** Set (or clear, with null) what gets drawn each frame. */
   setFrameCallback(callback: FrameCallback | null): void;
+  /** Frames rendered so far (for tests and stats). */
+  readonly frames: number;
   /** Ask for a frame. Calls within one animation frame coalesce into one render. */
   invalidate(): void;
   /** Remove the canvas, stop observers and release the GPU device. */
@@ -110,11 +112,13 @@ export async function createOverlay(options: OverlayOptions = {}): Promise<Overl
   let destroyed = false;
   let frameRequested = false;
   let onFrame: FrameCallback | null = null;
+  let frames = 0;
   let pxPerCss = 1;
 
   const render = () => {
     frameRequested = false;
     if (destroyed || canvas.width === 0 || canvas.height === 0) return;
+    frames++;
 
     const encoder = device.createCommandEncoder({ label: "penumbra frame" });
     const view = context.getCurrentTexture().createView();
@@ -187,6 +191,9 @@ export async function createOverlay(options: OverlayOptions = {}): Promise<Overl
     context,
     format,
     invalidate,
+    get frames() {
+      return frames;
+    },
     setFrameCallback(callback) {
       onFrame = callback;
       invalidate();

@@ -1,4 +1,4 @@
-import { createScene, type DirectionalLight, type Slab } from "penumbra";
+import { createScene, type DirectionalLight } from "penumbra";
 
 const status = document.querySelector<HTMLOutputElement>("#status");
 const button = document.querySelector<HTMLButtonElement>("#click-me");
@@ -11,34 +11,6 @@ button?.addEventListener("click", () => {
   button.textContent = `Clicked ${clicks} times`;
 });
 
-/**
- * Read every [data-depth] element once and turn it into a slab.
- * M1 only: no live sync (M2 moves this into the engine, with observers).
- *
- * data-depth is relative to the nearest lit ancestor, so a badge with depth 4
- * on a card with depth 8 floats at 12. querySelectorAll returns document
- * order, so a parent is always processed before its children.
- */
-function readSlabs(): Slab[] {
-  const zOf = new Map<Element, number>();
-  const slabs: Slab[] = [];
-  for (const el of document.querySelectorAll<HTMLElement>("[data-depth]")) {
-    const parent = el.parentElement?.closest("[data-depth]");
-    const z = Number.parseFloat(el.dataset.depth ?? "0") + (parent ? (zOf.get(parent) ?? 0) : 0);
-    zOf.set(el, z);
-    const rect = el.getBoundingClientRect();
-    slabs.push({
-      x: rect.left + window.scrollX,
-      y: rect.top + window.scrollY,
-      width: rect.width,
-      height: rect.height,
-      radius: Number.parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0,
-      z,
-    });
-  }
-  return slabs;
-}
-
 const params = new URLSearchParams(location.search);
 const debug = params.has("debug");
 
@@ -50,8 +22,8 @@ for (const key of ["angle", "elevation", "softness", "strength"] as const) {
 }
 
 const scene = await createScene({
+  // No slabs given: the engine finds [data-depth] elements and keeps them in sync.
   light,
-  slabs: readSlabs(),
   // Premultiplied alpha: a 25%-opaque magenta is (0.25, 0, 0.25, 0.25).
   ...(debug && { clearColor: { r: 0.25, g: 0, b: 0.25, a: 0.25 } }),
 });
@@ -64,8 +36,8 @@ if (status) {
 }
 
 if (scene) {
-  // Layout changes with the window size; M1 simply re-reads everything.
-  window.addEventListener("resize", () => scene.setSlabs(readSlabs()));
+  // Handle for tests and console experiments.
+  (window as unknown as { penumbra: typeof scene }).penumbra = scene;
 
   // Wire the light controls both ways.
   for (const input of controls?.querySelectorAll("input") ?? []) {

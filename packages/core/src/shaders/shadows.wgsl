@@ -45,7 +45,7 @@ fn shadowAlpha(p: vec2f, receiverZ: f32, tile: u32) -> f32 {
     // and blurred by a penumbra that widens linearly with the gap (similar
     // triangles from the light's apparent size). The 0.5px floor keeps a
     // softness-0 shadow anti-aliased instead of a jagged step.
-    let center = s.rect.xy + u.shadowStep * dz;
+    let center = slabCenter(s) + u.shadowStep * dz;
     let sigma = max(dz * u.softness, 0.5);
     visibility *= 1.0 - roundedBoxShadow(p - center, s.rect.zw, s.params.x, sigma);
   }
@@ -75,7 +75,7 @@ fn fs_main(@builtin(position) frag: vec4f) -> @location(0) vec4f {
   var belowZ = 0.0;
   for (var i = 0u; i < count; i++) {
     let s = slabs[tileSlabs[tile * MAX_PER_TILE + i]];
-    let c = clamp(0.5 - sdRoundedBox(p - s.rect.xy, s.rect.zw, s.params.x) * u.pxPerCss, 0.0, 1.0);
+    let c = clamp(0.5 - sdRoundedBox(p - slabCenter(s), s.rect.zw, s.params.x) * u.pxPerCss, 0.0, 1.0);
     if (c <= 0.0) {
       continue;
     }

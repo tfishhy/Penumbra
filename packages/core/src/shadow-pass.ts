@@ -3,7 +3,7 @@ import type { FrameInfo } from "./overlay.ts";
 import binSource from "./shaders/bin.wgsl?raw";
 import commonSource from "./shaders/common.wgsl?raw";
 import shadowSource from "./shaders/shadows.wgsl?raw";
-import { packSlabs, SLAB_FLOATS, type Slab } from "./slab.ts";
+import { changedRange, packSlabs, SLAB_FLOATS, type Slab } from "./slab.ts";
 import { MAX_PER_TILE, TILE_SIZE } from "./tiles.ts";
 
 /**
@@ -12,7 +12,8 @@ import { MAX_PER_TILE, TILE_SIZE } from "./tiles.ts";
  *   2. shade (render): full-screen pass that reads its tile's list.
  */
 export interface ShadowPass {
-  setSlabs(slabs: readonly Slab[]): void;
+  /** Upload slabs; only the changed range is written. Returns slabs uploaded. */
+  setSlabs(slabs: readonly Slab[]): number;
   setLight(light: DirectionalLight): void;
   encode(encoder: GPUCommandEncoder, frame: FrameInfo, scrollX: number, scrollY: number): void;
   destroy(): void;
@@ -82,7 +83,10 @@ export function createShadowPass(device: GPUDevice, format: GPUTextureFormat): S
 
   let light: DirectionalLight | null = null;
   let slabCount = 0;
-  let slabData = new Float32Array(0);
+  // What the GPU buffer currently holds, and a scratch array for the next
+  // version. They swap after each upload, so nothing is allocated per frame.
+  let current = new Float32Array(0);
+  let scratch = new Float32Array(0);
 
   // Buffers that get re-created when they must grow. Bind groups reference
   // buffers, so they're rebuilt (lazily, at the next frame) whenever one is.
@@ -153,12 +157,28 @@ export function createShadowPass(device: GPUDevice, format: GPUTextureFormat): S
 
   return {
     setSlabs(slabs) {
+      const grew = !slabBuffer || slabs.length > slabCapacity;
       ensureSlabCapacity(slabs.length);
-      slabData = packSlabs(slabs, slabData);
-      slabCount = slabs.length;
-      if (slabCount > 0 && slabBuffer) {
-        device.queue.writeBuffer(slabBuffer, 0, slabData, 0, slabCount * SLAB_FLOATS);
+      scratch = packSlabs(slabs, scratch);
+      // A re-created buffer is empty: everything must be uploaded.
+      const range = grew
+        ? slabs.length > 0
+          ? ([0, slabs.length] as [number, number])
+          : null
+        : changedRange(current, slabCount, scratch, slabs.length);
+      if (range && slabBuffer) {
+        const [start, end] = range;
+        device.queue.writeBuffer(
+          slabBuffer,
+          start * SLAB_BYTES,
+          scratch,
+          start * SLAB_FLOATS,
+          (end - start) * SLAB_FLOATS,
+        );
       }
+      [current, scratch] = [scratch, current];
+      slabCount = slabs.length;
+      return range ? range[1] - range[0] : 0;
     },
 
     setLight(next) {

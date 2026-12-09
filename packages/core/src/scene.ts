@@ -1,3 +1,4 @@
+import { createDomSync, type DomSync } from "./dom-sync.ts";
 import { DEFAULT_LIGHT, type DirectionalLight } from "./light.ts";
 import { createOverlay, type Overlay, type OverlayOptions } from "./overlay.ts";
 import { createShadowPass } from "./shadow-pass.ts";
@@ -6,25 +7,34 @@ import type { Slab } from "./slab.ts";
 export interface SceneOptions extends OverlayOptions {
   /** Partial light settings, merged over DEFAULT_LIGHT. */
   light?: Partial<DirectionalLight>;
+  /**
+   * Element whose `[data-depth]` descendants are lit and kept in sync.
+   * Defaults to `document.body`. Ignored when `slabs` is given.
+   */
+  root?: Element;
+  /** Manual mode: light these slabs instead of syncing from the DOM. */
   slabs?: readonly Slab[];
 }
 
 export interface Scene {
   readonly overlay: Overlay;
-  /** Replace all slabs (document-space rects). M2 replaces this with live DOM sync. */
+  /** Manual mode: replace all slabs. (In DOM mode, edit the DOM instead.) */
   setSlabs(slabs: readonly Slab[]): void;
   /** Update the light; omitted fields keep their current value. */
   setLight(light: Partial<DirectionalLight>): void;
   readonly light: Readonly<DirectionalLight>;
+  /**
+   * DOM mode: re-scan and re-read everything next frame. For layout changes
+   * no observer can see (e.g. a hover style that moves a sibling).
+   */
+  refresh(): void;
   destroy(): void;
 }
 
 /**
- * Create a lit scene: the overlay canvas plus the shadow pass.
+ * Create a lit scene: the overlay canvas plus the shadow pass, synced to the
+ * page's `[data-depth]` elements (or to explicit slabs in manual mode).
  * Returns null without WebGPU (the CSS fallback arrives in M5).
- *
- * M1 API: slabs are given explicitly. The brief's `data-depth` registration
- * and layout sync are M2.
  */
 export async function createScene(options: SceneOptions = {}): Promise<Scene | null> {
   const overlay = await createOverlay(options);
@@ -33,15 +43,32 @@ export async function createScene(options: SceneOptions = {}): Promise<Scene | n
   const shadows = createShadowPass(overlay.device, overlay.format);
   let light: DirectionalLight = { ...DEFAULT_LIGHT, ...options.light };
   shadows.setLight(light);
-  shadows.setSlabs(options.slabs ?? []);
+
+  let sync: DomSync | null = null;
+  if (options.slabs) {
+    shadows.setSlabs(options.slabs);
+  } else {
+    sync = createDomSync(options.root ?? document.body, () => overlay.invalidate());
+  }
+
+  overlay.setFrameCallback((encoder, frame) => {
+    // Read phase first (layout reads, no DOM writes), then GPU work.
+    if (sync) {
+      const slabs = sync.read();
+      if (slabs) shadows.setSlabs(slabs);
+    }
+    shadows.encode(encoder, frame, window.scrollX, window.scrollY);
+    // Animated elements move without any event telling us: keep rendering
+    // while any exist. Otherwise the engine goes fully idle.
+    if (sync?.animating) overlay.invalidate();
+  });
 
   // Slabs are in document space, so scrolling only re-renders with a new
-  // scroll offset; no scene data changes. Read scroll at render time so the
-  // frame uses the latest value.
-  overlay.setFrameCallback((encoder, frame) => {
-    shadows.encode(encoder, frame, window.scrollX, window.scrollY);
-  });
-  const onScroll = () => overlay.invalidate();
+  // scroll offset (a uniform). Only sticky elements need re-reading.
+  const onScroll = () => {
+    sync?.scrolled();
+    overlay.invalidate();
+  };
   window.addEventListener("scroll", onScroll, { passive: true });
 
   return {
@@ -58,8 +85,12 @@ export async function createScene(options: SceneOptions = {}): Promise<Scene | n
       shadows.setLight(light);
       overlay.invalidate();
     },
+    refresh() {
+      sync?.refresh();
+    },
     destroy() {
       window.removeEventListener("scroll", onScroll);
+      sync?.destroy();
       overlay.setFrameCallback(null);
       shadows.destroy();
       overlay.destroy();

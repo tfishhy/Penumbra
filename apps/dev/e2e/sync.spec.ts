@@ -1,0 +1,150 @@
+import { expect, type Page, test } from "@playwright/test";
+import { samplePixels, waitForScene } from "./pixels.ts";
+
+// Live DOM sync (M2): the engine must notice DOM changes by itself.
+// A "probe" box is placed in empty space on the right of the dev page
+// (x 1100–1220, y 250–330). With the default light its shadow falls to the
+// bottom-right, so a pixel just right of its edge tells us whether a shadow
+// is there.
+
+const BACKGROUND = 238; // green channel of the page background
+const SHADOWED = BACKGROUND - 15;
+const LIT = BACKGROUND - 4;
+
+async function green(page: Page, x: number, y: number): Promise<number> {
+  const [px] = await samplePixels(page, [[x, y]]);
+  return px?.[1] ?? Number.NaN;
+}
+
+/** Retry until the pixel satisfies the check: the engine updates on the next frame. */
+async function expectPixel(page: Page, x: number, y: number, check: "shadowed" | "lit") {
+  await expect(async () => {
+    const g = await green(page, x, y);
+    if (check === "shadowed") expect(g).toBeLessThan(SHADOWED);
+    else expect(g).toBeGreaterThanOrEqual(LIT);
+  }).toPass({ timeout: 5000 });
+}
+
+async function addProbe(
+  page: Page,
+  style: Record<string, string> = {},
+  attrs: Record<string, string> = {},
+) {
+  await page.evaluate(
+    ({ style, attrs }) => {
+      const d = document.createElement("div");
+      d.id = "probe";
+      d.dataset.depth = "16";
+      for (const [k, v] of Object.entries(attrs)) d.setAttribute(k, v);
+      Object.assign(d.style, {
+        position: "absolute",
+        left: "1100px",
+        top: "250px",
+        width: "120px",
+        height: "80px",
+        background: "#fff",
+        borderRadius: "12px",
+        ...style,
+      });
+      document.body.append(d);
+    },
+    { style, attrs },
+  );
+}
+
+test.beforeEach(async ({ page }) => {
+  await waitForScene(page);
+  await expectPixel(page, 1225, 290, "lit"); // empty space before the probe exists
+});
+
+test("an element added to the DOM starts casting a shadow", async ({ page }) => {
+  await addProbe(page);
+  await expectPixel(page, 1225, 290, "shadowed");
+});
+
+test("changing data-depth updates the shadow; depth 0 casts none", async ({ page }) => {
+  await addProbe(page);
+  await expectPixel(page, 1225, 290, "shadowed");
+  await page.evaluate(() => document.getElementById("probe")?.setAttribute("data-depth", "0"));
+  await expectPixel(page, 1225, 290, "lit");
+});
+
+test("removing an element removes its shadow", async ({ page }) => {
+  await addProbe(page);
+  await expectPixel(page, 1225, 290, "shadowed");
+  await page.evaluate(() => document.getElementById("probe")?.remove());
+  await expectPixel(page, 1225, 290, "lit");
+});
+
+test("resizing an element moves its shadow edge", async ({ page }) => {
+  await addProbe(page);
+  await expectPixel(page, 1225, 290, "shadowed");
+  // Shrink to 60px wide via a class (no inline-style change on the element).
+  await page.addStyleTag({ content: "#probe.narrow { width: 60px !important; }" });
+  await page.evaluate(() => document.getElementById("probe")?.classList.add("narrow"));
+  await expectPixel(page, 1225, 290, "lit");
+  await expectPixel(page, 1165, 290, "shadowed");
+});
+
+test("scrolling keeps shadows attached to their elements", async ({ page }) => {
+  await addProbe(page);
+  await page.evaluate(() => {
+    const spacer = document.createElement("div");
+    spacer.style.height = "2000px";
+    document.body.append(spacer);
+    window.scrollTo(0, 100);
+  });
+  // The probe is now at y 150–230 on screen.
+  await expectPixel(page, 1225, 200, "shadowed");
+  await expectPixel(page, 1225, 320, "lit");
+});
+
+test("position: fixed elements keep their shadow while the page scrolls", async ({ page }) => {
+  await addProbe(page, { position: "fixed" });
+  await page.evaluate(() => {
+    const spacer = document.createElement("div");
+    spacer.style.height = "2000px";
+    document.body.append(spacer);
+  });
+  await expectPixel(page, 1225, 290, "shadowed");
+  await page.evaluate(() => window.scrollTo(0, 150));
+  await expectPixel(page, 1225, 290, "shadowed"); // still on screen at the same place
+  await expectPixel(page, 1225, 160, "lit");
+});
+
+// Frame counting, not pixels: taking a screenshot itself makes the canvas
+// re-render (Playwright briefly changes its device-pixel size), and a render
+// re-reads animated elements, which would hide a broken polling loop.
+const frames = (page: Page) =>
+  page.evaluate(
+    () =>
+      (window as unknown as { penumbra: { overlay: { frames: number } } }).penumbra.overlay.frames,
+  );
+
+test("idle: no frames are rendered while nothing changes", async ({ page }) => {
+  await page.waitForTimeout(300); // let start-up frames settle
+  const before = await frames(page);
+  await page.waitForTimeout(500);
+  expect(await frames(page)).toBe(before);
+});
+
+test("data-depth-animated elements are re-read every frame", async ({ page }) => {
+  // A Web Animations API move fires no DOM event and no mutation, so only
+  // per-frame polling can see it.
+  await addProbe(page, {}, { "data-depth-animated": "" });
+  await expectPixel(page, 1225, 290, "shadowed");
+  const before = await frames(page);
+  await page.evaluate(() =>
+    document
+      .getElementById("probe")
+      ?.animate([{ transform: "translateY(0)" }, { transform: "translateY(-150px)" }], {
+        duration: 300,
+        fill: "forwards",
+      }),
+  );
+  await page.waitForTimeout(400);
+  // Rendering kept going on its own (at 60fps ~24 frames; SwiftShader is slower).
+  expect((await frames(page)) - before).toBeGreaterThanOrEqual(5);
+  await expectPixel(page, 1225, 290, "lit");
+  await expectPixel(page, 1225, 150, "shadowed");
+});
