@@ -1,0 +1,13 @@
+name: webgpu-probe
+on: { push: { branches: [ci-webgpu-probe] } }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @penumbra/dev exec playwright install --with-deps chromium chromium-headless-shell
+      - run: cp probe/probe.mjs apps/dev/ && cd apps/dev && node probe.mjs
