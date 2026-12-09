@@ -35,6 +35,19 @@ jobs:
       - name: Install Vulkan loader and Mesa drivers
         run: sudo apt-get install -y --no-install-recommends libvulkan1 mesa-vulkan-drivers
       - run: pnpm test:e2e
+      # Benchmark smoke run. Software rendering says nothing about real GPU
+      # speed, but it does check the budgets that don't depend on the GPU:
+      # zero frames while idle, no redraws for DOM changes that move nothing
+      # lit, and engine main-thread time per frame (p50 <= 1 ms).
+      - name: Benchmark (software WebGPU, budget check)
+        run: pnpm --filter @penumbra/bench bench --software --n=100,500 --quality=high,medium,low --duration=2
+      - name: Upload benchmark results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-results
+          path: bench/results
+          if-no-files-found: ignore
       - name: Upload screenshots and report
         if: always()
         uses: actions/upload-artifact@v4

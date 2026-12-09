@@ -1,0 +1,90 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #1d1d1f;
+  background: #eceef2;
+}
+body {
+  margin: 0;
+  padding: 24px;
+}
+.panel {
+  max-width: 900px;
+  margin-bottom: 24px;
+}
+form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+}
+input,
+select,
+button {
+  font: inherit;
+}
+button {
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 0;
+  background: #1d1d1f;
+  color: #fff;
+  cursor: pointer;
+}
+table {
+  border-collapse: collapse;
+  margin-top: 12px;
+  background: #fff;
+  border-radius: 8px;
+}
+td,
+th {
+  padding: 4px 12px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+th {
+  font-weight: 600;
+}
+pre {
+  background: #fff;
+  padding: 12px;
+  border-radius: 8px;
+  overflow: auto;
+  max-height: 300px;
+  font-size: 12px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 24px;
+}
+.card {
+  position: relative;
+  background: #fff;
+  border-radius: 14px;
+  padding: 16px;
+  height: 120px;
+}
+.card h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.badge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: #7c5cff;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 3px 8px;
+}
+.clock {
+  position: fixed;
+  bottom: 12px;
+  left: 12px;
+  font:
+    600 13px ui-monospace,
+    monospace;
+}

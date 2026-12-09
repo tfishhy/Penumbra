@@ -1,0 +1,244 @@
+import { createScene, type FrameStats, type GpuTimings, type Quality, type Scene } from "penumbra";
+import { droppedFrames, estimateRefreshMs, round, type Summary, summarize } from "./report.ts";
+
+/**
+ * Benchmark page. Generates `n` lit elements (cards, every third with a
+ * badge), then:
+ *   1. warm-up: 1 s, so start-up work doesn't pollute the numbers;
+ *   2. idle: 1 s with nothing changing (expect 0 engine frames);
+ *   3. ticker: 1 s of a clock element changing its text 10×/s, as dashboards
+ *      do. Each tick forces a layout read, but nothing lit moves, so the
+ *      engine should draw nothing;
+ *   4. scroll: `duration` s of continuous scrolling, one step per frame,
+ *      bouncing at the ends, recording every frame.
+ * Results appear as a table and as JSON (also on window.__bench, and
+ * body[data-bench-done] is set for the Playwright harness).
+ */
+
+const params = new URLSearchParams(location.search);
+const n = Math.max(1, Number(params.get("n") ?? 100));
+const quality = (params.get("quality") ?? "auto") as Quality;
+const duration = Math.max(1, Number(params.get("duration") ?? 5));
+const SCROLL_STEP = 6; // px per frame ≈ 360 px/s at 60 Hz
+
+const $ = <T extends Element>(sel: string) => document.querySelector(sel) as T;
+const status = $<HTMLParagraphElement>("#status");
+const form = $<HTMLFormElement>("#form");
+
+// Reflect parameters in the form; submitting reloads with new parameters.
+for (const [k, v] of params) {
+  const field = form.elements.namedItem(k);
+  if (field instanceof HTMLInputElement || field instanceof HTMLSelectElement) field.value = v;
+}
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const next = new URLSearchParams(new FormData(form) as unknown as Record<string, string>);
+  next.set("auto", "");
+  location.search = next.toString();
+});
+
+/** Build exactly n lit elements: cards, with a badge on every third card. */
+function buildPage(count: number) {
+  const grid = $<HTMLElement>("#grid");
+  const depths = [4, 8, 12, 16, 24];
+  let made = 0;
+  let i = 0;
+  while (made < count) {
+    const card = document.createElement("article");
+    card.className = "card";
+    card.dataset.depth = String(depths[i % depths.length]);
+    const h = document.createElement("h2");
+    h.textContent = `Card ${i + 1}`;
+    card.append(h);
+    made++;
+    if (i % 3 === 0 && made < count) {
+      const badge = document.createElement("span");
+      badge.className = "badge";
+      badge.dataset.depth = "4";
+      badge.textContent = "New";
+      card.append(badge);
+      made++;
+    }
+    grid.append(card);
+    i++;
+  }
+  $<HTMLElement>("#count").textContent = String(count);
+}
+
+const nextFrame = () => new Promise<number>((r) => requestAnimationFrame(r));
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+interface Result {
+  env: Record<string, unknown>;
+  idle: { ms: number; engineFrames: number };
+  ticker: { ticks: number; drawn: number; skipped: number; cpuMs: Summary };
+  scroll: {
+    frames: number;
+    refreshMs: number;
+    fps: number;
+    dropped: number;
+    frameMs: Summary;
+    engineCpuMs: Summary;
+    layoutReadMs: Summary;
+    gpuMs: { bin: Summary; shade: Summary; composite: Summary | null; total: Summary } | null;
+  };
+}
+
+function roundSummary(s: Summary): Summary {
+  return {
+    count: s.count,
+    avg: round(s.avg, 3),
+    p50: round(s.p50, 3),
+    p95: round(s.p95, 3),
+    p99: round(s.p99, 3),
+    max: round(s.max, 3),
+  };
+}
+
+async function run(scene: Scene, engineFrames: FrameStats[]): Promise<Result> {
+  status.textContent = "Warming up…";
+  await sleep(1000);
+
+  // Write the status first and let the frame it causes (any DOM mutation
+  // marks the scene dirty) go by, so the idle window measures only idleness.
+  status.textContent = "Measuring idle…";
+  await nextFrame();
+  await nextFrame();
+  const idleStart = scene.stats().frames;
+  await sleep(1000);
+  const idleFrames = scene.stats().frames - idleStart;
+
+  status.textContent = "Ticking…";
+  const clock = document.createElement("div");
+  clock.className = "clock";
+  document.body.append(clock);
+  await nextFrame();
+  await nextFrame();
+  engineFrames.length = 0;
+  const tickStart = scene.stats();
+  const TICKS = 10;
+  for (let i = 0; i < TICKS; i++) {
+    clock.textContent = new Date().toISOString().slice(11, 22);
+    await sleep(100);
+  }
+  const tickEnd = scene.stats();
+  const tickCpu = engineFrames.map((f) => f.cpuMs);
+  clock.remove();
+
+  status.textContent = `Scrolling for ${duration} s…`;
+  engineFrames.length = 0;
+  const frameMs: number[] = [];
+  const gpu: GpuTimings[] = [];
+  let lastGpu: GpuTimings | null = null;
+  let dir = 1;
+  let prev = await nextFrame();
+  const end = prev + duration * 1000;
+  for (;;) {
+    const maxY = document.documentElement.scrollHeight - innerHeight;
+    if (window.scrollY + SCROLL_STEP * dir > maxY || window.scrollY + SCROLL_STEP * dir < 0)
+      dir = -dir;
+    window.scrollBy(0, SCROLL_STEP * dir);
+    const now = await nextFrame();
+    frameMs.push(now - prev);
+    prev = now;
+    // GPU timings arrive asynchronously; record each new sample once.
+    const g = scene.stats().gpu;
+    if (g && g !== lastGpu) {
+      gpu.push(g);
+      lastGpu = g;
+    }
+    if (now >= end) break;
+  }
+
+  const refreshMs = estimateRefreshMs(frameMs);
+  const total = frameMs.reduce((s, v) => s + v, 0);
+  const stats = scene.stats();
+  const device = scene.overlay.device as GPUDevice & { adapterInfo?: GPUAdapterInfo };
+  const info = device.adapterInfo;
+  const composite = gpu.map((g) => g.compositeMs).filter((v): v is number => v !== null);
+  return {
+    env: {
+      date: new Date().toISOString(),
+      userAgent: navigator.userAgent,
+      gpu: info
+        ? { vendor: info.vendor, architecture: info.architecture, description: info.description }
+        : null,
+      devicePixelRatio: devicePixelRatio,
+      viewport: [innerWidth, innerHeight],
+      elements: n,
+      slabs: stats.slabs,
+      quality,
+      lightingSize: stats.lightingSize,
+    },
+    idle: { ms: 1000, engineFrames: idleFrames },
+    ticker: {
+      ticks: TICKS,
+      drawn: tickEnd.frames - tickStart.frames,
+      skipped: tickEnd.skippedFrames - tickStart.skippedFrames,
+      cpuMs: roundSummary(summarize(tickCpu)),
+    },
+    scroll: {
+      frames: frameMs.length,
+      refreshMs: round(refreshMs, 2),
+      fps: round((frameMs.length / total) * 1000, 1),
+      dropped: droppedFrames(frameMs, refreshMs),
+      frameMs: roundSummary(summarize(frameMs)),
+      engineCpuMs: roundSummary(summarize(engineFrames.map((f) => f.cpuMs))),
+      layoutReadMs: roundSummary(summarize(engineFrames.map((f) => f.readMs))),
+      gpuMs: gpu.length
+        ? {
+            bin: roundSummary(summarize(gpu.map((g) => g.binMs))),
+            shade: roundSummary(summarize(gpu.map((g) => g.shadeMs))),
+            composite: composite.length ? roundSummary(summarize(composite)) : null,
+            total: roundSummary(summarize(gpu.map((g) => g.totalMs))),
+          }
+        : null,
+    },
+  };
+}
+
+function render(result: Result) {
+  const s = result.scroll;
+  const row = (label: string, v: Summary | null | undefined) =>
+    v
+      ? `<tr><td>${label}</td><td>${v.avg}</td><td>${v.p50}</td><td>${v.p95}</td><td>${v.max}</td></tr>`
+      : "";
+  $<HTMLDivElement>("#results").innerHTML = `
+    <p><strong>${s.fps} fps</strong> while scrolling · ${s.dropped} dropped of ${s.frames} frames
+    (refresh ≈ ${s.refreshMs} ms) · idle engine frames: ${result.idle.engineFrames} ·
+    clock ticks: ${result.ticker.drawn} drawn, ${result.ticker.skipped} skipped</p>
+    <table>
+      <tr><th>ms</th><th>avg</th><th>p50</th><th>p95</th><th>max</th></tr>
+      ${row("frame time", s.frameMs)}
+      ${row("engine CPU / frame", s.engineCpuMs)}
+      ${row("of which layout read", s.layoutReadMs)}
+      ${row("GPU bin", s.gpuMs?.bin)}
+      ${row("GPU shade", s.gpuMs?.shade)}
+      ${row("GPU composite", s.gpuMs?.composite)}
+      ${row("GPU total", s.gpuMs?.total)}
+    </table>`;
+  const json = $<HTMLPreElement>("#json");
+  json.textContent = JSON.stringify(result, null, 2);
+  json.hidden = false;
+}
+
+buildPage(n);
+const engineFrames: FrameStats[] = [];
+const scene = await createScene({ quality, onFrameStats: (f) => engineFrames.push(f) });
+
+if (!scene) {
+  status.textContent = "WebGPU is not available in this browser: nothing to benchmark.";
+} else {
+  (window as unknown as { penumbra: Scene }).penumbra = scene;
+  const start = async () => {
+    window.scrollTo(0, 0);
+    const result = await run(scene, engineFrames);
+    window.scrollTo(0, 0);
+    render(result);
+    (window as unknown as { __bench: Result }).__bench = result;
+    document.body.dataset.benchDone = "";
+    status.textContent = "Done. Copy the JSON below to share results.";
+  };
+  if (params.has("auto")) void start();
+  else status.textContent = "Ready. Press Run (the page will reload with your settings).";
+}

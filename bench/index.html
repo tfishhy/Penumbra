@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Penumbra · benchmark</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <header class="panel">
+      <h1>Penumbra benchmark</h1>
+      <p>
+        Lights <strong id="count">…</strong> elements, then measures: 1&nbsp;s idle (expect 0 frames), 1&nbsp;s of
+        a clock ticking 10×/s (expect 0 frames drawn), and auto-scrolling (frame times, engine main-thread cost,
+        GPU pass times). Close other tabs and keep this window visible.
+      </p>
+      <form id="form">
+        <label>Elements <input name="n" type="number" min="1" max="2000" value="100" /></label>
+        <label
+          >Quality
+          <select name="quality">
+            <option value="auto">auto</option>
+            <option value="high">high</option>
+            <option value="medium">medium</option>
+            <option value="low">low</option>
+          </select>
+        </label>
+        <label>Scroll seconds <input name="duration" type="number" min="1" max="60" value="5" /></label>
+        <button type="submit">Run</button>
+      </form>
+      <p id="status">Ready.</p>
+      <div id="results"></div>
+      <pre id="json" hidden></pre>
+    </header>
+    <main id="grid" class="grid"></main>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
