@@ -1,2 +1,11 @@
-export { createOverlay, type Overlay, type OverlayOptions } from "./overlay.ts";
+export { DEFAULT_LIGHT, type DirectionalLight, shadowStep } from "./light.ts";
+export {
+  createOverlay,
+  type FrameCallback,
+  type FrameInfo,
+  type Overlay,
+  type OverlayOptions,
+} from "./overlay.ts";
+export { createScene, type Scene, type SceneOptions } from "./scene.ts";
 export { sdRoundedBox } from "./sdf.ts";
+export type { Slab } from "./slab.ts";

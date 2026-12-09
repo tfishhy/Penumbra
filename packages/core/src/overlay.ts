@@ -32,11 +32,25 @@ export interface OverlayOptions {
   clearColor?: GPUColorDict;
 }
 
+/** Per-frame information handed to the frame callback. */
+export interface FrameInfo {
+  /** Drawing-buffer size in canvas pixels. */
+  width: number;
+  height: number;
+  /** Canvas pixels per CSS pixel (device pixel ratio, after the maxDpr cap). */
+  pxPerCss: number;
+}
+
+/** Draws into the overlay's render pass, after the clear. */
+export type FrameCallback = (pass: GPURenderPassEncoder, frame: FrameInfo) => void;
+
 export interface Overlay {
   readonly canvas: HTMLCanvasElement;
   readonly device: GPUDevice;
   readonly context: GPUCanvasContext;
   readonly format: GPUTextureFormat;
+  /** Set (or clear, with null) what gets drawn each frame. */
+  setFrameCallback(callback: FrameCallback | null): void;
   /** Ask for a frame. Calls within one animation frame coalesce into one render. */
   invalidate(): void;
   /** Remove the canvas, stop observers and release the GPU device. */
@@ -87,14 +101,15 @@ export async function createOverlay(options: OverlayOptions = {}): Promise<Overl
 
   let destroyed = false;
   let frameRequested = false;
+  let onFrame: FrameCallback | null = null;
+  let pxPerCss = 1;
 
   const render = () => {
     frameRequested = false;
     if (destroyed || canvas.width === 0 || canvas.height === 0) return;
 
     const encoder = device.createCommandEncoder({ label: "penumbra frame" });
-    // M0 draws nothing: one render pass that only clears. Later milestones add
-    // the heightfield, shadow and lighting passes before this composite step.
+    // Clear, then let the frame callback (e.g. the shadow pass) draw on top.
     const pass = encoder.beginRenderPass({
       label: "penumbra composite",
       colorAttachments: [
@@ -106,6 +121,7 @@ export async function createOverlay(options: OverlayOptions = {}): Promise<Overl
         },
       ],
     });
+    onFrame?.(pass, { width: canvas.width, height: canvas.height, pxPerCss });
     pass.end();
     device.queue.submit([encoder.finish()]);
   };
@@ -131,6 +147,8 @@ export async function createOverlay(options: OverlayOptions = {}): Promise<Overl
     const height = deviceSize ? deviceSize.blockSize : (cssSize?.blockSize ?? 0) * dpr;
     canvas.width = clamp(Math.round(width * scale), 1, maxDim);
     canvas.height = clamp(Math.round(height * scale), 1, maxDim);
+    const cssWidth = cssSize?.inlineSize || width / dpr;
+    pxPerCss = cssWidth > 0 ? canvas.width / cssWidth : 1;
     invalidate();
   });
 
@@ -157,6 +175,10 @@ export async function createOverlay(options: OverlayOptions = {}): Promise<Overl
     context,
     format,
     invalidate,
+    setFrameCallback(callback) {
+      onFrame = callback;
+      invalidate();
+    },
     destroy() {
       if (destroyed) return;
       destroyed = true;
