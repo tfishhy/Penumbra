@@ -1,0 +1,118 @@
+"use client";
+/**
+ * React bindings: `import { DepthProvider, Depth } from "penumbra-light/react"`.
+ *
+ * The engine already keeps itself in sync with the DOM, so the bindings are
+ * thin: the provider owns one scene for its lifetime and forwards prop
+ * changes to it, and <Depth> is an element with the data attributes the
+ * engine reads. Nothing here runs on the server: the scene is created in
+ * an effect, so server rendering (Next.js and friends) just renders the
+ * markup. Written without JSX, so the library needs no JSX build step.
+ */
+import {
+  type ComponentPropsWithRef,
+  createContext,
+  createElement,
+  type ElementType,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import type { MaterialName } from "./material.ts";
+import { createScene, type Scene, type SceneOptions } from "./scene.ts";
+
+const SceneContext = createContext<Scene | null>(null);
+
+/** The scene of the nearest <DepthProvider>, or null outside one (or before mount). */
+export function useScene(): Scene | null {
+  return useContext(SceneContext);
+}
+
+export interface DepthProviderProps extends SceneOptions {
+  children?: ReactNode;
+}
+
+/**
+ * Lights the `[data-depth]` elements in the page (or `root`) while mounted.
+ * `lights`, `light`, `theme`, `quality` and `bounce` can change at any time;
+ * the other options are read once, when the scene is created.
+ */
+export function DepthProvider({ children, ...options }: DepthProviderProps): ReactNode {
+  const [scene, setScene] = useState<Scene | null>(null);
+  // The options as of mount; later changes go through the setters below.
+  const initial = useRef(options);
+
+  useEffect(() => {
+    const s = createScene(initial.current);
+    setScene(s);
+    return () => {
+      s.destroy();
+      setScene(null);
+    };
+  }, []);
+
+  // Forward changes. Inline arrays and objects are new on every render, so
+  // compare by value: an unchanged light list must not trigger a redraw.
+  const lightsKey = options.lights ? JSON.stringify(options.lights) : null;
+  const lightKey = options.light ? JSON.stringify(options.light) : null;
+  const bounceKey = JSON.stringify(options.bounce ?? null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed by value
+  useEffect(() => {
+    if (scene && options.lights) scene.setLights(options.lights);
+  }, [scene, lightsKey]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed by value
+  useEffect(() => {
+    if (scene && options.light) scene.setLight(options.light);
+  }, [scene, lightKey]);
+  useEffect(() => {
+    if (scene && options.theme) scene.setTheme(options.theme);
+  }, [scene, options.theme]);
+  useEffect(() => {
+    if (scene && options.quality) scene.setQuality(options.quality);
+  }, [scene, options.quality]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed by value
+  useEffect(() => {
+    if (scene && options.bounce !== undefined) scene.setBounce(options.bounce);
+  }, [scene, bounceKey]);
+
+  return createElement(SceneContext.Provider, { value: scene }, children);
+}
+
+type DepthOwnProps<T extends ElementType> = {
+  /** Height in CSS px above the nearest lit ancestor (data-depth). */
+  z: number;
+  /** Surface material (data-material). Default "matte". */
+  material?: MaterialName;
+  /** Glow colour for material "emissive" (data-emission). */
+  emission?: string;
+  /** Re-read every frame: set while a CSS animation moves it (data-depth-animated). */
+  animated?: boolean;
+  /** The element to render. Default "div". */
+  as?: T;
+};
+
+export type DepthProps<T extends ElementType = "div"> = DepthOwnProps<T> &
+  Omit<ComponentPropsWithRef<T>, keyof DepthOwnProps<T>>;
+
+/**
+ * A lit element: renders `as` (default div) with the engine's data
+ * attributes. Every other prop, ref included, goes to the element.
+ */
+export function Depth<T extends ElementType = "div">({
+  z,
+  material,
+  emission,
+  animated,
+  as,
+  ...rest
+}: DepthProps<T>): ReactNode {
+  return createElement(as ?? "div", {
+    ...rest,
+    "data-depth": z,
+    "data-material": material,
+    "data-emission": emission,
+    "data-depth-animated": animated ? "" : undefined,
+  });
+}

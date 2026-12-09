@@ -77,3 +77,23 @@ All lights also take `strength` (shadow darkness, 0–1), `intensity` (highlight
 | Glass's pale shadows | ✓ | ✓ |
 | Bounce light | ✓ tints neighbours, glow shadows | a coloured glow around the emitter only |
 | Main-thread cost | ~0.3 ms per changed frame, 0 when idle | 0 per frame; a rescan on DOM changes |
+
+## React: `penumbra-light/react`
+
+```tsx
+import { Depth, DepthProvider } from "penumbra-light/react";
+
+<DepthProvider theme="auto" lights={[{ type: "directional", angle: 135 }, { type: "cursor" }]}>
+  <Depth z={8} material="gloss" className="card">
+    <Depth as="button" z={4} material="emissive" emission="#7c5cff">Buy</Depth>
+  </Depth>
+</DepthProvider>
+```
+
+| Export | |
+|---|---|
+| `<DepthProvider {...SceneOptions}>` | Owns one scene while mounted. `lights`, `light`, `theme`, `quality` and `bounce` follow prop changes (compared by value, so inline arrays are fine). Other options are read at mount. |
+| `<Depth z material? emission? animated? as?>` | Renders `as` (default `div`) with `data-depth`, `data-material`, `data-emission` and `data-depth-animated`. All other props go to the element. |
+| `useScene()` | The nearest provider's `Scene`, or `null` (outside a provider, during server rendering, or before mount). |
+
+The module is marked `"use client"`. Server rendering outputs plain markup, and the scene starts in the browser. React is an optional peer dependency (≥ 18.3). On React 18, `ref` isn't passed through `<Depth>`; React 19 passes it.

@@ -27,7 +27,8 @@ const wgsl = (): Plugin => ({
   },
 });
 
-// Library build: ESM for bundlers and browsers. The bounce-light code stays
+// Library build: ESM for bundlers and browsers. (The React entry keeps its
+// "use client" directive, which Next.js needs: rolldown preserves it.) The bounce-light code stays
 // a separate chunk (it is imported dynamically).
 export default defineConfig({
   plugins: [wgsl()],
@@ -39,8 +40,12 @@ export default defineConfig({
     // consumers' bundlers keep the tree-shaking annotations; they minify
     // anyway. The size budget is measured on this output: conservative.
     lib: {
-      entry: { index: "src/index.ts" },
+      entry: { index: "src/index.ts", react: "src/react.ts" },
       formats: ["es"],
+    },
+    rollupOptions: {
+      // React comes from the app (an optional peer dependency).
+      external: ["react", "react-dom", "react/jsx-runtime"],
     },
   },
 });

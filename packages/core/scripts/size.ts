@@ -10,10 +10,13 @@ const BUDGET_KB = 30;
 const dist = join(import.meta.dirname, "..", "dist");
 
 const gzipKb = (code: string) => gzipSync(code, { level: 9 }).length / 1024;
+// `import … from "./x.js"`, `import "./x.js"` and `export … from "./x.js"`.
 const staticImports = (code: string) =>
-  [...code.matchAll(/(?:^|[;\n}])\s*import\s*(?:[^"'()]*?from\s*)?["'](\.\/[^"']+)["']/g)].map(
-    (m) => m[1] ?? "",
-  );
+  [
+    ...code.matchAll(
+      /(?:^|[;\n}])\s*(?:import|export)\s*(?:[^"'()]*?from\s*)?["'](\.\/[^"']+)["']/g,
+    ),
+  ].map((m) => m[1] ?? "");
 const dynamicImports = (code: string) =>
   [...code.matchAll(/import\(\s*["'](\.\/[^"']+)["']\s*\)/g)].map((m) => m[1] ?? "");
 
