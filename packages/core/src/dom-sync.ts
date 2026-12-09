@@ -13,8 +13,11 @@ import type { Slab } from "./slab.ts";
  *    computes layout at most once (no "layout thrashing").
  *  - **Expensive things are cached at scan time.** Element list, depths,
  *    corner-radius specs, fixed/sticky ancestry: these need
- *    `getComputedStyle`. They are recomputed only when the DOM structure or
- *    attributes change (a *rescan*), never on a plain re-read.
+ *    `getComputedStyle`. They are recomputed (a *rescan*) only when a change
+ *    can affect them: lit elements added, removed or restyled, a stylesheet
+ *    added. Anything else (text edits, unlit elements coming and going) can
+ *    still reflow the page, so it triggers a plain *re-read* of the rects,
+ *    which is several times cheaper.
  *  - **Nothing runs when nothing changes.** Only elements marked
  *    `data-depth-animated` (and their lit descendants) are re-read every
  *    frame, and only while some exist. Scrolling changes a GPU uniform; only
@@ -72,18 +75,48 @@ export function createDomSync(root: Element, onDirty: () => void): DomSync {
 
   // --- Triggers: each only marks dirty --------------------------------------
 
-  // Structure and attribute changes: added/removed nodes, depth/class/style
-  // edits, text edits (they change layout). Records that only concern the
-  // engine's own overlay canvas are ignored, or creating the overlay would
-  // trigger a pointless rescan.
+  // Structure, attribute and text changes. Each record is classified:
+  //  - ignore: it only concerns the engine's own overlay canvas (or creating
+  //    the overlay would trigger a pointless rescan);
+  //  - rescan: it can change which elements are lit or their cached styles;
+  //  - re-read: anything else, since it can still move lit elements.
+  // (A removed subtree keeps its children, so `containsLit` works on it.)
   const isOverlay = (n: Node) => n instanceof HTMLCanvasElement && "penumbraOverlay" in n.dataset;
+  const containsLit = (n: Node) =>
+    n instanceof Element && (n.matches(SELECTOR) || n.querySelector(SELECTOR) !== null);
+  const isStylesheet = (n: Node) =>
+    n instanceof HTMLStyleElement || (n instanceof HTMLLinkElement && n.rel === "stylesheet");
+  const classify = (r: MutationRecord): "ignore" | "rescan" | "reread" => {
+    if (isOverlay(r.target)) return "ignore";
+    switch (r.type) {
+      case "attributes":
+        // data-depth* changes membership or z (even when the attribute was
+        // just removed, so the target no longer matches). class/style/hidden
+        // restyle the target and its subtree only.
+        return r.attributeName?.startsWith("data-depth") || containsLit(r.target)
+          ? "rescan"
+          : "reread";
+      case "characterData":
+        // Text inside a <style> element is CSS.
+        return r.target.parentNode instanceof HTMLStyleElement ? "rescan" : "reread";
+      default: {
+        const nodes = [...r.addedNodes, ...r.removedNodes];
+        if (nodes.length > 0 && nodes.every(isOverlay)) return "ignore";
+        return r.target instanceof HTMLStyleElement ||
+          nodes.some((n) => containsLit(n) || isStylesheet(n))
+          ? "rescan"
+          : "reread";
+      }
+    }
+  };
   const mutations = new MutationObserver((records) => {
-    const relevant = records.some(
-      (r) =>
-        !isOverlay(r.target) &&
-        !(r.type === "childList" && [...r.addedNodes, ...r.removedNodes].every(isOverlay)),
-    );
-    if (relevant) markRescan();
+    let dirty = false;
+    for (const r of records) {
+      const kind = classify(r);
+      if (kind === "rescan") return markRescan();
+      if (kind === "reread") dirty = true;
+    }
+    if (dirty) markDirty();
   });
   mutations.observe(root, {
     subtree: true,
@@ -92,6 +125,12 @@ export function createDomSync(root: Element, onDirty: () => void): DomSync {
     attributes: true,
     attributeFilter: ["data-depth", "data-depth-animated", "class", "style", "hidden"],
   });
+  // Stylesheets added to <head> at runtime (CSS-in-JS, lazy-loaded routes)
+  // can restyle lit elements. (Rules inserted with CSSOM's insertRule fire no
+  // event at all: call scene.refresh() after those.)
+  if (!root.contains(document.head)) {
+    mutations.observe(document.head, { subtree: true, childList: true, characterData: true });
+  }
 
   // Size changes of the root (content reflow) and of each lit element.
   const resizes = new ResizeObserver(markDirty);
@@ -100,13 +139,16 @@ export function createDomSync(root: Element, onDirty: () => void): DomSync {
   // Window size, web fonts finishing (text reflows), images loading (they
   // grow), CSS transitions/animations finishing (elements end up somewhere
   // new; for intermediate frames, mark the element data-depth-animated).
-  // load/transitionend/animationend don't bubble from every target, so
-  // listen in the capture phase.
+  // These events don't bubble, so listen in the capture phase, on the whole
+  // document: an image loading *above* the root shifts it too. A stylesheet
+  // finishing loading can restyle lit elements, so it rescans.
   window.addEventListener("resize", markDirty);
   document.fonts?.addEventListener("loadingdone", markDirty);
+  const onLoadish = (e: Event) =>
+    e.target instanceof HTMLLinkElement ? markRescan() : markDirty();
   const capture = { capture: true, passive: true } as const;
   for (const type of ["load", "transitionend", "animationend"]) {
-    root.addEventListener(type, markDirty, capture);
+    document.addEventListener(type, onLoadish, capture);
   }
 
   // --- Scan: find elements and cache their costly properties ----------------
@@ -176,12 +218,15 @@ export function createDomSync(root: Element, onDirty: () => void): DomSync {
 
   // --- Read: one batched pass over getBoundingClientRect --------------------
 
-  const toSlab = (e: Entry): Slab => {
+  // `scrollX`/`scrollY` are read once per read phase and passed in: each
+  // window.scrollX access is a call into the browser, and reading them per
+  // element cost more than the rects themselves (0.4 ms for 500 elements).
+  const toSlab = (e: Entry, scrollX: number, scrollY: number): Slab => {
     const r = e.el.getBoundingClientRect();
     // Document space for normal elements (so scrolling changes nothing);
     // viewport space for fixed ones (the shader adds scroll back).
-    const sx = e.fixed ? 0 : window.scrollX;
-    const sy = e.fixed ? 0 : window.scrollY;
+    const sx = e.fixed ? 0 : scrollX;
+    const sy = e.fixed ? 0 : scrollY;
     const radius = e.radius.percent
       ? (e.radius.value / 100) * Math.min(r.width, r.height)
       : e.radius.value;
@@ -199,16 +244,17 @@ export function createDomSync(root: Element, onDirty: () => void): DomSync {
   return {
     read() {
       if (needsRescan) rescan();
+      const { scrollX, scrollY } = window;
 
       if (needsRead) {
-        slabs = entries.map(toSlab);
+        slabs = entries.map((e) => toSlab(e, scrollX, scrollY));
       } else if (animatedCount > 0 || scrollDirty) {
         // Partial re-read: only the elements that can have moved.
         let changed = false;
         for (let i = 0; i < entries.length; i++) {
           const e = entries[i] as Entry;
           if (e.animated || (scrollDirty && e.sticky)) {
-            slabs[i] = toSlab(e);
+            slabs[i] = toSlab(e, scrollX, scrollY);
             changed = true;
           }
         }
@@ -242,7 +288,7 @@ export function createDomSync(root: Element, onDirty: () => void): DomSync {
       window.removeEventListener("resize", markDirty);
       document.fonts?.removeEventListener("loadingdone", markDirty);
       for (const type of ["load", "transitionend", "animationend"]) {
-        root.removeEventListener(type, markDirty, capture);
+        document.removeEventListener(type, onLoadish, capture);
       }
     },
   };

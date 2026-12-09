@@ -76,6 +76,21 @@ test("removing an element removes its shadow", async ({ page }) => {
   await expectPixel(page, 1225, 290, "lit");
 });
 
+test("a stylesheet added to <head> at runtime restyles lit elements", async ({ page }) => {
+  // CSS-in-JS libraries and lazy-loaded routes inject <style> into <head>,
+  // outside the observed root.
+  await addProbe(page);
+  await expectPixel(page, 1225, 290, "shadowed");
+  await page.evaluate(() => {
+    const style = document.createElement("style");
+    // visibility keeps the box's size, so no ResizeObserver fires: only the
+    // stylesheet observer can notice. (display: none would shrink it to 0×0.)
+    style.textContent = "#probe { visibility: hidden !important; }";
+    document.head.append(style);
+  });
+  await expectPixel(page, 1225, 290, "lit");
+});
+
 test("resizing an element moves its shadow edge", async ({ page }) => {
   await addProbe(page);
   await expectPixel(page, 1225, 290, "shadowed");
@@ -115,11 +130,15 @@ test("position: fixed elements keep their shadow while the page scrolls", async 
 // Frame counting, not pixels: taking a screenshot itself makes the canvas
 // re-render (Playwright briefly changes its device-pixel size), and a render
 // re-reads animated elements, which would hide a broken polling loop.
-const frames = (page: Page) =>
-  page.evaluate(
-    () =>
-      (window as unknown as { penumbra: { overlay: { frames: number } } }).penumbra.overlay.frames,
-  );
+/** Frames drawn, and frames that read layout but skipped drawing. */
+const counts = (page: Page) =>
+  page.evaluate(() => {
+    const { overlay } = (
+      window as unknown as { penumbra: { overlay: { frames: number; skippedFrames: number } } }
+    ).penumbra;
+    return { drawn: overlay.frames, skipped: overlay.skippedFrames };
+  });
+const frames = async (page: Page) => (await counts(page)).drawn;
 
 test("idle: no frames are rendered while nothing changes", async ({ page }) => {
   await page.waitForTimeout(300); // let start-up frames settle
@@ -128,12 +147,36 @@ test("idle: no frames are rendered while nothing changes", async ({ page }) => {
   expect(await frames(page)).toBe(before);
 });
 
+test("a DOM change that moves no lit element skips the GPU work", async ({ page }) => {
+  // Like a clock ticking somewhere on the page: the engine can't know the
+  // change moved nothing without reading layout, but once it has, it must not
+  // redraw.
+  await page.evaluate(() => {
+    const clock = document.createElement("div");
+    clock.id = "clock";
+    Object.assign(clock.style, { position: "absolute", left: "1100px", top: "500px" });
+    document.body.append(clock);
+  });
+  await page.waitForTimeout(300);
+  const before = await counts(page);
+  for (const t of ["12:00:01", "12:00:02", "12:00:03"]) {
+    await page.evaluate((text) => {
+      const clock = document.getElementById("clock");
+      if (clock) clock.textContent = text;
+    }, t);
+    await page.waitForTimeout(100);
+  }
+  const after = await counts(page);
+  expect(after.skipped - before.skipped).toBeGreaterThanOrEqual(1);
+  expect(after.drawn).toBe(before.drawn);
+});
+
 test("data-depth-animated elements are re-read every frame", async ({ page }) => {
   // A Web Animations API move fires no DOM event and no mutation, so only
   // per-frame polling can see it.
   await addProbe(page, {}, { "data-depth-animated": "" });
   await expectPixel(page, 1225, 290, "shadowed");
-  const before = await frames(page);
+  const before = await counts(page);
   await page.evaluate(() =>
     document
       .getElementById("probe")
@@ -143,11 +186,13 @@ test("data-depth-animated elements are re-read every frame", async ({ page }) =>
       }),
   );
   await page.waitForTimeout(600);
-  // Rendering kept going on its own: ~36 frames at 60fps on real hardware;
+  // Polling kept going on its own: ~36 frames at 60fps on real hardware;
   // software WebGPU under parallel test load manages far fewer. Without
   // polling the count is exactly 0, so a small threshold still separates
-  // working from broken.
-  expect((await frames(page)) - before).toBeGreaterThanOrEqual(3);
+  // working from broken. (Frames after the animation ends read layout, find
+  // nothing moved and skip drawing: they still count as polling.)
+  const after = await counts(page);
+  expect(after.drawn + after.skipped - before.drawn - before.skipped).toBeGreaterThanOrEqual(3);
   await expectPixel(page, 1225, 290, "lit");
   await expectPixel(page, 1225, 150, "shadowed");
 });

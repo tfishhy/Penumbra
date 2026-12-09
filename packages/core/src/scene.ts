@@ -15,10 +15,18 @@ export interface FrameStats {
   readMs: number;
   /** Slabs uploaded to the GPU this frame (0 = nothing changed). */
   uploaded: number;
+  /**
+   * Whether the frame drew. A frame whose layout read found nothing changed
+   * (say, a ticking clock elsewhere on the page) skips all GPU work.
+   */
+  drawn: boolean;
 }
 
 export interface SceneStats {
+  /** Frames drawn so far. */
   frames: number;
+  /** Frames that ran the layout read, found nothing changed and skipped drawing. */
+  skippedFrames: number;
   /** Lit elements currently in the scene. */
   slabs: number;
   quality: Quality;
@@ -81,6 +89,12 @@ export async function createScene(options: SceneOptions = {}): Promise<Scene | n
   let slabCount = 0;
   let lastFrame: FrameStats | null = null;
 
+  // What the canvas currently shows. A frame redraws only if the scene
+  // changed (`sceneDirty`) or the view did (scroll, canvas size, DPR); a
+  // canvas resize also clears the canvas, so it always redraws.
+  let sceneDirty = true;
+  let shown = { width: 0, height: 0, pxPerCss: 0, scrollX: Number.NaN, scrollY: Number.NaN };
+
   let sync: DomSync | null = null;
   if (options.slabs) {
     shadows.setSlabs(options.slabs);
@@ -99,17 +113,46 @@ export async function createScene(options: SceneOptions = {}): Promise<Scene | n
       readMs = performance.now() - start;
       if (slabs) {
         uploaded = shadows.setSlabs(slabs);
+        // Removing the last slab changes the count without uploading anything.
+        if (uploaded > 0 || slabs.length !== slabCount) sceneDirty = true;
         slabCount = slabs.length;
       }
     }
-    shadows.encode(encoder, frame, window.scrollX, window.scrollY);
-    // Animated elements move without any event telling us: keep rendering
+    // Animated elements move without any event telling us: keep polling
     // while any exist. Otherwise the engine goes fully idle.
     if (sync?.animating) overlay.invalidate();
 
+    const view = {
+      width: frame.width,
+      height: frame.height,
+      pxPerCss: frame.pxPerCss,
+      scrollX: window.scrollX,
+      scrollY: window.scrollY,
+    };
+    if (!sceneDirty && sameView(view, shown)) {
+      lastFrame = {
+        frame: overlay.frames,
+        cpuMs: performance.now() - start,
+        readMs,
+        uploaded,
+        drawn: false,
+      };
+      options.onFrameStats?.(lastFrame);
+      return false;
+    }
+    sceneDirty = false;
+    shown = view;
+    shadows.encode(encoder, frame, view.scrollX, view.scrollY);
+
     return () => {
       shadows.afterSubmit();
-      lastFrame = { frame: overlay.frames, cpuMs: performance.now() - start, readMs, uploaded };
+      lastFrame = {
+        frame: overlay.frames,
+        cpuMs: performance.now() - start,
+        readMs,
+        uploaded,
+        drawn: true,
+      };
       options.onFrameStats?.(lastFrame);
     };
   });
@@ -130,21 +173,25 @@ export async function createScene(options: SceneOptions = {}): Promise<Scene | n
     setSlabs(slabs) {
       shadows.setSlabs(slabs);
       slabCount = slabs.length;
+      sceneDirty = true;
       overlay.invalidate();
     },
     setLight(next) {
       light = { ...light, ...next };
       shadows.setLight(light);
+      sceneDirty = true;
       overlay.invalidate();
     },
     setQuality(next) {
       quality = next;
       shadows.setQuality(next);
+      sceneDirty = true;
       overlay.invalidate();
     },
     stats() {
       return {
         frames: overlay.frames,
+        skippedFrames: overlay.skippedFrames,
         slabs: slabCount,
         quality,
         lightingSize: shadows.lightingSize,
@@ -163,4 +210,22 @@ export async function createScene(options: SceneOptions = {}): Promise<Scene | n
       overlay.destroy();
     },
   };
+}
+
+interface View {
+  width: number;
+  height: number;
+  pxPerCss: number;
+  scrollX: number;
+  scrollY: number;
+}
+
+function sameView(a: View, b: View): boolean {
+  return (
+    a.width === b.width &&
+    a.height === b.height &&
+    a.pxPerCss === b.pxPerCss &&
+    a.scrollX === b.scrollX &&
+    a.scrollY === b.scrollY
+  );
 }

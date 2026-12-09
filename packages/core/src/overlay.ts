@@ -34,8 +34,12 @@ export interface OverlayOptions {
 
 /** Per-frame information handed to the frame callback. */
 export interface FrameInfo {
-  /** The canvas texture to draw this frame into. */
-  view: GPUTextureView;
+  /**
+   * The canvas texture to draw this frame into. Acquired on first access:
+   * a frame that never touches it (and returns `false`) leaves the canvas
+   * showing its previous image.
+   */
+  readonly view: GPUTextureView;
   /** What the canvas must be cleared to (the callback owns the clear). */
   clearValue: GPUColorDict;
   /** Drawing-buffer size in canvas pixels. */
@@ -50,11 +54,15 @@ export interface FrameInfo {
  * first, and must end with a render pass that clears `frame.view` to
  * `frame.clearValue` and draws into it. It may return a function to run
  * right after the frame is submitted (e.g. to start reading back results).
+ *
+ * Returning `false` means "nothing changed": the frame is skipped (nothing is
+ * submitted) and the canvas keeps its previous image. The callback must not
+ * have touched `frame.view` or recorded work into `encoder` in that case.
  */
 export type FrameCallback = (
   encoder: GPUCommandEncoder,
   frame: FrameInfo,
-) => undefined | (() => void);
+) => false | undefined | (() => void);
 
 export interface Overlay {
   readonly canvas: HTMLCanvasElement;
@@ -63,8 +71,10 @@ export interface Overlay {
   readonly format: GPUTextureFormat;
   /** Set (or clear, with null) what gets drawn each frame. */
   setFrameCallback(callback: FrameCallback | null): void;
-  /** Frames rendered so far (for tests and stats). */
+  /** Frames rendered (submitted to the GPU) so far. */
   readonly frames: number;
+  /** Frames the callback skipped because nothing had changed. */
+  readonly skippedFrames: number;
   /** Main-thread ms spent rendering the last frame (callback + submit). */
   readonly lastFrameMs: number;
   /** Ask for a frame. Calls within one animation frame coalesce into one render. */
@@ -119,27 +129,41 @@ export async function createOverlay(options: OverlayOptions = {}): Promise<Overl
   let frameRequested = false;
   let onFrame: FrameCallback | null = null;
   let frames = 0;
+  let skippedFrames = 0;
   let lastFrameMs = 0;
   let pxPerCss = 1;
 
   const render = () => {
     frameRequested = false;
     if (destroyed || canvas.width === 0 || canvas.height === 0) return;
-    frames++;
     const start = performance.now();
-    let afterSubmit: undefined | (() => void);
+    let afterSubmit: false | undefined | (() => void);
 
     const encoder = device.createCommandEncoder({ label: "penumbra frame" });
-    const view = context.getCurrentTexture().createView();
+    // getCurrentTexture() is what tells the browser "this frame has a new
+    // image": call it only when the frame really draws.
+    let view: GPUTextureView | null = null;
+    const currentView = () => {
+      view ??= context.getCurrentTexture().createView();
+      return view;
+    };
     if (onFrame) {
       afterSubmit = onFrame(encoder, {
-        view,
+        get view() {
+          return currentView();
+        },
         clearValue: clearColor,
         width: canvas.width,
         height: canvas.height,
         pxPerCss,
       });
+      if (afterSubmit === false) {
+        skippedFrames++;
+        lastFrameMs = performance.now() - start;
+        return;
+      }
     } else {
+      const view = currentView();
       // Nothing to draw: just clear.
       encoder
         .beginRenderPass({
@@ -148,8 +172,9 @@ export async function createOverlay(options: OverlayOptions = {}): Promise<Overl
         })
         .end();
     }
+    frames++;
     device.queue.submit([encoder.finish()]);
-    afterSubmit?.();
+    if (afterSubmit) afterSubmit();
     lastFrameMs = performance.now() - start;
   };
 
@@ -204,6 +229,9 @@ export async function createOverlay(options: OverlayOptions = {}): Promise<Overl
     invalidate,
     get frames() {
       return frames;
+    },
+    get skippedFrames() {
+      return skippedFrames;
     },
     get lastFrameMs() {
       return lastFrameMs;
