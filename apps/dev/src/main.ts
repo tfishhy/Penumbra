@@ -50,7 +50,11 @@ applyPageTheme(theme);
 
 const quality = (params.get("quality") ?? "auto") as Quality;
 
-const scene = await createScene({
+// ?renderer=css forces the fallback (what browsers without WebGPU get).
+const renderer = (params.get("renderer") ?? "auto") as "auto" | "webgpu" | "css";
+
+const scene = createScene({
+  renderer,
   quality,
   // No slabs given: the engine finds [data-depth] elements and keeps them in sync.
   ...(lights ? { lights } : { light }),
@@ -59,17 +63,18 @@ const scene = await createScene({
   ...(debug && { clearColor: { r: 0.25, g: 0, b: 0.25, a: 0.25 } }),
 });
 
+// Handle for tests and console experiments.
+(window as unknown as { penumbra: typeof scene }).penumbra = scene;
+
+const mode = await scene.ready;
 if (status) {
-  status.textContent = scene
-    ? `WebGPU ready (${scene.overlay.format})`
-    : "WebGPU unavailable: overlay disabled";
-  status.dataset.state = scene ? "ready" : "unavailable";
+  status.textContent =
+    mode === "webgpu" ? `WebGPU ready (${scene.gpu?.format})` : `${mode}: CSS fallback`;
+  status.dataset.state = "ready";
+  status.dataset.mode = mode;
 }
 
-if (scene) {
-  // Handle for tests and console experiments.
-  (window as unknown as { penumbra: typeof scene }).penumbra = scene;
-
+{
   const select = controls?.querySelector<HTMLSelectElement>("select[name=quality]");
   if (select) {
     select.value = quality === "auto" ? "medium" : quality;

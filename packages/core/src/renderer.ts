@@ -1,0 +1,54 @@
+import type { Light } from "./light.ts";
+import type { Quality } from "./quality.ts";
+import type { BounceSettings, GpuTimings } from "./shadow-pass.ts";
+import type { Slab } from "./slab.ts";
+
+/** Main-thread cost of one rendered frame. */
+export interface FrameStats {
+  /** Index of the frame (frames drawn so far, at render time). */
+  frame: number;
+  /** Engine main-thread time, ms: layout read + upload + encode + submit. */
+  cpuMs: number;
+  /** Part of cpuMs spent reading layout (0 when nothing needed reading). */
+  readMs: number;
+  /** Slabs uploaded to the GPU this frame (0 = nothing changed). */
+  uploaded: number;
+  /**
+   * Whether the frame drew. A frame whose layout read found nothing changed
+   * (say, a ticking clock elsewhere on the page) skips all GPU work.
+   */
+  drawn: boolean;
+}
+
+export interface SceneStats {
+  /** Frames drawn so far (0 with the CSS renderer, which draws no frames). */
+  frames: number;
+  /** Frames that ran the layout read, found nothing changed and skipped drawing. */
+  skippedFrames: number;
+  /** Lit elements currently in the scene. */
+  slabs: number;
+  quality: Quality;
+  /** Lighting-buffer size in pixels (canvas size × quality scale); 0×0 without WebGPU. */
+  lightingSize: readonly [number, number];
+  lastFrame: FrameStats | null;
+  /** Latest GPU pass times (a few frames old); null without timestamp-query. */
+  gpu: GpuTimings | null;
+}
+
+/**
+ * What the scene asks of a renderer (WebGPU or the CSS fallback). The scene
+ * owns the configuration: it resolves themes, preferences and the pointer,
+ * and hands the renderer final values.
+ */
+export interface Renderer {
+  /** Lights after theme and preferences; cursor lights sit at `pointer`. */
+  setLights(lights: readonly Light[], pointer: { x: number; y: number } | null): void;
+  setQuality(quality: Quality): void;
+  setBounce(bounce: BounceSettings | null): void;
+  /** Manual mode: replace all slabs. */
+  setSlabs(slabs: readonly Slab[]): void;
+  stats(): SceneStats;
+  /** DOM mode: re-scan and re-read everything. */
+  refresh(): void;
+  destroy(): void;
+}

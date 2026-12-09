@@ -59,12 +59,14 @@ function lightsFor(mode: LightMode, theme: Theme): LightInput[] {
 const status = document.querySelector<HTMLOutputElement>("#status");
 document.documentElement.dataset.theme = theme;
 
-const scene = await createScene({ lights: lightsFor(mode, theme) });
-if (status) {
-  status.textContent = scene ? "WebGPU" : "WebGPU unavailable: CSS fallback arrives in M5";
-  status.dataset.state = scene ? "ready" : "unavailable";
-}
+const scene = createScene({ lights: lightsFor(mode, theme) });
 (window as unknown as { penumbra: typeof scene }).penumbra = scene;
+void scene.ready.then((m) => {
+  if (!status) return;
+  status.textContent = m === "webgpu" ? "WebGPU" : "No WebGPU: CSS fallback";
+  status.dataset.state = "ready";
+  status.dataset.mode = m;
+});
 
 const toolbar = document.querySelector<HTMLFormElement>("#toolbar");
 for (const input of toolbar?.querySelectorAll<HTMLInputElement>("input") ?? []) {
@@ -73,7 +75,7 @@ for (const input of toolbar?.querySelectorAll<HTMLInputElement>("input") ?? []) 
     if (input.name === "light") mode = input.value as LightMode;
     else theme = input.value as Theme;
     document.documentElement.dataset.theme = theme;
-    scene?.setLights(lightsFor(mode, theme));
+    scene.setLights(lightsFor(mode, theme));
     const url = new URL(location.href);
     url.searchParams.set("light", mode);
     url.searchParams.set("theme", theme);

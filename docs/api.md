@@ -1,0 +1,79 @@
+# API reference (v0.1)
+
+This is the frozen public API. Everything not listed here is internal. Decisions: [ADR 0006](decisions/0006-public-api-and-css-fallback.md).
+
+```ts
+import { createScene } from "penumbra-light";
+const scene = createScene(); // lights every [data-depth] element under <body>
+```
+
+## Markup
+
+| Attribute | Meaning |
+|---|---|
+| `data-depth="8"` | Height in CSS px above the nearest lit ancestor (or the page). `0` casts nothing. |
+| `data-material="gloss"` | `matte` (default), `gloss`, `metal`, `glass`, `frosted` or `emissive`. |
+| `data-emission="#7c5cff"` | Glow colour of an emissive element. Default: its background colour. |
+| `data-depth-animated` | Re-read this element (and its lit descendants) every frame, for CSS animations and transitions that move it. |
+
+The engine never changes layout, hit-testing, focus order or the accessibility tree. With WebGPU it draws on a `pointer-events: none`, `aria-hidden` canvas over the page. Without WebGPU, the CSS fallback adds zero-specificity `box-shadow`s, so your own `box-shadow` always wins.
+
+## `createScene(options?): Scene`
+
+Returns at once. The renderer starts asynchronously, and every setting made before then is applied when it does.
+
+| Option | Type | Default | |
+|---|---|---|---|
+| `root` | `Element` | `document.body` | Lit elements are the `[data-depth]` descendants of this root. |
+| `lights` | `LightInput[]` | theme's sun + sky | Up to 8 lights (see below). |
+| `light` | `Partial<DirectionalLight>` | — | Shorthand: tweak the theme's sun. Ignored when `lights` is given. |
+| `theme` | `"light" \| "dark" \| "auto"` | `"light"` | Which default light rig to use; `"auto"` follows `prefers-color-scheme`. |
+| `quality` | `"low" \| "medium" \| "high" \| "auto"` | `"auto"` | Lighting resolution: ¼, ½ or full. `"auto"` is currently medium. |
+| `bounce` | `false \| { strength?, reach? }` | `{ strength: 1, reach: 512 }` | Bounce light from emissive elements. |
+| `renderer` | `"auto" \| "webgpu" \| "css"` | `"auto"` | `"auto"`: WebGPU, else the CSS fallback. |
+| `slabs` | `Slab[]` | — | Manual mode: light these rectangles instead of the DOM (WebGPU only). |
+| `maxDpr` | `number` | `2` | Cap on the canvas's device-pixel ratio. |
+| `parent` | `HTMLElement` | `document.body` | Where the canvas is mounted. |
+| `clearColor` | `GPUColorDict` | transparent | Premultiplied canvas tint, for debugging. |
+| `onFrameStats` | `(stats: FrameStats) => void` | — | Called after every frame (WebGPU only). |
+
+### `Scene`
+
+| Member | |
+|---|---|
+| `mode` | `"starting"`, then `"webgpu"`, `"css"` or `"none"` (`renderer: "webgpu"` without WebGPU, or destroyed). |
+| `ready` | `Promise<SceneMode>`: resolves once the renderer runs. |
+| `setLights(lights)` / `lights` | Replace all lights / the lights in effect. |
+| `setLight(partial)` / `light` | Update the first directional light / read it. |
+| `setTheme(theme)` / `theme` | Change the theme / the theme in effect (`"auto"` resolved). |
+| `setQuality(quality)` | Change the lighting resolution. |
+| `setBounce(false \| { strength?, reach? })` | Change the bounce light. |
+| `setSlabs(slabs)` | Manual mode: replace all slabs. |
+| `refresh()` | Re-scan the DOM next frame, for layout changes no observer can see. |
+| `stats()` | `{ frames, skippedFrames, slabs, quality, lightingSize, lastFrame, gpu }`; `gpu` holds pass times in ms where the browser supports timestamp queries. |
+| `gpu` | `{ device, format, canvas }` with WebGPU, else `null`. |
+| `destroy()` | Remove the canvas or stylesheet and stop all work. Safe to call at any time. |
+
+## Lights
+
+Every field is optional; the defaults are `DEFAULT_LIGHT`, `DEFAULT_POINT_LIGHT`, `DEFAULT_CURSOR_LIGHT` and `DEFAULT_AMBIENT_LIGHT`.
+
+| Type | Fields (defaults) |
+|---|---|
+| `directional` (a sun) | `angle` 135 (CSS degrees shadows fall toward, 0 = up), `elevation` 40, `softness` 0.6 |
+| `point` (a lamp) | `x`, `y` (document px), `height` 400, `size` 160 (bigger = softer), `radius` 0 (reach; 0 = unlimited) |
+| `cursor` | a point light at the pointer: `height` 300, `size` 100, `radius` 500. Off under `prefers-reduced-motion`. |
+| `ambient` (sky) | `spread` 1: contact shadows whose blur grows with height |
+
+All lights also take `strength` (shadow darkness, 0–1), `intensity` (highlight brightness) and `color` (highlight colour, CSS hex or `rgb()`). Under `prefers-contrast: more`, shadows and highlights are halved.
+
+## Renderers compared
+
+| | WebGPU | CSS fallback |
+|---|---|---|
+| Sun and sky shadows | ✓ on the real surface below | ✓ relative to the element's own depth |
+| Lamps, cursor light | ✓ | — |
+| Rim highlights, sheen, glass edges | ✓ | — |
+| Glass's pale shadows | ✓ | ✓ |
+| Bounce light | ✓ tints neighbours, glow shadows | a coloured glow around the emitter only |
+| Main-thread cost | ~0.3 ms per changed frame, 0 when idle | 0 per frame; a rescan on DOM changes |

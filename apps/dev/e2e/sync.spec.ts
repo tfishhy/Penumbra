@@ -133,10 +133,11 @@ test("position: fixed elements keep their shadow while the page scrolls", async 
 /** Frames drawn, and frames that read layout but skipped drawing. */
 const counts = (page: Page) =>
   page.evaluate(() => {
-    const { overlay } = (
-      window as unknown as { penumbra: { overlay: { frames: number; skippedFrames: number } } }
-    ).penumbra;
-    return { drawn: overlay.frames, skipped: overlay.skippedFrames };
+    const { penumbra } = window as unknown as {
+      penumbra: { stats(): { frames: number; skippedFrames: number } };
+    };
+    const { frames, skippedFrames } = penumbra.stats();
+    return { drawn: frames, skipped: skippedFrames };
   });
 const frames = async (page: Page) => (await counts(page)).drawn;
 

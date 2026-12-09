@@ -1,3 +1,6 @@
+// The public API (frozen at v0.1; see docs/api.md and ADR 0006).
+// Everything else in src/ is internal and may change in any release.
+
 export {
   type AmbientLight,
   type CursorLight,
@@ -10,33 +13,18 @@ export {
   type LightInput,
   MAX_LIGHTS,
   type PointLight,
-  shadowStep,
 } from "./light.ts";
 export { MATERIAL_NAMES, MATERIALS, type Material, type MaterialName } from "./material.ts";
-export {
-  createOverlay,
-  type FrameCallback,
-  type FrameInfo,
-  type Overlay,
-  type OverlayOptions,
-} from "./overlay.ts";
 export type { Quality } from "./quality.ts";
+export type { FrameStats, SceneStats } from "./renderer.ts";
 export {
   type BounceOptions,
   createScene,
   DEFAULT_BOUNCE,
-  type FrameStats,
   type Scene,
+  type SceneMode,
   type SceneOptions,
-  type SceneStats,
 } from "./scene.ts";
-export { sdRoundedBox } from "./sdf.ts";
 export type { GpuTimings } from "./shadow-pass.ts";
 export type { Slab } from "./slab.ts";
-export {
-  CONTRAST_GAIN,
-  type Preferences,
-  THEME_LIGHTS,
-  type Theme,
-  type ThemeOption,
-} from "./theme.ts";
+export { THEME_LIGHTS, type Theme, type ThemeOption } from "./theme.ts";

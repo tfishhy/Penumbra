@@ -8,7 +8,7 @@ A WebGPU engine that renders cast shadows, ambient occlusion, highlights and bou
 
 > 🚧 Early development: **M4 (bounce light)** built. Suns, lamps, a cursor light and sky light (contact shadows), edge highlights and sheen, and materials (matte, gloss, metal, glass, frosted, emissive). Glowing elements tint their surroundings through 2D radiance cascades, with glow shadows behind tall elements. There are light and dark themes, and the engine respects reduced-motion and contrast preferences. See the [material showcase](https://tfishhy.github.io/Penumbra/showcase.html) next to plain CSS shadows, and run the [benchmark](https://tfishhy.github.io/Penumbra/bench/) on your machine (real-hardware numbers are pending). [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md) has the vision and roadmap; [`docs/decisions`](docs/decisions) has the architecture decisions.
 
-## Use (preview; the API freezes in M5)
+## Use (the v0.1 API: [`docs/api.md`](docs/api.md))
 
 ```html
 <article class="card" data-depth="12" data-material="gloss">
@@ -17,9 +17,9 @@ A WebGPU engine that renders cast shadows, ambient occlusion, highlights and bou
 </article>
 <script type="module">
   import { createScene } from "penumbra";
-  const scene = await createScene({ theme: "auto" }); // null without WebGPU
+  const scene = createScene({ theme: "auto" }); // CSS fallback without WebGPU
   // Optional: your own lights (sun, lamps, cursor, sky)
-  scene?.setLights([{ type: "directional", angle: 135 }, { type: "cursor" }, { type: "ambient" }]);
+  scene.setLights([{ type: "directional", angle: 135 }, { type: "cursor" }, { type: "ambient" }]);
 </script>
 ```
 

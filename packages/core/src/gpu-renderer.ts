@@ -1,0 +1,167 @@
+import { createDomSync, type DomSync } from "./dom-sync.ts";
+import type { Overlay } from "./overlay.ts";
+import type { Quality } from "./quality.ts";
+import type { FrameStats, Renderer } from "./renderer.ts";
+import { createShadowPass } from "./shadow-pass.ts";
+import type { Slab } from "./slab.ts";
+
+export interface GpuRendererOptions {
+  /** DOM mode: the root whose `[data-depth]` elements are lit. */
+  root: Element;
+  /** Manual mode: these slabs, no DOM sync. */
+  slabs?: readonly Slab[];
+  quality: Quality;
+  onFrameStats?: (stats: FrameStats) => void;
+}
+
+/**
+ * The WebGPU renderer: the overlay canvas plus the shadow pass, kept in sync
+ * with the page's `[data-depth]` elements (or explicit slabs).
+ */
+export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions): Renderer {
+  // What the canvas currently shows. A frame redraws only if the scene
+  // changed (`sceneDirty`) or the view did (scroll, canvas size, DPR); a
+  // canvas resize also clears the canvas, so it always redraws.
+  let sceneDirty = true;
+  let shown = { width: 0, height: 0, pxPerCss: 0, scrollX: Number.NaN, scrollY: Number.NaN };
+  const changed = () => {
+    sceneDirty = true;
+    overlay.invalidate();
+  };
+
+  // onChange: the bounce chunk arrived, draw the glow.
+  const shadows = createShadowPass(overlay.device, overlay.format, options.quality, changed);
+  let quality = options.quality;
+  let slabCount = 0;
+  let lastFrame: FrameStats | null = null;
+
+  let sync: DomSync | null = null;
+  if (options.slabs) {
+    shadows.setSlabs(options.slabs);
+    slabCount = options.slabs.length;
+  } else {
+    sync = createDomSync(options.root, () => overlay.invalidate());
+  }
+
+  overlay.setFrameCallback((encoder, frame) => {
+    const start = performance.now();
+    let readMs = 0;
+    let uploaded = 0;
+    // Read phase first (layout reads, no DOM writes), then GPU work.
+    if (sync) {
+      const slabs = sync.read();
+      readMs = performance.now() - start;
+      if (slabs) {
+        uploaded = shadows.setSlabs(slabs);
+        // Removing the last slab changes the count without uploading anything.
+        if (uploaded > 0 || slabs.length !== slabCount) sceneDirty = true;
+        slabCount = slabs.length;
+      }
+    }
+    // Animated elements move without any event telling us: keep polling
+    // while any exist. Otherwise the engine goes fully idle.
+    if (sync?.animating) overlay.invalidate();
+
+    const view = {
+      width: frame.width,
+      height: frame.height,
+      pxPerCss: frame.pxPerCss,
+      scrollX: window.scrollX,
+      scrollY: window.scrollY,
+    };
+    if (!sceneDirty && sameView(view, shown)) {
+      lastFrame = {
+        frame: overlay.frames,
+        cpuMs: performance.now() - start,
+        readMs,
+        uploaded,
+        drawn: false,
+      };
+      options.onFrameStats?.(lastFrame);
+      return false;
+    }
+    sceneDirty = false;
+    shown = view;
+    shadows.encode(encoder, frame, view.scrollX, view.scrollY);
+
+    return () => {
+      shadows.afterSubmit();
+      lastFrame = {
+        frame: overlay.frames,
+        cpuMs: performance.now() - start,
+        readMs,
+        uploaded,
+        drawn: true,
+      };
+      options.onFrameStats?.(lastFrame);
+    };
+  });
+
+  // Slabs are in document space, so scrolling only re-renders with a new
+  // scroll offset (a uniform). Only sticky elements need re-reading.
+  const onScroll = () => {
+    sync?.scrolled();
+    overlay.invalidate();
+  };
+  window.addEventListener("scroll", onScroll, { passive: true });
+
+  return {
+    setLights(lights, pointer) {
+      shadows.setLights(lights, pointer);
+      changed();
+    },
+    setQuality(next) {
+      quality = next;
+      shadows.setQuality(next);
+      changed();
+    },
+    setBounce(bounce) {
+      shadows.setBounce(bounce);
+      changed();
+    },
+    setSlabs(slabs) {
+      shadows.setSlabs(slabs);
+      slabCount = slabs.length;
+      changed();
+    },
+    stats() {
+      return {
+        frames: overlay.frames,
+        skippedFrames: overlay.skippedFrames,
+        slabs: slabCount,
+        quality,
+        lightingSize: shadows.lightingSize,
+        lastFrame,
+        gpu: shadows.gpuTimings,
+      };
+    },
+    refresh() {
+      sync?.refresh();
+    },
+    destroy() {
+      window.removeEventListener("scroll", onScroll);
+      sync?.destroy();
+      overlay.setFrameCallback(null);
+      shadows.destroy();
+      overlay.destroy();
+    },
+  };
+}
+
+interface View {
+  width: number;
+  height: number;
+  pxPerCss: number;
+  scrollX: number;
+  scrollY: number;
+}
+
+function sameView(a: View, b: View): boolean {
+  return (
+    a.width === b.width &&
+    a.height === b.height &&
+    a.pxPerCss === b.pxPerCss &&
+    a.scrollX === b.scrollX &&
+    a.scrollY === b.scrollY
+  );
+}

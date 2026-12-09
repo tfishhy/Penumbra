@@ -170,8 +170,8 @@ async function run(scene: Scene, engineFrames: FrameStats[]): Promise<Result> {
   const refreshMs = estimateRefreshMs(frameMs);
   const total = frameMs.reduce((s, v) => s + v, 0);
   const stats = scene.stats();
-  const device = scene.overlay.device as GPUDevice & { adapterInfo?: GPUAdapterInfo };
-  const info = device.adapterInfo;
+  const device = scene.gpu?.device as (GPUDevice & { adapterInfo?: GPUAdapterInfo }) | undefined;
+  const info = device?.adapterInfo;
   const composite = gpu.map((g) => g.compositeMs).filter((v): v is number => v !== null);
   const bounce = gpu.map((g) => g.bounceMs).filter((v): v is number => v !== null);
   return {
@@ -245,9 +245,14 @@ function render(result: Result) {
 
 buildPage(n, emissive);
 const engineFrames: FrameStats[] = [];
-const scene = await createScene({ quality, onFrameStats: (f) => engineFrames.push(f) });
+// The benchmark measures the WebGPU renderer only: no CSS fallback.
+const scene = createScene({
+  quality,
+  renderer: "webgpu",
+  onFrameStats: (f) => engineFrames.push(f),
+});
 
-if (!scene) {
+if ((await scene.ready) !== "webgpu") {
   status.textContent = "WebGPU is not available in this browser: nothing to benchmark.";
 } else {
   (window as unknown as { penumbra: Scene }).penumbra = scene;
