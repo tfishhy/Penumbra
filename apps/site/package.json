@@ -1,0 +1,29 @@
+{
+  "name": "@penumbra/site",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/copy-lib.ts && astro dev",
+    "build": "node scripts/copy-lib.ts && astro build",
+    "preview": "astro preview",
+    "typecheck": "tsc -p .",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-html": "^6.4.12",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.2",
+    "astro": "^7.4.14",
+    "penumbra-light": "workspace:*"
+  },
+  "devDependencies": {
+    "@astrojs/markdown-satteri": "0.4.10",
+    "@playwright/test": "1.63.0",
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  }
+}

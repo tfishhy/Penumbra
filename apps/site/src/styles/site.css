@@ -1,0 +1,239 @@
+/*
+ * Site styles. Depth comes from the engine: elements with data-depth get
+ * their shadows from Penumbra, so nothing here draws a shadow, except in
+ * [data-lights="off"] (the landing's comparison switch), where the same
+ * elements get the kind of box-shadow most sites ship.
+ */
+
+:root {
+  --bg: #f3efe7;
+  --surface: #fffdf9;
+  --surface-2: #f8f4ec;
+  --ink: #1b1a17;
+  --muted: #615c52;
+  --line: #e2dccf;
+  --accent: #f6a93b;
+  --accent-ink: #2a1a02;
+  --violet: #7c5cff;
+  --code-bg: #faf7f1;
+  --radius: 18px;
+  --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #121117;
+  --surface: #1e1d25;
+  --surface-2: #26252e;
+  --ink: #f2f0ea;
+  --muted: #a7a3b0;
+  --line: #2f2e38;
+  --code-bg: #18171e;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px / 1.55 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+a {
+  color: inherit;
+}
+
+code,
+pre {
+  font-family: var(--mono);
+  font-size: 0.9em;
+}
+
+:not(pre) > code {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.05em 0.35em;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+/* Header and footer */
+
+.site-header nav {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 1rem 1.5rem;
+}
+
+.site-header a {
+  text-decoration: none;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.site-header a:hover,
+.site-header a[aria-current="page"] {
+  color: var(--ink);
+}
+
+.site-header .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.brand-mark {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: var(--accent);
+  box-shadow: 3px 3px 0 color-mix(in srgb, var(--ink) 22%, transparent);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.theme-toggle {
+  font: inherit;
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.2rem 0.75rem;
+  cursor: pointer;
+}
+
+:root[data-theme="dark"] .when-light,
+:root:not([data-theme="dark"]) .when-dark {
+  display: none;
+}
+
+.site-main {
+  flex: 1;
+  width: 100%;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 1rem 1.5rem 4rem;
+}
+
+.site-main.wide {
+  max-width: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.site-footer {
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-align: center;
+  padding: 1.5rem;
+}
+
+.site-footer p {
+  margin: 0.25rem 0;
+}
+
+.engine-status[data-mode="css"],
+.engine-status[data-mode="none"] {
+  color: var(--ink);
+}
+
+/* Shared pieces */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0.7rem 1.1rem;
+  cursor: pointer;
+}
+
+.button.primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: transparent;
+}
+
+.card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 1.25rem 1.4rem;
+}
+
+.eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.code-block pre {
+  margin: 0;
+  padding: 1rem 1.2rem;
+  border-radius: 14px;
+  overflow-x: auto;
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+
+/*
+ * Lights off: the same markup with a conventional two-layer shadow, scaled
+ * by the element's depth (set as --d by the landing script).
+ */
+:root[data-lights="off"] [data-depth] {
+  box-shadow:
+    0 calc(var(--d, 8) * 0.12px) calc(var(--d, 8) * 0.25px) rgb(0 0 0 / 0.1),
+    0 calc(var(--d, 8) * 0.4px) calc(var(--d, 8) * 1px) rgb(0 0 0 / 0.12);
+}
+
+@media (max-width: 640px) {
+  .site-header nav {
+    gap: 0.9rem;
+    font-size: 0.9rem;
+    flex-wrap: wrap;
+  }
+}
+
+/* Shiki's dual-theme output: switch to the dark colours with the site theme.
+   !important: Shiki writes the light colours as inline styles. */
+:root[data-theme="dark"] .astro-code,
+:root[data-theme="dark"] .astro-code span {
+  /* biome-ignore lint/complexity/noImportantStyles: overrides Shiki's inline style */
+  color: var(--shiki-dark) !important;
+  /* biome-ignore lint/complexity/noImportantStyles: overrides Shiki's inline style */
+  background-color: var(--shiki-dark-bg) !important;
+}

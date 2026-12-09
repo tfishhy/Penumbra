@@ -1,0 +1,83 @@
+---
+// Every page: header (nav), main, footer. Pages add their own lit content
+// and start their own scene in a script.
+import "../styles/site.css";
+
+interface Props {
+  title: string;
+  description?: string;
+  page: "home" | "playground" | "docs" | "benchmarks";
+  wide?: boolean;
+  /** Whether this page runs the engine (shows its status in the footer). */
+  engine?: boolean;
+}
+const {
+  title,
+  description = "Real lighting for the web: WebGPU shadows, ambient occlusion, highlights and bounce light over live HTML.",
+  page,
+  wide = false,
+  engine = true,
+} = Astro.props;
+const base = import.meta.env.BASE_URL;
+const nav = [
+  { id: "home", href: base, label: "Penumbra" },
+  { id: "playground", href: `${base}playground/`, label: "Playground" },
+  { id: "docs", href: `${base}docs/`, label: "Docs" },
+  { id: "benchmarks", href: `${base}benchmarks/`, label: "Benchmarks" },
+];
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml" />
+    <script is:inline>
+      // Before paint: the saved theme, else the system's. No flash.
+      document.documentElement.dataset.theme =
+        localStorage.getItem("penumbra-theme") ??
+        (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    </script>
+  </head>
+  <body data-page={page}>
+    <header class="site-header">
+      <nav aria-label="Site">
+        {nav.map((item, i) => (
+          <a href={item.href} class={i === 0 ? "brand" : undefined} aria-current={item.id === page ? "page" : undefined}>
+            {i === 0 && <span class="brand-mark" aria-hidden="true" />}
+            {item.label}
+          </a>
+        ))}
+        <span class="spacer"></span>
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch theme">
+          <span class="when-light">Dark</span><span class="when-dark">Light</span>
+        </button>
+        <a href="https://github.com/tfishhy/Penumbra">GitHub</a>
+      </nav>
+    </header>
+    <main class:list={["site-main", { wide }]}>
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <p>
+        Penumbra · MIT · <a href="https://www.npmjs.com/package/penumbra-light">npm</a> ·{" "}
+        <a href="https://github.com/tfishhy/Penumbra">source</a> ·{" "}
+        <a href={`${base}lab/showcase.html`}>material lab</a>
+      </p>
+      {engine && <p class="engine-status" id="engine-status" data-state="starting" role="status">Starting the engine…</p>}
+    </footer>
+    <script>
+      // The header's theme switch. Pages with a scene follow the event.
+      document.getElementById("theme-toggle")?.addEventListener("click", () => {
+        const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+        document.documentElement.dataset.theme = theme;
+        localStorage.setItem("penumbra-theme", theme);
+        dispatchEvent(new CustomEvent("penumbra-theme", { detail: theme }));
+      });
+    </script>
+  </body>
+</html>

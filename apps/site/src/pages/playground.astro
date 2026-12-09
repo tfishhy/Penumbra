@@ -1,0 +1,122 @@
+---
+import Base from "../layouts/Base.astro";
+---
+<Base
+  title="Playground · Penumbra"
+  description="Edit HTML with data-depth and see Penumbra light it live. Share links keep your code in the URL."
+  page="playground"
+  wide
+  engine={false}
+>
+  <div class="toolbar">
+    <h1>Playground</h1>
+    <label>Example <select id="preset" aria-label="Example"><option value="" hidden>Shared code</option></select></label>
+    <span class="spacer"></span>
+    <output id="share-status" aria-live="polite"></output>
+    <button type="button" class="button primary" id="share">Share link</button>
+  </div>
+  <div class="split">
+    <div id="editor" class="editor"></div>
+    <iframe
+      id="preview"
+      class="preview"
+      title="Preview"
+      sandbox="allow-scripts"
+      allow="clipboard-write"
+    ></iframe>
+  </div>
+</Base>
+
+<style>
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: center;
+    padding: 0.5rem 1.5rem 1rem;
+  }
+
+  h1 {
+    font-size: 1.25rem;
+    margin: 0;
+  }
+
+  label {
+    color: var(--muted);
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+  }
+
+  select {
+    font: inherit;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 0.3rem 0.5rem;
+  }
+
+  output {
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+
+  .split {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    min-height: calc(100vh - 190px);
+    border-top: 1px solid var(--line);
+  }
+
+  .editor {
+    border-right: 1px solid var(--line);
+    background: var(--code-bg);
+    overflow: auto;
+    max-height: calc(100vh - 190px);
+  }
+
+  .editor :global(.cm-editor) {
+    height: 100%;
+    font-size: 0.85rem;
+  }
+
+  .editor :global(.cm-gutters) {
+    background: var(--code-bg);
+    color: var(--muted);
+    border-right: 1px solid var(--line);
+  }
+
+  .editor :global(.cm-activeLine),
+  .editor :global(.cm-activeLineGutter) {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+
+  .editor :global(.cm-content) {
+    caret-color: var(--ink);
+  }
+
+  .preview {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: white;
+  }
+
+  @media (max-width: 800px) {
+    .split {
+      grid-template-columns: 1fr;
+      grid-template-rows: 45vh 60vh;
+    }
+
+    .editor {
+      border-right: 0;
+      border-bottom: 1px solid var(--line);
+    }
+  }
+</style>
+
+<script>
+  import "../scripts/playground.ts";
+</script>

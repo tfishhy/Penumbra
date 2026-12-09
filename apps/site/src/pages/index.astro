@@ -1,0 +1,531 @@
+---
+import { Code } from "astro:components";
+import Base from "../layouts/Base.astro";
+
+const base = import.meta.env.BASE_URL;
+
+const htmlSnippet = `<div class="card" data-depth="12">
+  <button data-depth="4" data-material="gloss">Buy</button>
+</div>
+
+<script type="module">
+  import { createScene } from "penumbra-light";
+  createScene({ theme: "auto" });
+</script>`;
+
+const reactSnippet = `import { Depth, DepthProvider } from "penumbra-light/react";
+
+<DepthProvider theme="auto">
+  <Depth z={12} className="card">
+    <Depth as="button" z={4} material="gloss">Buy</Depth>
+  </Depth>
+</DepthProvider>`;
+
+const materials = [
+  { name: "matte", text: "Paper, rough plastic. The default." },
+  { name: "gloss", text: "Lacquer: a crisp rim and a sheen." },
+  { name: "metal", text: "Highlights in its own colour." },
+  { name: "glass", text: "Pale shadows, bright edges." },
+  { name: "frosted", text: "A soft, wide bevel." },
+  { name: "emissive", text: "Glows, and lights its neighbours." },
+];
+
+const steps = [
+  {
+    title: "Read the page",
+    text: "Each [data-depth] element becomes a rounded slab: its box, radius and height. Observers re-read only what moved, so an idle page costs zero frames.",
+  },
+  {
+    title: "Bin into tiles",
+    text: "A compute pass sorts slabs into 16 px screen tiles, so each pixel only tests the few slabs that can shadow it.",
+  },
+  {
+    title: "Trace soft shadows",
+    text: "Signed distance fields give each light an analytic soft shadow and the sky a contact shadow. Bounce light runs as 2D radiance cascades.",
+  },
+  {
+    title: "Composite one canvas",
+    text: "One transparent canvas over the page, pointer-events: none. The DOM, focus order and accessibility tree are untouched.",
+  },
+];
+---
+<Base title="Penumbra · real lighting for the web" page="home">
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow">WebGPU · ~15 KB gzip · MIT</p>
+      <h1>Real lighting<br />for the web.</h1>
+      <p class="lede">
+        Cast shadows, contact shadows, highlights and glow, computed on the GPU and drawn over
+        your live HTML. Give an element a height with <code>data-depth</code>; that's the API.
+      </p>
+      <div class="cta">
+        <a class="button primary" href={`${base}playground/`} data-depth="6" data-material="emissive">
+          Open the playground
+        </a>
+        <button type="button" class="button copy" id="copy-install" data-depth="3" data-material="gloss">
+          <code>npm i penumbra-light</code>
+        </button>
+      </div>
+      <div class="lights-switch">
+        <button type="button" role="switch" aria-checked="true" id="lights-switch" class="switch" data-depth="2">
+          <span class="knob" data-depth="3" data-material="gloss"></span>
+        </button>
+        <label for="lights-switch"><strong id="lights-label">Lights on.</strong>{" "}
+          <span>Switch off to see the same HTML with ordinary CSS shadows.</span></label>
+      </div>
+    </div>
+
+    <div class="hero-stage" aria-label="An example interface, lit by the engine">
+      <div class="panel card" data-depth="10">
+        <div class="profile">
+          <span class="avatar" data-depth="4" data-material="gloss">AL</span>
+          <div>
+            <strong>Ada Lovelace</strong>
+            <span class="muted">Analytical Engines, Ltd.</span>
+          </div>
+          <span class="badge" data-depth="3" data-material="metal">Pro</span>
+        </div>
+        <ul class="settings">
+          <li>Cast shadows <span class="toggle on" data-depth="1"><span class="dot" data-depth="3" data-material="gloss"></span></span></li>
+          <li>Contact shadows <span class="toggle on" data-depth="1"><span class="dot" data-depth="3" data-material="gloss"></span></span></li>
+          <li>Bounce light <span class="toggle on" data-depth="1"><span class="dot" data-depth="3" data-material="gloss"></span></span></li>
+        </ul>
+        <div class="panel-actions">
+          <span class="button small" data-depth="3">Cancel</span>
+          <span class="button small primary" data-depth="5" data-material="gloss">Save</span>
+        </div>
+      </div>
+      <div class="toast card" data-depth="34" data-material="frosted">
+        <span class="pulse" aria-hidden="true"></span>
+        <div><strong>Build passed</strong><span class="muted">4 ms GPU budget · 0 idle frames</span></div>
+      </div>
+      <div class="orb" data-depth="18" data-material="emissive" aria-hidden="true"></div>
+      <div class="note card" data-depth="24" data-material="glass">
+        <span class="muted">Shadow softness</span>
+        <strong>grows with height</strong>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>Six materials, one attribute</h2>
+    <p class="section-lede">
+      <code>data-material</code> changes how an element catches the light. Move the pointer over them:
+      the cursor is a light too.
+    </p>
+    <div class="materials">
+      {materials.map((m) => (
+        <article class={`card material ${m.name}`} data-depth="12" data-material={m.name}>
+          <h3>{m.name}</h3>
+          <p>{m.text}</p>
+        </article>
+      ))}
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>How it works</h2>
+    <ol class="steps">
+      {steps.map((s, i) => (
+        <li class="card step" data-depth="8">
+          <span class="step-n" data-depth="3" data-material="gloss">{i + 1}</span>
+          <h3>{s.title}</h3>
+          <p>{s.text}</p>
+        </li>
+      ))}
+    </ol>
+    <p class="section-foot">
+      Every decision is written up:{" "}
+      <a href="https://github.com/tfishhy/Penumbra/tree/main/docs/decisions">architecture decision records</a>.
+    </p>
+  </section>
+
+  <section class="section numbers">
+    <div class="card stat" data-depth="8"><strong>~15 KB</strong><span>gzip core. Bounce light and the worker load only when used.</span></div>
+    <div class="card stat" data-depth="8"><strong>0 frames</strong><span>while nothing moves. Checked in CI on every commit.</span></div>
+    <div class="card stat" data-depth="8"><strong>≤ 1 ms</strong><span>main-thread time per changed frame (0.2 ms measured at 500 elements).</span></div>
+    <div class="card stat" data-depth="8"><strong>Falls back</strong><span>to generated CSS shadows where WebGPU is missing.</span></div>
+  </section>
+
+  <section class="section use">
+    <div>
+      <h2>Use it</h2>
+      <p class="section-lede">Plain HTML, any framework, or the React bindings.</p>
+      <div class="code-block card" data-depth="6"><Code code={htmlSnippet} lang="html" themes={{ light: "github-light", dark: "github-dark" }} /></div>
+    </div>
+    <div>
+      <h2 class="react-title">React</h2>
+      <p class="section-lede">Server rendering outputs plain markup.</p>
+      <div class="code-block card" data-depth="6"><Code code={reactSnippet} lang="tsx" themes={{ light: "github-light", dark: "github-dark" }} /></div>
+      <p class="section-foot">
+        <a href={`${base}docs/`}>API reference</a> · <a href={`${base}benchmarks/`}>benchmarks</a> ·{" "}
+        <a href={`${base}playground/`}>playground</a>
+      </p>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .hero {
+    display: grid;
+    grid-template-columns: 1fr 1.05fr;
+    gap: 3rem;
+    align-items: center;
+    min-height: min(78vh, 720px);
+    padding: 2rem 0 3rem;
+  }
+
+  h1 {
+    font-size: clamp(2.6rem, 6vw, 4.6rem);
+    margin: 0.5rem 0 1rem;
+  }
+
+  .lede {
+    font-size: 1.15rem;
+    color: var(--muted);
+    max-width: 34rem;
+  }
+
+  .cta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.9rem;
+    margin: 1.75rem 0;
+  }
+
+  .copy code {
+    background: none;
+    border: 0;
+    padding: 0;
+  }
+
+  .lights-switch {
+    display: flex;
+    gap: 0.9rem;
+    align-items: center;
+    color: var(--muted);
+    font-size: 0.95rem;
+  }
+
+  .lights-switch strong {
+    color: var(--ink);
+  }
+
+  .switch {
+    flex: none;
+    position: relative;
+    width: 52px;
+    height: 30px;
+    border-radius: 999px;
+    border: 0;
+    background: var(--accent);
+    cursor: pointer;
+    padding: 0;
+  }
+
+  .switch[aria-checked="false"] {
+    background: var(--line);
+  }
+
+  .switch .knob {
+    position: absolute;
+    top: 4px;
+    left: 26px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #fff;
+    transition: left 0.15s;
+  }
+
+  .switch[aria-checked="false"] .knob {
+    left: 4px;
+  }
+
+  /* The example interface */
+
+  .hero-stage {
+    position: relative;
+    height: 460px;
+  }
+
+  .panel {
+    position: absolute;
+    inset: 64px 56px 40px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .profile {
+    display: flex;
+    gap: 0.8rem;
+    align-items: center;
+  }
+
+  .profile div {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .muted {
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+
+  .avatar {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--violet);
+    color: #fff;
+    font-weight: 700;
+  }
+
+  .badge {
+    background: #c9a227;
+    color: #2a2100;
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+  }
+
+  .settings {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .settings li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.7rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .toggle {
+    position: relative;
+    width: 40px;
+    height: 24px;
+    border-radius: 999px;
+    background: var(--line);
+  }
+
+  .toggle.on {
+    background: var(--accent);
+  }
+
+  .toggle .dot {
+    position: absolute;
+    top: 3px;
+    left: 19px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #fff;
+  }
+
+  .panel-actions {
+    margin-top: auto;
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.6rem;
+  }
+
+  .button.small {
+    padding: 0.45rem 0.9rem;
+    font-size: 0.9rem;
+  }
+
+  .toast {
+    position: absolute;
+    top: 0;
+    right: -8px;
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+    padding: 0.85rem 1.1rem;
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+  }
+
+  .toast div {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .pulse {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #2fbf71;
+  }
+
+  .orb {
+    position: absolute;
+    right: 18px;
+    bottom: 120px;
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ffd9a0, var(--accent) 60%);
+  }
+
+  .note {
+    position: absolute;
+    left: -20px;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    background: color-mix(in srgb, var(--surface) 55%, transparent);
+    border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  }
+
+  /* Sections */
+
+  .section {
+    margin-top: 5rem;
+  }
+
+  .section h2 {
+    font-size: 2rem;
+    margin: 0 0 0.5rem;
+  }
+
+  .section-lede {
+    color: var(--muted);
+    margin: 0 0 1.75rem;
+  }
+
+  .section-foot {
+    color: var(--muted);
+    margin-top: 1.5rem;
+  }
+
+  .materials {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 1.5rem;
+  }
+
+  .material h3 {
+    margin: 0 0 0.35rem;
+    text-transform: capitalize;
+  }
+
+  .material p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+
+  .material.metal {
+    background: linear-gradient(160deg, #d9dde3, #a9b0bb);
+    color: #1d2128;
+  }
+
+  .material.metal p {
+    color: #3a414c;
+  }
+
+  .material.glass {
+    background: color-mix(in srgb, var(--surface) 50%, transparent);
+    border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  }
+
+  .material.frosted {
+    background: color-mix(in srgb, var(--surface) 75%, transparent);
+  }
+
+  .material.emissive {
+    background: var(--violet);
+    color: #fff;
+  }
+
+  .material.emissive p {
+    color: #e6e0ff;
+  }
+
+  .steps {
+    list-style: none;
+    padding: 0;
+    margin: 1.5rem 0 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1.5rem;
+  }
+
+  .step h3 {
+    margin: 0.9rem 0 0.4rem;
+  }
+
+  .step p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.95rem;
+  }
+
+  .step-n {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 700;
+  }
+
+  .numbers {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1.5rem;
+  }
+
+  .stat {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+
+  .stat strong {
+    font-size: 1.6rem;
+  }
+
+  .stat span {
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+
+  .use {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2.5rem;
+  }
+
+  .code-block {
+    padding: 0;
+    overflow: hidden;
+  }
+
+  @media (max-width: 900px) {
+    .hero,
+    .use {
+      grid-template-columns: 1fr;
+    }
+
+    .hero-stage {
+      height: 440px;
+    }
+  }
+</style>
+
+<script>
+  import "../scripts/landing.ts";
+</script>
