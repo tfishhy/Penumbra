@@ -1,0 +1,19 @@
+{
+  "name": "penumbra",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Real lighting for the web: WebGPU shadows, AO and bounce light over live HTML.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}

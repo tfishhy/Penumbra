@@ -3,3 +3,4 @@ dist/
 .turbo/
 test-results/
 playwright-report/
+*.tsbuildinfo
