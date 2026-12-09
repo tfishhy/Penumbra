@@ -1,3 +1,4 @@
+import { createGpuTimer } from "./gpu-timer.ts";
 import { type DirectionalLight, shadowStep } from "./light.ts";
 import type { FrameInfo } from "./overlay.ts";
 import { lightingScale, lightingSize, type Quality } from "./quality.ts";
@@ -21,8 +22,28 @@ export interface ShadowPass {
   setSlabs(slabs: readonly Slab[]): number;
   setLight(light: DirectionalLight): void;
   encode(encoder: GPUCommandEncoder, frame: FrameInfo, scrollX: number, scrollY: number): void;
+  /** Run after the frame was submitted (starts the GPU timing readback). */
+  afterSubmit(): void;
+  /** Latest GPU pass times in ms, or null without timestamp-query support. */
+  readonly gpuTimings: GpuTimings | null;
+  /** Current lighting-buffer size in pixels. */
+  readonly lightingSize: readonly [number, number];
   destroy(): void;
 }
+
+export interface GpuTimings {
+  binMs: number;
+  /** Shading (direct or low-res). */
+  shadeMs: number;
+  /** Upsample/composite; null at quality "high" (no composite pass). */
+  compositeMs: number | null;
+  totalMs: number;
+}
+
+/** Pass indices for GPU timing. */
+const PASS_BIN = 0;
+const PASS_SHADE = 1;
+const PASS_COMPOSITE = 2;
 
 /**
  * Uniform block layout, mirroring `struct Uniforms` in common.wgsl. WGSL
@@ -118,6 +139,15 @@ export function createShadowPass(
   let tileSlabsBuffer: GPUBuffer | null = null;
   let tileCapacity = 0;
   let lightingTexture: GPUTexture | null = null;
+  // Bilinear filtering for the composite's upsample. Clamp so the screen
+  // border reads the edge texel instead of wrapping to the opposite side.
+  const lightingSampler = device.createSampler({
+    label: "penumbra lighting",
+    magFilter: "linear",
+    minFilter: "linear",
+    addressModeU: "clamp-to-edge",
+    addressModeV: "clamp-to-edge",
+  });
   let bindGroups: {
     bin: GPUBindGroup;
     direct: GPUBindGroup;
@@ -125,6 +155,8 @@ export function createShadowPass(
     composite: GPUBindGroup | null;
   } | null = null;
   let scale = lightingScale(initialQuality);
+  let currentLightingSize: [number, number] = [0, 0];
+  const timer = createGpuTimer(device, 3);
 
   // Grow by powers of two so adding elements one at a time doesn't
   // re-allocate every time. WebGPU can't bind a zero-size buffer: min 1.
@@ -197,6 +229,7 @@ export function createShadowPass(
     if (!bindGroups.composite && lightingTexture) {
       bindGroups.composite = group("penumbra composite", compositePipeline, [
         { binding: 4, resource: lightingTexture.createView() },
+        { binding: 5, resource: lightingSampler },
       ]);
     }
     return bindGroups;
@@ -244,11 +277,12 @@ export function createShadowPass(
         label: string,
         view: GPUTextureView,
         clearValue: GPUColorDict,
-        draw?: { pipeline: GPURenderPipeline; group: GPUBindGroup },
+        draw?: { pipeline: GPURenderPipeline; group: GPUBindGroup; timing: number },
       ) => {
         const rp = encoder.beginRenderPass({
           label,
           colorAttachments: [{ view, clearValue, loadOp: "clear", storeOp: "store" }],
+          ...(draw && timer?.writes(draw.timing)),
         });
         if (draw) {
           rp.setPipeline(draw.pipeline);
@@ -265,6 +299,7 @@ export function createShadowPass(
 
       // Lighting resolution. At scale 1 the lighting buffer *is* the canvas.
       const [lw, lh] = lightingSize(frame.width, frame.height, scale);
+      currentLightingSize = [lw, lh];
       const tilesX = Math.ceil(lw / TILE_SIZE);
       const tilesY = Math.ceil(lh / TILE_SIZE);
       ensureTileCapacity(tilesX * tilesY);
@@ -287,7 +322,7 @@ export function createShadowPass(
       device.queue.writeBuffer(uniformBuffer, 0, uniformData);
 
       const groups = getBindGroups();
-      const cp = encoder.beginComputePass({ label: "penumbra bin" });
+      const cp = encoder.beginComputePass({ label: "penumbra bin", ...timer?.writes(PASS_BIN) });
       cp.setPipeline(binPipeline);
       cp.setBindGroup(0, groups.bin);
       cp.dispatchWorkgroups(Math.ceil(tilesX / 8), Math.ceil(tilesY / 8)); // 8×8 tiles per group
@@ -297,7 +332,9 @@ export function createShadowPass(
         fullScreenPass("penumbra shade (direct)", frame.view, frame.clearValue, {
           pipeline: directPipeline,
           group: groups.direct,
+          timing: PASS_SHADE,
         });
+        timer?.resolve(encoder);
         return;
       }
       fullScreenPass(
@@ -307,6 +344,7 @@ export function createShadowPass(
         {
           pipeline: lowresPipeline,
           group: groups.lowres,
+          timing: PASS_SHADE,
         },
       );
       const composite = groups.composite;
@@ -314,7 +352,26 @@ export function createShadowPass(
       fullScreenPass("penumbra composite", frame.view, frame.clearValue, {
         pipeline: compositePipeline,
         group: composite,
+        timing: PASS_COMPOSITE,
       });
+      timer?.resolve(encoder);
+    },
+
+    afterSubmit() {
+      timer?.afterSubmit();
+    },
+
+    get gpuTimings() {
+      const t = timer?.latest;
+      if (!t) return null;
+      const binMs = t[PASS_BIN] ?? 0;
+      const shadeMs = t[PASS_SHADE] ?? 0;
+      const compositeMs = t[PASS_COMPOSITE] ?? null;
+      return { binMs, shadeMs, compositeMs, totalMs: binMs + shadeMs + (compositeMs ?? 0) };
+    },
+
+    get lightingSize() {
+      return currentLightingSize;
     },
 
     destroy() {
@@ -322,6 +379,7 @@ export function createShadowPass(
       tileCountsBuffer?.destroy();
       tileSlabsBuffer?.destroy();
       lightingTexture?.destroy();
+      timer?.destroy();
       uniformBuffer.destroy();
     },
   };

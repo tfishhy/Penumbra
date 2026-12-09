@@ -2,8 +2,32 @@ import { createDomSync, type DomSync } from "./dom-sync.ts";
 import { DEFAULT_LIGHT, type DirectionalLight } from "./light.ts";
 import { createOverlay, type Overlay, type OverlayOptions } from "./overlay.ts";
 import type { Quality } from "./quality.ts";
-import { createShadowPass } from "./shadow-pass.ts";
+import { createShadowPass, type GpuTimings } from "./shadow-pass.ts";
 import type { Slab } from "./slab.ts";
+
+/** Main-thread cost of one rendered frame. */
+export interface FrameStats {
+  /** Index of the frame (overlay.frames at render time). */
+  frame: number;
+  /** Engine main-thread time, ms: layout read + upload + encode + submit. */
+  cpuMs: number;
+  /** Part of cpuMs spent reading layout (0 when nothing needed reading). */
+  readMs: number;
+  /** Slabs uploaded to the GPU this frame (0 = nothing changed). */
+  uploaded: number;
+}
+
+export interface SceneStats {
+  frames: number;
+  /** Lit elements currently in the scene. */
+  slabs: number;
+  quality: Quality;
+  /** Lighting-buffer size in pixels (canvas size × quality scale). */
+  lightingSize: readonly [number, number];
+  lastFrame: FrameStats | null;
+  /** Latest GPU pass times (a few frames old); null without timestamp-query. */
+  gpu: GpuTimings | null;
+}
 
 export interface SceneOptions extends OverlayOptions {
   /** Partial light settings, merged over DEFAULT_LIGHT. */
@@ -17,6 +41,8 @@ export interface SceneOptions extends OverlayOptions {
   slabs?: readonly Slab[];
   /** Lighting resolution preset (see quality.ts). Default "auto". */
   quality?: Quality;
+  /** Called after every rendered frame (benchmarks, debugging overlays). */
+  onFrameStats?: (stats: FrameStats) => void;
 }
 
 export interface Scene {
@@ -28,6 +54,8 @@ export interface Scene {
   readonly light: Readonly<DirectionalLight>;
   /** Change the lighting resolution preset. */
   setQuality(quality: Quality): void;
+  /** Current numbers: slab count, last frame's CPU cost, GPU pass times. */
+  stats(): SceneStats;
   /**
    * DOM mode: re-scan and re-read everything next frame. For layout changes
    * no observer can see (e.g. a hover style that moves a sibling).
@@ -49,23 +77,41 @@ export async function createScene(options: SceneOptions = {}): Promise<Scene | n
   let light: DirectionalLight = { ...DEFAULT_LIGHT, ...options.light };
   shadows.setLight(light);
 
+  let quality: Quality = options.quality ?? "auto";
+  let slabCount = 0;
+  let lastFrame: FrameStats | null = null;
+
   let sync: DomSync | null = null;
   if (options.slabs) {
     shadows.setSlabs(options.slabs);
+    slabCount = options.slabs.length;
   } else {
     sync = createDomSync(options.root ?? document.body, () => overlay.invalidate());
   }
 
   overlay.setFrameCallback((encoder, frame) => {
+    const start = performance.now();
+    let readMs = 0;
+    let uploaded = 0;
     // Read phase first (layout reads, no DOM writes), then GPU work.
     if (sync) {
       const slabs = sync.read();
-      if (slabs) shadows.setSlabs(slabs);
+      readMs = performance.now() - start;
+      if (slabs) {
+        uploaded = shadows.setSlabs(slabs);
+        slabCount = slabs.length;
+      }
     }
     shadows.encode(encoder, frame, window.scrollX, window.scrollY);
     // Animated elements move without any event telling us: keep rendering
     // while any exist. Otherwise the engine goes fully idle.
     if (sync?.animating) overlay.invalidate();
+
+    return () => {
+      shadows.afterSubmit();
+      lastFrame = { frame: overlay.frames, cpuMs: performance.now() - start, readMs, uploaded };
+      options.onFrameStats?.(lastFrame);
+    };
   });
 
   // Slabs are in document space, so scrolling only re-renders with a new
@@ -83,6 +129,7 @@ export async function createScene(options: SceneOptions = {}): Promise<Scene | n
     },
     setSlabs(slabs) {
       shadows.setSlabs(slabs);
+      slabCount = slabs.length;
       overlay.invalidate();
     },
     setLight(next) {
@@ -90,9 +137,20 @@ export async function createScene(options: SceneOptions = {}): Promise<Scene | n
       shadows.setLight(light);
       overlay.invalidate();
     },
-    setQuality(quality) {
-      shadows.setQuality(quality);
+    setQuality(next) {
+      quality = next;
+      shadows.setQuality(next);
       overlay.invalidate();
+    },
+    stats() {
+      return {
+        frames: overlay.frames,
+        slabs: slabCount,
+        quality,
+        lightingSize: shadows.lightingSize,
+        lastFrame,
+        gpu: shadows.gpuTimings,
+      };
     },
     refresh() {
       sync?.refresh();

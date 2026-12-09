@@ -48,9 +48,13 @@ export interface FrameInfo {
 /**
  * Records this frame's GPU work into `encoder`. It may run compute passes
  * first, and must end with a render pass that clears `frame.view` to
- * `frame.clearValue` and draws into it.
+ * `frame.clearValue` and draws into it. It may return a function to run
+ * right after the frame is submitted (e.g. to start reading back results).
  */
-export type FrameCallback = (encoder: GPUCommandEncoder, frame: FrameInfo) => void;
+export type FrameCallback = (
+  encoder: GPUCommandEncoder,
+  frame: FrameInfo,
+) => undefined | (() => void);
 
 export interface Overlay {
   readonly canvas: HTMLCanvasElement;
@@ -61,6 +65,8 @@ export interface Overlay {
   setFrameCallback(callback: FrameCallback | null): void;
   /** Frames rendered so far (for tests and stats). */
   readonly frames: number;
+  /** Main-thread ms spent rendering the last frame (callback + submit). */
+  readonly lastFrameMs: number;
   /** Ask for a frame. Calls within one animation frame coalesce into one render. */
   invalidate(): void;
   /** Remove the canvas, stop observers and release the GPU device. */
@@ -113,17 +119,20 @@ export async function createOverlay(options: OverlayOptions = {}): Promise<Overl
   let frameRequested = false;
   let onFrame: FrameCallback | null = null;
   let frames = 0;
+  let lastFrameMs = 0;
   let pxPerCss = 1;
 
   const render = () => {
     frameRequested = false;
     if (destroyed || canvas.width === 0 || canvas.height === 0) return;
     frames++;
+    const start = performance.now();
+    let afterSubmit: undefined | (() => void);
 
     const encoder = device.createCommandEncoder({ label: "penumbra frame" });
     const view = context.getCurrentTexture().createView();
     if (onFrame) {
-      onFrame(encoder, {
+      afterSubmit = onFrame(encoder, {
         view,
         clearValue: clearColor,
         width: canvas.width,
@@ -140,6 +149,8 @@ export async function createOverlay(options: OverlayOptions = {}): Promise<Overl
         .end();
     }
     device.queue.submit([encoder.finish()]);
+    afterSubmit?.();
+    lastFrameMs = performance.now() - start;
   };
 
   const invalidate = () => {
@@ -194,6 +205,9 @@ export async function createOverlay(options: OverlayOptions = {}): Promise<Overl
     get frames() {
       return frames;
     },
+    get lastFrameMs() {
+      return lastFrameMs;
+    },
     setFrameCallback(callback) {
       onFrame = callback;
       invalidate();
@@ -215,7 +229,12 @@ async function requestDevice(): Promise<GPUDevice | null> {
   try {
     const adapter = await navigator.gpu.requestAdapter();
     if (!adapter) return null;
-    return await adapter.requestDevice({ label: "penumbra" });
+    // timestamp-query lets the engine time its own GPU passes (stats and
+    // benchmarks). Optional: request it only where the adapter has it.
+    const requiredFeatures: GPUFeatureName[] = adapter.features.has("timestamp-query")
+      ? ["timestamp-query"]
+      : [];
+    return await adapter.requestDevice({ label: "penumbra", requiredFeatures });
   } catch {
     return null;
   }

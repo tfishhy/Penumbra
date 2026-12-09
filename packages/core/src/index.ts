@@ -7,6 +7,13 @@ export {
   type OverlayOptions,
 } from "./overlay.ts";
 export type { Quality } from "./quality.ts";
-export { createScene, type Scene, type SceneOptions } from "./scene.ts";
+export {
+  createScene,
+  type FrameStats,
+  type Scene,
+  type SceneOptions,
+  type SceneStats,
+} from "./scene.ts";
 export { sdRoundedBox } from "./sdf.ts";
+export type { GpuTimings } from "./shadow-pass.ts";
 export type { Slab } from "./slab.ts";
