@@ -1,6 +1,6 @@
 # 0002 — Analytic slab shadows (instead of heightfield ray-marching) for M1
 
-- **Status:** accepted for M1; to be revisited in M2 with measurements
+- **Status:** accepted; revisited in M2 (see the addendum below and ADR 0003)
 - **Date:** 2026-12-09
 - **Milestone:** M1
 
@@ -39,3 +39,19 @@ Measured (Playwright, SwiftShader): the soft edge's 90%→10% width is **11px at
 - Cost is O(pixels × slabs). Fine for M1. **M2 must fix it for 100+ elements:** tile binning (each screen tile lists only slabs whose shadow can reach it, bounded by offset + 3σ). The heightfield texture comes back in M2 anyway, for half-resolution lighting with edge-aware upsampling. Revisit this ADR with GPU timestamp numbers then.
 - The overlay caps its resolution (`maxDpr`, default 2). On a 3× display, the shadow next to a hard slab edge is drawn at lower resolution than the HTML. Barely visible (½ CSS px), but it is the same edge problem M2's edge-aware upsampling must solve.
 - `data-depth` is currently **relative to the nearest lit ancestor** (badge 4 on card 8 → z 12). This is an API decision to confirm in M5.
+
+## Addendum (M2): the cost problem, solved without changing the model
+
+The analytic model stays. M2 removed both of the costs it scaled with (ADR 0003):
+
+- **× slabs → × slabs per tile.** GPU tile binning gives each 16×16 tile only the slabs whose shadow can reach it (at most 64). Output identical within 1/255.
+- **× pixels → × pixels at ½ or ¼ scale.** Lighting renders at reduced resolution. An edge-aware composite shades only the thin band of pixels near slab edges at full resolution:
+
+| Quality | Pixels shaded exactly | Max difference vs full resolution |
+|---|---|---|
+| medium | 2.65% | 6/255 |
+| low | 5.3% | 11/255 |
+
+The heightfield texture predicted above did arrive: the lighting texture's second channel stores the receiving surface's height per texel. It is not used for marching, though.
+
+**Still open:** whether shading cost is acceptable at quality "high" on integrated GPUs. SwiftShader can't tell us: its texture-sampling costs are inverted relative to real GPUs. That needs the GitHub Pages benchmark on real hardware.

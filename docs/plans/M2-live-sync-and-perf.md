@@ -1,5 +1,9 @@
 # M2 — Live DOM sync + performance harness (plan)
 
+> **Status: built.** All six steps landed, plus one extra: frames that change nothing are skipped, and re-reads got cheaper. Decisions and measurements are in [ADR 0003](../decisions/0003-live-sync-and-half-res-lighting.md).
+>
+> **Exit criterion pending real hardware.** "100 elements at 60 fps on a mid laptop" can't be checked in CI, which has no GPU. The benchmark is published to GitHub Pages for that run (`/bench/?n=100&quality=medium&auto`). Record the result in ADR 0003 when it is done. The scroll-lag limitation below is documented in ADR 0003 with a candidate mitigation; it is not measured yet.
+
 **Exit criterion (brief §7):** 100 lit elements at 60fps on a mid laptop while scrolling; numbers recorded.
 
 ## Steps (each lands as its own commit, with tests)
