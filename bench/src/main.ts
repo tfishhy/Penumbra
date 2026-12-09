@@ -3,7 +3,7 @@ import { droppedFrames, estimateRefreshMs, round, type Summary, summarize } from
 
 /**
  * Benchmark page. Generates `n` lit elements (cards, every third with a
- * badge), then:
+ * badge; `emissive` of the cards glow, spread evenly, for bounce light), then:
  *   1. warm-up: 1 s, so start-up work doesn't pollute the numbers;
  *   2. idle: 1 s with nothing changing (expect 0 engine frames);
  *   3. ticker: 1 s of a clock element changing its text 10×/s, as dashboards
@@ -19,6 +19,8 @@ const params = new URLSearchParams(location.search);
 const n = Math.max(1, Number(params.get("n") ?? 100));
 const quality = (params.get("quality") ?? "auto") as Quality;
 const duration = Math.max(1, Number(params.get("duration") ?? 5));
+const emissive = Math.max(0, Number(params.get("emissive") ?? 0));
+const GLOW_COLORS = ["#ff7a1a", "#00b4ff", "#7c5cff", "#2bd96b"];
 const SCROLL_STEP = 6; // px per frame ≈ 360 px/s at 60 Hz
 
 const $ = <T extends Element>(sel: string) => document.querySelector(sel) as T;
@@ -38,7 +40,7 @@ form.addEventListener("submit", (e) => {
 });
 
 /** Build exactly n lit elements: cards, with a badge on every third card. */
-function buildPage(count: number) {
+function buildPage(count: number, glowing: number) {
   const grid = $<HTMLElement>("#grid");
   const depths = [4, 8, 12, 16, 24];
   let made = 0;
@@ -62,6 +64,15 @@ function buildPage(count: number) {
     grid.append(card);
     i++;
   }
+  // Every k-th card glows, so emitters are spread down the page.
+  const cards = grid.querySelectorAll<HTMLElement>(".card");
+  const every = glowing > 0 ? Math.max(1, Math.floor(cards.length / glowing)) : 0;
+  for (let g = 0; g < glowing && g * every < cards.length; g++) {
+    const card = cards[g * every];
+    if (!card) break;
+    card.dataset.material = "emissive";
+    card.style.background = GLOW_COLORS[g % GLOW_COLORS.length] ?? "";
+  }
   $<HTMLElement>("#count").textContent = String(count);
 }
 
@@ -80,7 +91,13 @@ interface Result {
     frameMs: Summary;
     engineCpuMs: Summary;
     layoutReadMs: Summary;
-    gpuMs: { bin: Summary; shade: Summary; composite: Summary | null; total: Summary } | null;
+    gpuMs: {
+      bin: Summary;
+      bounce: Summary | null;
+      shade: Summary;
+      composite: Summary | null;
+      total: Summary;
+    } | null;
   };
 }
 
@@ -156,6 +173,7 @@ async function run(scene: Scene, engineFrames: FrameStats[]): Promise<Result> {
   const device = scene.overlay.device as GPUDevice & { adapterInfo?: GPUAdapterInfo };
   const info = device.adapterInfo;
   const composite = gpu.map((g) => g.compositeMs).filter((v): v is number => v !== null);
+  const bounce = gpu.map((g) => g.bounceMs).filter((v): v is number => v !== null);
   return {
     env: {
       date: new Date().toISOString(),
@@ -166,6 +184,7 @@ async function run(scene: Scene, engineFrames: FrameStats[]): Promise<Result> {
       devicePixelRatio: devicePixelRatio,
       viewport: [innerWidth, innerHeight],
       elements: n,
+      emissive,
       slabs: stats.slabs,
       quality,
       lightingSize: stats.lightingSize,
@@ -188,6 +207,7 @@ async function run(scene: Scene, engineFrames: FrameStats[]): Promise<Result> {
       gpuMs: gpu.length
         ? {
             bin: roundSummary(summarize(gpu.map((g) => g.binMs))),
+            bounce: bounce.length ? roundSummary(summarize(bounce)) : null,
             shade: roundSummary(summarize(gpu.map((g) => g.shadeMs))),
             composite: composite.length ? roundSummary(summarize(composite)) : null,
             total: roundSummary(summarize(gpu.map((g) => g.totalMs))),
@@ -213,6 +233,7 @@ function render(result: Result) {
       ${row("engine CPU / frame", s.engineCpuMs)}
       ${row("of which layout read", s.layoutReadMs)}
       ${row("GPU bin", s.gpuMs?.bin)}
+      ${row("GPU bounce", s.gpuMs?.bounce)}
       ${row("GPU shade", s.gpuMs?.shade)}
       ${row("GPU composite", s.gpuMs?.composite)}
       ${row("GPU total", s.gpuMs?.total)}
@@ -222,7 +243,7 @@ function render(result: Result) {
   json.hidden = false;
 }
 
-buildPage(n);
+buildPage(n, emissive);
 const engineFrames: FrameStats[] = [];
 const scene = await createScene({ quality, onFrameStats: (f) => engineFrames.push(f) });
 

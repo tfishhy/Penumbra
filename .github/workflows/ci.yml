@@ -45,7 +45,7 @@ jobs:
       # zero frames while idle, no redraws for DOM changes that move nothing
       # lit, and engine main-thread time per frame (p50 <= 1 ms).
       - name: Benchmark (software WebGPU, budget check)
-        run: pnpm --filter @penumbra/bench bench --software --n=100,500 --quality=high,medium,low --duration=2
+        run: pnpm --filter @penumbra/bench bench --software --n=100,500 --quality=high,medium,low --emissive=0,4 --duration=2
       - name: Upload benchmark results
         if: always()
         uses: actions/upload-artifact@v4
