@@ -1,0 +1,216 @@
+:root {
+  font-family: system-ui, sans-serif;
+  --page: #eceef2;
+  --text: #1d1d1f;
+  --muted: #5b5f6a;
+  --tile: #fff;
+  --chip: #eef0f4;
+  --metal: #d3a640;
+  --metal-text: #2a1d00;
+  --glass: rgb(255 255 255 / 0.35);
+  --frosted: rgb(255 255 255 / 0.6);
+  --action: #1d1d1f;
+  --action-text: #fff;
+  --toast: #fff;
+  color: var(--text);
+  background: var(--page);
+}
+:root[data-theme="dark"] {
+  --page: #16171b;
+  --text: #e6e6ea;
+  --muted: #a3a7b3;
+  --tile: #26282e;
+  --chip: #343740;
+  --metal: #b98a2e;
+  --metal-text: #1a1200;
+  --glass: rgb(255 255 255 / 0.08);
+  --frosted: rgb(255 255 255 / 0.14);
+  --action: #4a4f5c;
+  --action-text: #fff;
+  --toast: #30333b;
+}
+
+body {
+  margin: 0;
+  padding: 24px 32px 48px;
+}
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: end;
+  gap: 16px;
+}
+h1 {
+  margin: 0 0 4px;
+}
+.top p {
+  margin: 0;
+  max-width: 560px;
+  color: var(--muted);
+}
+.toolbar {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  font-size: 14px;
+}
+.toolbar fieldset {
+  display: flex;
+  gap: 10px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.toolbar legend {
+  float: left;
+  margin-right: 6px;
+  font-weight: 600;
+}
+#status {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(520px, 1fr));
+  gap: 64px;
+  margin-top: 24px;
+}
+.side h2 {
+  font-size: 15px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  margin: 0 0 16px;
+}
+.stage {
+  position: relative;
+}
+/* A colourful band behind the glass tiles: something for them to let through. */
+.backdrop {
+  position: absolute;
+  left: -16px;
+  right: -16px;
+  bottom: 4px;
+  height: 44px;
+  border-radius: 22px;
+  background: linear-gradient(90deg, #ff7a59, #ffcf4d 45%, #4dd4ac);
+}
+.tiles {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+}
+.tile {
+  position: relative;
+  background: var(--tile);
+  border-radius: 16px;
+  padding: 16px 18px 64px;
+  min-height: 120px;
+}
+.tile h3 {
+  margin: 0 0 6px;
+  font-size: 17px;
+}
+.tile p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.tile.metal {
+  background: var(--metal);
+  color: var(--metal-text);
+}
+.tile.metal p {
+  color: var(--metal-text);
+}
+.tile.glass {
+  background: var(--glass);
+  backdrop-filter: blur(2px);
+}
+.tile.frosted {
+  background: var(--frosted);
+  backdrop-filter: blur(10px);
+}
+.chip {
+  position: absolute;
+  right: 14px;
+  top: 16px;
+  font-size: 12px;
+  border-radius: 999px;
+  padding: 3px 10px;
+  background: var(--chip);
+}
+.tile.metal .chip {
+  background: rgb(255 255 255 / 0.35);
+}
+.action {
+  position: absolute;
+  left: 18px;
+  bottom: 12px;
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--action);
+  color: var(--action-text);
+}
+.toast {
+  position: absolute;
+  left: 12%;
+  top: calc(50% - 60px);
+  width: 46%;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--toast);
+  font-size: 13px;
+}
+
+/* --- The CSS column: the best static box-shadow stack ---------------------
+   Layered shadows (each doubling offset and blur) imitate a soft penumbra
+   better than one big blur; an inset top line imitates a lit rim. The stack
+   grows with depth, as design systems' elevation scales do. */
+.side.css {
+  --s: rgb(15 20 30 / 0.07);
+  --rim: inset 0 1px 0 rgb(255 255 255 / 0.5);
+}
+:root[data-theme="dark"] .side.css {
+  --s: rgb(0 0 0 / 0.3);
+  --rim: inset 0 1px 0 rgb(255 255 255 / 0.08);
+}
+.side.css .chip {
+  box-shadow:
+    0 1px 1px var(--s),
+    0 2px 3px var(--s);
+}
+.side.css .action {
+  box-shadow:
+    var(--rim),
+    0 1px 1px var(--s),
+    0 2px 3px var(--s);
+}
+.side.css .tile {
+  box-shadow:
+    var(--rim),
+    0 1px 1px var(--s),
+    0 2px 2px var(--s),
+    0 4px 4px var(--s),
+    0 8px 8px var(--s),
+    0 12px 16px var(--s);
+}
+.side.css .tile[data-elevation="24"],
+.side.css .toast {
+  box-shadow:
+    var(--rim),
+    0 1px 1px var(--s),
+    0 2px 2px var(--s),
+    0 4px 4px var(--s),
+    0 8px 8px var(--s),
+    0 16px 16px var(--s),
+    0 32px 32px var(--s);
+}

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Penumbra · material showcase</title>
+    <link rel="stylesheet" href="/src/showcase.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div>
+        <h1>Materials</h1>
+        <p>
+          Left: lit by Penumbra. Right: the same markup with a carefully layered CSS
+          <code>box-shadow</code>, the best a static stylesheet can do.
+        </p>
+      </div>
+      <form id="toolbar" class="toolbar" aria-label="Showcase settings">
+        <fieldset>
+          <legend>Light</legend>
+          <label><input type="radio" name="light" value="sun" checked /> Sun</label>
+          <label><input type="radio" name="light" value="lamp" /> Lamp</label>
+          <label><input type="radio" name="light" value="cursor" /> Cursor</label>
+        </fieldset>
+        <fieldset>
+          <legend>Theme</legend>
+          <label><input type="radio" name="theme" value="light" checked /> Light</label>
+          <label><input type="radio" name="theme" value="dark" /> Dark</label>
+        </fieldset>
+        <output id="status" data-state="starting">starting…</output>
+      </form>
+    </header>
+    <main class="compare">
+      <!-- The CSS column is a copy of this one without data-depth (see showcase.ts). -->
+      <section class="side" id="lit" aria-labelledby="lit-title">
+        <h2 id="lit-title">Penumbra</h2>
+        <div class="stage">
+          <div class="backdrop" aria-hidden="true"></div>
+          <div class="tiles">
+            <article class="tile" data-depth="12" data-material="matte">
+              <h3>Matte</h3>
+              <p>Paper and rough plastic: a faint rim, no glint.</p>
+              <span class="chip" data-depth="4">Default</span>
+            </article>
+            <article class="tile" data-depth="12" data-material="gloss">
+              <h3>Gloss</h3>
+              <p>Lacquer: a crisp rim and a sheen that follows the light.</p>
+              <span class="chip" data-depth="4">gloss</span>
+            </article>
+            <article class="tile metal" data-depth="12" data-material="metal">
+              <h3>Metal</h3>
+              <p>Highlights in the element's own colour.</p>
+              <span class="chip" data-depth="4">metal</span>
+            </article>
+            <article class="tile glass" data-depth="12" data-material="glass">
+              <h3>Glass</h3>
+              <p>Lets light through: pale shadows, bright edges.</p>
+              <span class="chip" data-depth="4">glass</span>
+            </article>
+            <article class="tile frosted" data-depth="12" data-material="frosted">
+              <h3>Frosted</h3>
+              <p>Half way: a soft, wide bevel.</p>
+              <span class="chip" data-depth="4">frosted</span>
+            </article>
+            <article class="tile" data-depth="24" data-material="gloss">
+              <h3>Higher</h3>
+              <p>Depth 24: its shadow falls further and softer.</p>
+              <button type="button" class="action" data-depth="3" data-material="gloss">Button</button>
+            </article>
+          </div>
+          <div class="toast" role="status" data-depth="40" data-material="gloss">
+            Floating at 40 px: its shadow crosses two tiles and the page, at each one's height.
+          </div>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="/src/showcase.ts"></script>
+  </body>
+</html>
