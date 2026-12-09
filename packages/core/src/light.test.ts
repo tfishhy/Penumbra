@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_LIGHT, shadowStep } from "./light.ts";
+import {
+  DEFAULT_LIGHT,
+  falloff,
+  LIGHT_FLOATS,
+  MAX_LIGHTS,
+  MAX_SHADOW_SCALE,
+  packLights,
+  pointShadow,
+  resolveLight,
+  shadowStep,
+} from "./light.ts";
 
 const light = (angle: number, elevation: number) => ({ ...DEFAULT_LIGHT, angle, elevation });
 
@@ -28,5 +38,106 @@ describe("shadowStep", () => {
 
   it("clamps elevation so a horizon-level sun stays finite", () => {
     expect(Number.isFinite(Math.hypot(...shadowStep(light(135, 0))))).toBe(true);
+  });
+});
+
+describe("pointShadow", () => {
+  const box = { cx: 200, cy: 100, halfW: 50, halfH: 20, radius: 8 };
+  const lamp = (lx: number, ly: number, height: number, size = 0) => ({ lx, ly, height, size });
+
+  it("a lamp straight above casts a centred, slightly larger shadow", () => {
+    // Occluder 10 px up, lamp 110 px up: scale (110 − 0) / (110 − 10) = 1.1.
+    const s = pointShadow(lamp(200, 100, 110), box, 10, 0);
+    expect(s?.cx).toBeCloseTo(200);
+    expect(s?.cy).toBeCloseTo(100);
+    expect(s?.halfW).toBeCloseTo(55);
+    expect(s?.halfH).toBeCloseTo(22);
+    expect(s?.radius).toBeCloseTo(8.8);
+  });
+
+  it("points away from the lamp, further for higher occluders", () => {
+    const low = pointShadow(lamp(0, 100, 200), box, 10, 0);
+    const high = pointShadow(lamp(0, 100, 200), box, 40, 0);
+    expect(low?.cx).toBeGreaterThan(200); // lamp is to the left: shadow goes right
+    expect(high?.cx).toBeGreaterThan(low?.cx ?? 0);
+    expect(low?.cy).toBeCloseTo(100); // no vertical offset from a level lamp
+  });
+
+  it("matches similar triangles: a ray through the occluder's edge lands on the shadow's edge", () => {
+    const l = lamp(0, 0, 300);
+    const s = pointShadow(l, box, 30, 5);
+    // Ray from (0, 0, 300) through the occluder's right edge (250, 100, 30).
+    const t = (300 - 5) / (300 - 30);
+    expect((s?.cx ?? 0) + (s?.halfW ?? 0)).toBeCloseTo(250 * t);
+  });
+
+  it("softens with lamp size and with the height gap", () => {
+    const near = pointShadow(lamp(0, 0, 300, 100), box, 10, 5);
+    const far = pointShadow(lamp(0, 0, 300, 100), box, 10, 0);
+    const smallLamp = pointShadow(lamp(0, 0, 300, 20), box, 10, 0);
+    expect(far?.sigma).toBeCloseTo((100 * 10) / 290);
+    expect(near?.sigma).toBeLessThan(far?.sigma ?? 0);
+    expect(smallLamp?.sigma).toBeLessThan(far?.sigma ?? 0);
+  });
+
+  it("casts nothing when the lamp isn't above the occluder, or nothing is below", () => {
+    expect(pointShadow(lamp(0, 0, 10), box, 10, 0)).toBeNull();
+    expect(pointShadow(lamp(0, 0, 100), box, 10, 10)).toBeNull();
+  });
+
+  it("caps the scale for a lamp just above the occluder", () => {
+    const s = pointShadow(lamp(200, 100, 100), box, 99.9, 0);
+    expect(s?.halfW).toBeCloseTo(50 * MAX_SHADOW_SCALE);
+  });
+});
+
+describe("falloff", () => {
+  it("is 1 at the light, 0 at the radius, and smooth in between", () => {
+    expect(falloff(0, 100)).toBe(1);
+    expect(falloff(100, 100)).toBe(0);
+    expect(falloff(150, 100)).toBe(0);
+    expect(falloff(50, 100)).toBeCloseTo(0.5625); // (1 − 0.25)²
+  });
+  it("never fades with radius 0", () => {
+    expect(falloff(1e6, 0)).toBe(1);
+  });
+});
+
+describe("resolveLight", () => {
+  it("fills in defaults per type; no type means directional", () => {
+    expect(resolveLight({ angle: 90 })).toEqual({ ...DEFAULT_LIGHT, angle: 90 });
+    const p = resolveLight({ type: "point", x: 5 });
+    expect(p.type).toBe("point");
+    expect(p.type === "point" && p.height).toBeGreaterThan(0);
+  });
+});
+
+describe("packLights", () => {
+  it("packs kinds, positions and the cursor's viewport flag", () => {
+    const { data, count } = packLights(
+      [
+        resolveLight({}),
+        resolveLight({ type: "point", x: 10, y: 20 }),
+        resolveLight({ type: "cursor" }),
+      ],
+      { x: 300, y: 40 },
+    );
+    expect(count).toBe(3);
+    expect(data[4]).toBe(0); // directional kind
+    expect([data[LIGHT_FLOATS], data[LIGHT_FLOATS + 1], data[LIGHT_FLOATS + 3]]).toEqual([
+      10, 20, 0,
+    ]);
+    expect(data[LIGHT_FLOATS + 4]).toBe(1); // positioned kind
+    expect([
+      data[2 * LIGHT_FLOATS],
+      data[2 * LIGHT_FLOATS + 1],
+      data[2 * LIGHT_FLOATS + 3],
+    ]).toEqual([300, 40, 1]);
+  });
+
+  it("leaves out a cursor light until the pointer has a position, and caps the count", () => {
+    expect(packLights([resolveLight({ type: "cursor" })], null).count).toBe(0);
+    const many = Array.from({ length: MAX_LIGHTS + 3 }, () => resolveLight({}));
+    expect(packLights(many, null).count).toBe(MAX_LIGHTS);
   });
 });

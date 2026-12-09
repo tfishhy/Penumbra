@@ -3,28 +3,40 @@
 // has no #include). The TypeScript in src/sdf.ts, src/shadow.ts,
 // src/light.ts and src/tiles.ts is the CPU reference, with unit tests.
 
-// Must match TILE_SIZE / MAX_PER_TILE in src/tiles.ts.
+// Must match TILE_SIZE / MAX_PER_TILE in src/tiles.ts, MAX_LIGHTS and
+// MAX_SHADOW_SCALE in src/light.ts.
 const TILE_SIZE = 16u;
 const MAX_PER_TILE = 64u;
+const MAX_LIGHTS = 8u;
+const MAX_SHADOW_SCALE = 8.0;
 
 struct Uniforms {
   // Document position of the viewport's top-left corner (window.scrollX/Y).
   // Slabs live in document space, so scrolling only changes this.
   scroll: vec2f,
-  // Sideways shadow travel per px of height gap: direction × cot(elevation).
-  shadowStep: vec2f,
   // Lighting-buffer pixels per CSS pixel.
   pxPerCss: f32,
-  // Gaussian sigma per px of height gap (the light's apparent size).
-  softness: f32,
-  // Darkness of a fully shadowed surface (0..1).
-  strength: f32,
+  // Lighting-buffer pixels per canvas pixel: 1 ("high"), ½ or ¼.
+  scale: f32,
   slabCount: u32,
   // Tile grid size (tiles of TILE_SIZE lighting pixels; see bin.wgsl).
   tilesX: u32,
   tilesY: u32,
-  // Lighting-buffer pixels per canvas pixel: 1 ("high"), ½ or ¼.
-  scale: f32,
+  lightCount: u32,
+}
+
+// One light; see LIGHT_FLOATS in src/light.ts for the packing.
+struct Light {
+  // Directional: xy = sideways shadow travel per px of height gap
+  // (direction × cot(elevation)). Point/cursor: xy = position, z = height,
+  // w = 1 if xy is in viewport px (the cursor), else document px.
+  geom: vec4f,
+  // x = kind (0 directional, 1 point/cursor), y = strength (darkness of a
+  // fully shadowed surface), z = softness (directional) or lamp size
+  // (point), w = reach radius (0 = unlimited).
+  params: vec4f,
+  // rgb + intensity, for highlights (not used for shadows).
+  color: vec4f,
 }
 
 struct Slab {
@@ -37,6 +49,7 @@ struct Slab {
 
 @group(0) @binding(0) var<uniform> u: Uniforms;
 @group(0) @binding(1) var<storage, read> slabs: array<Slab>;
+@group(0) @binding(6) var<uniform> lights: array<Light, MAX_LIGHTS>;
 
 // Centre of a slab in document space. A fixed slab's rect is stored in
 // viewport coordinates, so adding the scroll offset puts it in the document
@@ -101,15 +114,85 @@ fn roundedBoxShadow(p: vec2f, halfSize: vec2f, r: f32, sigma: f32) -> f32 {
   return value;
 }
 
-// Bounding box (document CSS px) of everything slab s can influence: the
-// slab itself, its shadow at every possible height gap (0..z), plus 3σ of
-// blur and 1px of anti-aliasing. See influenceBox() in src/tiles.ts.
-fn influenceBox(s: Slab) -> vec4f {
+// --- Lights and the shadows they cast --------------------------------------
+
+fn isDirectional(l: Light) -> bool {
+  return l.params.x < 0.5;
+}
+
+// A positioned light's footprint in document space (the cursor's position is
+// in viewport px, like a fixed slab's: add the scroll back).
+fn lightPos(l: Light) -> vec2f {
+  return l.geom.xy + l.geom.w * u.scroll;
+}
+
+// How much of light l reaches point p (document px): 1, or for a positioned
+// light with a reach radius, a smooth (1 − d²/r²)² window that is exactly 0
+// at the radius. See falloff() in src/light.ts.
+fn lightFalloff(l: Light, p: vec2f) -> f32 {
+  let radius = l.params.w;
+  if (isDirectional(l) || radius <= 0.0) {
+    return 1.0;
+  }
+  let d = p - lightPos(l);
+  let t = saturate(1.0 - dot(d, d) / (radius * radius));
+  return t * t;
+}
+
+// A cast shadow: a rounded rect (centre, half size, corner radius) blurred
+// by sigma. sigma < 0 means "no shadow".
+struct CastShadow {
+  center: vec2f,
+  halfSize: vec2f,
+  radius: f32,
+  sigma: f32,
+}
+
+// The shadow slab s casts onto a surface at height receiverZ under light l.
+// The caller guarantees s is higher than the receiver.
+fn castShadow(s: Slab, l: Light, receiverZ: f32) -> CastShadow {
   let z = s.params.y;
-  let off = u.shadowStep * z;
-  let margin = 3.0 * max(z * u.softness, 0.5) + 1.0;
+  let dz = z - receiverZ;
   let c = slabCenter(s);
-  let lo = c - s.rect.zw + min(off, vec2f(0.0)) - margin;
-  let hi = c + s.rect.zw + max(off, vec2f(0.0)) + margin;
+  if (isDirectional(l)) {
+    // The slab's own shape, slid away from the light by dz·cot(elevation)
+    // and blurred by a penumbra that widens linearly with the gap (similar
+    // triangles from the sun's apparent size). The 0.5px floor keeps a
+    // softness-0 shadow anti-aliased instead of a jagged step.
+    return CastShadow(c + l.geom.xy * dz, s.rect.zw, s.params.x, max(dz * l.params.z, 0.5));
+  }
+  // Point light at height h: the shadow is the slab scaled about the light's
+  // footprint by k = (h − receiverZ) / (h − z) (similar triangles), with a
+  // penumbra of size × dz / (h − z). See pointShadow() in src/light.ts,
+  // including why k is capped.
+  let h = l.geom.z;
+  if (h <= z) {
+    return CastShadow(vec2f(0.0), vec2f(0.0), 0.0, -1.0); // light below the slab
+  }
+  let denom = max(h - z, h / MAX_SHADOW_SCALE);
+  let k = (h - receiverZ) / denom;
+  let lp = lightPos(l);
+  return CastShadow(lp + (c - lp) * k, s.rect.zw * k, s.params.x * k, max(l.params.z * dz / denom, 0.5));
+}
+
+// Bounding box (document CSS px) of everything slab s can influence: the
+// slab itself, plus its shadow under every light at every possible height
+// gap, plus 3σ of blur and 1px of anti-aliasing. For each light the two
+// extreme gaps (0 and z, the page) bound all the others. See influenceBox()
+// in src/tiles.ts.
+fn influenceBox(s: Slab) -> vec4f {
+  let c = slabCenter(s);
+  var lo = c - s.rect.zw - 1.0;
+  var hi = c + s.rect.zw + 1.0;
+  for (var i = 0u; i < u.lightCount; i++) {
+    let l = lights[i];
+    let sh = castShadow(s, l, 0.0); // the shadow on the page: the largest gap
+    if (sh.sigma < 0.0) {
+      continue;
+    }
+    let margin = 3.0 * sh.sigma + 1.0;
+    lo = min(lo, min(c - s.rect.zw, sh.center - sh.halfSize) - margin);
+    hi = max(hi, max(c + s.rect.zw, sh.center + sh.halfSize) + margin);
+  }
   return vec4f(lo, hi);
 }

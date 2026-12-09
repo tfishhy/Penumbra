@@ -1,12 +1,28 @@
 /**
- * Lights. M1 has one kind: a directional light (a distant "sun").
+ * Lights, and the CPU reference for the shadow geometry each one produces
+ * (the GPU versions are in shaders/common.wgsl; unit tests in light.test.ts).
  *
- * Angle convention: `angle` is the direction shadows are cast *toward*, in
- * CSS degrees: 0° = up, 90° = right, clockwise, as in `linear-gradient(135deg, …)`.
- * The default 135° casts shadows toward the bottom-right, i.e. the light
- * comes from the top-left, which is what UIs conventionally assume.
+ * Three kinds of light cast shadows:
+ *  - directional: a distant sun. Every shadow shifts by the same amount per
+ *    px of height gap.
+ *  - point: a lamp at (x, y) in the document, `height` px above the page.
+ *    Shadows grow and point away from it.
+ *  - cursor: a point light that follows the pointer.
+ *
+ * Angle convention (directional): `angle` is the direction shadows are cast
+ * *toward*, in CSS degrees: 0° = up, 90° = right, clockwise, as in
+ * `linear-gradient(135deg, …)`. The default 135° casts shadows toward the
+ * bottom-right, i.e. the light comes from the top-left, which is what UIs
+ * conventionally assume.
  */
-export interface DirectionalLight {
+
+/** Fields every light has. */
+interface LightBase {
+  /** Darkness of a surface fully shadowed from this light, 0..1. */
+  strength: number;
+}
+
+export interface DirectionalLight extends LightBase {
   type: "directional";
   /** Direction shadows fall toward, CSS degrees (0 = up, clockwise). */
   angle: number;
@@ -18,9 +34,39 @@ export interface DirectionalLight {
    * minimum for anti-aliasing) and 1 gives a blur as wide as the gap.
    */
   softness: number;
-  /** Darkness of a fully shadowed surface, 0..1. Real scenes have ambient fill, so < 1. */
-  strength: number;
 }
+
+/** Shared by point and cursor lights. */
+interface PositionedLight extends LightBase {
+  /** Height above the page, CSS px. Must be above the elements it lights. */
+  height: number;
+  /**
+   * The lamp's radius, CSS px: bigger lamps cast softer shadows. Penumbra
+   * sigma = size × gap / (height − occluder height), by similar triangles.
+   */
+  size: number;
+  /** Reach, CSS px: the light fades to nothing at this distance. 0 = unlimited. */
+  radius: number;
+}
+
+export interface PointLight extends PositionedLight {
+  type: "point";
+  /** Position in document CSS px (scrolls with the page). */
+  x: number;
+  y: number;
+}
+
+export interface CursorLight extends PositionedLight {
+  type: "cursor";
+}
+
+export type Light = DirectionalLight | PointLight | CursorLight;
+
+/** A light as accepted by the API: `type` plus any fields to override. */
+export type LightInput =
+  | (Partial<DirectionalLight> & { type?: "directional" })
+  | (Partial<PointLight> & { type: "point" })
+  | (Partial<CursorLight> & { type: "cursor" });
 
 export const DEFAULT_LIGHT: DirectionalLight = {
   type: "directional",
@@ -29,6 +75,39 @@ export const DEFAULT_LIGHT: DirectionalLight = {
   softness: 0.6,
   strength: 0.4,
 };
+
+export const DEFAULT_POINT_LIGHT: PointLight = {
+  type: "point",
+  x: 0,
+  y: 0,
+  height: 400,
+  size: 160,
+  radius: 0,
+  strength: 0.4,
+};
+
+export const DEFAULT_CURSOR_LIGHT: CursorLight = {
+  type: "cursor",
+  height: 300,
+  size: 100,
+  radius: 500,
+  strength: 0.25,
+};
+
+/** Fill in a light's missing fields from its type's defaults. */
+export function resolveLight(input: LightInput): Light {
+  switch (input.type) {
+    case "point":
+      return { ...DEFAULT_POINT_LIGHT, ...input };
+    case "cursor":
+      return { ...DEFAULT_CURSOR_LIGHT, ...input };
+    default:
+      return { ...DEFAULT_LIGHT, ...input, type: "directional" };
+  }
+}
+
+/** The most lights a scene can have (the GPU light array's size). */
+export const MAX_LIGHTS = 8;
 
 /**
  * How far a shadow moves sideways per unit of height gap, as a screen-space
@@ -45,4 +124,126 @@ export function shadowStep(light: DirectionalLight): [number, number] {
   const cot = Math.cos(elevation) / Math.sin(elevation);
   // CSS angle → screen vector: 0° = (0, -1) up, 90° = (1, 0) right.
   return [Math.sin(angle) * cot, -Math.cos(angle) * cot];
+}
+
+/**
+ * A point light can't make a shadow more than this many times larger than
+ * its occluder. Without a cap, a lamp barely above an element would throw a
+ * near-infinite shadow (and put that element in every tile's list).
+ */
+export const MAX_SHADOW_SCALE = 8;
+
+/** A cast shadow: a rounded rect (centre, half size, corner radius) blurred by sigma. */
+export interface CastShadow {
+  cx: number;
+  cy: number;
+  halfW: number;
+  halfH: number;
+  radius: number;
+  sigma: number;
+}
+
+/**
+ * The shadow an occluder (rounded rect at height `occluderZ`) casts on a
+ * surface at height `receiverZ` under a point light at (lx, ly, height).
+ * Null if this light can't cast one (it isn't above both surfaces).
+ *
+ * Similar triangles: a ray from the light through an occluder point that is
+ * d sideways from the light's footprint reaches the receiver at d × s, with
+ *
+ *     s = (height − receiverZ) / (height − occluderZ)
+ *
+ * The same scale applies to every point, so the shadow is the occluder's
+ * shape *scaled by s about the light's footprint*: still a rounded rect, and
+ * the blurred-rounded-rect formula applies unchanged.
+ *
+ * The penumbra: a lamp of radius `size` seen from the receiver spreads each
+ * shadow edge over size × (occluderZ − receiverZ) / (height − occluderZ).
+ */
+export function pointShadow(
+  light: { lx: number; ly: number; height: number; size: number },
+  occluder: { cx: number; cy: number; halfW: number; halfH: number; radius: number },
+  occluderZ: number,
+  receiverZ: number,
+): CastShadow | null {
+  const { lx, ly, height, size } = light;
+  if (height <= occluderZ || occluderZ <= receiverZ) return null;
+  const denom = Math.max(height - occluderZ, height / MAX_SHADOW_SCALE);
+  const s = (height - receiverZ) / denom;
+  return {
+    cx: lx + (occluder.cx - lx) * s,
+    cy: ly + (occluder.cy - ly) * s,
+    halfW: occluder.halfW * s,
+    halfH: occluder.halfH * s,
+    radius: occluder.radius * s,
+    sigma: Math.max((size * (occluderZ - receiverZ)) / denom, 0.5),
+  };
+}
+
+/**
+ * How much of a positioned light reaches a point `distance` px from its
+ * footprint: 1 at the light, fading smoothly to 0 at `radius` (0 = never
+ * fades). The (1 − d²/r²)² window is the usual game-engine choice: it has a
+ * soft shoulder and reaches exactly 0, so there's no visible cut-off ring.
+ */
+export function falloff(distance: number, radius: number): number {
+  if (radius <= 0) return 1;
+  const t = Math.min(Math.max(1 - (distance * distance) / (radius * radius), 0), 1);
+  return t * t;
+}
+
+/**
+ * GPU layout of one light, mirroring `struct Light` in common.wgsl:
+ *
+ *   geom    directional: xy = shadowStep.
+ *           point/cursor: xy = position, z = height, w = 1 if xy is in
+ *           viewport px (cursor; the shader adds scroll) else 0.
+ *   params  x = kind (0 directional, 1 positioned), y = strength,
+ *           z = softness (directional) or size (positioned),
+ *           w = radius (0 = unlimited).
+ *   color   rgb + intensity, for highlights (M3.3). Unused yet.
+ */
+export const LIGHT_FLOATS = 12;
+
+/**
+ * Pack lights into `out` (resized as needed). Cursor lights use `pointer`
+ * (viewport CSS px); with no pointer position yet, they're left out.
+ * Returns the array and the number of lights packed.
+ */
+export function packLights(
+  lights: readonly Light[],
+  pointer: { x: number; y: number } | null,
+  out: Float32Array<ArrayBuffer> = new Float32Array(MAX_LIGHTS * LIGHT_FLOATS),
+): { data: Float32Array<ArrayBuffer>; count: number } {
+  out.fill(0);
+  let n = 0;
+  for (const light of lights) {
+    if (n >= MAX_LIGHTS) break;
+    const o = n * LIGHT_FLOATS;
+    const strength = Math.min(Math.max(light.strength, 0), 1);
+    if (light.type === "directional") {
+      const [sx, sy] = shadowStep(light);
+      out.set([sx, sy, 0, 0, 0, strength, Math.max(light.softness, 0), 0], o);
+    } else {
+      const pos = light.type === "point" ? { x: light.x, y: light.y } : pointer;
+      if (!pos) continue;
+      const viewport = light.type === "cursor" ? 1 : 0;
+      out.set(
+        [
+          pos.x,
+          pos.y,
+          Math.max(light.height, 1),
+          viewport,
+          1,
+          strength,
+          Math.max(light.size, 0),
+          Math.max(light.radius, 0),
+        ],
+        o,
+      );
+    }
+    out.set([1, 1, 1, 1], o + 8); // colour: white, intensity 1 (M3.3)
+    n++;
+  }
+  return { data: out, count: n };
 }

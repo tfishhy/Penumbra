@@ -1,5 +1,5 @@
 import { createGpuTimer } from "./gpu-timer.ts";
-import { type DirectionalLight, shadowStep } from "./light.ts";
+import { LIGHT_FLOATS, type Light, MAX_LIGHTS, packLights } from "./light.ts";
 import type { FrameInfo } from "./overlay.ts";
 import { lightingScale, lightingSize, type Quality } from "./quality.ts";
 import binSource from "./shaders/bin.wgsl?raw";
@@ -20,7 +20,11 @@ export interface ShadowPass {
   setQuality(quality: Quality): void;
   /** Upload slabs; only the changed range is written. Returns slabs uploaded. */
   setSlabs(slabs: readonly Slab[]): number;
-  setLight(light: DirectionalLight): void;
+  /**
+   * Set the lights. Cursor lights sit at `pointer` (viewport CSS px); with
+   * no pointer position yet they're left out.
+   */
+  setLights(lights: readonly Light[], pointer: { x: number; y: number } | null): void;
   encode(encoder: GPUCommandEncoder, frame: FrameInfo, scrollX: number, scrollY: number): void;
   /** Run after the frame was submitted (starts the GPU timing readback). */
   afterSubmit(): void;
@@ -47,17 +51,17 @@ const PASS_COMPOSITE = 2;
 
 /**
  * Uniform block layout, mirroring `struct Uniforms` in common.wgsl. WGSL
- * aligns vec2f to 8 bytes; this order packs with no padding (40 bytes used,
- * buffer rounded up to 48):
+ * aligns vec2f to 8 bytes; this order packs with no padding:
  *
- *   byte  0  scroll      vec2f        byte 24  strength   f32
- *   byte  8  shadowStep  vec2f        byte 28  slabCount  u32
- *   byte 16  pxPerCss    f32          byte 32  tilesX     u32
- *   byte 20  softness    f32          byte 36  tilesY     u32
- *                                     byte 40  scale      f32
+ *   byte  0  scroll      vec2f        byte 16  slabCount   u32
+ *   byte  8  pxPerCss    f32          byte 20  tilesX      u32
+ *   byte 12  scale       f32          byte 24  tilesY      u32
+ *                                     byte 28  lightCount  u32
  * (pxPerCss is *lighting* pixels per CSS px.)
  */
-const UNIFORM_BYTES = 48;
+const UNIFORM_BYTES = 32;
+/** The light array: always MAX_LIGHTS entries (a fixed-size uniform array). */
+const LIGHTS_BYTES = MAX_LIGHTS * LIGHT_FLOATS * 4;
 const SLAB_BYTES = SLAB_FLOATS * 4;
 
 /** Lighting texture: r = shadow alpha, g = surface height (or −1 = mixed). */
@@ -124,7 +128,13 @@ export function createShadowPass(
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
 
-  let light: DirectionalLight | null = null;
+  const lightsBuffer = device.createBuffer({
+    label: "penumbra lights",
+    size: LIGHTS_BYTES,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+  let lightData = new Float32Array(MAX_LIGHTS * LIGHT_FLOATS);
+  let lightCount = 0;
   let slabCount = 0;
   // What the GPU buffer currently holds, and a scratch array for the next
   // version. They swap after each upload, so nothing is allocated per frame.
@@ -213,6 +223,7 @@ export function createShadowPass(
       { binding: 1, resource: { buffer: slabBuffer } },
       { binding: 2, resource: { buffer: tileCountsBuffer } },
       { binding: 3, resource: { buffer: tileSlabsBuffer } },
+      { binding: 6, resource: { buffer: lightsBuffer } },
     ];
     const group = (label: string, pipeline: GPUPipelineBase, extra: GPUBindGroupEntry[] = []) =>
       device.createBindGroup({
@@ -263,8 +274,11 @@ export function createShadowPass(
       return range ? range[1] - range[0] : 0;
     },
 
-    setLight(next) {
-      light = { ...next };
+    setLights(lights, pointer) {
+      const packed = packLights(lights, pointer, lightData);
+      lightData = packed.data;
+      lightCount = packed.count;
+      device.queue.writeBuffer(lightsBuffer, 0, lightData);
     },
 
     setQuality(quality) {
@@ -292,7 +306,7 @@ export function createShadowPass(
         rp.end();
       };
 
-      if (!light || slabCount === 0) {
+      if (lightCount === 0 || slabCount === 0) {
         fullScreenPass("penumbra clear", frame.view, frame.clearValue); // nothing to light
         return;
       }
@@ -305,18 +319,14 @@ export function createShadowPass(
       ensureTileCapacity(tilesX * tilesY);
       const texture = scale < 1 ? ensureLightingTexture(lw, lh) : null;
 
-      const [stepX, stepY] = shadowStep(light);
       uniformF32[0] = scrollX;
       uniformF32[1] = scrollY;
-      uniformF32[2] = stepX;
-      uniformF32[3] = stepY;
-      uniformF32[4] = frame.pxPerCss * scale; // lighting px per CSS px
-      uniformF32[5] = Math.max(light.softness, 0);
-      uniformF32[6] = Math.min(Math.max(light.strength, 0), 1);
-      uniformU32[7] = slabCount;
-      uniformU32[8] = tilesX;
-      uniformU32[9] = tilesY;
-      uniformF32[10] = scale;
+      uniformF32[2] = frame.pxPerCss * scale; // lighting px per CSS px
+      uniformF32[3] = scale;
+      uniformU32[4] = slabCount;
+      uniformU32[5] = tilesX;
+      uniformU32[6] = tilesY;
+      uniformU32[7] = lightCount;
       // queue.writeBuffer is ordered before the submit of this encoder, so
       // every pass sees these values.
       device.queue.writeBuffer(uniformBuffer, 0, uniformData);
@@ -381,6 +391,7 @@ export function createShadowPass(
       lightingTexture?.destroy();
       timer?.destroy();
       uniformBuffer.destroy();
+      lightsBuffer.destroy();
     },
   };
 }

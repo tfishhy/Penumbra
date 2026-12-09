@@ -2,9 +2,15 @@ import { describe, expect, it } from "vitest";
 import { boxesOverlap, influenceBox, tileBox } from "./tiles.ts";
 
 describe("influenceBox", () => {
-  it("covers the slab, its furthest shadow and a 3σ margin", () => {
-    // 100x50 slab at (100..200, 100..150), z = 10, shadows step (+1, +1) per px.
-    const b = influenceBox(150, 125, 50, 25, 10, 1, 1, 0.5);
+  // 100x50 slab at (100..200, 100..150), z = 10.
+  const slab = { cx: 150, cy: 125, halfW: 50, halfH: 25, z: 10 };
+
+  it("without lights covers just the slab (+1 px of anti-aliasing)", () => {
+    expect(influenceBox(slab, [])).toEqual({ minX: 99, minY: 99, maxX: 201, maxY: 151 });
+  });
+
+  it("directional: covers the slab, its furthest shadow and a 3σ margin", () => {
+    const b = influenceBox(slab, [{ kind: "directional", stepX: 1, stepY: 1, softness: 0.5 }]);
     const margin = 3 * 5 + 1;
     expect(b).toEqual({
       minX: 100 - margin,
@@ -14,10 +20,35 @@ describe("influenceBox", () => {
     });
   });
 
-  it("extends toward negative offsets when the light comes from the other side", () => {
-    const b = influenceBox(0, 0, 10, 10, 20, -1, 0, 0);
+  it("directional: extends toward negative offsets when the light comes from the other side", () => {
+    const small = { cx: 0, cy: 0, halfW: 10, halfH: 10, z: 20 };
+    const b = influenceBox(small, [{ kind: "directional", stepX: -1, stepY: 0, softness: 0 }]);
     expect(b.minX).toBeCloseTo(-10 - 20 - 2.5); // σ floor 0.5 → margin 1.5 + 1
     expect(b.maxX).toBeCloseTo(10 + 2.5);
+  });
+
+  it("point: covers the shadow scaled about the light, on the far side", () => {
+    // Light 100 px left of the slab's centre, 110 high: on the page the
+    // shadow is scaled by 110 / (110 − 10) = 1.1 about the light.
+    const b = influenceBox(slab, [{ kind: "point", lx: 50, ly: 125, height: 110, size: 0 }]);
+    const s = 1.1;
+    const margin = 3 * 0.5 + 1;
+    expect(b.minX).toBeCloseTo(100 - margin); // the slab itself is nearer the light
+    expect(b.maxX).toBeCloseTo(50 + 100 * s + 50 * s + margin);
+    expect(b.maxY).toBeCloseTo(125 + 25 * s + margin);
+  });
+
+  it("point: a light below the slab adds nothing", () => {
+    const b = influenceBox(slab, [{ kind: "point", lx: 0, ly: 0, height: 5, size: 50 }]);
+    expect(b).toEqual(influenceBox(slab, []));
+  });
+
+  it("unions the reach of several lights", () => {
+    const left = { kind: "directional", stepX: -1, stepY: 0, softness: 0 } as const;
+    const right = { kind: "directional", stepX: 1, stepY: 0, softness: 0 } as const;
+    const b = influenceBox(slab, [left, right]);
+    expect(b.minX).toBeCloseTo(100 - 10 - 2.5);
+    expect(b.maxX).toBeCloseTo(200 + 10 + 2.5);
   });
 });
 

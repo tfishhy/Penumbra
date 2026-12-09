@@ -1,12 +1,14 @@
-// Penumbra shading: soft cast shadows from a directional light.
+// Penumbra shading: soft cast shadows from directional, point and cursor
+// lights.
 //
 // For every pixel:
 //   1. find which surface we're looking at (the top-most slab here, or the
 //      page at height 0): that is the *receiver*. Edge pixels blend two;
-//   2. for every slab higher than the receiver, compute how much of the light
-//      it blocks at this point (a Gaussian-blurred rounded rectangle, shifted
-//      away from the light by its height gap);
-//   3. combine those into one visibility value and output a translucent black
+//   2. for every light, and every slab higher than the receiver, compute how
+//      much of that light the slab blocks at this point (a Gaussian-blurred
+//      rounded rectangle: shifted away from a sun, or scaled away from a
+//      lamp, by the height gap);
+//   3. combine those into one darkness value and output a translucent black
 //      that darkens the page underneath.
 //
 // Only slabs in this pixel's tile list are considered (built by bin.wgsl),
@@ -88,26 +90,38 @@ fn receiverAt(p: vec2f, tile: u32, pxPerCss: f32) -> Receiver {
 }
 
 // Shadow darkness (alpha) seen by a surface at height receiverZ, at point p.
-// Every slab higher than the receiver blocks some light. Light that gets past
-// one slab can still be blocked by the next, so visibilities multiply.
+//
+// Per light: every slab higher than the receiver blocks some of it. Light
+// that gets past one slab can still be blocked by the next, so visibilities
+// multiply. The light's share of the darkness is then strength × falloff ×
+// (1 − visibility).
+//
+// Across lights: each one darkens what the others left, so the lit fractions
+// multiply too: lit = Π (1 − darknessᵢ). That keeps every light's knob
+// independent and the result in 0..1 however many lights overlap.
 fn shadowAlpha(p: vec2f, receiverZ: f32, tile: u32) -> f32 {
-  var visibility = 1.0;
+  var lit = 1.0;
   let count = tileCounts[tile];
-  for (var i = 0u; i < count; i++) {
-    let s = slabs[tileSlabs[tile * MAX_PER_TILE + i]];
-    let dz = s.params.y - receiverZ;
-    if (dz <= 0.0) {
-      continue; // level with or below the receiver: can't shadow it
+  for (var li = 0u; li < u.lightCount; li++) {
+    let l = lights[li];
+    let reach = l.params.y * lightFalloff(l, p);
+    if (reach <= 0.0) {
+      continue; // out of this light's range: it can't be blocked either
     }
-    // Shadow = the slab's own shape, slid away from the light by dz·cot(elev)
-    // and blurred by a penumbra that widens linearly with the gap (similar
-    // triangles from the light's apparent size). The 0.5px floor keeps a
-    // softness-0 shadow anti-aliased instead of a jagged step.
-    let center = slabCenter(s) + u.shadowStep * dz;
-    let sigma = max(dz * u.softness, 0.5);
-    visibility *= 1.0 - roundedBoxShadow(p - center, s.rect.zw, s.params.x, sigma);
+    var visibility = 1.0;
+    for (var i = 0u; i < count; i++) {
+      let s = slabs[tileSlabs[tile * MAX_PER_TILE + i]];
+      if (s.params.y <= receiverZ) {
+        continue; // level with or below the receiver: can't shadow it
+      }
+      let sh = castShadow(s, l, receiverZ);
+      if (sh.sigma > 0.0) {
+        visibility *= 1.0 - roundedBoxShadow(p - sh.center, sh.halfSize, sh.radius, sh.sigma);
+      }
+    }
+    lit *= 1.0 - reach * (1.0 - visibility);
   }
-  return u.strength * (1.0 - visibility);
+  return 1.0 - lit;
 }
 
 // Exact shadow at p: on the top surface, and on edge pixels blended with the

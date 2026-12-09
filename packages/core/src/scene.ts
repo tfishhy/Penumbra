@@ -1,5 +1,11 @@
 import { createDomSync, type DomSync } from "./dom-sync.ts";
-import { DEFAULT_LIGHT, type DirectionalLight } from "./light.ts";
+import {
+  DEFAULT_LIGHT,
+  type DirectionalLight,
+  type Light,
+  type LightInput,
+  resolveLight,
+} from "./light.ts";
 import { createOverlay, type Overlay, type OverlayOptions } from "./overlay.ts";
 import type { Quality } from "./quality.ts";
 import { createShadowPass, type GpuTimings } from "./shadow-pass.ts";
@@ -38,7 +44,12 @@ export interface SceneStats {
 }
 
 export interface SceneOptions extends OverlayOptions {
-  /** Partial light settings, merged over DEFAULT_LIGHT. */
+  /**
+   * The lights (up to 8): directional, point and cursor. Missing fields take
+   * each type's defaults. Default: one directional light (DEFAULT_LIGHT).
+   */
+  lights?: readonly LightInput[];
+  /** Shorthand for a single directional light: fields merged over DEFAULT_LIGHT. Ignored if `lights` is given. */
   light?: Partial<DirectionalLight>;
   /**
    * Element whose `[data-depth]` descendants are lit and kept in sync.
@@ -57,8 +68,15 @@ export interface Scene {
   readonly overlay: Overlay;
   /** Manual mode: replace all slabs. (In DOM mode, edit the DOM instead.) */
   setSlabs(slabs: readonly Slab[]): void;
-  /** Update the light; omitted fields keep their current value. */
+  /** Replace all lights. */
+  setLights(lights: readonly LightInput[]): void;
+  readonly lights: readonly Light[];
+  /**
+   * Update the first directional light (adding one if there is none);
+   * omitted fields keep their current value.
+   */
   setLight(light: Partial<DirectionalLight>): void;
+  /** The first directional light (or the default, if there is none). */
   readonly light: Readonly<DirectionalLight>;
   /** Change the lighting resolution preset. */
   setQuality(quality: Quality): void;
@@ -82,8 +100,34 @@ export async function createScene(options: SceneOptions = {}): Promise<Scene | n
   if (!overlay) return null;
 
   const shadows = createShadowPass(overlay.device, overlay.format, options.quality);
-  let light: DirectionalLight = { ...DEFAULT_LIGHT, ...options.light };
-  shadows.setLight(light);
+  let lights: Light[] = (options.lights ?? [{ ...options.light, type: "directional" }]).map(
+    resolveLight,
+  );
+
+  // Cursor lights follow the pointer, in viewport px. Until the pointer has
+  // moved over the page (or after it leaves), they're switched off.
+  let pointer: { x: number; y: number } | null = null;
+  const onPointerMove = (e: PointerEvent) => {
+    pointer = { x: e.clientX, y: e.clientY };
+    applyLights();
+  };
+  const onPointerLeave = () => {
+    pointer = null;
+    applyLights();
+  };
+  let tracking = false;
+  const trackPointer = (on: boolean) => {
+    if (on === tracking) return;
+    tracking = on;
+    const html = document.documentElement;
+    if (on) {
+      window.addEventListener("pointermove", onPointerMove, { passive: true });
+      html.addEventListener("pointerleave", onPointerLeave);
+    } else {
+      window.removeEventListener("pointermove", onPointerMove);
+      html.removeEventListener("pointerleave", onPointerLeave);
+    }
+  };
 
   let quality: Quality = options.quality ?? "auto";
   let slabCount = 0;
@@ -94,6 +138,14 @@ export async function createScene(options: SceneOptions = {}): Promise<Scene | n
   // canvas resize also clears the canvas, so it always redraws.
   let sceneDirty = true;
   let shown = { width: 0, height: 0, pxPerCss: 0, scrollX: Number.NaN, scrollY: Number.NaN };
+
+  function applyLights() {
+    trackPointer(lights.some((l) => l.type === "cursor"));
+    shadows.setLights(lights, pointer);
+    sceneDirty = true;
+    overlay?.invalidate();
+  }
+  applyLights();
 
   let sync: DomSync | null = null;
   if (options.slabs) {
@@ -167,8 +219,15 @@ export async function createScene(options: SceneOptions = {}): Promise<Scene | n
 
   return {
     overlay,
+    get lights() {
+      return lights;
+    },
+    setLights(next) {
+      lights = next.map(resolveLight);
+      applyLights();
+    },
     get light() {
-      return light;
+      return lights.find((l): l is DirectionalLight => l.type === "directional") ?? DEFAULT_LIGHT;
     },
     setSlabs(slabs) {
       shadows.setSlabs(slabs);
@@ -177,10 +236,11 @@ export async function createScene(options: SceneOptions = {}): Promise<Scene | n
       overlay.invalidate();
     },
     setLight(next) {
-      light = { ...light, ...next };
-      shadows.setLight(light);
-      sceneDirty = true;
-      overlay.invalidate();
+      const i = lights.findIndex((l) => l.type === "directional");
+      const current = lights[i] ?? DEFAULT_LIGHT;
+      const updated = resolveLight({ ...current, ...next, type: "directional" });
+      lights = i >= 0 ? lights.map((l, j) => (j === i ? updated : l)) : [updated, ...lights];
+      applyLights();
     },
     setQuality(next) {
       quality = next;
@@ -204,6 +264,7 @@ export async function createScene(options: SceneOptions = {}): Promise<Scene | n
     },
     destroy() {
       window.removeEventListener("scroll", onScroll);
+      trackPointer(false);
       sync?.destroy();
       overlay.setFrameCallback(null);
       shadows.destroy();

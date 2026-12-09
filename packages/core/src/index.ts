@@ -1,4 +1,15 @@
-export { DEFAULT_LIGHT, type DirectionalLight, shadowStep } from "./light.ts";
+export {
+  type CursorLight,
+  DEFAULT_CURSOR_LIGHT,
+  DEFAULT_LIGHT,
+  DEFAULT_POINT_LIGHT,
+  type DirectionalLight,
+  type Light,
+  type LightInput,
+  MAX_LIGHTS,
+  type PointLight,
+  shadowStep,
+} from "./light.ts";
 export {
   createOverlay,
   type FrameCallback,
