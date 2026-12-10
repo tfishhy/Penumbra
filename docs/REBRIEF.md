@@ -109,6 +109,7 @@ Pages on the dev server (`pnpm dev`):
   - URL parameters: `?light=lamp&haze=1&theme=dark`; `&materials=1` adds the material strip.
 - `/showcase.html`: materials next to plain CSS shadows.
 - `/robust.html`: real-page cases (scroll box, `overflow: hidden`, fixed header, sticky note; `?many=1200`).
+- `/contrast.html`: body-text labels on surfaces that can glow, under a low lamp and beside a glowing button (`?theme=dark`, `?lamp=0`).
 - `/presets.html`: one page per lighting preset (`?preset=studio|desk-lamp|sunset|neon-night|overcast|gallery`); `?gallery=1` shows all six side by side.
 - `/glow.html`: bounce light.
 - `/`: the dev page.

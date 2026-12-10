@@ -485,6 +485,16 @@ const EDGE_GLOW_PX = 2.5;
 // Translucency: how bright a low light's glow through the body is (× the
 // material's translucency × sinθ).
 const TRANSLUCENT_GLOW = 1.0;
+// The most a translucent top's glow may lighten it, all lights together
+// (roadmap 7.3). The glow covers the whole top, labels included, and the
+// overlay lightens text as much as the surface under it: a low lamp
+// brought 7.6:1 body text down to 2.8:1. Screening by L turns ink T and
+// surface S into L + T(1 − L) and L + S(1 − L); for text at 7:1 to keep
+// WCAG AA's 4.5:1 (dark ink on white, or light ink on a dark top, which
+// work out alike), L may be at most ~0.18; 0.15 leaves room for the
+// lamp's diffuse light and sheen on the same top. Rims, glints and the sheen
+// hotspot are narrow and stay as they were.
+const TRANSLUCENT_MAX = 0.15;
 // Iridescence: colour cycles per unit of sinθ (θ the light's angle from
 // straight down). About a third of a cycle 50 px from a lamp 220 px up.
 const IRIDESCENT_CYCLES = 1.6;
@@ -717,6 +727,7 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   var glow = vec3f(0.0); // highlight colour added on top
   var lift = 0.0;        // sky lift (white), before this point's shadows
   var direct = vec3f(0.0); // Σ colour × intensity × reach × visibility (MATX)
+  var through = vec3f(0.0); // translucent glow, all lights (MATX; capped below)
   var hueSum = vec3f(0.0); // Σ w·chroma over the coloured lights (see below)
   var hueClear = 1.0;      // Π (1 − w): how little of the page they tint
   var look = Look(1.0, 1.0, 1.0, 0.0);
@@ -822,7 +833,7 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       // from behind, through the body), the more it shows: × sinθ (|ℓ.xy|,
       // θ from straight down).
       let dye = look.rgb / max(max(look.r, max(look.g, look.b)), 1e-3);
-      glow += c * dye * (m.c.z * TRANSLUCENT_GLOW * length(ldir.xy));
+      through += c * dye * (m.c.z * TRANSLUCENT_GLOW * length(ldir.xy));
     }
     let diffuse = dot(surf.normal, ldir) - ldir.z;
     glow += c * tint * (m.a.x * max(diffuse, 0.0));
@@ -861,6 +872,11 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       specTint = mix(tint, mix(vec3f(1.0), film, 0.55), m.d.w);
     }
     glow += c * specTint * (sheen * spec);
+  }
+  if (MATX) {
+    // Capped as a whole (TRANSLUCENT_MAX), keeping its hue.
+    let peak = max(through.r, max(through.g, through.b));
+    glow += through * min(1.0, TRANSLUCENT_MAX / max(peak, 1e-6));
   }
   if (highlights) {
     glow += vec3f(m.b.z * surf.steepness * surf.steepness); // Fresnel rim

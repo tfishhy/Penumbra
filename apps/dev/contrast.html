@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Penumbra · label contrast</title>
+    <link rel="stylesheet" href="/src/contrast.css" />
+  </head>
+  <body>
+    <!-- Label contrast under glows (roadmap 7.3): body text on surfaces
+         whose whole top can light up, under a low lamp beside them and next
+         to a glowing button. Each label has a swatch in its text colour
+         (.ink), a solid stand-in for a glyph that pixel tests can read. -->
+    <header class="top">
+      <strong>Label contrast</strong>
+      <output id="status" data-state="starting">starting…</output>
+    </header>
+    <main id="cards"></main>
+    <script type="module" src="/src/contrast.ts"></script>
+  </body>
+</html>

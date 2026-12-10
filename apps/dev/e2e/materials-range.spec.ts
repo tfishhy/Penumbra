@@ -235,7 +235,9 @@ test("translucent: a lighter shadow, and a glow in its colour from a low light",
     });
     // On a dark page a shadow is near black either way (13 measured for both).
     if (theme === "light") expect(tShadow - mShadow).toBeGreaterThan(8);
-    expect(tTop - mTop).toBeGreaterThan(4);
+    // The glow is capped so labels on it keep AA contrast (roadmap 7.3,
+    // TRANSLUCENT_MAX): measured +5 light, +2 dark (+12 and +9 uncapped).
+    expect(tTop - mTop).toBeGreaterThan(1);
   }
 });
 
