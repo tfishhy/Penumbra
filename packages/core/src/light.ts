@@ -30,6 +30,7 @@
  */
 
 import { parseColor } from "./material.ts";
+import type { Slab } from "./slab.ts";
 
 /** Fields every light has. */
 interface LightBase {
@@ -505,7 +506,8 @@ export function falloff(distance: number, radius: number): number {
  * Positioned lights' shapes go in a second array (`lightShapes` in
  * common.wgsl), LIGHT_SHAPE_FLOATS per light, two vec4s:
  *   bar     xy = direction × half length, z = half width (all 0 for a
- *           point light; see lightPoint), w = a spotlight's cos(inner).
+ *           point light; see lightPoint), w = a spotlight's cos(inner), or
+ *           for an element light −(its slab index + 1).
  *   spot    xyz = a spotlight's unit axis, w = cos(outer half-angle); all
  *           0 for other lights (no cone).
  */
@@ -591,6 +593,41 @@ export function spotReach(light: SpotLight, x: number, y: number, z = 0): number
   return t * t * (3 - 2 * t);
 }
 
+/**
+ * An element that is a light (`data-light`, Slab.light): a panel of light
+ * over its own box, at its own height. Each neighbour is lit from the
+ * nearest point of the element, ELEMENT_LIGHT_LIFT above its top, so
+ * neighbours as high as it (or up to the lift higher) cast shadows away from
+ * it; the element itself is left out of its own light's shadows (see
+ * packLights' `elements`). Its light reaches ELEMENT_LIGHT_REACH past its
+ * size.
+ */
+export function elementLight(s: Slab): AreaLight {
+  const [r, g, b] = s.light ?? [1, 1, 1];
+  const hex = (v: number) =>
+    Math.round(Math.min(Math.max(v, 0), 1) * 255)
+      .toString(16)
+      .padStart(2, "0");
+  return {
+    ...DEFAULT_AREA_LIGHT,
+    x: s.x + s.width / 2,
+    y: s.y + s.height / 2,
+    width: s.width,
+    depth: s.height,
+    angle: ((s.rotation ?? 0) * 180) / Math.PI,
+    height: s.z + ELEMENT_LIGHT_LIFT,
+    radius: ELEMENT_LIGHT_REACH + s.width + s.height,
+    strength: 0.5,
+    intensity: 1.2,
+    color: `#${hex(r)}${hex(g)}${hex(b)}`,
+  };
+}
+
+/** How far past its own size an element light reaches, CSS px. */
+export const ELEMENT_LIGHT_REACH = 200;
+/** How far above an element's top its light is, CSS px. */
+export const ELEMENT_LIGHT_LIFT = 40;
+
 /** Whether packing this light needs the viewport's size (right or bottom edge). */
 export function needsViewport(light: Light): boolean {
   return light.type === "edge" && (light.side === "right" || light.side === "bottom");
@@ -624,7 +661,10 @@ export function edgeBar(
  * Pack lights into `out` (resized as needed). Cursor lights use `pointer`
  * (viewport CSS px); with no pointer position yet, they're left out. Edge
  * lights on the right or bottom need `viewport` (CSS px) and are left out
- * without it. Returns the arrays and the number of lights packed.
+ * without it. `elements` marks element lights (data-light): the index of
+ * the slab each comes from, and whether it is position: fixed (then it is
+ * placed in viewport px). Returns the arrays and the number of
+ * lights packed.
  */
 export function packLights(
   lights: readonly Light[],
@@ -632,6 +672,7 @@ export function packLights(
   out: Float32Array<ArrayBuffer> = new Float32Array(MAX_LIGHTS * LIGHT_FLOATS),
   shapes: Float32Array<ArrayBuffer> = new Float32Array(MAX_LIGHTS * LIGHT_SHAPE_FLOATS),
   viewport: { width: number; height: number } | null = null,
+  elements: ReadonlyMap<Light, { slab: number; fixed: boolean }> | null = null,
 ): { data: Float32Array<ArrayBuffer>; shapes: Float32Array<ArrayBuffer>; count: number } {
   out.fill(0);
   shapes.fill(0);
@@ -720,6 +761,14 @@ export function packLights(
         ],
         o,
       );
+    }
+    const element = elements?.get(light);
+    if (element) {
+      // A position: fixed element's light is in viewport px (the shader adds
+      // the scroll, as for a cursor light). Its slab is stored negated in the
+      // bar's spare w, so that slab doesn't shadow its own light.
+      if (element.fixed) out[o + 3] = 1;
+      shapes[n * LIGHT_SHAPE_FLOATS + 3] = -(element.slab + 1);
     }
     out.set([...(parseColor(light.color) ?? [1, 1, 1]), Math.max(light.intensity, 0)], o + 8);
     out[o + 12] = Math.min(Math.max(light.haze ?? 0, 0), 1);

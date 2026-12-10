@@ -8,7 +8,10 @@ import {
   DEFAULT_LIGHT,
   DEFAULT_SPOT_LIGHT,
   DEFAULT_TUBE_LIGHT,
+  ELEMENT_LIGHT_LIFT,
+  ELEMENT_LIGHT_REACH,
   edgeBar,
+  elementLight,
   falloff,
   LIGHT_FLOATS,
   LIGHT_KIND,
@@ -342,5 +345,50 @@ describe("tube lights", () => {
 
   it("stays a bar when its ends meet", () => {
     expect(tubeShape(tube({ x1: 5, y1: 5, x2: 5, y2: 5 })).along).toEqual([0.01, 0]);
+  });
+});
+
+describe("element lights", () => {
+  const slab = {
+    x: 100,
+    y: 200,
+    width: 80,
+    height: 40,
+    radius: 8,
+    z: 12,
+    light: [1, 0.5, 0] as const,
+  };
+
+  it("is a panel over the element, lifted above its top, in its colour", () => {
+    const l = elementLight(slab);
+    expect(l).toMatchObject({ type: "area", x: 140, y: 220, width: 80, depth: 40, angle: 0 });
+    expect(l.height).toBe(12 + ELEMENT_LIGHT_LIFT);
+    expect(l.radius).toBe(ELEMENT_LIGHT_REACH + 120);
+    expect(l.color).toBe("#ff8000");
+    expect(elementLight({ ...slab, rotation: Math.PI / 2 }).angle).toBeCloseTo(90);
+  });
+
+  it("packs its slab (negated) so it doesn't shadow itself, in viewport px if fixed", () => {
+    const l = elementLight(slab);
+    const doc = packLights(
+      [l],
+      null,
+      undefined,
+      undefined,
+      null,
+      new Map([[l, { slab: 4, fixed: false }]]),
+    );
+    expect(doc.shapes[3]).toBe(-5);
+    expect(doc.data[3]).toBe(0);
+    const fixed = packLights(
+      [l],
+      null,
+      undefined,
+      undefined,
+      null,
+      new Map([[l, { slab: 0, fixed: true }]]),
+    );
+    expect(fixed.shapes[3]).toBe(-1);
+    expect(fixed.data[3]).toBe(1);
   });
 });

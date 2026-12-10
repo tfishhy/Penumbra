@@ -1,9 +1,9 @@
 import { createScene, type LightInput, type Quality, type Theme } from "penumbra-light";
 
 // Light lab: the newest lighting effects on one page.
-// URL: ?light=cursor|lamp|area|spot|tube|sun|overhead|edge&side=left|right|top|bottom&haze=0..1&theme=dark|light (the toolbar edits them).
+// URL: ?light=cursor|lamp|area|spot|tube|element|sun|overhead|edge&side=left|right|top|bottom&haze=0..1&theme=dark|light (the toolbar edits them).
 
-type Mode = "cursor" | "lamp" | "area" | "spot" | "tube" | "sun" | "overhead" | "edge";
+type Mode = "cursor" | "lamp" | "area" | "spot" | "tube" | "element" | "sun" | "overhead" | "edge";
 
 const params = new URLSearchParams(location.search);
 let mode = (params.get("light") ?? "cursor") as Mode;
@@ -59,6 +59,10 @@ function lights(): LightInput[] {
         },
         sky,
       ];
+    case "element":
+      // The orange orb is itself the light (data-light, set below): a dim
+      // sun and the sky, so its own light shows.
+      return [{ type: "directional", angle: 135, strength: 0.15, intensity: 0.3 }, sky];
     case "edge":
       return [{ type: "edge", side, height: 140, size: 90, strength: 0.6, haze }, sky];
     case "overhead":
@@ -93,7 +97,33 @@ void scene.ready.then((m) => {
   status.dataset.mode = m;
 });
 
+// In "element" mode the orb shines (data-light with no value: its own
+// colour), and three low chips around it show its shadows.
+const orb = document.querySelector<HTMLElement>(".orb");
+const chips = [
+  [340, 560],
+  [180, 470],
+  [330, 650],
+].map(([x, y]) => {
+  const chip = document.createElement("div");
+  chip.className = "chip";
+  chip.dataset.depth = "10";
+  chip.style.left = `${x}px`;
+  chip.style.top = `${y}px`;
+  return chip;
+});
+function showElementLight() {
+  const on = mode === "element";
+  orb?.toggleAttribute("data-light", on);
+  for (const chip of chips) {
+    if (on && !chip.isConnected) orb?.after(chip);
+    if (!on) chip.remove();
+  }
+}
+showElementLight();
+
 function update() {
+  showElementLight();
   document.documentElement.dataset.theme = theme;
   scene.setTheme(theme);
   scene.setLights(lights());

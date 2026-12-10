@@ -110,3 +110,12 @@ body {
   border-radius: 13px;
   background: var(--card);
 }
+
+/* Low chips around the orb in "element" mode: they show its shadows. */
+.chip {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: var(--card);
+}

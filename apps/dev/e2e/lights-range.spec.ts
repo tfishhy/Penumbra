@@ -161,3 +161,34 @@ test("neon tube: shadows fall away from it on both sides, and it tints the page"
   expect(blueToward - blueAway).toBeGreaterThan(30); // Blue glass's falls right
   expect(near - far).toBeGreaterThan(12); // magenta light near the tube
 });
+
+test("element as a light: a data-light element tints and shadows its neighbours, not itself", async ({
+  page,
+}) => {
+  // "element" mode: the orange orb (x 230..300, y 545..614, 18 px up) has
+  // data-light, with a low chip (10 px up) at x 340..384, y 560..604.
+  await waitForScene(page, "/lab.html?light=element&haze=0&theme=light");
+  // An opaque light (not emissive: emitters cast no shadow at all), so it
+  // would shadow the page around it if it weren't left out of its own light.
+  await page.evaluate(() => document.querySelector(".orb")?.removeAttribute("data-material"));
+  await page.waitForTimeout(800);
+  const points: [number, number][] = [
+    [392, 582], // just past the chip, away from the orb
+    [305, 580], // the page right beside the orb
+  ];
+  const on = await samplePixels(page, points);
+  await page.evaluate(() => document.querySelector(".orb")?.removeAttribute("data-light"));
+  await page.waitForTimeout(800);
+  const off = await samplePixels(page, points);
+  const [chipOn = 0, chipOff = 0] = [luma(on[0] ?? [0, 0, 0]), luma(off[0] ?? [0, 0, 0])];
+  const [besideOn, besideOff] = [on[1] ?? [0, 0, 0], off[1] ?? [0, 0, 0]];
+  test.info().annotations.push({
+    type: "element",
+    description: `past the chip ${chipOn.toFixed(0)} (off ${chipOff.toFixed(0)}); beside the orb ${besideOn} (off ${besideOff})`,
+  });
+  expect(chipOff - chipOn).toBeGreaterThan(40); // the chip's shadow, cast away from the orb
+  const [onR = 0, , onB = 0] = besideOn;
+  const [offR = 0, , offB = 0] = besideOff;
+  expect(onR).toBeGreaterThanOrEqual(offR - 3); // no shadow of its own
+  expect(onR - onB).toBeGreaterThan(offR - offB + 15); // warmer
+});

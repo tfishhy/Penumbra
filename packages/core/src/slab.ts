@@ -43,6 +43,12 @@ export interface Slab {
    * surface itself. Set by the DOM sync for `data-depth-shape="alpha"`.
    */
   mask?: number;
+  /**
+   * The element is a light (`data-light`): the colour it shines, 0..1 RGB.
+   * It lights and shadows its neighbours from its own top (see
+   * elementLight in light.ts).
+   */
+  light?: readonly [number, number, number];
 }
 
 /**

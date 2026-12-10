@@ -72,6 +72,8 @@ interface Entry {
   material: number;
   /** Computed background colour (0..1 RGB), or white if it has none. */
   albedo: [number, number, number];
+  /** data-light: the colour it shines (its own value, else albedo), or null. */
+  light: [number, number, number] | null;
 }
 
 const SELECTOR = "[data-depth]";
@@ -120,7 +122,9 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         // data-depth* changes membership or z (even when the attribute was
         // just removed, so the target no longer matches). data-material,
         // class, style and hidden restyle the target and its subtree only.
-        return r.attributeName?.startsWith("data-depth") || containsLit(r.target)
+        return r.attributeName?.startsWith("data-depth") ||
+          r.attributeName === "data-light" ||
+          containsLit(r.target)
           ? "rescan"
           : "reread";
       case "characterData":
@@ -155,6 +159,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       "data-depth-animated",
       "data-material",
       "data-emission",
+      "data-light",
       "class",
       "style",
       "hidden",
@@ -249,7 +254,12 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         // set, else its background, like any other element's albedo.
         albedo: parseColor(el.dataset.emission) ?? parseColor(style.backgroundColor) ?? [1, 1, 1],
         frame: frameOf(style),
+        light: null,
       });
+      const entry = next[next.length - 1] as Entry;
+      if (el.dataset.light !== undefined) {
+        entry.light = parseColor(el.dataset.light) ?? entry.albedo;
+      }
     }
 
     // Re-target the per-element ResizeObserver to the new set.
@@ -303,6 +313,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       albedo: e.albedo,
     };
     if (frame && frame.angle !== 0) slab.rotation = frame.angle;
+    if (e.light) slab.light = e.light;
     if (e.uneven) {
       const [tl, tr, br, bl] = e.radii.map(px);
       slab.radii = [tl ?? 0, tr ?? 0, br ?? 0, bl ?? 0];

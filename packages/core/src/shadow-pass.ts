@@ -1,6 +1,7 @@
 import type { Bounce } from "./bounce.ts";
 import { createGpuTimer } from "./gpu-timer.ts";
 import {
+  elementLight,
   LIGHT_FLOATS,
   LIGHT_SHAPE_FLOATS,
   type Light,
@@ -45,7 +46,11 @@ export interface ShadowPass {
   setQuality(quality: Quality): void;
   /** Bounce-light settings, or null to switch it off. */
   setBounce(bounce: BounceSettings | null): void;
-  /** Upload slabs; only the changed range is written. Returns slabs uploaded. */
+  /**
+   * Upload slabs; only the changed range is written. Returns the number of
+   * slabs uploaded, at least 1 if the element lights changed (either way
+   * the frame must be redrawn).
+   */
   setSlabs(slabs: readonly Slab[]): number;
   /** The page's background colour (0..1 RGB), for coloured shadows. Default white. */
   setPageColor(rgb: readonly [number, number, number]): void;
@@ -302,6 +307,11 @@ export function createShadowPass(
   let lastLights: { lights: readonly Light[]; pointer: { x: number; y: number } | null } | null =
     null;
   let packedViewport: { width: number; height: number } | null = null;
+  // Lights from elements (data-light, Slab.light), after the app's own;
+  // those of fixed elements are in viewport px. Re-packed when they change.
+  let elementLights: Light[] = [];
+  let elementSources = new Map<Light, { slab: number; fixed: boolean }>();
+  let elementKey = "";
   // The material table is fixed for now: written once.
   const materialData = packMaterials();
   const materialsBuffer = device.createBuffer({
@@ -558,8 +568,15 @@ export function createShadowPass(
 
   const uploadLights = () => {
     if (!lastLights) return;
-    const { lights, pointer } = lastLights;
-    const packed = packLights(lights, pointer, lightData, shapeData, packedViewport);
+    const lights = [...lastLights.lights, ...elementLights];
+    const packed = packLights(
+      lights,
+      lastLights.pointer,
+      lightData,
+      shapeData,
+      packedViewport,
+      elementSources,
+    );
     lightData = packed.data;
     shapeData = packed.shapes;
     device.queue.writeBuffer(lightShapesBuffer, 0, shapeData);
@@ -580,6 +597,26 @@ export function createShadowPass(
       const grew = !slabBuffer || slabs.length > slabCapacity;
       ensureSlabCapacity(slabs.length);
       scratch = packSlabs(slabs, scratch);
+      // Element lights: re-packed only when one appears, moves or changes.
+      let key = "";
+      for (const [i, s] of slabs.entries()) {
+        if (s.light) {
+          key += `${i},${s.x},${s.y},${s.width},${s.height},${s.z},${s.rotation ?? 0},${s.fixed ?? false},${s.light};`;
+        }
+      }
+      const lightsChanged = key !== elementKey;
+      if (lightsChanged) {
+        elementKey = key;
+        elementLights = [];
+        elementSources = new Map();
+        for (const [i, s] of slabs.entries()) {
+          if (!s.light) continue;
+          const light = elementLight(s);
+          elementLights.push(light);
+          elementSources.set(light, { slab: i, fixed: s.fixed ?? false });
+        }
+        uploadLights();
+      }
       selectFeatures({
         tint: slabs.some(isTintedGlass),
         glass: slabs.some(isGlass),
@@ -605,7 +642,8 @@ export function createShadowPass(
       slabCount = slabs.length;
       hasEmitters = slabs.some((s) => s.material === EMISSIVE);
       loadBounce();
-      return range ? range[1] - range[0] : 0;
+      const uploaded = range ? range[1] - range[0] : 0;
+      return lightsChanged ? Math.max(uploaded, 1) : uploaded;
     },
 
     setPageColor(rgb) {

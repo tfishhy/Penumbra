@@ -209,15 +209,17 @@ fn toLight(l: Light, p: vec2f, z: f32, lp: vec2f) -> vec3f {
 // Cost: opaque slabs, the common case, stay on one scalar product; only
 // glass pays for the colour load and the per-channel maths. (On a software
 // rasteriser, making the whole loop per-channel cost ~35% more shading time.)
-fn visibility(p: vec2f, z: f32, tile: u32, l: Light, lp: vec2f) -> vec3f {
+// owner: the slab an element light comes from (lightOwner), which doesn't
+// shadow its own light; −1 for any other light.
+fn visibility(p: vec2f, z: f32, tile: u32, l: Light, lp: vec2f, owner: i32) -> vec3f {
   var v = 1.0;               // through opaque slabs
   var filtered = vec3f(1.0); // through glass
   let count = tileCounts[tile];
   for (var i = 0u; i < count; i++) {
     let index = tileSlabs[tile * MAX_PER_TILE + i];
     let s = slab(index);
-    if (s.params.y <= z) {
-      continue; // level with or below the receiver: can't shadow it
+    if (s.params.y <= z || i32(index) == owner) {
+      continue; // level with or below the receiver (or the light itself)
     }
     let sh = castShadow(s, l, z, lp);
     if (sh.sigma > 0.0) {
@@ -354,6 +356,19 @@ fn spotReach(l: Light, index: u32, p: vec2f, z: f32) -> f32 {
 // Where positioned light `index` shines on p from: its nearest point when
 // some light has extent (SHAPED), else its own position. Unused for other
 // kinds.
+// The slab light `index` comes from if it is an element light (data-light:
+// a panel, so only with SHAPED), stored as −(slab + 1) in its bar's w; else
+// −1. (A spotlight's w is a positive cosine.)
+fn lightOwner(index: u32) -> i32 {
+  if (SHAPED) {
+    let w = lightShapes[index].bar.w;
+    if (w < 0.0) {
+      return i32(-w + 0.5) - 1;
+    }
+  }
+  return -1;
+}
+
 fn shinesFrom(l: Light, index: u32, p: vec2f) -> vec2f {
   if (SHAPED) {
     return lightPoint(l, index, p);
@@ -572,7 +587,7 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     if (reach <= 0.0) {
       continue; // out of this light's range: no shadow, no highlight
     }
-    var vc = visibility(p, z, tile, l, lp);
+    var vc = visibility(p, z, tile, l, lp, lightOwner(li));
     if (SPOT) {
       // Outside a spotlight's cone the page is in its shadow: the pool of
       // light is everything the cone leaves unshadowed.
