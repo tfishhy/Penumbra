@@ -68,6 +68,15 @@ Hand this file to any AI or person to explain what the product is and where it s
   - **Per-element knobs:** `data-roughness`, `data-metalness`, `data-transmission`, packed into the slab's material float (`KNOBS` override).
   - **Lab:** `lab.html?materials=1` shows one tile per material (add `&light=lamp` and click to move the lamp).
   - Default bench unchanged within drift (362–389 ms on this machine).
+- **Effects** (roadmap Phase 4, ADR 0017, `docs/HOW_IT_WORKS.md` "Effects"):
+  - **Caustics:** glass focuses a band of light just inside its shadow, in its colour.
+  - **Gloss reflections:** gloss mirrors nearby glowing elements, less than metal.
+  - **Bloom:** a lamp's reflection in chrome (faintly in gloss) bleeds a halo past the edge (`BLOOM` override).
+  - **Light leaks:** gaps between close elements throw lines of light (verified; already in the model).
+  - **`data-depth-text`:** embossed or engraved text whose highlight follows the key light (CSS text-shadow; works without WebGPU).
+  - **`data-depth-hover`, `data-depth-press`:** elements rise on hover or focus and sink when pressed; the shadow eases.
+  - **`parallax` on a sun:** perspective; shadows fan out from the viewport's centre and turn as you scroll.
+  - Lab: `?materials=1&lift=1` (hover the tiles), `?light=sun&parallax=0.8`.
 - **Progress tracker:** `docs/LIGHTING_ROADMAP.md`. Its checkboxes and Log are the live state of the lighting work.
 - **Site draft** (`apps/site`, Astro):
   - a landing page lit by the engine, with a lights on/off switch;
@@ -99,8 +108,9 @@ The site draft runs with `pnpm --filter @penumbra/site dev`. Use Chrome or Edge,
 - **Real-hardware numbers.** Run `pnpm --filter @penumbra/bench bench` (headed) on a real GPU. The budget is ≤ 4 ms GPU at "medium" on integrated graphics.
 - **New lighting work in progress:**
   - **emitter rim light:** glowing elements catch the rims of nearby elements, using the gradient of the bounce fluence;
-  - next in the roadmap: Phase 4 (effects: caustics, reflections, bloom, light leaks, embossed text, hover and press, parallax);
-  - glows covering a whole top (plastic, iridescent, translucent) lower the contrast of a dark label on it: a text-aware highlight belongs with Phase 4's text work.
+  - next in the roadmap: Phase 5 (presets and showcase), then Phase 6;
+  - parallax by device tilt is blocked on a real device (permission prompt on iOS);
+  - glows covering a whole top (plastic, iridescent, translucent) lower the contrast of a dark label on it: a text-aware highlight is still open.
 - **M6 (site):** the draft exists; deploying is the owner's decision.
 - **M7 (AI layer):**
   - a Claude skill that adds depth to UI components by their role;

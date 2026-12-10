@@ -166,3 +166,21 @@ A page without these materials compiles none of it.
 
 **The lab strip.** `lab.html?materials=1` lays one tile per material along the bottom, all in one kraft colour, nine to a row (`?light=lamp` to click a lamp over them). Every test compares a tile with matte (or glass, or gloss) on equal terms.
 
+## Effects (Phase 4)
+
+Phase 4 added effects on top of the light the engine already computes. Each is behind an override, or an existing feature, or is opt-in, so a page that doesn't use it pays nothing.
+
+**Caustics (glass pages).** A glass slab's rounded edge acts as a lens: light crossing it is focused into a band just inside its shadow. `causticAt()` runs in the light loop for each glass slab above the point. It takes two tight covers of the slab's cast shadow (σ × 0.35, since a lens focuses), shrunk by 1.5 px and 4.5 px, and their difference is a ring just inside the shadow's edge. The ring carries the glass's transmission and colour and is added like a highlight. Red glass throws a red caustic.
+
+**Reflections on gloss.** Metal already mirrored nearby glowing elements by boosting the bounce veil on it (`reflect`). Gloss now does too, at 1.5× against metal's 1.8×. Lamps reflect on gloss as its sheen hotspot, and chrome (Phase 3) is the sharp end.
+
+**Bloom (`BLOOM`).** Seen from above, the brightest highlight a point lamp makes on a flat top is right under the lamp. `bloomAt()` looks up the surface at the lamp's footprint (`receiverAt`), takes how much of a peak its material makes (`bloomOf`: sheen × log2(exponent / 16) over six octaves; chrome 1, gloss 0.04), and adds a Gaussian halo (σ 22 px) around that point, on the element and past its edge. Only pixels within 3σ of a lamp pay, and only on pages with a material that blooms. Emitters already bleed past their edges through the bounce veil.
+
+**Light leaks.** No new code. Shadows are convolved boxes whose visibilities multiply, so a gap between two occluders lets through what a slit would: a line of light across their joint shadow, as wide as the projected gap and blurred by the penumbra. A regression test keeps it.
+
+**Embossed text (`data-depth-text`).** A CSS `text-shadow` draws a glyph's lit and shaded edges crisply, with the text's own layout, at any DPR. The engine supplies the direction: the key light's shadow direction (the strongest sun, lamp or cursor), rounded to 15°, written to `--penumbra-emboss` and `--penumbra-engrave` on the root. A tiny stylesheet applies them. Engraved swaps highlight and shade. It works in the CSS fallback too.
+
+**Hover and press (`data-depth-hover`, `data-depth-press`).** On pointer and focus events, the DOM sync asks the few lifted elements whether they match `:hover, :focus-visible` and `:active`. It eases each lift's offset toward its target in `read()` (τ 60 ms, instant under reduced motion), copying those slabs with the new z rather than re-measuring them. The overlay draws only while a lift moves.
+
+**Parallax (`parallax` on a sun).** A sun with perspective is packed as a lamp fixed to the viewport at height H = viewport height ÷ parallax. It sits at the centre − the sun's shadow step × H, with size softness × H. At the centre its shadows match the sun's exactly; elsewhere they fan out, so shadows turn as the page scrolls. It reuses the positioned-light path, so there is no shader change.
+
