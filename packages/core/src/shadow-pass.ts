@@ -2,7 +2,7 @@ import type { Bounce } from "./bounce.ts";
 import { createGpuTimer } from "./gpu-timer.ts";
 import { LIGHT_FLOATS, type Light, MAX_LIGHTS, packLights } from "./light.ts";
 import { MASK_COLUMNS, MASK_MIPS, MASK_ROWS, MASK_SLOT_PX, type MaskImage } from "./mask.ts";
-import { EMISSIVE, packMaterials } from "./material.ts";
+import { EMISSIVE, packMaterials, parseColor } from "./material.ts";
 import type { FrameInfo } from "./overlay.ts";
 import { lightingScale, lightingSize, type Quality } from "./quality.ts";
 import binSource from "./shaders/bin.wgsl?raw";
@@ -112,7 +112,17 @@ interface Features {
   tint: boolean;
   /** Some slab is rotated (a CSS transform) or has uneven corners: per-slab frames. */
   frame: boolean;
+  /** Some light is coloured: it tints the ground it lights. */
+  hue: boolean;
 }
+
+/** Saturation of a light's colour, 1 − min/max, as the shader computes it. */
+const SATURATED = 0.01;
+const saturation = (l: Light) => {
+  const c = parseColor(l.color) ?? [1, 1, 1];
+  const peak = Math.max(...c);
+  return peak > 0 ? 1 - Math.min(...c) / peak : 0;
+};
 
 export function createShadowPass(
   device: GPUDevice,
@@ -144,12 +154,18 @@ export function createShadowPass(
     alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" },
   };
   // The shading pipelines come in variants, one per set of optional
-  // features (haze, coloured glass, rotated slabs or uneven corners), each compiled only once
-  // a page needs it. The shader's override constants (HAZE, TINT, FRAME)
+  // features (haze, coloured glass, rotated slabs or uneven corners,
+  // coloured lights), each compiled only once a page needs it. The shader's
+  // override constants (HAZE, TINT, FRAME, HUE)
   // are fixed per pipeline, so a variant without a feature carries none of
   // its code (see shadows.wgsl).
-  const shadingPipelines = ({ haze, tint, frame }: Features) => {
-    const constants = { HAZE: haze ? 1 : 0, TINT: tint ? 1 : 0, FRAME: frame ? 1 : 0 };
+  const shadingPipelines = ({ haze, tint, frame, hue }: Features) => {
+    const constants = {
+      HAZE: haze ? 1 : 0,
+      TINT: tint ? 1 : 0,
+      FRAME: frame ? 1 : 0,
+      HUE: hue ? 1 : 0,
+    };
     const pipeline = (label: string, entryPoint: string, targets: GPUColorTargetState[]) =>
       device.createRenderPipeline({
         label,
@@ -169,14 +185,15 @@ export function createShadowPass(
     };
   };
   const variants = new Map<string, ReturnType<typeof shadingPipelines>>();
-  const features: Features = { haze: false, tint: false, frame: false };
+  const features: Features = { haze: false, tint: false, frame: false, hue: false };
+  const featureKey = () => `${features.haze},${features.tint},${features.frame},${features.hue}`;
   let pipelines = shadingPipelines(features);
-  variants.set("false,false", pipelines);
+  variants.set(featureKey(), pipelines);
   // Switch pipeline variants when a feature turns on or off. "auto"
   // layouts tie bind groups to their pipeline, so those are rebuilt too.
   const selectFeatures = (change: Partial<Features>) => {
     Object.assign(features, change);
-    const key = `${features.haze},${features.tint},${features.frame}`;
+    const key = featureKey();
     let next = variants.get(key);
     if (!next) {
       next = shadingPipelines(features);
@@ -462,7 +479,10 @@ export function createShadowPass(
       lightData = packed.data;
       lightCount = packed.count;
       device.queue.writeBuffer(lightsBuffer, 0, lightData);
-      selectFeatures({ haze: lights.some((l) => (l.haze ?? 0) > 0 && l.type !== "ambient") });
+      selectFeatures({
+        haze: lights.some((l) => (l.haze ?? 0) > 0 && l.type !== "ambient"),
+        hue: lights.some((l) => l.type !== "ambient" && saturation(l) > SATURATED),
+      });
     },
 
     setQuality(quality) {

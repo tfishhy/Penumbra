@@ -257,9 +257,13 @@ Each step gets a before/after image of the lab orb and `/glow.html?theme=dark`, 
 
 ### Light colour and energy
 
-- [ ] **1.10 Coloured light lights the page.**
+- [x] **1.10 Coloured light lights the page.**
   - A lamp's colour should warm or cool the surfaces it reaches, not just tint highlights. Use the veil technique (as for bounce).
   - Off by default for white lights: zero cost.
+  - Done: per light, a veil of its hue with β = 0.22 · intensity · reach · visibility · saturation (saturation = 1 − min/max of the colour, so white lights skip it), stacked as successive "over"s and capped at 0.3 for text contrast. Emitters keep their colour. `docs/images/roadmap/1.10-before-after.png`: white lamp, warm lamp (light), warm lamp (dark).
+  - Test (realism.spec): under a warm lamp lit ground's red − blue goes 11 → 39; inside the Tall card's shadow it stays 7.
+  - decision: a veil, not a per-channel multiply: a multiply can't show on dark pages and can't make a channel brighter than the page.
+  - Zero cost when white: a HUE pipeline override, on only while some light is coloured. Without it the per-light check alone cost 9% (bench 303 → 330 ms); with it 309.6 ms.
 - [ ] **1.11 Shadow colour.**
   - Shadows take a tint (`shadowColor`, default from the theme: a cool tint under a warm sun, as in nature).
   - Reuse `tinted()`.
@@ -393,4 +397,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-10 · 1.6 · ca9892a · Rotated slabs (ADR 0010). Bench n=100/500 medium: 299/303 ms. Core 16.35 KB gzip. e2e 59/59, unit 94/94.
 - 2026-12-10 · 1.7 · 144672f · Per-corner radii (FRAME override). Bench n=100 medium 293 ms; glow 354 ms. Core 16.78 KB gzip. e2e 60/60, unit 95/95. decision: no clip-path / elliptical corners.
 - 2026-12-10 · 1.8 · 286a682 · Alpha-shaped shadows for `<img>`/`<svg>` (ADR 0011). Bench n=100 medium 294.7 ms (was 293). Core 18.0 KB gzip. e2e 61/61, unit 96/96. decision: mask edge biased ½ device px inward (removes a light seam); text deferred to 4.5.
-- 2026-12-10 · 1.9 · (this commit) · Sky lift on dark pages (A4 fixed): raised tops lighter with height; Tall/Low L* 12.1/11.7 → 23.9/18.8. Bench n=100 medium 303.7 ms (light theme, branch skipped; SwiftShader noise). Core 18.34 KB. e2e 62/62, unit 97/97.
+- 2026-12-10 · 1.9 · 8defe3a · Sky lift on dark pages (A4 fixed): raised tops lighter with height; Tall/Low L* 12.1/11.7 → 23.9/18.8. Bench n=100 medium 303.7 ms (light theme, branch skipped; SwiftShader noise). Core 18.34 KB. e2e 62/62, unit 97/97.
+- 2026-12-10 · 1.10 · (this commit) · Coloured lights veil the ground they light (red − blue 11 → 39 lit, shadows unchanged). HUE override keeps white-lit pages at cost: bench n=100 medium 309.6 ms. e2e 63/63. decision: veil over multiply.

@@ -71,7 +71,7 @@ Every field is optional; the defaults are `DEFAULT_LIGHT`, `DEFAULT_POINT_LIGHT`
 | `cursor` | a point light at the pointer: `height` 300, `size` 100, `radius` 500. Off under `prefers-reduced-motion`. |
 | `ambient` (sky) | `spread` 1: contact shadows whose blur grows with height. `lift` (0..1): how much lighter raised surfaces come out, more the higher they are; default from the theme (dark 1, light 0), also for your own `lights` |
 
-All lights also take `strength` (shadow darkness, 0–1), `intensity` (highlight brightness) and `color` (highlight colour, CSS hex or `rgb()`). Under `prefers-contrast: more`, shadows and highlights are halved.
+All lights also take `strength` (shadow darkness, 0–1), `intensity` (highlight brightness) and `color` (CSS hex or `rgb()`). A coloured light tints its highlights and the ground it lights (warm under a warm lamp, more where it is brighter; its shadows stay neutral). The tint grows with `intensity` and the colour's saturation; white lights add none. Under `prefers-contrast: more`, shadows and highlights are halved.
 
 Directional, point and cursor lights also take `haze` (0–1, default 0): hazy air that makes the light visible, with dark shafts behind raised elements ("god rays"). Costs one extra march per pixel while any light has it; pages without haze pay nothing. See [ADR 0008](decisions/0008-haze-and-tinted-glass.md).
 

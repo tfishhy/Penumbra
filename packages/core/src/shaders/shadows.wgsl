@@ -279,6 +279,10 @@ override TINT: bool = false;
 // corners). Otherwise slab() returns the plain slab, and toLocal() and
 // cornerRadius() fold away.
 override FRAME: bool = false;
+// True while some light is coloured (see TINT_GAIN): white-lit pages skip
+// the coloured-light veil's per-light maths, which cost ~9% of shading on a
+// software rasteriser even when its branch was never taken.
+override HUE: bool = false;
 
 fn slab(i: u32) -> Slab {
   if (FRAME) {
@@ -376,10 +380,24 @@ fn liftAt(z: f32) -> f32 {
   return LIFT_MAX * (1.0 - exp(-z / LIFT_HEIGHT));
 }
 
+// Coloured light on the page. A warm lamp should warm what it reaches, not
+// only tint its highlights. The overlay can't multiply the page by a colour
+// that is brighter in one channel than the page itself (and on dark pages a
+// multiply shows nothing), so, like bounce light, it is an "over": a veil
+// of the light's hue whose opacity is
+//   β = TINT_GAIN · intensity · reach · visibility · saturation,
+// saturation = 1 − min/max of the light's colour. White light (saturation 0)
+// adds nothing and skips this; in a shadow the colour goes with the light,
+// so lit ground is warm and shadows stay neutral, as outdoors.
+const TINT_GAIN = 0.22;
+const TINT_MAX = 0.3; // caps the veil, so text under it keeps its contrast
+
 fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   var k = vec3f(1.0);    // fraction of the page's own colour kept, per channel
   var glow = vec3f(0.0); // highlight colour added on top
   var lift = 0.0;        // sky lift (white), before this point's shadows
+  var hue = vec3f(0.0);  // coloured-light veil, premultiplied
+  var hueAlpha = 0.0;    //   and its opacity
   var look = Look(1.0, 1.0, 1.0, 0.0);
   var m: Material;
   var surf = Surface(vec3f(0.0, 0.0, 1.0), 0.0);
@@ -402,6 +420,17 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     k *= 1.0 - l.params.y * reach * (1.0 - vc);
     if (lightKind(l) == KIND_AMBIENT) {
       lift += l.geom.w * reach;
+    } else if (HUE) {
+      let peak = max(l.color.r, max(l.color.g, l.color.b));
+      let saturation = 1.0 - min(l.color.r, min(l.color.g, l.color.b)) / max(peak, 1e-4);
+      if (saturation > 0.01) {
+        let lit = max(vc.r, max(vc.g, vc.b));
+        let beta = TINT_GAIN * l.color.w * reach * lit * saturation;
+        // Stack veils as successive "over"s: earlier ones are seen through
+        // this one.
+        hue = l.color.rgb / peak * beta + hue * (1.0 - beta);
+        hueAlpha = beta + hueAlpha * (1.0 - beta);
+      }
     }
     // Highlights use the brightest channel: a rim lit through red glass is
     // still lit.
@@ -446,7 +475,12 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     let opacity = slab(u32(index)).params.w;
     glow += vec3f(min(lift, 1.0) * liftAt(z) * opacity * max(k.r, max(k.g, k.b)));
   }
-  let c = tinted(saturate(k), min(glow, vec3f(1.0)));
+  var c = tinted(saturate(k), min(glow, vec3f(1.0)));
+  if (HUE && hueAlpha > 0.0 && !(index >= 0 && m.b.w > 0.0)) {
+    // Emitters keep their own colour; elsewhere the veil goes over the rest.
+    let a = min(hueAlpha, TINT_MAX);
+    c = vec4f(hue * (a / hueAlpha), a) + c * (1.0 - a);
+  }
   // Emitters are the source of the glow: they aren't veiled by it.
   if (u.bounceGain <= 0.0 || (index >= 0 && m.b.w > 0.0)) {
     return c;

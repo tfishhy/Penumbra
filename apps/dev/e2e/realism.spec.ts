@@ -241,3 +241,34 @@ test("dark pages show height as lift: higher surfaces come out lighter", async (
   expect(Math.abs(lightTall)).toBeLessThanOrEqual(3);
   expect(Math.abs(lightLow)).toBeLessThanOrEqual(3);
 });
+
+test("a coloured lamp tints the ground it lights, not its shadows", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=lamp&theme=light&haze=0");
+  const tall = await box(page, ".tall");
+  // Open ground the lamp reaches, and a spot deep in the Tall card's shadow
+  // (the lamp is to its lower right, so the shadow falls up and left).
+  const spots: [number, number][] = [
+    [tall.right + 120, tall.y - 40],
+    [tall.x - 40, tall.y - 20],
+  ];
+  const lamp = { x: tall.right + 120, y: tall.bottom + 60 };
+  const warmth = async (color: string) => {
+    await page.evaluate(
+      ([color, lamp]) => {
+        (window as unknown as { penumbra: { setLights(l: unknown[]): void } }).penumbra.setLights([
+          { type: "point", ...lamp, height: 220, size: 40, radius: 1100, strength: 0.7, color },
+          { type: "ambient", strength: 0.25 },
+        ]);
+      },
+      [color, lamp] as const,
+    );
+    await page.waitForTimeout(300);
+    return (await samplePixels(page, spots)).map((c) => c[0] - c[2]); // red minus blue
+  };
+  const white = await warmth("#ffffff");
+  const warm = await warmth("#ff9a3c");
+  const [litShift = 0, shadowShift = 0] = [0, 1].map((i) => (warm[i] ?? 0) - (white[i] ?? 0));
+  // Measured (red − blue, DPR 2): lit ground 11 → 39, shadow 7 → 7.
+  expect(litShift).toBeGreaterThan(20);
+  expect(shadowShift).toBeLessThan(litShift / 2);
+});
