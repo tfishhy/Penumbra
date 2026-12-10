@@ -87,6 +87,7 @@ const PASS_SHADE = 1;
 const PASS_COMPOSITE = 2;
 const PASS_BOUNCE = 3;
 const PASS_HAZE = 4;
+const PASS_HAZE_BLUR = 5;
 
 /**
  * Haze is marched once per HAZE_CELL × HAZE_CELL CSS px (fs_haze); must
@@ -224,6 +225,9 @@ export function createShadowPass(
       composite: pipeline("penumbra composite", "fs_composite", [{ format, blend: over }]),
       // Only pages with haze compile the haze pass.
       haze: haze ? pipeline("penumbra haze", "fs_haze", [{ format: HAZE_FORMAT }]) : null,
+      hazeBlur: haze
+        ? pipeline("penumbra haze blur", "fs_haze_blur", [{ format: HAZE_FORMAT }])
+        : null,
     };
   };
   const variants = new Map<string, ReturnType<typeof shadingPipelines>>();
@@ -304,9 +308,10 @@ export function createShadowPass(
     lowres: GPUBindGroup;
     composite: GPUBindGroup | null;
     haze: GPUBindGroup | null;
+    hazeBlur: GPUBindGroup | null;
   } | null = null;
   let currentLightingSize: [number, number] = [0, 0];
-  const timer = createGpuTimer(device, 5);
+  const timer = createGpuTimer(device, 6);
 
   // Quality "auto" (roadmap 1.17): measure each drawn frame's GPU time and
   // let the controller in quality.ts pick the resolution. With
@@ -363,6 +368,9 @@ export function createShadowPass(
   let hazeTexture: GPUTexture | null = null;
   let boundHaze = blankView;
   let hazeTextureView: GPUTextureView | null = null;
+  // fs_haze writes here; fs_haze_blur reads it into hazeTexture.
+  let hazeRawTexture: GPUTexture | null = null;
+  let hazeRawView: GPUTextureView | null = null;
 
   // Alpha masks (data-depth-shape="alpha"): one atlas of 8 slots, each a
   // 128 px square with its own mip chain, so a wide penumbra can read a
@@ -494,6 +502,12 @@ export function createShadowPass(
             { binding: 21, resource: maskSampler },
           ])
         : null,
+      hazeBlur:
+        pipelines.hazeBlur && hazeRawView
+          ? group("penumbra haze blur", pipelines.hazeBlur, [
+              { binding: 11, resource: hazeRawView },
+            ])
+          : null,
     };
     if (!bindGroups.composite && lightingTexture && surfaceTexture) {
       bindGroups.composite = group("penumbra composite", pipelines.composite, [
@@ -663,13 +677,19 @@ export function createShadowPass(
         const hh = Math.max(1, Math.ceil(frame.height / frame.pxPerCss / HAZE_CELL));
         if (!hazeTexture || hazeTexture.width !== hw || hazeTexture.height !== hh) {
           hazeTexture?.destroy();
-          hazeTexture = device.createTexture({
-            label: "penumbra haze",
-            size: [hw, hh],
-            format: HAZE_FORMAT,
-            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-          });
+          hazeRawTexture?.destroy();
+          const texture = (label: string) =>
+            device.createTexture({
+              label,
+              size: [hw, hh],
+              format: HAZE_FORMAT,
+              usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+            });
+          hazeTexture = texture("penumbra haze");
           hazeTextureView = hazeTexture.createView();
+          hazeRawTexture = texture("penumbra haze (raw)");
+          hazeRawView = hazeRawTexture.createView();
+          bindGroups = null; // the blur group binds the raw texture
         }
         hazeView = hazeTextureView ?? blankView;
       }
@@ -690,12 +710,19 @@ export function createShadowPass(
       cp.dispatchWorkgroups(Math.ceil(tilesX / 8), Math.ceil(tilesY / 8)); // 8×8 tiles per group
       cp.end();
       glow?.encode(encoder, groups.shared, timer?.writes(PASS_BOUNCE).timestampWrites);
-      if (pipelines.haze && groups.haze && hazeTextureView) {
-        fullScreenPass(
-          "penumbra haze",
-          [{ view: hazeTextureView, clearValue: { r: 0, g: 0, b: 0, a: 0 } }],
-          { pipeline: pipelines.haze, group: groups.haze, timing: PASS_HAZE },
-        );
+      if (pipelines.haze && pipelines.hazeBlur && groups.haze && groups.hazeBlur) {
+        const none = { r: 0, g: 0, b: 0, a: 0 };
+        if (!hazeRawView || !hazeTextureView) throw new Error("haze textures missing");
+        fullScreenPass("penumbra haze", [{ view: hazeRawView, clearValue: none }], {
+          pipeline: pipelines.haze,
+          group: groups.haze,
+          timing: PASS_HAZE,
+        });
+        fullScreenPass("penumbra haze blur", [{ view: hazeTextureView, clearValue: none }], {
+          pipeline: pipelines.hazeBlur,
+          group: groups.hazeBlur,
+          timing: PASS_HAZE_BLUR,
+        });
       }
 
       if (!textures) {
@@ -762,7 +789,8 @@ export function createShadowPass(
       const shadeMs = t[PASS_SHADE] ?? 0;
       const compositeMs = t[PASS_COMPOSITE] ?? null;
       const bounceMs = t[PASS_BOUNCE] ?? null;
-      const hazeMs = t[PASS_HAZE] ?? null;
+      const hazePass = t[PASS_HAZE] ?? null;
+      const hazeMs = hazePass === null ? null : hazePass + (t[PASS_HAZE_BLUR] ?? 0);
       const totalMs = binMs + shadeMs + (compositeMs ?? 0) + (bounceMs ?? 0) + (hazeMs ?? 0);
       return { binMs, bounceMs, hazeMs, shadeMs, compositeMs, totalMs };
     },
@@ -787,6 +815,7 @@ export function createShadowPass(
       lightsBuffer.destroy();
       blankFluence.destroy();
       hazeTexture?.destroy();
+      hazeRawTexture?.destroy();
       blankMask.destroy();
       maskAtlas?.destroy();
       bounce?.destroy();

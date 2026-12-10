@@ -321,10 +321,16 @@ Each step gets a before/after image of the lab orb and `/glow.html?theme=dark`, 
   - Bench: `--haze=0,0.6`, and the report lists `GPU haze`. `stats().gpu.hazeMs`.
   - **Test:** lab.spec "haze is marched at low resolution but stays smooth…" (max step between neighbouring pixels ≤ 4 levels along a line through the glow; `hazeMs` > 0). The shaft test still passes. Image `1.18-haze-before-after.png` (max diff 8 levels).
   - decision: a fixed 4 CSS px cell at every quality and DPR, so haze looks the same at each; at high quality on a 2× screen it is 1/64 of the pixels.
-- [ ] **1.19 Haze look.**
+- [x] **1.19 Haze look.**
   - Card tops shouldn't glow oddly.
   - A sun with haze shouldn't wash out the page.
   - Shafts should have soft, natural edges.
+  - **Done:**
+    - Wash-out: a sun's even haze veil (SUN_HAZE) 0.35 → 0.15. Dark lab, sun, haze 1: the open page went from L* 5 to 27; now to 15. The shaft behind Tall keeps the same contrast against the open air (0.65 of the open gain, was 0.64).
+    - Soft edges and grain: `fs_haze_blur`, a 5×5 Gaussian over the haze cells (σ 1.2 cells ≈ 5 CSS px) that only mixes cells marched for the same height, so it never crosses a slab's edge. Haze grain (residual from a 9×9 mean) 0.67–0.72 → 0.36–0.44 levels, against a dither floor of 0.35; the diagonal striping beside the pill and the speckle in sun shafts are gone.
+    - A2 (blocky 16 px steps) no longer shows: 1.18's per-cell march plus this blur. The haze step test (≤ 4 levels between neighbouring pixels) holds.
+  - **Test:** lab.spec "a sun with haze shows faint shafts without washing out a dark page" (open gain 8..30 sRGB levels, was 47; shaft < 0.8 × open) and "haze is smooth: no grain…" (< 0.55). Image `1.19-haze-look.png` (left before, right after; top sun, bottom lamp; haze 1, dark).
+  - decision: card tops keep the same haze as the page beside them. Measured gains under the lamp: Tall's top +44 L*, the page next to it +39..57, so nothing card-specific glows; the bright corner is just nearest the lamp.
 
 ## Phase 2 — Types of light (range)
 
@@ -440,4 +446,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-10 · 1.15 · 9aff9dd · Glass: Fresnel 0.5, refraction hint, inner shadow (GLASS override). A5 fixed: coloured shadows exact on the page colour; dark-page shadow floor (pool text 4.8 → 7.6:1). Bench n=100 medium 343.7 ms (338 before). Core 19.4 KB. e2e 69/69, unit 105/105. glow.spec wait 10 → 20 s (more pipeline variants to compile on SwiftShader under load).
 - 2026-12-10 · 1.16 · be26812 · `brushed` material (anisotropic streak, brushing lines); metals reflect nearby glow (reflect 0.8). Bench n=100 medium 353 ms (344 before, the bigger material record). Core 19.68 KB. e2e 71/71, unit 105/105. decision: horizontal brushing only.
 - 2026-12-10 · 1.17 · 2a187c8 · Quality "auto" adapts from measured GPU time (median of 12 frames, down > 4 ms, up < 1 ms, no return to a level left twice); `stats().level`. SwiftShader settles at low after ~74 nudges. Bench n=100 medium 377 ms vs 398 ms for be26812 on the same (restarted, slower) machine. e2e 72/72, unit 110/110. decision: e2e pins medium by default.
-- 2026-12-10 · 1.18 · (this commit) · Haze in its own pass at one texel per 4×4 CSS px, height-aware bilinear fetch. Haze 0.6 cost +41% → +11.9% (384.8 → 430.6 ms; pass 22 ms). Bench gains `--haze`. decision: fixed 4 CSS px cell.
+- 2026-12-10 · 1.18 · 109bb84 · Haze in its own pass at one texel per 4×4 CSS px, height-aware bilinear fetch. Haze 0.6 cost +41% → +11.9% (384.8 → 430.6 ms; pass 22 ms). Bench gains `--haze`. decision: fixed 4 CSS px cell.
+- 2026-12-10 · 1.19 · (this commit) · Haze look: sun veil 0.35 → 0.15 (dark page L* +22 → +10, shafts keep contrast); height-aware 5×5 blur pass over the haze cells (grain 0.7 → 0.4 levels, soft shaft edges, no tile steps). Haze 0.6 cost now +13.4% (380.0 → 431.0 ms, haze passes 27 ms). e2e 75/75. decision: card tops get the page's haze.

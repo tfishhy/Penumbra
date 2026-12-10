@@ -76,3 +76,53 @@ test("haze is marched at low resolution but stays smooth, and has its own GPU pa
   );
   expect(haze).toBeGreaterThan(0);
 });
+
+test("a sun with haze shows faint shafts without washing out a dark page", async ({ page }) => {
+  // Roadmap 1.19. Open page far from everything, and a point in the shaft
+  // behind the Tall card (the sun's shadows fall down-right).
+  const open: [number, number] = [1100, 650];
+  const shaft: [number, number] = [450, 330];
+  const off = await sample(page, "/lab.html?light=sun&haze=0&theme=dark", [open, shaft]);
+  const on = await sample(page, "/lab.html?light=sun&haze=1&theme=dark", [open, shaft]);
+  const [o0, s0] = off;
+  const [o1, s1] = on;
+  if (!o0 || !s0 || !o1 || !s1) throw new Error("no pixels");
+  const gainOpen = luma(o1) - luma(o0);
+  const gainShaft = luma(s1) - luma(s0);
+  test.info().annotations.push({
+    type: "sun haze",
+    description: `open +${gainOpen.toFixed(1)}, shaft +${gainShaft.toFixed(1)}`,
+  });
+  expect(gainOpen).toBeGreaterThan(8); // the haze is visible...
+  expect(gainOpen).toBeLessThan(30); // ...but no grey wash (it was +47)
+  expect(gainShaft).toBeLessThan(gainOpen * 0.8); // and the shaft reads
+});
+
+test("haze is smooth: no grain left from the march's jitter", async ({ page }) => {
+  // Beside the pill, where the lamp's shafts fan out: the haze's own light
+  // (with minus without) should differ from its 9×9 local mean by little
+  // more than the ½-level dither (it was 0.7 levels before the blur pass).
+  const W = 60;
+  const H = 130;
+  const grid: [number, number][] = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) grid.push([600 + x, 110 + y]);
+  const off = await sample(page, "/lab.html?light=lamp&haze=0&theme=dark", grid);
+  const on = await sample(page, "/lab.html?light=lamp&haze=1&theme=dark", grid);
+  const g = on.map((p, i) => luma(p) - luma(off[i] ?? p));
+  const at = (x: number, y: number) =>
+    g[Math.min(H - 1, Math.max(0, y)) * W + Math.min(W - 1, Math.max(0, x))] ?? 0;
+  let sum = 0;
+  let sq = 0;
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      let m = 0;
+      for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) m += at(x + dx, y + dy);
+      const r = at(x, y) - m / 81;
+      sum += r;
+      sq += r * r;
+    }
+  const n = W * H;
+  const std = Math.sqrt(sq / n - (sum / n) ** 2);
+  test.info().annotations.push({ type: "haze grain", description: std.toFixed(2) });
+  expect(std).toBeLessThan(0.55);
+});

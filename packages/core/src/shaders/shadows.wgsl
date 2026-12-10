@@ -38,6 +38,8 @@
 // fs_haze: rgb = the air light, a = the height of the surface it was
 // marched for. A 1×1 black texture while no light has haze.
 @group(0) @binding(10) var hazeLight: texture_2d<f32>;
+// fs_haze's raw output, before fs_haze_blur smooths it into hazeLight.
+@group(0) @binding(11) var hazeRaw: texture_2d<f32>;
 
 // --- Vertex stage: one triangle that covers the whole screen ---------------
 //
@@ -333,7 +335,7 @@ fn slab(i: u32) -> Slab {
 }
 const HAZE_SAMPLES = 16u;
 const HAZE_GAIN = 0.6;
-const SUN_HAZE = 0.35;
+const SUN_HAZE = 0.15;
 const SHAFT_HEIGHT = 40.0; // CSS px of rise for a slab to block fully
 const SHAFT_LENGTH = 700.0; // CSS px: the longest march (and a sun's)
 const SHAFT_FADE = 2.0; // weight falls by e^-2 from the pixel to the march's end
@@ -740,6 +742,34 @@ fn fs_haze(@builtin(position) frag: vec4f) -> @location(0) vec4f {
     }
   }
   return vec4f(air, z);
+}
+
+// The march's jitter leaves grain (one random offset per cell), and a
+// shaft's edge is only as soft as one cell. A small blur over the cells
+// fixes both: 5×5 Gaussian taps (σ = 1.2 cells ≈ 5 CSS px), again counting
+// only cells marched for the same height as the centre, so the blur never
+// crosses a slab's edge. 25 loads per cell over 1/16 of the CSS pixels:
+// about 1.5 loads per pixel.
+const HAZE_BLUR_SIGMA = 1.2;
+
+@fragment
+fn fs_haze_blur(@builtin(position) frag: vec4f) -> @location(0) vec4f {
+  let dims = vec2i(textureDimensions(hazeRaw));
+  let c = vec2i(frag.xy);
+  let z = textureLoad(hazeRaw, c, 0).a;
+  var sum = vec3f(0.0);
+  var total = 0.0;
+  for (var dy = -2; dy <= 2; dy++) {
+    for (var dx = -2; dx <= 2; dx++) {
+      let texel = textureLoad(hazeRaw, clamp(c + vec2i(dx, dy), vec2i(0), dims - 1), 0);
+      if (abs(texel.a - z) < 0.5) {
+        let w = exp(-f32(dx * dx + dy * dy) / (2.0 * HAZE_BLUR_SIGMA * HAZE_BLUR_SIGMA));
+        sum += w * texel.rgb;
+        total += w;
+      }
+    }
+  }
+  return vec4f(sum / total, z); // total ≥ 1: the centre always matches
 }
 
 // The air light at p over a surface at height z: bilinear over the 4
