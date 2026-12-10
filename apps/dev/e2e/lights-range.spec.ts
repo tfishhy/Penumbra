@@ -133,3 +133,31 @@ test("spotlight: a pool of light with a soft edge, hard shadows inside it", asyn
   expect(poolEdge).toBeGreaterThan(12); // the pool's edge is feathered
   expect(shadowEdge).toBeLessThan(8); // a small lamp: crisp shadows inside it
 });
+
+test("neon tube: shadows fall away from it on both sides, and it tints the page", async ({
+  page,
+}) => {
+  // The lab's magenta tube stands at x 640, y 160..680, between the glass
+  // cards: Red glass (x 436..586) to its left, Blue glass (x 666..817) right.
+  await waitForScene(page, "/lab.html?light=tube&haze=0&theme=light");
+  await page.waitForTimeout(800);
+  const px = await samplePixels(page, [
+    [380, 470], // left of Red glass (away from the tube)
+    [615, 470], // between Red glass and the tube
+    [645, 530], // between the tube and Blue glass
+    [880, 530], // right of Blue glass (away)
+    [640, 700], // under the tube
+    [40, 700], // far from it
+  ]);
+  const [redAway = 0, redToward = 0, blueToward = 0, blueAway = 0] = px.map(luma);
+  const magenta = ([r, g]: Rgb) => r - g;
+  const near = magenta(px[4] ?? [0, 0, 0]);
+  const far = magenta(px[5] ?? [0, 0, 0]);
+  test.info().annotations.push({
+    type: "tube",
+    description: `red ${redAway.toFixed(0)}/${redToward.toFixed(0)}, blue ${blueToward.toFixed(0)}/${blueAway.toFixed(0)}, r−g near ${near} far ${far}`,
+  });
+  expect(redToward - redAway).toBeGreaterThan(30); // Red glass's shadow falls left
+  expect(blueToward - blueAway).toBeGreaterThan(30); // Blue glass's falls right
+  expect(near - far).toBeGreaterThan(12); // magenta light near the tube
+});

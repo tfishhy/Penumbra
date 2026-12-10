@@ -1,9 +1,9 @@
 import { createScene, type LightInput, type Quality, type Theme } from "penumbra-light";
 
 // Light lab: the newest lighting effects on one page.
-// URL: ?light=cursor|lamp|area|spot|sun|overhead|edge&side=left|right|top|bottom&haze=0..1&theme=dark|light (the toolbar edits them).
+// URL: ?light=cursor|lamp|area|spot|tube|sun|overhead|edge&side=left|right|top|bottom&haze=0..1&theme=dark|light (the toolbar edits them).
 
-type Mode = "cursor" | "lamp" | "area" | "spot" | "sun" | "overhead" | "edge";
+type Mode = "cursor" | "lamp" | "area" | "spot" | "tube" | "sun" | "overhead" | "edge";
 
 const params = new URLSearchParams(location.search);
 let mode = (params.get("light") ?? "cursor") as Mode;
@@ -38,6 +38,23 @@ function lights(): LightInput[] {
           target: lamp,
           cone: 20,
           strength: 0.75,
+          haze,
+        },
+        sky,
+      ];
+    case "tube":
+      // A magenta neon tube standing between the two glass cards.
+      return [
+        {
+          type: "tube",
+          x1: innerWidth * 0.5,
+          y1: innerHeight * 0.2,
+          x2: innerWidth * 0.5,
+          y2: innerHeight * 0.85,
+          height: 100,
+          size: 6,
+          radius: 700,
+          strength: 0.6,
           haze,
         },
         sky,

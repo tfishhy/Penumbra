@@ -7,6 +7,7 @@ import {
   DEFAULT_AREA_LIGHT,
   DEFAULT_LIGHT,
   DEFAULT_SPOT_LIGHT,
+  DEFAULT_TUBE_LIGHT,
   edgeBar,
   falloff,
   LIGHT_FLOATS,
@@ -22,6 +23,8 @@ import {
   shadowStep,
   spotCone,
   spotReach,
+  type TubeLight,
+  tubeShape,
 } from "./light.ts";
 
 const light = (angle: number, elevation: number) => ({ ...DEFAULT_LIGHT, angle, elevation });
@@ -315,5 +318,29 @@ describe("spot lights", () => {
     expect(shapes[7]).toBeCloseTo(Math.cos(Math.PI / 6));
     expect(shapes[3]).toBeGreaterThan(shapes[7] ?? 1); // cos(inner) > cos(outer)
     expect(LIGHT_SHAPE_FLOATS).toBe(8);
+  });
+});
+
+describe("tube lights", () => {
+  const tube = (fields: Partial<TubeLight>): TubeLight => ({ ...DEFAULT_TUBE_LIGHT, ...fields });
+
+  it("is a bar between its ends, lit from the nearest point", () => {
+    const shape = tubeShape(tube({ x1: 100, y1: 50, x2: 100, y2: 250 }));
+    expect(shape).toEqual({ c: [100, 150], along: [0, 100], halfWidth: 0 });
+    // Beside the tube: straight across. Past an end: from that end.
+    expect(lightPoint(shape, [300, 120])).toEqual([100, 120]);
+    expect(lightPoint(shape, [100, 400])).toEqual([100, 250]);
+  });
+
+  it("packs its centre, its own size, and its colour", () => {
+    const { data, shapes } = packLights([tube({ x1: 0, y1: 10, x2: 200, y2: 10, size: 5 })], null);
+    expect([...data.slice(0, 7)]).toEqual([100, 10, 120, 0, LIGHT_KIND.positioned, 0.5, 5]);
+    expect([...shapes.slice(0, 3)]).toEqual([100, 0, 0]);
+    expect(data[8]).toBe(1); // #ff4fd8: red full
+    expect(data[9]).toBeLessThan(0.5);
+  });
+
+  it("stays a bar when its ends meet", () => {
+    expect(tubeShape(tube({ x1: 5, y1: 5, x2: 5, y2: 5 })).along).toEqual([0.01, 0]);
   });
 });

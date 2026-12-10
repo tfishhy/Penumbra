@@ -191,8 +191,24 @@ export interface SpotLight extends PositionedLight {
   feather: number;
 }
 
+/**
+ * A tube of light along a segment of the document, from (x1, y1) to
+ * (x2, y2), `height` px up: a neon sign or an LED strip. Each point is lit
+ * from the nearest point of the tube (shadows fall straight away from it),
+ * and its light fades over `radius` from there. Coloured by default.
+ */
+export interface TubeLight extends PositionedLight {
+  type: "tube";
+  /** Ends of the tube, document CSS px. */
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
 export type Light =
   | AreaLight
+  | TubeLight
   | SpotLight
   | DirectionalLight
   | PointLight
@@ -210,6 +226,7 @@ export type LightInput =
   | (Partial<EdgeLight> & { type: "edge" })
   | (Partial<AreaLight> & { type: "area" })
   | (Partial<SpotLight> & { type: "spot" })
+  | (Partial<TubeLight> & { type: "tube" })
   | (Partial<AmbientLight> & { type: "ambient" });
 
 export const DEFAULT_LIGHT: DirectionalLight = {
@@ -296,6 +313,20 @@ export const DEFAULT_SPOT_LIGHT: SpotLight = {
   color: "#ffffff",
 };
 
+export const DEFAULT_TUBE_LIGHT: TubeLight = {
+  type: "tube",
+  x1: 0,
+  y1: 0,
+  x2: 200,
+  y2: 0,
+  height: 120,
+  size: 8,
+  radius: 600,
+  strength: 0.5,
+  intensity: 1,
+  color: "#ff4fd8",
+};
+
 export const DEFAULT_AMBIENT_LIGHT: AmbientLight = {
   type: "ambient",
   spread: 1,
@@ -319,6 +350,8 @@ export function resolveLight(input: LightInput): Light {
       return { ...DEFAULT_AREA_LIGHT, ...input };
     case "spot":
       return { ...DEFAULT_SPOT_LIGHT, ...input };
+    case "tube":
+      return { ...DEFAULT_TUBE_LIGHT, ...input };
     case "ambient":
       return { ...DEFAULT_AMBIENT_LIGHT, ...input };
     default:
@@ -498,6 +531,21 @@ export function areaShape(light: AreaLight): LightShape {
 }
 
 /**
+ * A tube light as a light shape: centred between its ends, `along` = half
+ * the segment. A zero-length tube is nudged to 0.01 px, so it stays a bar
+ * (and the pass still treats it as shaped).
+ */
+export function tubeShape(light: TubeLight): LightShape {
+  const dx = (light.x2 - light.x1) / 2;
+  const dy = (light.y2 - light.y1) / 2;
+  return {
+    c: [(light.x1 + light.x2) / 2, (light.y1 + light.y2) / 2],
+    along: dx === 0 && dy === 0 ? [0.01, 0] : [dx, dy],
+    halfWidth: 0,
+  };
+}
+
+/**
  * An area light's penumbra size (the `size` of a lamp): its own `size` if
  * set, else the panel's mean half-extent, (width + depth) / 4.
  */
@@ -621,17 +669,17 @@ export function packLights(
         o,
       );
       shapes.set([bar.along[0], bar.along[1], 0, 0], n * LIGHT_SHAPE_FLOATS);
-    } else if (light.type === "area") {
-      const shape = areaShape(light);
+    } else if (light.type === "area" || light.type === "tube") {
+      const shape = light.type === "area" ? areaShape(light) : tubeShape(light);
       out.set(
         [
-          light.x,
-          light.y,
+          shape.c[0],
+          shape.c[1],
           Math.max(light.height, 1),
           0,
           LIGHT_KIND.positioned,
           strength,
-          areaSize(light),
+          light.type === "area" ? areaSize(light) : Math.max(light.size, 0),
           Math.max(light.radius, 0),
         ],
         o,

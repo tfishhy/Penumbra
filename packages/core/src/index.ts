@@ -13,6 +13,7 @@ export {
   DEFAULT_OVERHEAD_LIGHT,
   DEFAULT_POINT_LIGHT,
   DEFAULT_SPOT_LIGHT,
+  DEFAULT_TUBE_LIGHT,
   type DirectionalLight,
   type EdgeLight,
   type Light,
@@ -22,6 +23,7 @@ export {
   type PointLight,
   type Side,
   type SpotLight,
+  type TubeLight,
 } from "./light.ts";
 export { MATERIAL_NAMES, MATERIALS, type Material, type MaterialName } from "./material.ts";
 export type { Quality, QualityLevel } from "./quality.ts";
