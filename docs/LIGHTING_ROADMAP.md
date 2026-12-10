@@ -403,7 +403,18 @@ The sky gradient, time of day, flicker and the RGB showcase sit on top of the ex
 
 Each material is a row in `material.ts` with a lab tile, and gets a test where it differs visibly from matte.
 
-- [ ] **3.1 Paper:** matte, with a soft subsurface brightening at edges.
+**Plan (Phase 3).** The material record gains a fourth vec4, `d = (subsurface, edgeGlow, velvet, iridescence)`, and `c.z` holds translucency; the table grows to 16 entries. The light loop also sums the direct light reaching each point (colour × intensity × reach × visibility, over the lights with a direction). The new terms use that sum, so they need no extra light loop:
+- paper's subsurface brightening and acrylic's edge glow are falloffs inward from the outline (`sd`);
+- velvet is a sheen that grows with the bevel's steepness;
+- iridescence shifts a highlight's hue with the light's angle;
+- translucency lets light through to the element's own top and tints its shadow.
+
+All of it compiles in only when some slab uses one of these materials (a `MATX` override). Plastic and chrome are table rows. Brushed metal shipped in 1.16, so 3.3 adds its lab tile and cross-references it. The lab gets a material strip (`?light=lamp&materials=1`) with one tile per material. 3.9 adds per-element knobs, packed into the slab record's spare fields.
+
+- [x] **3.1 Paper:** matte, with a soft subsurface brightening at edges.
+  - **Done:** `data-material="paper"`: matte (no sheen, shininess 1, a faint rim) with `subsurface` 0.5. Under the `MATX` override the shader adds the direct light it summed in the light loop, times the albedo, times `subsurface · exp(−inward / 7 px)`, where `inward` is the distance in from the outline. Light scattered inside the sheet seeps out near its edges, so the border glows softly in the light's colour and fades within ~10 px. Shadowed edges stay dark, because the sum includes visibility. The material record is now 16 floats (a fourth vec4 for the extended knobs) and the table holds up to 16 materials. Pages without an extended material compile none of this. Lab: `?light=lamp&materials=1` shows a strip of material tiles (matte, paper so far).
+  - **Test:** `materials-range.spec` measures each tile's lift 2/4/6 px inside its lit edge over a point further in. Matte is about 0 and paper about 7, in both themes. Without the term, paper equals matte. Image `3.1-paper.png` (light and dark).
+  - decision: the brightening follows direct light only (not ambient), so it reads as light passing through the sheet rather than as an outline.
 - [ ] **3.2 Plastic:** a broad, soft highlight.
 - [ ] **3.3 Brushed metal:** anisotropic highlight streaks.
 - [ ] **3.4 Chrome or mirror:** sharp reflections of the lights.
@@ -514,4 +525,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-10 · 2.8 · a991e68 · Time of day: `sunAt(time)` helper (no engine change). Bench n=100 medium 388.6 ms. Core 24.04 KB gzip. e2e 83/83, unit 133/133. decision: screen-space sun path.
 - 2026-12-10 · 2.9 · ef4d1ef · Flicker and pulse (`animateLight`, a frame loop only while animating; still under reduced motion). Bench n=100 medium 374.4 ms. Core 24.38 KB gzip. e2e 84/84, unit 137/137. decision: animate on the CPU, not in the shader.
 - 2026-12-10 · 2.10 · acf9638 · RGB lamps showcase; coloured lights' tints now add (R+G+B = no tint). Bench n=100 medium 366.0 ms. e2e 85/85 (after the two timeout fixes), unit 137/137. decision: additive mixing among coloured lights only.
-- 2026-12-10 · checkpoint: phase 2 · (this commit) · Unit 137/137, e2e 85/85, lint and types clean, core 24.38 KB gzip. HOW_IT_WORKS "Types of light (Phase 2)"; ADR 0014 (lights with extent: representative point) and 0015 (additive colour mixing, CPU animation); README (feature list, spot and RGB images) and REBRIEF updated; changesets for every Phase 2 feature; docs screenshots re-run (unchanged). Owner check added for the new light modes.
+- 2026-12-10 · checkpoint: phase 2 · f85e040 · Unit 137/137, e2e 85/85, lint and types clean, core 24.38 KB gzip. HOW_IT_WORKS "Types of light (Phase 2)"; ADR 0014 (lights with extent: representative point) and 0015 (additive colour mixing, CPU animation); README (feature list, spot and RGB images) and REBRIEF updated; changesets for every Phase 2 feature; docs screenshots re-run (unchanged). Owner check added for the new light modes.
+- 2026-12-10 · 3.1 · (this commit) · Paper (subsurface edge brightening; MATX override, 16-float material record). Bench n=100 medium 367.3 ms (default path unchanged). e2e 86/86, unit 139/139. decision: direct light only.

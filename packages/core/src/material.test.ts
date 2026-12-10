@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  isExtended,
   MATERIAL_FLOATS,
   MATERIAL_NAMES,
   MATERIALS,
+  MAX_MATERIALS,
   materialId,
   packMaterials,
   parseColor,
@@ -14,7 +16,7 @@ describe("materialId", () => {
     expect(materialId(" Glass ")).toBe(MATERIAL_NAMES.indexOf("glass"));
   });
   it("falls back to matte for unknown or missing names", () => {
-    expect(materialId("velvet")).toBe(0);
+    expect(materialId("unobtainium")).toBe(0);
     expect(materialId(undefined)).toBe(0);
   });
 });
@@ -29,6 +31,27 @@ describe("packMaterials", () => {
         Math.fround,
       ),
     );
+  });
+  it("packs the extended knobs (translucency in c.z; subsurface, edge glow, velvet, iridescence in d)", () => {
+    const data = packMaterials();
+    const i = MATERIAL_NAMES.indexOf("paper") * MATERIAL_FLOATS;
+    expect(data[i + 12]).toBeCloseTo(MATERIALS.paper.subsurface ?? 0);
+    expect(Array.from(data.slice(i + 13, i + 16))).toEqual([0, 0, 0]);
+    expect(MATERIAL_NAMES.length).toBeLessThanOrEqual(MAX_MATERIALS);
+  });
+  it("marks only materials with extended terms as extended (MATX)", () => {
+    expect(isExtended(MATERIALS.paper)).toBe(true);
+    for (const name of [
+      "matte",
+      "gloss",
+      "metal",
+      "glass",
+      "frosted",
+      "emissive",
+      "brushed",
+    ] as const) {
+      expect(isExtended(MATERIALS[name])).toBe(false);
+    }
   });
   it("only the emissive material emits", () => {
     for (const name of MATERIAL_NAMES) {

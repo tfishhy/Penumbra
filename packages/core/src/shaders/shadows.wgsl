@@ -341,6 +341,15 @@ override SPOT: bool = false;
 // True while the sky has a gradient (AmbientLight.gradient): only then are
 // bottom bevels shaded by it.
 override SKY: bool = false;
+// True while some slab uses an extended material (paper, acrylic, velvet,
+// iridescent, translucent: Material.c.z and .d): only then are their terms
+// compiled in. See src/material.ts.
+override MATX: bool = false;
+
+// Paper's subsurface light: how far in from the outline it fades (1/e),
+// CSS px. Light scattered through the sheet's fibres re-emerges near the
+// edge it entered by, within a few times the fibres' scattering length.
+const SUBSURFACE_PX = 7.0;
 
 // How strongly a sky gradient shades a bevel facing straight down the screen
 // (× the sky's strength, × gradient). geom.y holds gradient × SKY_SHIFT
@@ -569,6 +578,7 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   var rimK = vec3f(1.0); // rims turned away from lights (a surface property)
   var glow = vec3f(0.0); // highlight colour added on top
   var lift = 0.0;        // sky lift (white), before this point's shadows
+  var direct = vec3f(0.0); // Σ colour × intensity × reach × visibility (MATX)
   var hueSum = vec3f(0.0); // Σ w·chroma over the coloured lights (see below)
   var hueClear = 1.0;      // Π (1 − w): how little of the page they tint
   var look = Look(1.0, 1.0, 1.0, 0.0);
@@ -636,6 +646,10 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     // Highlights use the brightest channel: a rim lit through red glass is
     // still lit.
     let v = max(vc.r, max(vc.g, vc.b));
+    if (MATX && lightKind(l) != KIND_AMBIENT) {
+      // The direct light reaching this point, for the extended materials.
+      direct += l.color.rgb * (l.color.w * reach * v);
+    }
 
     if (!highlights || lightKind(l) == KIND_AMBIENT || l.color.w <= 0.0) {
       continue; // highlights: only on slabs, only from lights with a direction
@@ -678,6 +692,15 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   }
   if (highlights) {
     glow += vec3f(m.b.z * surf.steepness * surf.steepness); // Fresnel rim
+  }
+  if (MATX && index >= 0) {
+    let inward = max(-sd, 0.0); // px inside the outline
+    let albedo = look.rgb;
+    if (m.d.x > 0.0) {
+      // Paper: light that entered the sheet scatters and comes back out
+      // near the edge, in the paper's colour, fading inward.
+      glow += direct * albedo * (m.d.x * exp(-inward / SUBSURFACE_PX));
+    }
   }
   // The veil's colour is the lights' summed chroma, and its opacity their
   // combined weight × that sum's saturation. One light gives β = w ×

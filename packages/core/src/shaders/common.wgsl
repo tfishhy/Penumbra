@@ -98,10 +98,11 @@ struct SlabRecord {
 struct Material {
   a: vec4f, // rim, bevel (CSS px), sheen, shininess
   b: vec4f, // metal, transmission, fresnel, emission
-  c: vec4f, // anisotropy, reflect, unused, unused
+  c: vec4f, // anisotropy, reflect, translucency, unused
+  d: vec4f, // subsurface, edgeGlow, velvet, iridescence (MATX)
 }
 
-const MAX_MATERIALS = 8u;
+const MAX_MATERIALS = 16u;
 
 @group(0) @binding(0) var<uniform> u: Uniforms;
 @group(0) @binding(1) var<storage, read> slabs: array<SlabRecord>;

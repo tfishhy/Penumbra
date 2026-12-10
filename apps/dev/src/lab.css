@@ -119,3 +119,25 @@ body {
   border-radius: 10px;
   background: var(--card);
 }
+
+/* ?materials=1: one tile per material along the bottom. */
+.material-strip {
+  position: fixed;
+  left: 24px;
+  right: 24px;
+  bottom: 24px;
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.material-tile {
+  width: 110px;
+  height: 64px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #1a1a1a;
+}

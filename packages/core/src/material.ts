@@ -26,7 +26,22 @@
  *                  brushing (horizontal) and the sheen picks up fine
  *                  brushing lines;
  *  - reflect:      0..1+, how much more of nearby glowing elements' light a
- *                  shiny surface reflects (metals mirror their surroundings).
+ *                  shiny surface reflects (metals mirror their surroundings);
+ *  - subsurface:   0..1, light scattered inside a thin, porous material
+ *                  (paper) comes back out near its edges: a soft brightening
+ *                  inward from the outline, in the element's colour;
+ *  - edgeGlow:     0..1, light travelling inside a clear sheet (acrylic)
+ *                  leaks out at its cut edges: a bright, narrow band of the
+ *                  element's colour along the outline;
+ *  - velvet:       0..1, a fabric's fibres catch light at grazing angles: a
+ *                  sheen that grows toward the silhouette (the bevel);
+ *  - iridescence:  0..1, thin-film colour: highlights change hue with the
+ *                  angle the light comes from;
+ *  - translucency: 0..1, light passing through the element shows on its
+ *                  own top (a lampshade), in its colour.
+ *
+ * The last five are "extended" materials: their shading is compiled in only
+ * while some slab uses one (the MATX override in shaders/shadows.wgsl).
  */
 export interface Material {
   rim: number;
@@ -39,6 +54,11 @@ export interface Material {
   emission: number;
   anisotropy?: number;
   reflect?: number;
+  subsurface?: number;
+  edgeGlow?: number;
+  velvet?: number;
+  iridescence?: number;
+  translucency?: number;
 }
 
 export const MATERIAL_NAMES = [
@@ -49,6 +69,7 @@ export const MATERIAL_NAMES = [
   "frosted",
   "emissive",
   "brushed",
+  "paper",
 ] as const;
 export type MaterialName = (typeof MATERIAL_NAMES)[number];
 
@@ -137,7 +158,31 @@ export const MATERIALS: Record<MaterialName, Material> = {
     anisotropy: 0.85,
     reflect: 0.8,
   },
+  // Paper: matte, with light scattered inside the sheet coming back out
+  // near its edges (a soft, warm-white brightening just inside the outline).
+  paper: {
+    rim: 0.25,
+    bevel: 1,
+    sheen: 0,
+    shininess: 1,
+    metal: 0,
+    transmission: 0,
+    fresnel: 0,
+    emission: 0,
+    subsurface: 0.5,
+  },
 };
+
+/** Whether a material needs the extended shading terms (MATX). */
+export function isExtended(m: Material): boolean {
+  return (
+    (m.subsurface ?? 0) > 0 ||
+    (m.edgeGlow ?? 0) > 0 ||
+    (m.velvet ?? 0) > 0 ||
+    (m.iridescence ?? 0) > 0 ||
+    (m.translucency ?? 0) > 0
+  );
+}
 
 /** Table index of the emissive material (CPU checks for emitters use it). */
 export const EMISSIVE = MATERIAL_NAMES.indexOf("emissive");
@@ -148,10 +193,10 @@ export function materialId(name: string | undefined): number {
   return Math.max(i, 0); // indexOf gives -1 for unknown names
 }
 
-/** Floats per material in the GPU table (three vec4f). Must match `struct Material`. */
-export const MATERIAL_FLOATS = 12;
+/** Floats per material in the GPU table (four vec4f). Must match `struct Material`. */
+export const MATERIAL_FLOATS = 16;
 /** Entries in the GPU table (fixed-size uniform array). */
-export const MAX_MATERIALS = 8;
+export const MAX_MATERIALS = 16;
 
 /** Pack the material table in MATERIAL_NAMES order. */
 export function packMaterials(): Float32Array<ArrayBuffer> {
@@ -170,8 +215,12 @@ export function packMaterials(): Float32Array<ArrayBuffer> {
         m.emission,
         m.anisotropy ?? 0,
         m.reflect ?? 0,
+        m.translucency ?? 0,
         0,
-        0,
+        m.subsurface ?? 0,
+        m.edgeGlow ?? 0,
+        m.velvet ?? 0,
+        m.iridescence ?? 0,
       ],
       i * MATERIAL_FLOATS,
     );

@@ -189,6 +189,28 @@ function showElementLight() {
 }
 showElementLight();
 
+// ?materials=1: a strip of material tiles along the bottom (roadmap Phase
+// 3), each [material, colour], with a matte tile of the same kraft colour
+// as paper's reference.
+const MATERIAL_TILES: [string, string][] = [
+  ["matte", "#c8a978"],
+  ["paper", "#c8a978"],
+];
+if (params.get("materials") === "1") {
+  const strip = document.createElement("div");
+  strip.className = "material-strip";
+  for (const [material, colour] of MATERIAL_TILES) {
+    const tile = document.createElement("div");
+    tile.className = "material-tile";
+    tile.dataset.depth = "12";
+    tile.dataset.material = material;
+    tile.style.background = colour;
+    tile.textContent = material;
+    strip.append(tile);
+  }
+  document.body.append(strip);
+}
+
 function update() {
   showElementLight();
   document.documentElement.dataset.theme = theme;

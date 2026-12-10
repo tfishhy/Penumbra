@@ -10,7 +10,14 @@ import {
   packLights,
 } from "./light.ts";
 import { MASK_COLUMNS, MASK_MIPS, MASK_ROWS, MASK_SLOT_PX, type MaskImage } from "./mask.ts";
-import { EMISSIVE, packMaterials, parseColor } from "./material.ts";
+import {
+  EMISSIVE,
+  isExtended,
+  MATERIAL_NAMES,
+  MATERIALS,
+  packMaterials,
+  parseColor,
+} from "./material.ts";
 import type { FrameInfo } from "./overlay.ts";
 import {
   type AutoQuality,
@@ -157,6 +164,8 @@ interface Features {
   spot: boolean;
   /** The sky has a gradient: bottom bevels are shaded. */
   sky: boolean;
+  /** Some slab uses an extended material (paper, acrylic…; see isExtended). */
+  matx: boolean;
 }
 
 /**
@@ -176,6 +185,11 @@ export function shadowFloor([r, g, b]: readonly [number, number, number]): numbe
 
 /** Saturation of a light's colour, 1 − min/max, as the shader computes it. */
 const SATURATED = 0.01;
+
+/** Table indices of the extended materials (the MATX feature). */
+const EXTENDED_MATERIALS = new Set(
+  MATERIAL_NAMES.flatMap((name, i) => (isExtended(MATERIALS[name]) ? [i] : [])),
+);
 const saturation = (l: Light) => {
   const c = parseColor(l.color) ?? [1, 1, 1];
   const peak = Math.max(...c);
@@ -217,7 +231,17 @@ export function createShadowPass(
   // override constants (HAZE, TINT, FRAME, HUE)
   // are fixed per pipeline, so a variant without a feature carries none of
   // its code (see shadows.wgsl).
-  const shadingPipelines = ({ haze, tint, frame, hue, glass, shaped, spot, sky }: Features) => {
+  const shadingPipelines = ({
+    haze,
+    tint,
+    frame,
+    hue,
+    glass,
+    shaped,
+    spot,
+    sky,
+    matx,
+  }: Features) => {
     const constants = {
       HAZE: haze ? 1 : 0,
       TINT: tint ? 1 : 0,
@@ -227,6 +251,7 @@ export function createShadowPass(
       SHAPED: shaped ? 1 : 0,
       SPOT: spot ? 1 : 0,
       SKY: sky ? 1 : 0,
+      MATX: matx ? 1 : 0,
     };
     const pipeline = (label: string, entryPoint: string, targets: GPUColorTargetState[]) =>
       device.createRenderPipeline({
@@ -261,9 +286,10 @@ export function createShadowPass(
     shaped: false,
     spot: false,
     sky: false,
+    matx: false,
   };
   const featureKey = () =>
-    `${features.haze},${features.tint},${features.frame},${features.hue},${features.glass},${features.shaped},${features.spot},${features.sky}`;
+    `${features.haze},${features.tint},${features.frame},${features.hue},${features.glass},${features.shaped},${features.spot},${features.sky},${features.matx}`;
   let pipelines = shadingPipelines(features);
   variants.set(featureKey(), pipelines);
   // Switch pipeline variants when a feature turns on or off. "auto"
@@ -625,6 +651,7 @@ export function createShadowPass(
       selectFeatures({
         tint: slabs.some(isTintedGlass),
         glass: slabs.some(isGlass),
+        matx: slabs.some((s) => EXTENDED_MATERIALS.has(s.material ?? 0)),
         frame: slabs.some(needsFrame),
       });
       // A re-created buffer is empty: everything must be uploaded.
