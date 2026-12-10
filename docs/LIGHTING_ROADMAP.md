@@ -565,6 +565,23 @@ Plan: Phase 6 hardens the library for pages it wasn't written against. 6.1 needs
   - decision: plain JSX, not TSX. The repo pins TypeScript 7 (the native compiler), which Next's build-time type check isn't built for, and what is being checked is runtime behaviour: server rendering, hydration, navigation.
   - Also: `bench/records/*.json` reformatted by Biome (whitespace only); lint failed on them after 7356fc5.
 
+## Phase 7 — Follow-ups found during the run
+
+Added after Phase 6, without asking (decision below): gaps this run found in what already exists, worked through in the same way. They make the library behave the same in every mode it offers, which a reusable tool needs before any site or launch.
+
+Plan: 7.1 and 7.5 bring worker mode level with the main-thread renderer. 7.2 gives the CSS fallback a way to follow lamps instead of ignoring them. 7.3 measures, and if needed caps, label contrast under glows that cover a whole surface. 7.4 makes rescans incremental, so pages with thousands of lit elements don't pay ~10 ms each time one changes. Then a checkpoint.
+
+- decision: add this phase rather than stop or start the site. Every item is a known gap in shipped behaviour, and the owner asked for product work, not the site.
+
+- [x] **7.1 Worker parity: shapes and page colour.** In worker mode, alpha masks (`data-depth-shape="alpha"`) aren't uploaded and the page colour isn't sent, so shaped elements cast box shadows and coloured pages get shadows tuned for white.
+  - **Done:** the worker renderer creates its DOM sync with the mask registry, like the main-thread one. Shapes are rasterised on the main thread (they need the DOM), and each frame message carries those finished since the last frame. Their mip levels are 2D `OffscreenCanvas`es, which can't be transferred, so they go over as `ImageBitmap`s (`transferToImageBitmap()`, no copy), which `copyExternalImageToTexture` takes as it takes canvases. Each slab update also carries the page colour. The worker uploads both and redraws. Also: the dev page's status read "WebGPU ready (undefined)" in worker mode (no `scene.gpu` there); it now says "in a worker".
+  - **Test:** `realism.spec` "data-depth-shape="alpha"… (worker)": the shape test, now run in both modes (beside the circle's box corner the shaped icon reads lighter than the boxed one, and its rim stays in contact shadow). `worker.spec` "on a dark page the worker caps shadows like the main thread": the dev page in the dark theme, worker against main thread, max difference ≤ 2. Without the change both fail and the other 4 worker and shape tests pass. Image `7.1-worker-parity.png` (worker mode: boxed and shaped icons; the dark dev page).
+  - decision: rasterise on the main thread and send bitmaps, rather than move rasterising into the worker. Rasterising needs the element (an `<img>` or serialised `<svg>`), which only the main thread can read, and it runs once per shape.
+- [ ] **7.2 CSS fallback follows lamps.** The fallback ignores positioned lights; give each element a `box-shadow` pointing away from the nearest lamp (point, spot, area, cursor), so a page without WebGPU still shows where the light is.
+- [ ] **7.3 Label contrast under whole-surface glows.** Translucent, paper and emitter-lit surfaces can glow across their whole top; measure text contrast on them in light and dark, and cap the glow where it drops below WCAG AA (4.5:1) for body text.
+- [ ] **7.4 Incremental rescans.** A rescan re-reads every lit element's computed style (~10 ms at 1,200). Rescan only the elements a mutation touched, and their lit descendants.
+- [ ] **7.5 Worker pacing.** In worker mode quality "auto" drops effects but still draws every frame; let the worker report its draw interval so the main thread posts every Nth frame.
+
 ## Later (not this run)
 
 - **M6 site** (`apps/site`, Astro draft):
@@ -659,4 +676,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-10 · 6.3 degradation · 95d3a86 · auto: low without bounce, then without haze, then draw every Nth frame; stats().effectsOff and drawInterval. e2e 106 in the full run plus the one that timed out, passing alone at the new 60 s timeout. Bench 366.3 ms (software, medium, n=100).
 - 2026-12-10 · 6.4 metrics · 433bd3c (records 7356fc5) · Bench effects scene, all passes printed, --capacity search; > 3,200 elements in the 1 ms main-thread budget; per-pass numbers in REBRIEF. Bench 373 ms baseline (software, medium, n=100).
 - 2026-12-10 · 6.5 Next.js · 6484c64 · apps/next with check.mjs: SSR markup, WebGPU after hydration, a shadow, scene teardown on navigation, no console errors. Bench unchanged (no engine change since 6.3, 366.3 ms).
-- 2026-12-10 · checkpoint: phase 6 · (this commit) · Unit 166/166 (+8 bench), e2e 107 (full run at 6.3; core unchanged since), Next.js check 9/9, lint and types clean, core 28.92 KB gzip. HOW_IT_WORKS "Real pages and weak devices (Phase 6)"; ADR 0019; README and REBRIEF updated; changesets clipped-and-scrolled and graceful-degradation; docs screenshots re-run. 6.1 blocked (no WebKit or Firefox here). Owner check added for capacity, real pages and degradation.
+- 2026-12-10 · checkpoint: phase 6 · c26095c · Unit 166/166 (+8 bench), e2e 107 (full run at 6.3; core unchanged since), Next.js check 9/9, lint and types clean, core 28.92 KB gzip. HOW_IT_WORKS "Real pages and weak devices (Phase 6)"; ADR 0019; README and REBRIEF updated; changesets clipped-and-scrolled and graceful-degradation; docs screenshots re-run. 6.1 blocked (no WebKit or Firefox here). Owner check added for capacity, real pages and degradation.
+- 2026-12-10 · 7.1 worker parity · (this commit) · Worker mode gets alpha shapes (as transferred ImageBitmaps) and the page colour. e2e 109/109. Bench 384.9 ms (software, medium, n=100).

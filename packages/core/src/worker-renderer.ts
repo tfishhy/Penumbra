@@ -92,7 +92,7 @@ export async function createWorkerRenderer(
 
   const sync: DomSync | null = options.slabs
     ? null
-    : createDomSync(options.root, () => invalidate());
+    : createDomSync(options.root, () => invalidate(), true);
 
   // One frame: read layout (the only DOM work), post, done. Whether
   // anything is drawn is up to the worker (it skips unchanged frames).
@@ -106,7 +106,16 @@ export async function createWorkerRenderer(
     if (slabs) slabCount = slabs.length;
     if (sync?.animating) invalidate();
     const view: WorkerView = { ...size, scrollX: window.scrollX, scrollY: window.scrollY };
-    send({ type: "frame", slabs, view });
+    // Shapes rasterised on this thread go over as bitmaps (2D canvases
+    // can't be transferred; their bitmaps can, without a copy).
+    const masks = (sync?.takeMasks() ?? []).map((m) => ({
+      slot: m.slot,
+      levels: m.levels.map((l) => (l instanceof OffscreenCanvas ? l.transferToImageBitmap() : l)),
+    }));
+    const message: Extract<ToWorker, { type: "frame" }> = { type: "frame", slabs, view };
+    if (slabs && sync) message.pageColor = sync.pageColor;
+    if (masks.length) message.masks = masks;
+    send(message, masks.flatMap((m) => m.levels as ImageBitmap[]));
     posted++;
     lastFrame = {
       frame: posted,

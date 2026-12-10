@@ -1,4 +1,5 @@
 import type { Light } from "./light.ts";
+import type { MaskImage } from "./mask.ts";
 import type { Quality, QualityLevel } from "./quality.ts";
 import type { BounceSettings, GpuTimings } from "./shadow-pass.ts";
 import type { Slab } from "./slab.ts";
@@ -23,8 +24,18 @@ export interface WorkerView {
 
 export type ToWorker =
   | { type: "init"; canvas: OffscreenCanvas; quality: Quality; clearColor: GPUColorDict }
-  /** One frame: new slabs if any changed (null otherwise), and the view. */
-  | { type: "frame"; slabs: readonly Slab[] | null; view: WorkerView }
+  /**
+   * One frame: new slabs if any changed (null otherwise), the view, the
+   * page colour with every slab update, and shapes rasterised since the
+   * last frame (their levels as transferred ImageBitmaps).
+   */
+  | {
+      type: "frame";
+      slabs: readonly Slab[] | null;
+      view: WorkerView;
+      pageColor?: readonly [number, number, number];
+      masks?: MaskImage[];
+    }
   | { type: "lights"; lights: readonly Light[]; pointer: { x: number; y: number } | null }
   | { type: "quality"; quality: Quality }
   | { type: "bounce"; bounce: BounceSettings | null }

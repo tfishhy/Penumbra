@@ -33,6 +33,20 @@ test("the worker renders the same shadows as the main thread", async ({ page }) 
   }).toPass({ timeout: 20_000 });
 });
 
+test("on a dark page the worker caps shadows like the main thread (it gets the page colour)", async ({
+  page,
+}) => {
+  await waitForScene(page, "/?theme=dark");
+  await page.waitForTimeout(500);
+  const main = await grid(page, ".card");
+  await waitForScene(page, "/?theme=dark&worker");
+  await expect(async () => {
+    const worker = await grid(page, ".card");
+    test.info().annotations.push({ type: "max diff", description: String(maxDiff(main, worker)) });
+    expect(maxDiff(main, worker)).toBeLessThanOrEqual(2);
+  }).toPass({ timeout: 20_000 });
+});
+
 test("bounce light works in the worker (its chunk loads there)", async ({ page }) => {
   await waitForScene(page, "/glow.html?quality=medium");
   await page.waitForTimeout(800);

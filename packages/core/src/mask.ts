@@ -30,7 +30,8 @@ export const MASK_MIPS = 7;
 /** One rasterised slot: its mip chain, largest first. */
 export interface MaskImage {
   slot: number;
-  levels: OffscreenCanvas[];
+  /** Mip chain, largest first: canvases, or bitmaps once sent to a worker. */
+  levels: (OffscreenCanvas | ImageBitmap)[];
 }
 
 export interface MaskRegistry {

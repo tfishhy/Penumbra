@@ -71,7 +71,9 @@ const scene = createScene({
 const mode = await scene.ready;
 if (status) {
   status.textContent =
-    mode === "webgpu" ? `WebGPU ready (${scene.gpu?.format})` : `${mode}: CSS fallback`;
+    mode === "webgpu"
+      ? `WebGPU ready (${scene.gpu?.format ?? "in a worker"})`
+      : `${mode}: CSS fallback`;
   status.dataset.state = "ready";
   status.dataset.mode = mode;
 }

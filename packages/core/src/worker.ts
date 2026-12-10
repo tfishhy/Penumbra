@@ -108,6 +108,11 @@ addEventListener("message", (event: MessageEvent<ToWorker>) => {
         await init(message);
         return;
       case "frame":
+        for (const mask of message.masks ?? []) {
+          shadows?.setMask(mask);
+          dirty = true;
+        }
+        if (message.pageColor) shadows?.setPageColor(message.pageColor);
         if (message.slabs && shadows) {
           const uploaded = shadows.setSlabs(message.slabs);
           if (uploaded > 0 || message.slabs.length !== slabCount) dirty = true;

@@ -151,57 +151,65 @@ test("per-corner radii shape the outline and the shadow", async ({ page }) => {
   }).toPass({ timeout: 10_000 });
 });
 
-test('data-depth-shape="alpha" icons cast the shadow of their shape', async ({ page }) => {
-  await waitForScene(page, "/glow.html?bounce=0");
-  // A circle icon (an inline SVG) in a 120 px box, with and without the
-  // opt-in, side by side.
-  await page.evaluate(() => {
-    const ns = "http://www.w3.org/2000/svg";
-    for (const [left, alpha] of [
-      [300, false],
-      [700, true],
-    ] as const) {
-      const svg = document.createElementNS(ns, "svg");
-      svg.setAttribute("viewBox", "0 0 120 120");
-      svg.setAttribute("width", "120");
-      svg.setAttribute("height", "120");
-      svg.dataset.depth = "24";
-      if (alpha) svg.dataset.depthShape = "alpha";
-      svg.style.cssText = `position:absolute;left:${left}px;top:380px`;
-      const c = document.createElementNS(ns, "circle");
-      for (const [k, v] of [
-        ["cx", "60"],
-        ["cy", "60"],
-        ["r", "60"],
-        ["fill", "#4060ff"],
+// On the main thread and in worker mode (roadmap 7.1: the worker gets the
+// shapes as bitmaps).
+for (const [where, query] of [
+  ["", ""],
+  [" (worker)", "&worker"],
+] as const)
+  test(`data-depth-shape="alpha" icons cast the shadow of their shape${where}`, async ({
+    page,
+  }) => {
+    await waitForScene(page, `/glow.html?bounce=0${query}`);
+    // A circle icon (an inline SVG) in a 120 px box, with and without the
+    // opt-in, side by side.
+    await page.evaluate(() => {
+      const ns = "http://www.w3.org/2000/svg";
+      for (const [left, alpha] of [
+        [300, false],
+        [700, true],
       ] as const) {
-        c.setAttribute(k, v);
+        const svg = document.createElementNS(ns, "svg");
+        svg.setAttribute("viewBox", "0 0 120 120");
+        svg.setAttribute("width", "120");
+        svg.setAttribute("height", "120");
+        svg.dataset.depth = "24";
+        if (alpha) svg.dataset.depthShape = "alpha";
+        svg.style.cssText = `position:absolute;left:${left}px;top:380px`;
+        const c = document.createElementNS(ns, "circle");
+        for (const [k, v] of [
+          ["cx", "60"],
+          ["cy", "60"],
+          ["r", "60"],
+          ["fill", "#4060ff"],
+        ] as const) {
+          c.setAttribute(k, v);
+        }
+        svg.append(c);
+        document.body.append(svg);
       }
-      svg.append(c);
-      document.body.append(svg);
-    }
-    (window as unknown as { penumbra: { setLights(l: unknown[]): void } }).penumbra.setLights([
-      { type: "ambient" },
-    ]);
+      (window as unknown as { penumbra: { setLights(l: unknown[]): void } }).penumbra.setLights([
+        { type: "ambient" },
+      ]);
+    });
+    const sum = (c: [number, number, number] | undefined) => (c ? c[0] + c[1] + c[2] : 0);
+    await expect(async () => {
+      // 4 px out from each box's top-left corner: right beside a box's
+      // contact shadow, but ~29 px from the circle. And the open page.
+      const [boxed, shaped, open, rim] = await samplePixels(page, [
+        [296, 376],
+        [696, 376],
+        [520, 470],
+        // 4 px outside the circle, straight below it: still in its contact shadow.
+        [760, 504],
+      ]);
+      // Measured (summed RGB): boxed 671, shaped 694, open page 716, rim 657.
+      // The corner beside the circle keeps some of its soft occlusion (a
+      // 24 px-high caster shades a wide area), but half the box's.
+      expect(sum(shaped) - sum(boxed), `${shaped} vs ${boxed}`).toBeGreaterThan(15);
+      expect(sum(open) - sum(rim), `${rim} vs open ${open}`).toBeGreaterThan(30);
+    }).toPass({ timeout: 10_000 });
   });
-  const sum = (c: [number, number, number] | undefined) => (c ? c[0] + c[1] + c[2] : 0);
-  await expect(async () => {
-    // 4 px out from each box's top-left corner: right beside a box's
-    // contact shadow, but ~29 px from the circle. And the open page.
-    const [boxed, shaped, open, rim] = await samplePixels(page, [
-      [296, 376],
-      [696, 376],
-      [520, 470],
-      // 4 px outside the circle, straight below it: still in its contact shadow.
-      [760, 504],
-    ]);
-    // Measured (summed RGB): boxed 671, shaped 694, open page 716, rim 657.
-    // The corner beside the circle keeps some of its soft occlusion (a
-    // 24 px-high caster shades a wide area), but half the box's.
-    expect(sum(shaped) - sum(boxed), `${shaped} vs ${boxed}`).toBeGreaterThan(15);
-    expect(sum(open) - sum(rim), `${rim} vs open ${open}`).toBeGreaterThan(30);
-  }).toPass({ timeout: 10_000 });
-});
 
 test("dark pages show height as lift: higher surfaces come out lighter", async ({ page }) => {
   // Four lab loads and four screenshots: about 30 s on a slow container.
