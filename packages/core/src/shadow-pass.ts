@@ -1,6 +1,13 @@
 import type { Bounce } from "./bounce.ts";
 import { createGpuTimer } from "./gpu-timer.ts";
-import { LIGHT_FLOATS, LIGHT_SHAPE_FLOATS, type Light, MAX_LIGHTS, packLights } from "./light.ts";
+import {
+  LIGHT_FLOATS,
+  LIGHT_SHAPE_FLOATS,
+  type Light,
+  MAX_LIGHTS,
+  needsViewport,
+  packLights,
+} from "./light.ts";
 import { MASK_COLUMNS, MASK_MIPS, MASK_ROWS, MASK_SLOT_PX, type MaskImage } from "./mask.ts";
 import { EMISSIVE, packMaterials, parseColor } from "./material.ts";
 import type { FrameInfo } from "./overlay.ts";
@@ -286,6 +293,11 @@ export function createShadowPass(
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   let shapeData = new Float32Array(MAX_LIGHTS * LIGHT_SHAPE_FLOATS);
+  // Lights on the right or bottom edge are placed from the viewport's size:
+  // the last lights set, and the viewport (CSS px) they were packed for.
+  let lastLights: { lights: readonly Light[]; pointer: { x: number; y: number } | null } | null =
+    null;
+  let packedViewport: { width: number; height: number } | null = null;
   // The material table is fixed for now: written once.
   const materialData = packMaterials();
   const materialsBuffer = device.createBuffer({
@@ -540,6 +552,22 @@ export function createShadowPass(
 
   ensureSlabCapacity(1);
 
+  const uploadLights = () => {
+    if (!lastLights) return;
+    const { lights, pointer } = lastLights;
+    const packed = packLights(lights, pointer, lightData, shapeData, packedViewport);
+    lightData = packed.data;
+    shapeData = packed.shapes;
+    device.queue.writeBuffer(lightShapesBuffer, 0, shapeData);
+    lightCount = packed.count;
+    device.queue.writeBuffer(lightsBuffer, 0, lightData);
+    selectFeatures({
+      haze: lights.some((l) => (l.haze ?? 0) > 0 && l.type !== "ambient"),
+      hue: lights.some((l) => l.type !== "ambient" && saturation(l) > SATURATED),
+      shaped: packed.shapes.some((v) => v !== 0),
+    });
+  };
+
   return {
     setSlabs(slabs) {
       const grew = !slabBuffer || slabs.length > slabCapacity;
@@ -606,17 +634,8 @@ export function createShadowPass(
     },
 
     setLights(lights, pointer) {
-      const packed = packLights(lights, pointer, lightData, shapeData);
-      lightData = packed.data;
-      shapeData = packed.shapes;
-      device.queue.writeBuffer(lightShapesBuffer, 0, shapeData);
-      lightCount = packed.count;
-      device.queue.writeBuffer(lightsBuffer, 0, lightData);
-      selectFeatures({
-        haze: lights.some((l) => (l.haze ?? 0) > 0 && l.type !== "ambient"),
-        hue: lights.some((l) => l.type !== "ambient" && saturation(l) > SATURATED),
-        shaped: packed.shapes.some((v) => v !== 0),
-      });
+      lastLights = { lights, pointer };
+      uploadLights();
     },
 
     setQuality(quality) {
@@ -629,6 +648,18 @@ export function createShadowPass(
     },
 
     encode(encoder, frame, scrollX, scrollY) {
+      const viewport = {
+        width: frame.width / frame.pxPerCss,
+        height: frame.height / frame.pxPerCss,
+      };
+      if (
+        !packedViewport ||
+        packedViewport.width !== viewport.width ||
+        packedViewport.height !== viewport.height
+      ) {
+        packedViewport = viewport;
+        if (lastLights?.lights.some(needsViewport)) uploadLights();
+      }
       // A full-screen pass into one or more targets: clear each, then
       // (optionally) one draw.
       const fullScreenPass = (

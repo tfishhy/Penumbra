@@ -12,6 +12,9 @@
  *    ceiling light over a desk). Each point is lit from the part of the bar
  *    straight above it, so shadows fall straight down the page and the
  *    light fades with distance from the bar. See lightPoint().
+ *  - edge: the same kind of bar along any edge of the viewport, usually low
+ *    (a window beside the desk): light grazes the page, so shadows are long
+ *    and soft.
  *  - ambient: light from the whole sky. Anything above a surface hides part
  *    of the sky, so the surface just around and under an element darkens:
  *    ambient occlusion, or "contact shadows".
@@ -129,7 +132,30 @@ export interface AmbientLight extends LightBase {
   lift?: number;
 }
 
-export type Light = DirectionalLight | PointLight | CursorLight | OverheadLight | AmbientLight;
+/** A viewport edge. */
+export type Side = "top" | "right" | "bottom" | "left";
+
+/**
+ * A bar of light along one edge of the viewport, fixed to it: light coming
+ * in from the side, like a window beside a desk. A low bar (the default)
+ * grazes the page, so shadows stretch far away from that edge and soften as
+ * they go; `radius` is how far across the page its light reaches.
+ */
+export interface EdgeLight extends PositionedLight {
+  type: "edge";
+  /** Which edge the light comes from. Default "left". */
+  side: Side;
+  /** How far outside that edge the bar is, CSS px (default 0). */
+  offset: number;
+}
+
+export type Light =
+  | DirectionalLight
+  | PointLight
+  | CursorLight
+  | OverheadLight
+  | EdgeLight
+  | AmbientLight;
 
 /** A light as accepted by the API: `type` plus any fields to override. */
 export type LightInput =
@@ -137,6 +163,7 @@ export type LightInput =
   | (Partial<PointLight> & { type: "point" })
   | (Partial<CursorLight> & { type: "cursor" })
   | (Partial<OverheadLight> & { type: "overhead" })
+  | (Partial<EdgeLight> & { type: "edge" })
   | (Partial<AmbientLight> & { type: "ambient" });
 
 export const DEFAULT_LIGHT: DirectionalLight = {
@@ -182,6 +209,18 @@ export const DEFAULT_OVERHEAD_LIGHT: OverheadLight = {
   color: "#ffffff",
 };
 
+export const DEFAULT_EDGE_LIGHT: EdgeLight = {
+  type: "edge",
+  side: "left",
+  offset: 0,
+  height: 160,
+  size: 120,
+  radius: 1600,
+  strength: 0.5,
+  intensity: 0.9,
+  color: "#ffffff",
+};
+
 export const DEFAULT_AMBIENT_LIGHT: AmbientLight = {
   type: "ambient",
   spread: 1,
@@ -199,6 +238,8 @@ export function resolveLight(input: LightInput): Light {
       return { ...DEFAULT_CURSOR_LIGHT, ...input };
     case "overhead":
       return { ...DEFAULT_OVERHEAD_LIGHT, ...input };
+    case "edge":
+      return { ...DEFAULT_EDGE_LIGHT, ...input };
     case "ambient":
       return { ...DEFAULT_AMBIENT_LIGHT, ...input };
     default:
@@ -359,16 +400,47 @@ export const LIGHT_SHAPE_FLOATS = 4;
 /** Light kinds on the GPU (params.x). Must match KIND_* in common.wgsl. */
 export const LIGHT_KIND = { directional: 0, positioned: 1, ambient: 2 } as const;
 
+/** Whether packing this light needs the viewport's size (right or bottom edge). */
+export function needsViewport(light: Light): boolean {
+  return light.type === "edge" && (light.side === "right" || light.side === "bottom");
+}
+
+/**
+ * A bar along a viewport edge, `offset` outside it: its centre (viewport
+ * px) and its half-length vector. Right and bottom edges need the
+ * viewport's size; null without it.
+ */
+export function edgeBar(
+  side: Side,
+  offset: number,
+  viewport: { width: number; height: number } | null,
+): { c: [number, number]; along: [number, number] } | null {
+  const o = Math.max(offset, 0);
+  const out = o > 0 ? -o : 0; // (not −0)
+  switch (side) {
+    case "top":
+      return { c: [0, out], along: [BAR_HALF_LENGTH, 0] };
+    case "left":
+      return { c: [out, 0], along: [0, BAR_HALF_LENGTH] };
+    case "right":
+      return viewport ? { c: [viewport.width + o, 0], along: [0, BAR_HALF_LENGTH] } : null;
+    default:
+      return viewport ? { c: [0, viewport.height + o], along: [BAR_HALF_LENGTH, 0] } : null;
+  }
+}
+
 /**
  * Pack lights into `out` (resized as needed). Cursor lights use `pointer`
- * (viewport CSS px); with no pointer position yet, they're left out.
- * Returns the array and the number of lights packed.
+ * (viewport CSS px); with no pointer position yet, they're left out. Edge
+ * lights on the right or bottom need `viewport` (CSS px) and are left out
+ * without it. Returns the arrays and the number of lights packed.
  */
 export function packLights(
   lights: readonly Light[],
   pointer: { x: number; y: number } | null,
   out: Float32Array<ArrayBuffer> = new Float32Array(MAX_LIGHTS * LIGHT_FLOATS),
   shapes: Float32Array<ArrayBuffer> = new Float32Array(MAX_LIGHTS * LIGHT_SHAPE_FLOATS),
+  viewport: { width: number; height: number } | null = null,
 ): { data: Float32Array<ArrayBuffer>; shapes: Float32Array<ArrayBuffer>; count: number } {
   out.fill(0);
   shapes.fill(0);
@@ -387,12 +459,15 @@ export function packLights(
     } else if (light.type === "ambient") {
       const lift = Math.min(Math.max(light.lift ?? 0, 0), 1);
       out.set([0, 0, 0, lift, LIGHT_KIND.ambient, strength, Math.max(light.spread, 0), 0], o);
-    } else if (light.type === "overhead") {
-      // A viewport-wide bar, fixed to the viewport, `offset` above its top.
+    } else if (light.type === "overhead" || light.type === "edge") {
+      // A bar along a viewport edge (overhead: the top), fixed to the
+      // viewport, `offset` outside it.
+      const bar = edgeBar(light.type === "overhead" ? "top" : light.side, light.offset, viewport);
+      if (!bar) continue;
       out.set(
         [
-          0,
-          -Math.max(light.offset, 0),
+          bar.c[0],
+          bar.c[1],
           Math.max(light.height, 1),
           1,
           LIGHT_KIND.positioned,
@@ -402,7 +477,7 @@ export function packLights(
         ],
         o,
       );
-      shapes.set([BAR_HALF_LENGTH, 0, 0, 0], n * LIGHT_SHAPE_FLOATS);
+      shapes.set([bar.along[0], bar.along[1], 0, 0], n * LIGHT_SHAPE_FLOATS);
     } else {
       const pos = light.type === "point" ? { x: light.x, y: light.y } : pointer;
       if (!pos) continue;

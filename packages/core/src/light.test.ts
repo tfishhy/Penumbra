@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   BAR_HALF_LENGTH,
   DEFAULT_LIGHT,
+  edgeBar,
   falloff,
   LIGHT_FLOATS,
   LIGHT_KIND,
@@ -209,5 +210,27 @@ describe("overhead light", () => {
     const want = [0, -30, 450, 1, LIGHT_KIND.positioned, 0.45, 120, 1400];
     want.forEach((v, i) => expect(data[i]).toBeCloseTo(v, 5));
     expect([...shapes.slice(0, 4)]).toEqual([BAR_HALF_LENGTH, 0, 0, 0]);
+  });
+});
+
+describe("edge light", () => {
+  it("places a bar along each viewport edge, outside it by `offset`", () => {
+    const view = { width: 1280, height: 720 };
+    expect(edgeBar("left", 10, view)).toEqual({ c: [-10, 0], along: [0, BAR_HALF_LENGTH] });
+    expect(edgeBar("top", 0, null)).toEqual({ c: [0, 0], along: [BAR_HALF_LENGTH, 0] });
+    expect(edgeBar("right", 10, view)).toEqual({ c: [1290, 0], along: [0, BAR_HALF_LENGTH] });
+    expect(edgeBar("bottom", 0, view)).toEqual({ c: [0, 720], along: [BAR_HALF_LENGTH, 0] });
+  });
+
+  it("leaves out right and bottom edges until the viewport size is known", () => {
+    const right = resolveLight({ type: "edge", side: "right" });
+    expect(packLights([right], null).count).toBe(0);
+    const { data, shapes, count } = packLights([right], null, undefined, undefined, {
+      width: 800,
+      height: 600,
+    });
+    expect(count).toBe(1);
+    expect([data[0], data[1], data[2], data[3]]).toEqual([800, 0, 160, 1]);
+    expect([...shapes.slice(0, 2)]).toEqual([0, BAR_HALF_LENGTH]);
   });
 });

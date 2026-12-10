@@ -6,15 +6,18 @@ export {
   type CursorLight,
   DEFAULT_AMBIENT_LIGHT,
   DEFAULT_CURSOR_LIGHT,
+  DEFAULT_EDGE_LIGHT,
   DEFAULT_LIGHT,
   DEFAULT_OVERHEAD_LIGHT,
   DEFAULT_POINT_LIGHT,
   type DirectionalLight,
+  type EdgeLight,
   type Light,
   type LightInput,
   MAX_LIGHTS,
   type OverheadLight,
   type PointLight,
+  type Side,
 } from "./light.ts";
 export { MATERIAL_NAMES, MATERIALS, type Material, type MaterialName } from "./material.ts";
 export type { Quality, QualityLevel } from "./quality.ts";
