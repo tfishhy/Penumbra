@@ -81,6 +81,12 @@ Hand this file to any AI or person to explain what the product is and where it s
   - **`preset`:** `createScene({ preset })` and `scene.setPreset()` with six rigs: studio, desk-lamp, sunset, neon-night (dark), overcast, gallery. Plain light lists placed in viewport fractions; no shader work. React forwards a `preset` prop.
   - **Showcase:** `presets.html?preset=<name>` lights a small product page per preset; `?gallery=1` shows all six for screenshots and a demo video.
   - **Docs:** `docs/api.md` opens with "At a glance": every light, material and effect with a thumbnail; a unit test keeps it complete.
+- **Real pages and weak devices** (roadmap Phase 6, ADR 0019, `docs/HOW_IT_WORKS.md` "Real pages and weak devices"):
+  - **Clipping:** elements are cut to what `overflow` ancestors show; hidden or scrolled-away content casts nothing. Scroll boxes are followed as they scroll. Fixed and sticky have regression tests; z-index and iframes are documented limits. Dev page `/robust.html`.
+  - **Graceful degradation:** quality "auto" goes below low by turning bounce off, then haze, then drawing every Nth frame so the page keeps 60 fps (`stats().effectsOff`, `drawInterval`).
+  - **Metrics:** the bench's `effects=1` scene and `--capacity` search; numbers in "Numbers" below.
+  - **Next.js:** `apps/next` with `check.mjs` (server rendering, hydration, navigation); not in CI.
+  - **Blocked:** WebKit and Firefox visual regression (6.1); this container has only Chromium.
 - **Progress tracker:** `docs/LIGHTING_ROADMAP.md`. Its checkboxes and Log are the live state of the lighting work.
 - **Site draft** (`apps/site`, Astro):
   - a landing page lit by the engine, with a lights on/off switch;
