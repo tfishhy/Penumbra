@@ -85,3 +85,35 @@ test("plastic: a lamp's highlight spreads broad and soft; gloss keeps it tight",
   expect(plastic.far).toBeGreaterThan(gloss.far + 8);
   expect(plastic.far / Math.max(plastic.near, 1)).toBeGreaterThan(0.6);
 });
+
+test("chrome: a lamp shows as a small, sharp reflection; polished metal's is wider", async ({
+  page,
+}) => {
+  // The lamp hangs over a blank spot near each tile's top left; the lift over
+  // matte is read right under it and 24 px to the side.
+  const lift = async (i: number) => {
+    const y = TILE.y + 14;
+    const at = (t: number): [number, number][] => [
+      [tileX(t) + 18, y],
+      [tileX(t) + 42, y],
+    ];
+    await waitForScene(page, "/lab.html?materials=1&haze=0&light=lamp");
+    await page.mouse.click(tileX(i) + 18, y);
+    await page.waitForTimeout(800);
+    const [under = [0, 0, 0], side = [0, 0, 0]] = await samplePixels(page, at(i));
+    await page.mouse.click(tileX(0) + 18, y);
+    await page.waitForTimeout(800);
+    const [mUnder = [0, 0, 0], mSide = [0, 0, 0]] = await samplePixels(page, at(0));
+    return { under: luma(under) - luma(mUnder), side: luma(side) - luma(mSide) };
+  };
+  const metal = await lift(4);
+  const chrome = await lift(6);
+  test.info().annotations.push({
+    type: "chrome",
+    description: `lift under/side: metal ${metal.under.toFixed(1)}/${metal.side.toFixed(1)}, chrome ${chrome.under.toFixed(1)}/${chrome.side.toFixed(1)}`,
+  });
+  // A bright reflection right under the lamp...
+  expect(chrome.under).toBeGreaterThan(metal.under + 15);
+  // ...that is gone a short way off: sharp, not a broad sheen.
+  expect(chrome.side).toBeLessThan(chrome.under * 0.4);
+});

@@ -71,6 +71,7 @@ export const MATERIAL_NAMES = [
   "brushed",
   "paper",
   "plastic",
+  "chrome",
 ] as const;
 export type MaterialName = (typeof MATERIAL_NAMES)[number];
 
@@ -186,6 +187,23 @@ export const MATERIALS: Record<MaterialName, Material> = {
     transmission: 0,
     fresnel: 0.03,
     emission: 0,
+  },
+  // Chrome, a mirror: each light shows as a small, sharp, near-white
+  // reflection right under it. The very high exponent narrows the lobe to a
+  // few degrees (its width ≈ 1/√shininess rad in the half-vector, so ~3° of
+  // reflection, about the disc of a lamp a few hundred px up). Low `metal`
+  // keeps the reflection neutral (chrome mirrors colours rather than tinting
+  // them), and it mirrors nearby glowing elements fully.
+  chrome: {
+    rim: 0.9,
+    bevel: 2,
+    sheen: 1,
+    shininess: 1500,
+    metal: 0.15,
+    transmission: 0,
+    fresnel: 0.1,
+    emission: 0,
+    reflect: 1,
   },
 };
 

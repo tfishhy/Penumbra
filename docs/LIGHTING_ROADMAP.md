@@ -422,7 +422,10 @@ All of it compiles in only when some slab uses one of these materials (a `MATX` 
 - [x] **3.3 Brushed metal:** anisotropic highlight streaks.
   - **Done:** shipped in 1.16: `data-material="brushed"` shrinks the half-vector's x before the Blinn–Phong lobe (`anisotropy` 0.85), so a glint stretches into a horizontal streak, over fine brushing lines (`brushLines`). This item adds metal and brushed tiles to the lab strip, so the two can be compared side by side under the lamp.
   - **Test:** the 1.16 test, `realism.spec` "brushed metal stretches a lamp's glint along the brushing": a lamp's glint keeps 0.995 of its brightness 70 px along x and 0.893 along y on brushed metal, against 0.92/0.92 on polished metal. Image `3.3-brushed.png` (lamp over metal, then brushed; light and dark).
-- [ ] **3.4 Chrome or mirror:** sharp reflections of the lights.
+- [x] **3.4 Chrome or mirror:** sharp reflections of the lights.
+  - **Done:** `data-material="chrome"` is a table row. Its sheen is 1 with exponent 1500: the Blinn–Phong lobe narrows to about 1/√1500 rad in the half-vector, so a lamp shows as a small, near-white reflection right under it, about the size of its disc. `metal` is 0.15, so the reflection stays neutral rather than taking the element's colour. `reflect` is 1, so it mirrors nearby glows fully, and the rim is bright (0.9). No shader change. Lab: a chrome tile in the strip.
+  - **Test:** `materials-range.spec` "chrome…" reads the lift over matte right under the lamp and 24 px to the side. Polished metal measures 9.6 under and 9.0 to the side; chrome 61.8 under and 5.9 to the side. Without the row, chrome equals matte. Image `3.4-chrome.png` (lamp over metal, then chrome; light and dark).
+  - decision: a very sharp Blinn–Phong lobe rather than an exact reflected disc of each light's size, which would need the light's size in the per-material path; at UI scales the two look alike.
 - [ ] **3.5 Acrylic:** thick glass with a coloured edge glow, where light travels inside the sheet.
 - [ ] **3.6 Velvet or fabric:** a rim brighter at grazing angles (sheen at the silhouette).
 - [ ] **3.7 Iridescent or holographic:** hue shifting with the light angle.
@@ -533,4 +536,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-10 · checkpoint: phase 2 · f85e040 · Unit 137/137, e2e 85/85, lint and types clean, core 24.38 KB gzip. HOW_IT_WORKS "Types of light (Phase 2)"; ADR 0014 (lights with extent: representative point) and 0015 (additive colour mixing, CPU animation); README (feature list, spot and RGB images) and REBRIEF updated; changesets for every Phase 2 feature; docs screenshots re-run (unchanged). Owner check added for the new light modes.
 - 2026-12-10 · 3.1 · d2d6621 · Paper (subsurface edge brightening; MATX override, 16-float material record). Bench n=100 medium 367.3 ms (default path unchanged). e2e 86/86, unit 139/139. decision: direct light only.
 - 2026-12-10 · 3.2 · 97febaa · Plastic (broad soft sheen, a table row). Bench n=100 medium 362.1 ms (no shader change). e2e 87/87, unit 139/139. decision: one tile colour for comparisons.
-- 2026-12-10 · 3.3 · (this commit) · Brushed metal: shipped in 1.16; lab tiles for metal and brushed. Bench unchanged (no engine change; 362.1 ms at 3.2). e2e 87/87.
+- 2026-12-10 · 3.3 · 19b84fc · Brushed metal: shipped in 1.16; lab tiles for metal and brushed. Bench unchanged (no engine change; 362.1 ms at 3.2). e2e 87/87.
+- 2026-12-10 · 3.4 · (this commit) · Chrome (sheen 1, exponent 1500, neutral). Bench n=100 medium 366.0 ms (no shader change). e2e 88/88, unit 139/139. decision: sharp lobe, not an exact disc.

@@ -199,6 +199,7 @@ const MATERIAL_TILES: [string, string][] = [
   ["plastic", "#c8a978"],
   ["metal", "#c8a978"],
   ["brushed", "#c8a978"],
+  ["chrome", "#c8a978"],
 ];
 if (params.get("materials") === "1") {
   const strip = document.createElement("div");
