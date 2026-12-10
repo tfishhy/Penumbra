@@ -62,13 +62,14 @@ Returns at once. The renderer starts asynchronously, and every setting made befo
 
 ## Lights
 
-Every field is optional; the defaults are `DEFAULT_LIGHT`, `DEFAULT_POINT_LIGHT`, `DEFAULT_CURSOR_LIGHT` and `DEFAULT_AMBIENT_LIGHT`.
+Every field is optional; the defaults are `DEFAULT_LIGHT`, `DEFAULT_POINT_LIGHT`, `DEFAULT_CURSOR_LIGHT`, `DEFAULT_OVERHEAD_LIGHT` and `DEFAULT_AMBIENT_LIGHT`.
 
 | Type | Fields (defaults) |
 |---|---|
 | `directional` (a sun) | `angle` 135 (CSS degrees shadows fall toward, 0 = up), `elevation` 40, `softness` 0.6 |
 | `point` (a lamp) | `x`, `y` (document px), `height` 400, `size` 160 (bigger = softer), `radius` 0 (reach; 0 = unlimited) |
 | `cursor` | a point light at the pointer: `height` 300, `size` 100, `radius` 500. Off under `prefers-reduced-motion`. |
+| `overhead` (a ceiling bar) | a bar of light as wide as the screen, `offset` 0 px above the viewport's top edge and fixed to it: `height` 500, `size` 120, `radius` 1400 (how far down the page it reaches). Shadows fall straight down and lengthen further down the page. |
 | `ambient` (sky) | `spread` 1: contact shadows whose blur grows with height. `lift` (0..1): how much lighter raised surfaces come out, more the higher they are; default from the theme (dark 1, light 0), also for your own `lights` |
 
 All lights also take `strength` (how dark the light's full shadow is when it is the only light, 0–1), `intensity` (highlight brightness) and `color` (CSS hex or `rgb()`). A coloured light tints its highlights and the ground it lights (warm under a warm lamp, more where it is brighter; its shadows stay neutral). The tint grows with `intensity` and the colour's saturation; white lights add none. `shadowColor` is the colour the light's shadows go toward (a full shadow multiplies the page by it, ×`strength`); default from the theme: a faint navy `#0a1226` on light pages, black on dark ones. Under `prefers-contrast: more`, shadows and highlights are halved.
@@ -77,7 +78,7 @@ All lights also take `strength` (how dark the light's full shadow is when it is 
 
 **How lights combine.** Direct lights (sun, lamps, cursor) share the page's light: a shadow from one is partly filled by the others, and where several are blocked the page darkens toward, never to, black (each light weighs `strength / (1 − strength)`; a point keeps `1 − Σ w·(1 − visible) / (1 + Σ w)`). One light alone darkens its full shadow to exactly `1 − strength`. Contact shadows (ambient lights) multiply on top, so elements stay grounded under any sun. Highlights from several lights roll off smoothly toward white instead of clipping.
 
-Directional, point and cursor lights also take `haze` (0–1, default 0): hazy air that makes the light visible, with dark shafts behind raised elements ("god rays"). Costs one extra march per pixel while any light has it; pages without haze pay nothing. See [ADR 0008](decisions/0008-haze-and-tinted-glass.md).
+Directional, point, cursor and overhead lights also take `haze` (0–1, default 0): hazy air that makes the light visible, with dark shafts behind raised elements ("god rays"). Costs one extra march per pixel while any light has it; pages without haze pay nothing. See [ADR 0008](decisions/0008-haze-and-tinted-glass.md).
 
 Glass and frosted elements with a coloured background cast coloured shadows (stained glass): the light through them takes their hue. Grey or near-grey glass stays neutral.
 
@@ -86,7 +87,7 @@ Glass and frosted elements with a coloured background cast coloured shadows (sta
 | | WebGPU | CSS fallback |
 |---|---|---|
 | Sun and sky shadows | ✓ on the real surface below | ✓ relative to the element's own depth |
-| Lamps, cursor light | ✓ | — |
+| Lamps, cursor and overhead lights | ✓ | — |
 | Rim highlights, sheen, glass edges | ✓ | — |
 | Glass's pale shadows | ✓ | ✓ |
 | Bounce light | ✓ tints neighbours, glow shadows | a coloured glow around the emitter only |

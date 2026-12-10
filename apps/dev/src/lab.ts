@@ -1,9 +1,9 @@
 import { createScene, type LightInput, type Quality, type Theme } from "penumbra-light";
 
 // Light lab: the newest lighting effects on one page.
-// URL: ?light=cursor|lamp|sun&haze=0..1&theme=dark|light (the toolbar edits them).
+// URL: ?light=cursor|lamp|sun|overhead&haze=0..1&theme=dark|light (the toolbar edits them).
 
-type Mode = "cursor" | "lamp" | "sun";
+type Mode = "cursor" | "lamp" | "sun" | "overhead";
 
 const params = new URLSearchParams(location.search);
 let mode = (params.get("light") ?? "cursor") as Mode;
@@ -19,6 +19,8 @@ function lights(): LightInput[] {
         { type: "point", ...lamp, height: 220, size: 40, radius: 1100, strength: 0.7, haze },
         sky,
       ];
+    case "overhead":
+      return [{ type: "overhead", height: 420, size: 80, radius: 1100, strength: 0.6, haze }, sky];
     case "sun":
       return [
         { type: "directional", angle: 135, elevation: 35, softness: 0.3, strength: 0.6, haze },

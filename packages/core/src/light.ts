@@ -8,6 +8,10 @@
  *  - point: a lamp at (x, y) in the document, `height` px above the page.
  *    Shadows grow and point away from it.
  *  - cursor: a point light that follows the pointer.
+ *  - overhead: a long bar of light above the top edge of the viewport (a
+ *    ceiling light over a desk). Each point is lit from the part of the bar
+ *    straight above it, so shadows fall straight down the page and the
+ *    light fades with distance from the bar. See lightPoint().
  *  - ambient: light from the whole sky. Anything above a surface hides part
  *    of the sky, so the surface just around and under an element darkens:
  *    ambient occlusion, or "contact shadows".
@@ -87,6 +91,18 @@ export interface CursorLight extends PositionedLight {
 }
 
 /**
+ * A long light bar above the top edge of the viewport, as wide as the
+ * screen and fixed to it (it doesn't scroll away). Shadows fall straight
+ * down and lengthen further down the page; `radius` is how far down the
+ * page its light reaches.
+ */
+export interface OverheadLight extends PositionedLight {
+  type: "overhead";
+  /** How far above the viewport's top edge the bar is, CSS px (default 0). */
+  offset: number;
+}
+
+/**
  * Sky light. Geometrically it behaves like a sun straight overhead with a
  * huge apparent size: the shadow sits right under the element (no offset)
  * and its blur grows with the height gap, σ = gap × spread. So low elements
@@ -113,13 +129,14 @@ export interface AmbientLight extends LightBase {
   lift?: number;
 }
 
-export type Light = DirectionalLight | PointLight | CursorLight | AmbientLight;
+export type Light = DirectionalLight | PointLight | CursorLight | OverheadLight | AmbientLight;
 
 /** A light as accepted by the API: `type` plus any fields to override. */
 export type LightInput =
   | (Partial<DirectionalLight> & { type?: "directional" })
   | (Partial<PointLight> & { type: "point" })
   | (Partial<CursorLight> & { type: "cursor" })
+  | (Partial<OverheadLight> & { type: "overhead" })
   | (Partial<AmbientLight> & { type: "ambient" });
 
 export const DEFAULT_LIGHT: DirectionalLight = {
@@ -154,6 +171,17 @@ export const DEFAULT_CURSOR_LIGHT: CursorLight = {
   color: "#ffffff",
 };
 
+export const DEFAULT_OVERHEAD_LIGHT: OverheadLight = {
+  type: "overhead",
+  offset: 0,
+  height: 500,
+  size: 120,
+  radius: 1400,
+  strength: 0.45,
+  intensity: 0.8,
+  color: "#ffffff",
+};
+
 export const DEFAULT_AMBIENT_LIGHT: AmbientLight = {
   type: "ambient",
   spread: 1,
@@ -169,11 +197,57 @@ export function resolveLight(input: LightInput): Light {
       return { ...DEFAULT_POINT_LIGHT, ...input };
     case "cursor":
       return { ...DEFAULT_CURSOR_LIGHT, ...input };
+    case "overhead":
+      return { ...DEFAULT_OVERHEAD_LIGHT, ...input };
     case "ambient":
       return { ...DEFAULT_AMBIENT_LIGHT, ...input };
     default:
       return { ...DEFAULT_LIGHT, ...input, type: "directional" };
   }
+}
+
+/**
+ * Half the length of a bar light that spans the viewport (overhead and edge
+ * lights): far longer than any screen, so its ends are never seen.
+ */
+export const BAR_HALF_LENGTH = 1e5;
+
+/**
+ * A positioned light's shape: centred at `c`, `along` = its direction × half
+ * length, `halfWidth` across that. A point is along = (0, 0); a bar has
+ * halfWidth 0; a panel has both.
+ */
+export interface LightShape {
+  c: readonly [number, number];
+  along: readonly [number, number];
+  halfWidth: number;
+}
+
+/**
+ * The point of a light's shape nearest to p: where p is lit from (the
+ * "representative point" approximation for lights with extent). CPU
+ * reference for lightPoint() in common.wgsl.
+ */
+export function lightPoint(shape: LightShape, p: readonly [number, number]): [number, number] {
+  const [cx, cy] = shape.c;
+  const [ax, ay] = shape.along;
+  const len2 = ax * ax + ay * ay;
+  if (len2 <= 0) return [cx, cy];
+  const dx = p[0] - cx;
+  const dy = p[1] - cy;
+  const clamp = (v: number) => Math.min(Math.max(v, -1), 1);
+  const t = clamp((dx * ax + dy * ay) / len2);
+  let qx = cx + ax * t;
+  let qy = cy + ay * t;
+  if (shape.halfWidth > 0) {
+    const k = shape.halfWidth / Math.sqrt(len2);
+    const bx = -ay * k;
+    const by = ax * k;
+    const u = clamp((dx * bx + dy * by) / (shape.halfWidth * shape.halfWidth));
+    qx += bx * u;
+    qy += by * u;
+  }
+  return [qx, qy];
 }
 
 /** The most lights a scene can have (the GPU light array's size). */
@@ -274,8 +348,13 @@ export function falloff(distance: number, radius: number): number {
  *           (positioned), w = radius (0 = unlimited).
  *   color   rgb + intensity, for highlights.
  *   extra   x = haze (0..1), yzw = shadow colour (0..1 RGB; black if unset).
+ *
+ * Positioned lights' shapes go in a second array (`lightShapes` in
+ * common.wgsl), LIGHT_SHAPE_FLOATS per light: xy = direction × half length,
+ * z = half width (all 0 for a point light; see lightPoint).
  */
 export const LIGHT_FLOATS = 16;
+export const LIGHT_SHAPE_FLOATS = 4;
 
 /** Light kinds on the GPU (params.x). Must match KIND_* in common.wgsl. */
 export const LIGHT_KIND = { directional: 0, positioned: 1, ambient: 2 } as const;
@@ -289,8 +368,10 @@ export function packLights(
   lights: readonly Light[],
   pointer: { x: number; y: number } | null,
   out: Float32Array<ArrayBuffer> = new Float32Array(MAX_LIGHTS * LIGHT_FLOATS),
-): { data: Float32Array<ArrayBuffer>; count: number } {
+  shapes: Float32Array<ArrayBuffer> = new Float32Array(MAX_LIGHTS * LIGHT_SHAPE_FLOATS),
+): { data: Float32Array<ArrayBuffer>; shapes: Float32Array<ArrayBuffer>; count: number } {
   out.fill(0);
+  shapes.fill(0);
   let n = 0;
   for (const light of lights) {
     if (n >= MAX_LIGHTS) break;
@@ -306,6 +387,22 @@ export function packLights(
     } else if (light.type === "ambient") {
       const lift = Math.min(Math.max(light.lift ?? 0, 0), 1);
       out.set([0, 0, 0, lift, LIGHT_KIND.ambient, strength, Math.max(light.spread, 0), 0], o);
+    } else if (light.type === "overhead") {
+      // A viewport-wide bar, fixed to the viewport, `offset` above its top.
+      out.set(
+        [
+          0,
+          -Math.max(light.offset, 0),
+          Math.max(light.height, 1),
+          1,
+          LIGHT_KIND.positioned,
+          strength,
+          Math.max(light.size, 0),
+          Math.max(light.radius, 0),
+        ],
+        o,
+      );
+      shapes.set([BAR_HALF_LENGTH, 0, 0, 0], n * LIGHT_SHAPE_FLOATS);
     } else {
       const pos = light.type === "point" ? { x: light.x, y: light.y } : pointer;
       if (!pos) continue;
@@ -329,5 +426,5 @@ export function packLights(
     out.set(parseColor(light.shadowColor) ?? [0, 0, 0], o + 13);
     n++;
   }
-  return { data: out, count: n };
+  return { data: out, shapes, count: n };
 }

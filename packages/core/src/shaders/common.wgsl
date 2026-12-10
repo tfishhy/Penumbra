@@ -106,6 +106,14 @@ const MAX_MATERIALS = 8u;
 @group(0) @binding(0) var<uniform> u: Uniforms;
 @group(0) @binding(1) var<storage, read> slabs: array<SlabRecord>;
 @group(0) @binding(6) var<uniform> lights: array<Light, MAX_LIGHTS>;
+// Each positioned light's shape (roadmap Phase 2): the light is an oriented
+// rectangle centred on geom.xy. xy = half its length as a vector (its
+// direction × half length), z = half its width across that, w unused. A
+// point light is 0 × 0; a bar or tube has width 0. See lightPoint(). Kept
+// out of `Light`, so the record every light loop copies stays four vec4s
+// and only lights with extent read this (the SHAPED override in
+// shadows.wgsl).
+@group(0) @binding(12) var<uniform> lightShapes: array<vec4f, MAX_LIGHTS>;
 @group(0) @binding(7) var<uniform> materials: array<Material, MAX_MATERIALS>;
 
 // Load only the geometry of slab i. Reading `slabs[i]` whole would also
@@ -284,15 +292,43 @@ fn lightPos(l: Light) -> vec2f {
   return l.geom.xy + l.geom.w * u.scroll;
 }
 
+// The point of a positioned light that lights p: for a point light, the
+// light itself; for a light with extent (a bar, a tube, a panel), the point
+// of its shape nearest to p. This is the "representative point" trick used
+// for area lights in real-time rendering: instead of integrating over the
+// whole light, light p from the one point of it that matters most, and let
+// the shadow's penumbra (from the light's size) stand in for the rest.
+// For a long bar along the top of the viewport that point is straight above
+// p, so every shadow falls straight down the page, and the light fades with
+// distance from the bar. See lightPoint() in src/light.ts.
+fn lightPoint(l: Light, index: u32, p: vec2f) -> vec2f {
+  let c = lightPos(l);
+  let shape = lightShapes[index];
+  let along = shape.xy;
+  let len2 = dot(along, along);
+  if (len2 <= 0.0) {
+    return c; // a point light
+  }
+  let d = p - c;
+  var q = c + along * clamp(dot(d, along) / len2, -1.0, 1.0);
+  if (shape.z > 0.0) {
+    // A panel: also clamp across, within ± its half width.
+    let across = vec2f(-along.y, along.x) * (shape.z / sqrt(len2));
+    q += across * clamp(dot(d, across) / (shape.z * shape.z), -1.0, 1.0);
+  }
+  return q;
+}
+
 // How much of light l reaches point p (document px): 1, or for a positioned
 // light with a reach radius, a smooth (1 − d²/r²)² window that is exactly 0
-// at the radius. See falloff() in src/light.ts.
-fn lightFalloff(l: Light, p: vec2f) -> f32 {
+// at the radius, d measured from lp, the light's point for p (lightPoint).
+// See falloff() in src/light.ts.
+fn lightFalloff(l: Light, p: vec2f, lp: vec2f) -> f32 {
   let radius = l.params.w;
   if (lightKind(l) != KIND_POSITIONED || radius <= 0.0) {
     return 1.0;
   }
-  let d = p - lightPos(l);
+  let d = p - lp;
   let t = saturate(1.0 - dot(d, d) / (radius * radius));
   return t * t;
 }
@@ -336,9 +372,10 @@ struct CastShadow {
   sigma: f32,
 }
 
-// The shadow slab s casts onto a surface at height receiverZ under light l.
+// The shadow slab s casts onto a surface at height receiverZ under light l
+// (a positioned light shining from lp, see lightPoint; unused otherwise).
 // The caller guarantees s is higher than the receiver.
-fn castShadow(s: Slab, l: Light, receiverZ: f32) -> CastShadow {
+fn castShadow(s: Slab, l: Light, receiverZ: f32, lp: vec2f) -> CastShadow {
   let z = s.params.y;
   let dz = z - receiverZ;
   let c = slabCenter(s);
@@ -361,7 +398,6 @@ fn castShadow(s: Slab, l: Light, receiverZ: f32) -> CastShadow {
   }
   let denom = max(h - z, h / MAX_SHADOW_SCALE);
   let k = (h - receiverZ) / denom;
-  let lp = lightPos(l);
   return CastShadow(lp + (c - lp) * k, s.rect.zw * k, k, max(l.params.z * dz / denom, 0.5));
 }
 
@@ -370,6 +406,12 @@ fn castShadow(s: Slab, l: Light, receiverZ: f32) -> CastShadow {
 // gap, plus 3σ of blur and 1px of anti-aliasing. For each light the two
 // extreme gaps (0 and z, the page) bound all the others. See influenceBox()
 // in src/tiles.ts.
+//
+// A light with extent lights each pixel from a different point (lightPoint),
+// so the shadow is bounded over the light points that the slab's own
+// footprint sees: those nearest its centre and its four corners. For a bar
+// along the top of the viewport they lie straight above the slab, so the
+// box is the slab's shadow falling straight down, not a smear along the bar.
 fn influenceBox(s: Slab) -> vec4f {
   let c = slabCenter(s);
   let e = rotatedExtent(s, s.rect.zw);
@@ -377,14 +419,25 @@ fn influenceBox(s: Slab) -> vec4f {
   var hi = c + e + 1.0;
   for (var i = 0u; i < u.lightCount; i++) {
     let l = lights[i];
-    let sh = castShadow(s, l, 0.0); // the shadow on the page: the largest gap
-    if (sh.sigma < 0.0) {
-      continue;
+    var corners = 1u;
+    if (lightKind(l) == KIND_POSITIONED && dot(lightShapes[i].xy, lightShapes[i].xy) > 0.0) {
+      corners = 5u;
     }
-    let margin = 3.0 * sh.sigma + 1.0;
-    let she = rotatedExtent(s, sh.halfSize);
-    lo = min(lo, min(c - e, sh.center - she) - margin);
-    hi = max(hi, max(c + e, sh.center + she) + margin);
+    for (var k = 0u; k < corners; k++) {
+      // k = 0: the centre; 1..4: the corners (±e.x, ±e.y).
+      var at = c;
+      if (k > 0u) {
+        at += e * vec2f(select(-1.0, 1.0, (k & 1u) == 1u), select(-1.0, 1.0, k >= 3u));
+      }
+      let sh = castShadow(s, l, 0.0, lightPoint(l, i, at)); // on the page: the largest gap
+      if (sh.sigma < 0.0) {
+        continue;
+      }
+      let margin = 3.0 * sh.sigma + 1.0;
+      let she = rotatedExtent(s, sh.halfSize);
+      lo = min(lo, min(c - e, sh.center - she) - margin);
+      hi = max(hi, max(c + e, sh.center + she) + margin);
+    }
   }
   return vec4f(lo, hi);
 }

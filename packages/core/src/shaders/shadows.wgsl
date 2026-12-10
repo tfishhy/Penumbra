@@ -179,14 +179,15 @@ fn surfaceAt(p: vec2f, s: Slab, m: Material, sd: f32) -> Surface {
   return Surface(vec3f(g * sinT, sqrt(1.0 - sinT * sinT)), sinT);
 }
 
-// Unit vector from a surface point at height z toward light l.
-fn toLight(l: Light, p: vec2f, z: f32) -> vec3f {
+// Unit vector from a surface point at height z toward light l (a positioned
+// light shining from lp).
+fn toLight(l: Light, p: vec2f, z: f32, lp: vec2f) -> vec3f {
   if (lightKind(l) == KIND_DIRECTIONAL) {
     // geom.xy = dir·cot(e) points *away* from the sun; × sin(e) gives
     // dir·cos(e), the horizontal part of the vector toward it, negated.
     return vec3f(-l.geom.xy * l.geom.z, l.geom.z);
   }
-  return normalize(vec3f(lightPos(l) - p, l.geom.z - z));
+  return normalize(vec3f(lp - p, l.geom.z - z));
 }
 
 // --- Shading -----------------------------------------------------------------
@@ -208,7 +209,7 @@ fn toLight(l: Light, p: vec2f, z: f32) -> vec3f {
 // Cost: opaque slabs, the common case, stay on one scalar product; only
 // glass pays for the colour load and the per-channel maths. (On a software
 // rasteriser, making the whole loop per-channel cost ~35% more shading time.)
-fn visibility(p: vec2f, z: f32, tile: u32, l: Light) -> vec3f {
+fn visibility(p: vec2f, z: f32, tile: u32, l: Light, lp: vec2f) -> vec3f {
   var v = 1.0;               // through opaque slabs
   var filtered = vec3f(1.0); // through glass
   let count = tileCounts[tile];
@@ -218,7 +219,7 @@ fn visibility(p: vec2f, z: f32, tile: u32, l: Light) -> vec3f {
     if (s.params.y <= z) {
       continue; // level with or below the receiver: can't shadow it
     }
-    let sh = castShadow(s, l, z);
+    let sh = castShadow(s, l, z, lp);
     if (sh.sigma > 0.0) {
       let local = toLocal(s, p - sh.center);
       var cover: f32;
@@ -322,10 +323,26 @@ override FRAME: bool = false;
 // the coloured-light veil's per-light maths, which cost ~9% of shading on a
 // software rasteriser even when its branch was never taken.
 override HUE: bool = false;
+// True while some light has extent (a bar or a panel, roadmap Phase 2): only
+// then do the light loops find each pixel's nearest point of the light
+// (lightPoint). Otherwise a positioned light shines from its own position.
+// Having lightPoint in the loop, never taken, cost ~5% of a frame on a
+// software rasteriser.
+override SHAPED: bool = false;
 // True while some slab is glass: only then is the glass edge code (refraction
 // hint, inner shadow) compiled in. Having it in the light loop, never run,
 // cost ~12% of shading on a software rasteriser.
 override GLASS: bool = false;
+
+// Where positioned light `index` shines on p from: its nearest point when
+// some light has extent (SHAPED), else its own position. Unused for other
+// kinds.
+fn shinesFrom(l: Light, index: u32, p: vec2f) -> vec2f {
+  if (SHAPED) {
+    return lightPoint(l, index, p);
+  }
+  return lightPos(l);
+}
 
 fn slab(i: u32) -> Slab {
   if (FRAME) {
@@ -374,11 +391,11 @@ fn occlusionAt(q: vec2f, z: f32) -> vec3f {
 
 // `noise` (0..1, per pixel) jitters where the samples fall, turning the
 // banding of a few samples into fine grain.
-fn airLight(p: vec2f, z: f32, l: Light, reach: f32, noise: f32) -> vec3f {
+fn airLight(p: vec2f, z: f32, l: Light, lp: vec2f, reach: f32, noise: f32) -> vec3f {
   var toward: vec2f;
   var light = reach;
   if (lightKind(l) == KIND_POSITIONED) {
-    let d = lightPos(l) - p;
+    let d = lp - p;
     let h2 = l.geom.z * l.geom.z;
     light *= h2 / (h2 + dot(d, d));
     let len = length(d);
@@ -519,11 +536,12 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   let highlights = index >= 0 && (surf.steepness > 0.0 || m.a.z > 0.0);
   for (var li = 0u; li < u.lightCount; li++) {
     let l = lights[li];
-    let reach = lightFalloff(l, p);
+    let lp = shinesFrom(l, li, p); // where this light shines on p from
+    let reach = lightFalloff(l, p, lp);
     if (reach <= 0.0) {
       continue; // out of this light's range: no shadow, no highlight
     }
-    let vc = visibility(p, z, tile, l);
+    let vc = visibility(p, z, tile, l, lp);
     // This light's share, toward its shadow colour C (alone: k = 1 − s·(1 −
     // v)·(1 − C), a mix from 1 toward C; for black C the plain 1 − s·(1 − v)).
     if (lightKind(l) == KIND_AMBIENT) {
@@ -557,7 +575,7 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     if (lightKind(l) == KIND_POSITIONED && l.geom.z <= z) {
       continue; // a lamp below this surface can't light its top
     }
-    let ldir = toLight(l, p, z);
+    let ldir = toLight(l, p, z, lp);
     if (GLASS && glass.falloff > 0.0) {
       // Refraction hint: the edge facing away from the light glows.
       let away = max(-dot(glass.dir, normalize(ldir.xy + vec2f(1e-5, 0.0))), 0.0);
@@ -736,9 +754,10 @@ fn fs_haze(@builtin(position) frag: vec4f) -> @location(0) vec4f {
     if (l.extra.x <= 0.0 || lightKind(l) == KIND_AMBIENT) {
       continue;
     }
-    let reach = lightFalloff(l, p);
+    let lp = shinesFrom(l, li, p);
+    let reach = lightFalloff(l, p, lp);
     if (reach > 0.0) {
-      air += airLight(p, z, l, reach, noise);
+      air += airLight(p, z, l, lp, reach, noise);
     }
   }
   return vec4f(air, z);

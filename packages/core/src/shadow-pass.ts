@@ -1,6 +1,6 @@
 import type { Bounce } from "./bounce.ts";
 import { createGpuTimer } from "./gpu-timer.ts";
-import { LIGHT_FLOATS, type Light, MAX_LIGHTS, packLights } from "./light.ts";
+import { LIGHT_FLOATS, LIGHT_SHAPE_FLOATS, type Light, MAX_LIGHTS, packLights } from "./light.ts";
 import { MASK_COLUMNS, MASK_MIPS, MASK_ROWS, MASK_SLOT_PX, type MaskImage } from "./mask.ts";
 import { EMISSIVE, packMaterials, parseColor } from "./material.ts";
 import type { FrameInfo } from "./overlay.ts";
@@ -137,6 +137,8 @@ interface Features {
   frame: boolean;
   /** Some light is coloured: it tints the ground it lights. */
   hue: boolean;
+  /** Some light has extent (a bar or panel): lit from its nearest point. */
+  shaped: boolean;
   /** Some slab is glass: refraction hint and inner shadow (see glassEdgeAt). */
   glass: boolean;
 }
@@ -199,13 +201,14 @@ export function createShadowPass(
   // override constants (HAZE, TINT, FRAME, HUE)
   // are fixed per pipeline, so a variant without a feature carries none of
   // its code (see shadows.wgsl).
-  const shadingPipelines = ({ haze, tint, frame, hue, glass }: Features) => {
+  const shadingPipelines = ({ haze, tint, frame, hue, glass, shaped }: Features) => {
     const constants = {
       HAZE: haze ? 1 : 0,
       TINT: tint ? 1 : 0,
       FRAME: frame ? 1 : 0,
       HUE: hue ? 1 : 0,
       GLASS: glass ? 1 : 0,
+      SHAPED: shaped ? 1 : 0,
     };
     const pipeline = (label: string, entryPoint: string, targets: GPUColorTargetState[]) =>
       device.createRenderPipeline({
@@ -231,9 +234,16 @@ export function createShadowPass(
     };
   };
   const variants = new Map<string, ReturnType<typeof shadingPipelines>>();
-  const features: Features = { haze: false, tint: false, frame: false, hue: false, glass: false };
+  const features: Features = {
+    haze: false,
+    tint: false,
+    frame: false,
+    hue: false,
+    glass: false,
+    shaped: false,
+  };
   const featureKey = () =>
-    `${features.haze},${features.tint},${features.frame},${features.hue},${features.glass}`;
+    `${features.haze},${features.tint},${features.frame},${features.hue},${features.glass},${features.shaped}`;
   let pipelines = shadingPipelines(features);
   variants.set(featureKey(), pipelines);
   // Switch pipeline variants when a feature turns on or off. "auto"
@@ -268,6 +278,14 @@ export function createShadowPass(
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   let lightData = new Float32Array(MAX_LIGHTS * LIGHT_FLOATS);
+  // Positioned lights' shapes (bars, panels), a separate array: see
+  // lightShapes in common.wgsl.
+  const lightShapesBuffer = device.createBuffer({
+    label: "penumbra light shapes",
+    size: MAX_LIGHTS * LIGHT_SHAPE_FLOATS * 4,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+  let shapeData = new Float32Array(MAX_LIGHTS * LIGHT_SHAPE_FLOATS);
   // The material table is fixed for now: written once.
   const materialData = packMaterials();
   const materialsBuffer = device.createBuffer({
@@ -476,6 +494,7 @@ export function createShadowPass(
       { binding: 2, resource: { buffer: tileCountsBuffer } },
       { binding: 3, resource: { buffer: tileSlabsBuffer } },
       { binding: 6, resource: { buffer: lightsBuffer } },
+      { binding: 12, resource: { buffer: lightShapesBuffer } },
     ];
     const shared = [...entries, { binding: 7, resource: { buffer: materialsBuffer } }];
     const shading = [
@@ -587,13 +606,16 @@ export function createShadowPass(
     },
 
     setLights(lights, pointer) {
-      const packed = packLights(lights, pointer, lightData);
+      const packed = packLights(lights, pointer, lightData, shapeData);
       lightData = packed.data;
+      shapeData = packed.shapes;
+      device.queue.writeBuffer(lightShapesBuffer, 0, shapeData);
       lightCount = packed.count;
       device.queue.writeBuffer(lightsBuffer, 0, lightData);
       selectFeatures({
         haze: lights.some((l) => (l.haze ?? 0) > 0 && l.type !== "ambient"),
         hue: lights.some((l) => l.type !== "ambient" && saturation(l) > SATURATED),
+        shaped: packed.shapes.some((v) => v !== 0),
       });
     },
 
@@ -813,6 +835,7 @@ export function createShadowPass(
       timer?.destroy();
       uniformBuffer.destroy();
       lightsBuffer.destroy();
+      lightShapesBuffer.destroy();
       blankFluence.destroy();
       hazeTexture?.destroy();
       hazeRawTexture?.destroy();

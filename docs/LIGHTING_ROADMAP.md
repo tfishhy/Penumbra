@@ -336,7 +336,25 @@ Each step gets a before/after image of the lab orb and `/glow.html?theme=dark`, 
 
 Each light gets: a type in `light.ts` with defaults and doc comments, a GPU path, a lab control, a pixel test and a docs entry.
 
-- [ ] **2.1 Overhead light** ("from the top of the page"): a long light bar above the page's top edge. Shadows fall downward and spread with distance; the light fades down the page.
+**Plan (Phase 2).** One GPU path serves most of the new lights. A positioned light becomes an oriented rectangle (`Light.shape`): a point is 0 × 0, a bar or tube is a segment, a panel is a rectangle. Each pixel is lit from the point of that shape nearest to it (the *representative point* trick for area lights), and the light's `size` gives the penumbra, which hardens near contact (PCSS-like, as for lamps today). Then:
+- overhead and edge lights are viewport-fixed bars;
+- area and tube lights are panels and segments in the document;
+- a spotlight is a lamp with a cone factor on its reach;
+- element lights are panels built from DOM rectangles.
+
+The sky gradient, time of day, flicker and the RGB showcase sit on top of the existing kinds. Binning bounds a shadow over the light points that a slab's centre and corners see.
+
+- [x] **2.1 Overhead light** ("from the top of the page"): a long light bar above the page's top edge. Shadows fall downward and spread with distance; the light fades down the page.
+  - **Done:** `{ type: "overhead", offset, height, size, radius }`, a viewport-wide bar fixed above the viewport's top edge.
+    - GPU: lights with extent (`lightShapes`, binding 12) and `lightPoint()`, the nearest point of the light's shape, used for the shadow, highlights, falloff and haze.
+    - Binning bounds the shadow over the light points of the slab's centre and corners.
+    - Shading reads light shapes only under the new `SHAPED` override.
+    - Lab: "Overhead bar".
+  - **Test:** lights-range.spec "overhead bar…": the shadow lies under Tall (above − below > 60 levels) with matching left and right halves (< 8), and in haze the top of the page is brighter than the bottom (> 40). Unit: `lightPoint` and the overhead packing.
+  - Image `2.1-overhead.png` (light; dark with haze).
+  - decision: the bar is fixed to the viewport, not the document top, so it lights whatever is on screen; reach 1400 px by default.
+  - decision: no CSS-fallback equivalent (like lamps).
+  - Bench: 379.8 ms (377 before). Without the SHAPED override the unused code cost +5% (397–404 ms).
 - [ ] **2.2 Side and edge lights:** light from the left, right or bottom edge of the viewport (a window beside the desk). A grazing angle gives long, soft shadows.
 - [ ] **2.3 Area (rectangle) light:** a softbox or window of a given size and position. Shadows are sharp near contact and soft far away (contact-hardening). This is the physically best "studio" light.
 - [ ] **2.4 Spotlight:** a lamp with a direction and a cone angle, with a soft edge to the pool of light and a hard shadow inside.
@@ -450,4 +468,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-10 · 1.17 · 2a187c8 · Quality "auto" adapts from measured GPU time (median of 12 frames, down > 4 ms, up < 1 ms, no return to a level left twice); `stats().level`. SwiftShader settles at low after ~74 nudges. Bench n=100 medium 377 ms vs 398 ms for be26812 on the same (restarted, slower) machine. e2e 72/72, unit 110/110. decision: e2e pins medium by default.
 - 2026-12-10 · 1.18 · 109bb84 · Haze in its own pass at one texel per 4×4 CSS px, height-aware bilinear fetch. Haze 0.6 cost +41% → +11.9% (384.8 → 430.6 ms; pass 22 ms). Bench gains `--haze`. decision: fixed 4 CSS px cell.
 - 2026-12-10 · 1.19 · 71c1d3e · Haze look: sun veil 0.35 → 0.15 (dark page L* +22 → +10, shafts keep contrast); height-aware 5×5 blur pass over the haze cells (grain 0.7 → 0.4 levels, soft shaft edges, no tile steps). Haze 0.6 cost now +13.4% (380.0 → 431.0 ms, haze passes 27 ms). e2e 75/75. decision: card tops get the page's haze.
-- 2026-12-10 · checkpoint: phase 1 · (this commit) · Unit 110/110 (+6 bench), e2e 75/75, lint and types clean, core 21.10 KB gzip. HOW_IT_WORKS "Realism (Phase 1)"; ADR 0012 (light energy and colour) and 0013 (adaptive quality, low-res haze); README and REBRIEF updated; changesets for every Phase 1 feature; docs screenshots re-run, now pinned to quality=medium (auto would drop to low on SwiftShader). Owner checks added for auto thresholds and haze look.
+- 2026-12-10 · checkpoint: phase 1 · 9096fff · Unit 110/110 (+6 bench), e2e 75/75, lint and types clean, core 21.10 KB gzip. HOW_IT_WORKS "Realism (Phase 1)"; ADR 0012 (light energy and colour) and 0013 (adaptive quality, low-res haze); README and REBRIEF updated; changesets for every Phase 1 feature; docs screenshots re-run, now pinned to quality=medium (auto would drop to low on SwiftShader). Owner checks added for auto thresholds and haze look.
+- 2026-12-10 · 2.1 · (this commit) · Overhead bar light; lights with extent (lightShapes + lightPoint, representative point), gated by SHAPED. Bench n=100 medium 379.8 ms (377 before; +5% without the override). e2e 76/76, unit 114/114. decision: viewport-fixed bar.

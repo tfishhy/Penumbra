@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  BAR_HALF_LENGTH,
   DEFAULT_LIGHT,
   falloff,
   LIGHT_FLOATS,
   LIGHT_KIND,
+  lightPoint,
   MAX_LIGHTS,
   MAX_SHADOW_SCALE,
   packLights,
@@ -172,5 +174,40 @@ describe("packLights", () => {
     expect(packLights([resolveLight({ type: "cursor" })], null).count).toBe(0);
     const many = Array.from({ length: MAX_LIGHTS + 3 }, () => resolveLight({}));
     expect(packLights(many, null).count).toBe(MAX_LIGHTS);
+  });
+});
+
+describe("lightPoint", () => {
+  it("is the light itself for a point light", () => {
+    expect(lightPoint({ c: [10, 20], along: [0, 0], halfWidth: 0 }, [500, -3])).toEqual([10, 20]);
+  });
+
+  it("is the nearest point of a bar: straight above a point under a horizontal bar", () => {
+    const bar = { c: [0, -40], along: [BAR_HALF_LENGTH, 0], halfWidth: 0 } as const;
+    const [x, y] = lightPoint(bar, [321, 700]);
+    expect(x).toBeCloseTo(321, 6);
+    expect(y).toBe(-40);
+  });
+
+  it("stops at a segment's ends, and clamps across a panel's width", () => {
+    const tube = { c: [100, 100], along: [50, 0], halfWidth: 0 } as const;
+    expect(lightPoint(tube, [400, 130])).toEqual([150, 100]);
+    expect(lightPoint(tube, [120, 130])).toEqual([120, 100]);
+    const panel = { c: [100, 100], along: [50, 0], halfWidth: 20 } as const;
+    expect(lightPoint(panel, [120, 110])).toEqual([120, 110]); // inside: itself
+    expect(lightPoint(panel, [400, 300])).toEqual([150, 120]); // outside: the corner
+  });
+});
+
+describe("overhead light", () => {
+  it("packs a viewport-fixed bar above the top edge", () => {
+    const { data, shapes, count } = packLights(
+      [resolveLight({ type: "overhead", offset: 30, height: 450 })],
+      null,
+    );
+    expect(count).toBe(1);
+    const want = [0, -30, 450, 1, LIGHT_KIND.positioned, 0.45, 120, 1400];
+    want.forEach((v, i) => expect(data[i]).toBeCloseTo(v, 5));
+    expect([...shapes.slice(0, 4)]).toEqual([BAR_HALF_LENGTH, 0, 0, 0]);
   });
 });
