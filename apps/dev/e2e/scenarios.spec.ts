@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { type Rgb, samplePixels, waitForScene } from "./pixels.ts";
 
-// The scenarios page (roadmap 9.10): one ordinary page lit sixteen ways,
+// The scenarios page (roadmap 9.10): one ordinary page lit seventeen ways,
 // each built only from Penumbra's tools. Each scenario is checked on the cue
 // that makes it read as itself (docs/LIGHTING_SCENARIOS.md), against the
 // same page with Penumbra off where it helps.
@@ -39,7 +39,9 @@ const range = (px: Px) => {
 
 const sample = async (page: import("@playwright/test").Page, query: string): Promise<Px> => {
   await waitForScene(page, `/scenarios.html?${query}`);
-  if (query.startsWith("s=flashlight")) await page.mouse.move(0.3 * W, 0.92 * H);
+  if (query.startsWith("s=flashlight") || query.startsWith("s=stage")) {
+    await page.mouse.move(0.3 * W, 0.92 * H);
+  }
   await page.waitForTimeout(1200);
   const names = Object.keys(SPOTS) as Spot[];
   const points = names.map((n) => {
@@ -124,6 +126,10 @@ const CUES: Record<string, [string, (on: Px, off: Px) => void]> = {
   gallery: [
     "pools under the spots, dark between",
     (on) => expect(lum(on.q1) - lum(on.tl)).toBeGreaterThan(60),
+  ],
+  stage: [
+    "a pool on the performer (the pointer), dark around",
+    (on) => expect(lum(on.cursor) - lum(on.tl)).toBeGreaterThan(40),
   ],
   flashlight: [
     "light where it points, dark elsewhere",

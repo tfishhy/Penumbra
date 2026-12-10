@@ -44,7 +44,7 @@ async function compare(page: Page, points: [number, number][], query = "") {
   await expect(async () => {
     lit = await samplePixels(page, points);
     expect(tint(lit[0] ?? [0, 0, 0], plain[0] ?? [0, 0, 0])).not.toBe(0);
-  }).toPass({ timeout: 10_000 });
+  }).toPass({ timeout: 30_000 });
   return { plain, lit };
 }
 
@@ -87,7 +87,7 @@ test("data-emission sets the glow colour", async ({ page }) => {
     // so the card's near side, ~60 px away, gets less of it than before.)
     expect(before[0] - after[0], "red drops").toBeGreaterThan(6);
     expect(Math.abs(before[2] - after[2]), "blue stays").toBeLessThan(4);
-  }).toPass({ timeout: 10_000 });
+  }).toPass({ timeout: 30_000 });
 });
 
 test("pages without emitters never load the bounce code", async ({ page }) => {

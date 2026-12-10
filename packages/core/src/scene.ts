@@ -1,9 +1,11 @@
 import { createEmboss } from "./emboss.ts";
 import { createGpuRenderer } from "./gpu-renderer.ts";
 import {
+  aimAtCursor,
   animateLight,
   DEFAULT_LIGHT,
   type DirectionalLight,
+  followsCursor,
   isAnimated,
   type Light,
   type LightInput,
@@ -227,8 +229,20 @@ export function createScene(options: SceneOptions = {}): Scene {
   // Cursor lights follow the pointer, in viewport px. Until the pointer has
   // moved over the page (or after it leaves), they're switched off.
   let pointer: { x: number; y: number } | null = null;
+  // Follow-spots (a spotlight whose target is "cursor") aim at the pointer
+  // in document px, so they keep their aim when the pointer leaves, and
+  // re-aim on scroll (the point under a still pointer moves).
+  let aim: { x: number; y: number } | null = null;
+  const reAim = () => {
+    if (pointer) aim = { x: pointer.x + window.scrollX, y: pointer.y + window.scrollY };
+  };
   const onPointerMove = (e: PointerEvent) => {
     pointer = { x: e.clientX, y: e.clientY };
+    reAim();
+    applyLights(true);
+  };
+  const onScroll = () => {
+    reAim();
     applyLights(true);
   };
   const onPointerLeave = () => {
@@ -247,6 +261,13 @@ export function createScene(options: SceneOptions = {}): Scene {
       window.removeEventListener("pointermove", onPointerMove);
       html.removeEventListener("pointerleave", onPointerLeave);
     }
+  };
+  let following = false;
+  const trackScroll = (on: boolean) => {
+    if (on === following) return;
+    following = on;
+    if (on) window.addEventListener("scroll", onScroll, { passive: true });
+    else window.removeEventListener("scroll", onScroll);
   };
 
   // Flickering and pulsing lights: while any is on (and WebGPU draws), a
@@ -276,7 +297,7 @@ export function createScene(options: SceneOptions = {}): Scene {
   // fromPointer: a cursor move, which doesn't re-check the page for
   // embossed text (light, theme and preference changes do).
   function applyLights(fromPointer = false) {
-    const lights = adaptLights(configuredLights(), prefs.current);
+    const lights = aimAtCursor(adaptLights(configuredLights(), prefs.current), aim);
     if (emboss) {
       if (!fromPointer) emboss.rescan();
       emboss.update(lights, pointer, currentTheme() === "dark");
@@ -284,7 +305,9 @@ export function createScene(options: SceneOptions = {}): Scene {
     shown = lights;
     // Both renderers follow a cursor light (the fallback with box-shadows);
     // only WebGPU animates.
-    trackPointer(lights.some((l) => l.type === "cursor"));
+    const spots = configuredLights().some(followsCursor);
+    trackPointer(spots || lights.some((l) => l.type === "cursor"));
+    trackScroll(spots);
     runAnimation(!destroyed && mode !== "css" && lights.some(isAnimated));
     renderer?.setLights(lights, pointer);
   }
@@ -432,6 +455,7 @@ export function createScene(options: SceneOptions = {}): Scene {
       if (destroyed) return;
       destroyed = true;
       trackPointer(false);
+      trackScroll(false);
       runAnimation(false);
       emboss?.destroy();
       prefs.stop();

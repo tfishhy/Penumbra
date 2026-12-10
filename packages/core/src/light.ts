@@ -286,8 +286,13 @@ export interface SpotLight extends PositionedLight {
   /** Lamp position, document CSS px. */
   x: number;
   y: number;
-  /** Where on the page it points, document CSS px. Default: straight below the lamp. */
-  target?: { x: number; y: number };
+  /**
+   * Where on the page it points, document CSS px, or `"cursor"` to follow
+   * the pointer (a follow-spot; until the pointer first moves it points
+   * straight down, and it stays where the pointer left). Default: straight
+   * below the lamp.
+   */
+  target?: { x: number; y: number } | "cursor";
   /** The cone's half-angle, degrees (1–89). */
   cone: number;
   /** Share of the cone's angle over which its edge fades, 0..1. */
@@ -729,7 +734,7 @@ export function spotCone(light: SpotLight): {
   cosOuter: number;
   cosInner: number;
 } {
-  const t = light.target ?? { x: light.x, y: light.y };
+  const t = typeof light.target === "object" ? light.target : { x: light.x, y: light.y };
   const h = Math.max(light.height, 1);
   const d = [t.x - light.x, t.y - light.y, -h];
   const len = Math.hypot(d[0] ?? 0, d[1] ?? 0, h);
@@ -741,6 +746,23 @@ export function spotCone(light: SpotLight): {
     // A tiny feather even at 0, so the pool's edge is anti-aliased.
     cosInner: Math.cos(cone * Math.max(1 - feather, 0) * 0.999),
   };
+}
+
+/** Whether a light is a follow-spot (a spotlight aimed at the cursor). */
+export function followsCursor(light: Light): light is SpotLight {
+  return light.type === "spot" && light.target === "cursor";
+}
+
+/**
+ * Follow-spots aimed at `at` (document CSS px): each one's `"cursor"`
+ * target becomes that point. With no point yet they point straight down.
+ * Other lights pass through unchanged.
+ */
+export function aimAtCursor(lights: Light[], at: { x: number; y: number } | null): Light[] {
+  if (!lights.some(followsCursor)) return lights;
+  return lights.map((l) =>
+    followsCursor(l) ? { ...l, target: at ? { ...at } : { x: l.x, y: l.y } } : l,
+  );
 }
 
 /**

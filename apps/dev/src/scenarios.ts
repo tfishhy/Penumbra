@@ -291,6 +291,29 @@ const SCENARIOS: Record<string, Scenario> = {
       }),
     ),
   },
+  stage: {
+    label: "Follow-spot",
+    theme: "dark",
+    night: 1,
+    fill: 0.05,
+    lights: [
+      {
+        // A follow-spot high above the page's top edge: the pointer is the
+        // performer, and the beam's pool stretches as it moves away.
+        type: "spot",
+        x: W * 0.5,
+        y: -120,
+        target: "cursor",
+        cone: 12,
+        feather: 0.35,
+        height: 900,
+        strength: 0.55,
+        intensity: 1.3,
+        color: "#fff3e0",
+        haze: 0.2,
+      },
+    ],
+  },
   flashlight: {
     label: "Flashlight",
     theme: "dark",
