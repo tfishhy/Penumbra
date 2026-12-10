@@ -98,6 +98,7 @@ struct SlabRecord {
 struct Material {
   a: vec4f, // rim, bevel (CSS px), sheen, shininess
   b: vec4f, // metal, transmission, fresnel, emission
+  c: vec4f, // anisotropy, reflect, unused, unused
 }
 
 const MAX_MATERIALS = 8u;

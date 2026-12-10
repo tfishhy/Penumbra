@@ -470,6 +470,18 @@ fn rollOff(g: vec3f) -> vec3f {
   return min(g, vec3f(KNEE)) + (1.0 - KNEE) * (1.0 - exp(-over / (1.0 - KNEE)));
 }
 
+// Brushing lines: the sheen of a brushed surface varies from one fine
+// groove to the next. One random level per groove (half a CSS px tall,
+// document space so it doesn't crawl while scrolling), smoothed over its
+// neighbours along y, ±strength/5 around 1.
+fn brushLines(p: vec2f, strength: f32) -> f32 {
+  let row = floor(p.y * 2.0);
+  let a = fract(sin(row * 12.9898) * 43758.5453);
+  let b = fract(sin((row + 1.0) * 12.9898) * 43758.5453);
+  let n = mix(a, b, fract(p.y * 2.0)); // 0..1
+  return 1.0 + (n - 0.5) * strength * 0.4;
+}
+
 fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   var lost = vec3f(0.0); // Σ w·(1 − v)·(1 − C): direct light blocked, per channel
   var weights = 0.0;     // Σ w: all the direct lights' light
@@ -554,7 +566,14 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     let diffuse = dot(surf.normal, ldir) - ldir.z;
     glow += c * tint * (m.a.x * max(diffuse, 0.0));
     rimK *= 1.0 - RIM_SHADE * m.a.x * reach * v * max(-diffuse, 0.0);
-    let h = normalize(ldir + vec3f(0.0, 0.0, 1.0));
+    var h = normalize(ldir + vec3f(0.0, 0.0, 1.0));
+    if (m.c.x > 0.0) {
+      // Brushed (anisotropic): the surface's micro-grooves run along x, so
+      // it reflects over a wide range of angles across them and a narrow
+      // one along them. Shrinking h's x before the Blinn–Phong lobe makes
+      // the lobe that much wider in x: a glint becomes a horizontal streak.
+      h = normalize(vec3f(h.x * (1.0 - m.c.x), h.y, h.z));
+    }
     var spec = pow(max(dot(surf.normal, h), 0.0), m.a.w);
     if (lightKind(l) == KIND_DIRECTIONAL) {
       // A sun reflects evenly off a whole flat top (h is the same
@@ -562,7 +581,11 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       // just the change from the flat top, as for diffuse: a glint on the rim.
       spec = max(spec - pow(h.z, m.a.w), 0.0);
     }
-    glow += c * tint * (m.a.z * spec);
+    var sheen = m.a.z;
+    if (m.c.x > 0.0) {
+      sheen *= brushLines(p, m.c.x);
+    }
+    glow += c * tint * (sheen * spec);
   }
   if (highlights) {
     glow += vec3f(m.b.z * surf.steepness * surf.steepness); // Fresnel rim
@@ -596,7 +619,9 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   if (u.bounceGain <= 0.0 || (index >= 0 && m.b.w > 0.0)) {
     return c;
   }
-  return veil(c, p);
+  // Metals mirror nearby glowing elements: more of their light, in the
+  // glow's own hue (m.c.y = reflect).
+  return veil(c, p, 1.0 + m.c.y);
 }
 
 // --- Bounce light: a coloured veil ----------------------------------------
@@ -610,13 +635,13 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
 // saturating smoothly next to the emitter.
 // The veil goes over the shadow/highlight colour c, and two "over"s
 // combine into one premultiplied colour: veil + c·(1 − β).
-fn veil(c: vec4f, p: vec2f) -> vec4f {
+fn veil(c: vec4f, p: vec2f, boost: f32) -> vec4f {
   let f = textureSampleLevel(fluence, lightingSampler, (p - u.scroll) * u.bounceScale, 0.0).rgb;
   let peak = max(f.r, max(f.g, f.b));
   if (peak <= 0.0) {
     return c;
   }
-  let beta = 1.0 - exp(-u.bounceGain * dot(f, vec3f(0.2126, 0.7152, 0.0722)));
+  let beta = 1.0 - exp(-u.bounceGain * boost * dot(f, vec3f(0.2126, 0.7152, 0.0722)));
   return vec4f(f / peak * beta, beta) + c * (1.0 - beta);
 }
 
@@ -688,7 +713,7 @@ fn shadeExact(p: vec2f, tile: u32, r: Receiver) -> vec4f {
   var c = shade(p, tile, r.topZ, r.top, r.topSd);
   if (r.cover < 1.0) {
     if (u.bounceGain > 0.0 && r.top >= 0 && materialOf(lookOf(u32(r.top))).b.w > 0.0) {
-      c = veil(c, p);
+      c = veil(c, p, 1.0);
     }
     c = mix(shade(p, tile, r.belowZ, r.below, r.belowSd), c, r.cover);
   }

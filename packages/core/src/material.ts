@@ -21,7 +21,12 @@
  *  - fresnel:      a bright rim all around, whatever the lights: glass
  *                  reflects its surroundings at grazing angles;
  *  - emission:     0..1, how much of its own colour the element emits as
- *                  light onto its surroundings (bounce light, see bounce.ts).
+ *                  light onto its surroundings (bounce light, see bounce.ts);
+ *  - anisotropy:   0..1, brushed finish: highlights stretch along the
+ *                  brushing (horizontal) and the sheen picks up fine
+ *                  brushing lines;
+ *  - reflect:      0..1+, how much more of nearby glowing elements' light a
+ *                  shiny surface reflects (metals mirror their surroundings).
  */
 export interface Material {
   rim: number;
@@ -32,9 +37,19 @@ export interface Material {
   transmission: number;
   fresnel: number;
   emission: number;
+  anisotropy?: number;
+  reflect?: number;
 }
 
-export const MATERIAL_NAMES = ["matte", "gloss", "metal", "glass", "frosted", "emissive"] as const;
+export const MATERIAL_NAMES = [
+  "matte",
+  "gloss",
+  "metal",
+  "glass",
+  "frosted",
+  "emissive",
+  "brushed",
+] as const;
 export type MaterialName = (typeof MATERIAL_NAMES)[number];
 
 export const MATERIALS: Record<MaterialName, Material> = {
@@ -60,7 +75,8 @@ export const MATERIALS: Record<MaterialName, Material> = {
     fresnel: 0.04,
     emission: 0,
   },
-  // Brushed metal: strong highlights in the element's own colour.
+  // Polished metal: strong highlights in the element's own colour, and it
+  // mirrors nearby glowing elements (reflect).
   metal: {
     rim: 0.8,
     bevel: 2,
@@ -70,6 +86,7 @@ export const MATERIALS: Record<MaterialName, Material> = {
     transmission: 0,
     fresnel: 0,
     emission: 0,
+    reflect: 0.8,
   },
   // Clear glass: lets most light through (light shadows), bright all-round rim.
   glass: {
@@ -106,6 +123,20 @@ export const MATERIALS: Record<MaterialName, Material> = {
     fresnel: 0,
     emission: 1,
   },
+  // Brushed metal: like metal, but its glints are streaks along the
+  // brushing, over fine brushing lines.
+  brushed: {
+    rim: 0.7,
+    bevel: 2,
+    sheen: 0.3,
+    shininess: 32,
+    metal: 1,
+    transmission: 0,
+    fresnel: 0,
+    emission: 0,
+    anisotropy: 0.85,
+    reflect: 0.8,
+  },
 };
 
 /** Table index of the emissive material (CPU checks for emitters use it). */
@@ -117,8 +148,8 @@ export function materialId(name: string | undefined): number {
   return Math.max(i, 0); // indexOf gives -1 for unknown names
 }
 
-/** Floats per material in the GPU table (two vec4f). Must match `struct Material`. */
-export const MATERIAL_FLOATS = 8;
+/** Floats per material in the GPU table (three vec4f). Must match `struct Material`. */
+export const MATERIAL_FLOATS = 12;
 /** Entries in the GPU table (fixed-size uniform array). */
 export const MAX_MATERIALS = 8;
 
@@ -128,7 +159,20 @@ export function packMaterials(): Float32Array<ArrayBuffer> {
   MATERIAL_NAMES.forEach((name, i) => {
     const m = MATERIALS[name];
     out.set(
-      [m.rim, m.bevel, m.sheen, m.shininess, m.metal, m.transmission, m.fresnel, m.emission],
+      [
+        m.rim,
+        m.bevel,
+        m.sheen,
+        m.shininess,
+        m.metal,
+        m.transmission,
+        m.fresnel,
+        m.emission,
+        m.anisotropy ?? 0,
+        m.reflect ?? 0,
+        0,
+        0,
+      ],
       i * MATERIAL_FLOATS,
     );
   });

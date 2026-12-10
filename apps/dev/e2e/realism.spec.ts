@@ -496,3 +496,65 @@ test("text in a coloured glass shadow keeps its contrast, on dark pages too", as
   expect(dark).toBeGreaterThan(7);
   expect(light).toBeGreaterThan(4.5);
 });
+
+test("brushed metal stretches a lamp's glint along the brushing", async ({ page }) => {
+  await waitForScene(page, "/glow.html?bounce=0");
+  const spread = async (material: string) => {
+    await page.evaluate((material) => {
+      document.getElementById("plate")?.remove();
+      const d = document.createElement("div");
+      d.id = "plate";
+      d.dataset.depth = "16";
+      d.dataset.material = material;
+      d.style.cssText =
+        "position:absolute;left:500px;top:280px;width:300px;height:200px;border-radius:14px;background:#6b6f78";
+      document.body.append(d);
+      (window as unknown as { penumbra: { setLights(l: unknown[]): void } }).penumbra.setLights([
+        { type: "point", x: 650, y: 380, height: 140, size: 20, strength: 0.3, intensity: 1.2 },
+      ]);
+    }, material);
+    await page.waitForTimeout(500);
+    // Under the lamp, and 70 px to the side and 70 px down from it. Rows of
+    // 9 px are averaged, past the brushing lines.
+    const row = (x: number, y: number): [number, number][] =>
+      Array.from({ length: 9 }, (_, i) => [x, y - 4 + i] as [number, number]);
+    const px = await samplePixels(page, [...row(650, 380), ...row(720, 380), ...row(650, 450)]);
+    const mean = (from: number) =>
+      px.slice(from, from + 9).reduce((s, c) => s + c[0] + c[1] + c[2], 0) / 9;
+    const centre = mean(0);
+    // How much of the centre's brightness is left along x versus along y.
+    return { alongX: mean(9) / centre, alongY: mean(18) / centre };
+  };
+  const metal = await spread("metal");
+  const brushed = await spread("brushed");
+  // Measured: metal 0.923 / 0.924; brushed 0.995 / 0.893.
+  // Polished: a round glint. Brushed: it reaches further along x than y.
+  expect(Math.abs(metal.alongX - metal.alongY)).toBeLessThan(0.05);
+  expect(brushed.alongX - brushed.alongY).toBeGreaterThan(0.05);
+});
+
+test("metal mirrors a nearby glow more strongly than matte", async ({ page }) => {
+  await waitForScene(page, "/glow.html");
+  const near = await box(page, "#near");
+  const glow = await box(page, "#glow");
+  // On the near card, on its side facing the glowing button.
+  const spot: [number, number] =
+    near.x > glow.right ? [near.x + 12, near.cy] : [near.right - 12, near.cy];
+  const warmth = async (material: string) => {
+    await page.evaluate((material) => {
+      const el = document.getElementById("near");
+      if (el) el.dataset.material = material;
+    }, material);
+    let c: [number, number, number] = [0, 0, 0];
+    // The glow's chunk loads on first use: wait until it shows.
+    await expect(async () => {
+      c = (await samplePixels(page, [spot]))[0] ?? [0, 0, 0];
+      expect(c[0] - c[2]).toBeGreaterThan(5);
+    }).toPass({ timeout: 20_000 });
+    return c[0] - c[2]; // the orange glow: red minus blue
+  };
+  const matte = await warmth("matte");
+  const metal = await warmth("metal");
+  // Measured (red − blue): matte 33, metal 56.
+  expect(metal).toBeGreaterThan(matte * 1.3);
+});

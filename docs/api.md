@@ -12,7 +12,7 @@ const scene = createScene(); // lights every [data-depth] element under <body>
 | Attribute | Meaning |
 |---|---|
 | `data-depth="8"` | Height in CSS px above the nearest lit ancestor (or the page). `0` casts nothing. |
-| `data-material="gloss"` | `matte` (default), `gloss`, `metal`, `glass`, `frosted` or `emissive`. |
+| `data-material="gloss"` | `matte` (default), `gloss`, `metal`, `brushed` (brushed metal: glints stretch into horizontal streaks over fine brushing lines), `glass`, `frosted` or `emissive`. Metals reflect nearby glowing elements more strongly. |
 | `data-emission="#7c5cff"` | Glow colour of an emissive element. Default: its background colour. |
 | `data-depth-shape="alpha"` | On an `<img>` or inline `<svg>`: cast the shadow of its shape (its alpha) instead of its box. Up to 8 shapes per page; a cross-origin image without CORS keeps its box shadow. Not in worker mode yet. |
 | `data-depth-animated` | Re-read this element (and its lit descendants) every frame, for CSS animations and transitions that move it. |
