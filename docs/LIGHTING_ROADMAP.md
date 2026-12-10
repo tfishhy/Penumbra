@@ -338,4 +338,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-10 · 0.3 · 818f714 · Fluence blur (separable Gaussian): rings, lobes and notch gone; curvature test. Bench (SwiftShader, n=100, medium, 4 emitters): GPU p50 367 ms, bounce 43.6 ms (was 37.7). Core 15.6 KB gzip.
 - 2026-12-10 · 0.4 · e748053 · Inverse-square term in the glow (t0 = reach × 0.22). decision: 0.22 over 0.125 so the card beside an emitter keeps a visible tint. Bench (SwiftShader, n=100, medium, 4 emitters): GPU p50 361 ms, bounce 41.8 ms.
 - 2026-12-10 · 0.5 · 349e621 · Dark mode measured: text contrast in the glow 11.8 → 10.5 (dark), 12.8 → 11.1 (light); contrast tests added. decision: keep the "over" veil (additive needs colour > alpha, undefined in WebGPU).
-- 2026-12-10 · 0.6 + 0.7 · (this commit) · Emitter face and bloom asserted; glow tests complete; docs images refreshed. Phase 0 done.
+- 2026-12-10 · 0.6 + 0.7 · 4d6c618 · Emitter face and bloom asserted; glow tests complete; docs images refreshed. Phase 0 done.
+- 2026-12-10 · checkpoint: phase 0 · (this commit) · Unit 93/93, e2e 54/54, lint and types clean, core 15.6 KB gzip. ADR 0008 (haze, tinted glass) and 0009 (glow look); docs/HOW_IT_WORKS.md created; api.md documents `haze` and coloured glass; changesets light-effects (minor) and glow-quality (patch); docs screenshots re-run.

@@ -68,6 +68,10 @@ Every field is optional; the defaults are `DEFAULT_LIGHT`, `DEFAULT_POINT_LIGHT`
 
 All lights also take `strength` (shadow darkness, 0–1), `intensity` (highlight brightness) and `color` (highlight colour, CSS hex or `rgb()`). Under `prefers-contrast: more`, shadows and highlights are halved.
 
+Directional, point and cursor lights also take `haze` (0–1, default 0): hazy air that makes the light visible, with dark shafts behind raised elements ("god rays"). Costs one extra march per pixel while any light has it; pages without haze pay nothing. See [ADR 0008](decisions/0008-haze-and-tinted-glass.md).
+
+Glass and frosted elements with a coloured background cast coloured shadows (stained glass): the light through them takes their hue. Grey or near-grey glass stays neutral.
+
 ## Renderers compared
 
 | | WebGPU | CSS fallback |

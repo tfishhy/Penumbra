@@ -38,6 +38,13 @@ Hand this file to any AI or person to explain what the product is and where it s
   - **Haze / light shafts ("god rays"):** each light takes `haze: 0..1`. Screen-space light scattering marches toward the light; taller elements cut darker shafts. The shader code is compiled in only when a light uses haze (WGSL `override HAZE`), so pages without it pay nothing.
   - **Stained-glass shadows:** coloured glass casts coloured light. The tint is the colour's hue, how much light passes is the material's transmission, and grey glass stays neutral. Compiled in only when coloured glass exists (`override TINT`).
   - **Cost:** without haze or coloured glass, GPU time is about 5% above before (277 vs 264 ms per frame on the software renderer). Real-GPU numbers are still unmeasured.
+- **Glow rework** (roadmap Phase 0, ADR 0009, explained in `docs/HOW_IT_WORKS.md`):
+  - no white rim or dark ring around emitters;
+  - the halo is blurred to remove the radiance-cascade rings and lobes;
+  - the falloff is inverse-square-like: a bright core, a soft tail, no muddy wash on dark pages.
+  - Also fixed: the overlay rendered at half resolution under an emulated DPR.
+  - `e2e/glow.spec.ts` pins hue, edge, bloom, smoothness and text contrast.
+- **Progress tracker:** `docs/LIGHTING_ROADMAP.md`. Its checkboxes and Log are the live state of the lighting work.
 - **Site draft** (`apps/site`, Astro):
   - a landing page lit by the engine, with a lights on/off switch;
   - a CodeMirror playground with share links in the URL;
