@@ -76,6 +76,15 @@ interface LightBase {
 
 export interface DirectionalLight extends LightBase {
   type: "directional";
+  /**
+   * Perspective (roadmap 4.7), 0..1, default 0. Above 0 the sun is treated
+   * as a light at a finite height over the viewport (viewport height ÷
+   * parallax), fixed to the screen: at the viewport's centre its shadows are
+   * exactly the sun's, and away from it they fan out. As the page scrolls,
+   * an element's shadow turns with its place on screen, a sense of depth.
+   * WebGPU only; the CSS fallback keeps the plain sun.
+   */
+  parallax?: number;
   /** Direction shadows fall toward, CSS degrees (0 = up, clockwise). */
   angle: number;
   /** Height of the sun above the horizon in degrees: 90 = straight overhead (no offset). */
@@ -753,7 +762,27 @@ export function packLights(
     if (n >= MAX_LIGHTS) break;
     const o = n * LIGHT_FLOATS;
     const strength = Math.min(Math.max(light.strength, 0), 1);
-    if (light.type === "directional") {
+    if (light.type === "directional" && (light.parallax ?? 0) > 0 && viewport) {
+      // A sun with perspective: a lamp fixed to the viewport (viewport px,
+      // geom.w = 1) at height H, placed so that at the viewport's centre
+      // its shadows match the sun's (offset ≈ (c − lamp)·dz/H = step·dz) and
+      // its penumbra too (σ ≈ size·dz/H = softness·dz).
+      const h = viewport.height / Math.min(Math.max(light.parallax ?? 0, 0.01), 1);
+      const [sx, sy] = shadowStep(light);
+      out.set(
+        [
+          viewport.width / 2 - sx * h,
+          viewport.height / 2 - sy * h,
+          h,
+          1,
+          LIGHT_KIND.positioned,
+          strength,
+          Math.max(light.softness, 0) * h,
+          0,
+        ],
+        o,
+      );
+    } else if (light.type === "directional") {
       const [sx, sy] = shadowStep(light);
       const sinE = Math.sin((Math.min(Math.max(light.elevation, 1), 90) * Math.PI) / 180);
       out.set(

@@ -440,3 +440,32 @@ describe("flicker and pulse", () => {
     expect(still.type === "point" && still.x).toBe(100); // a pulse doesn't move it
   });
 });
+
+describe("parallax sun (roadmap 4.7)", () => {
+  it("packs as a viewport-fixed lamp whose shadows match the sun's at the centre", () => {
+    const sun = resolveLight({
+      type: "directional",
+      angle: 180,
+      elevation: 45,
+      softness: 0.1,
+      parallax: 0.5,
+    });
+    const { data } = packLights([sun], null, undefined, undefined, { width: 1000, height: 800 });
+    const [sx, sy] = shadowStep(sun as Parameters<typeof shadowStep>[0]);
+    const h = 800 / 0.5;
+    expect(data[2]).toBeCloseTo(h);
+    expect(data[3]).toBe(1); // viewport px
+    expect(data[4]).toBe(LIGHT_KIND.positioned);
+    expect(data[0]).toBeCloseTo(500 - sx * h);
+    expect(data[1]).toBeCloseTo(400 - sy * h);
+    expect(data[6]).toBeCloseTo(0.1 * h);
+  });
+  it("stays a plain sun without parallax or before the viewport is known", () => {
+    const sun = resolveLight({ type: "directional", parallax: 0.5 });
+    expect(packLights([sun], null).data[4]).toBe(LIGHT_KIND.directional);
+    const plain = resolveLight({ type: "directional" });
+    expect(
+      packLights([plain], null, undefined, undefined, { width: 1000, height: 800 }).data[4],
+    ).toBe(LIGHT_KIND.directional);
+  });
+});

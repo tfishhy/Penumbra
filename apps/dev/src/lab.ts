@@ -1,7 +1,7 @@
 import { createScene, type LightInput, type Quality, sunAt, type Theme } from "penumbra-light";
 
 // Light lab: the newest lighting effects on one page.
-// URL: ?light=cursor|lamp|area|spot|tube|element|sky|time|candle|rgb|sun|overhead|edge&side=left|right|top|bottom&haze=0..1&theme=dark|light&gradient=0..1 (sky mode) (the toolbar edits them).
+// URL (also &parallax=0..1 with sun, &materials=1, &lift=1): ?light=cursor|lamp|area|spot|tube|element|sky|time|candle|rgb|sun|overhead|edge&side=left|right|top|bottom&haze=0..1&theme=dark|light&gradient=0..1 (sky mode) (the toolbar edits them).
 
 type Mode =
   | "cursor"
@@ -136,7 +136,16 @@ function lights(): LightInput[] {
       return [{ type: "overhead", height: 420, size: 80, radius: 1100, strength: 0.6, haze }, sky];
     case "sun":
       return [
-        { type: "directional", angle: 135, elevation: 35, softness: 0.3, strength: 0.6, haze },
+        {
+          type: "directional",
+          angle: 135,
+          elevation: 35,
+          softness: 0.3,
+          strength: 0.6,
+          haze,
+          // ?parallax=0..1: perspective (roadmap 4.7).
+          parallax: Number(params.get("parallax") ?? 0) || 0,
+        },
         sky,
       ];
     default:

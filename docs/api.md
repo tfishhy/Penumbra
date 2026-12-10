@@ -70,7 +70,7 @@ Every field is optional; the defaults are `DEFAULT_LIGHT`, `DEFAULT_POINT_LIGHT`
 
 | Type | Fields (defaults) |
 |---|---|
-| `directional` (a sun) | `angle` 135 (CSS degrees shadows fall toward, 0 = up), `elevation` 40, `softness` 0.6 |
+| `directional` (a sun) | `angle` 135 (CSS degrees shadows fall toward, 0 = up), `elevation` 40, `softness` 0.6; `parallax` 0..1 (default 0) adds perspective: the sun becomes a light at a finite height over the viewport's centre, so shadows fan out from it and turn as elements scroll past (WebGPU only) |
 | `point` (a lamp) | `x`, `y` (document px), `height` 400, `size` 160 (bigger = softer), `radius` 0 (reach; 0 = unlimited) |
 | `cursor` | a point light at the pointer: `height` 300, `size` 100, `radius` 500. Off under `prefers-reduced-motion`. |
 | `overhead` (a ceiling bar) | a bar of light as wide as the screen, `offset` 0 px above the viewport's top edge and fixed to it: `height` 500, `size` 120, `radius` 1400 (how far down the page it reaches). Shadows fall straight down and lengthen further down the page. |

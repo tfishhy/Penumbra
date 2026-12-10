@@ -476,3 +476,44 @@ test("hover and press: the shadow grows as an element rises on hover and shrinks
   expect(press - hover).toBeGreaterThan(25); // pressed: the shadow pulls in
   expect(Math.abs(back - hover)).toBeLessThan(6); // released while hovered: up again
 });
+
+test("parallax: with perspective, a card's shadow depends on where it is on screen", async ({
+  page,
+}) => {
+  // Two identical cards, one near the top of the viewport and one near the
+  // bottom, under a sun whose shadows fall straight down. A plain sun gives
+  // both the same shadow; with parallax the light is a finite height over
+  // the screen's centre, so the low card's shadow reaches further down.
+  await waitForScene(page, "/glow.html?bounce=0&theme=light");
+  await page.evaluate(() => {
+    for (const el of document.querySelectorAll("[data-depth]")) el.removeAttribute("data-depth");
+    for (const top of [90, 600]) {
+      const d = document.createElement("div");
+      d.dataset.depth = "24";
+      d.style.cssText = `position:absolute;left:540px;top:${top}px;width:200px;height:80px;border-radius:10px;background:#f4f1ea`;
+      document.body.append(d);
+    }
+  });
+  const below = async (parallax: number) => {
+    await page.evaluate((parallax) => {
+      (window as unknown as { penumbra: { setLights(l: unknown[]): void } }).penumbra.setLights([
+        { type: "directional", angle: 180, elevation: 60, softness: 0.05, strength: 0.6, parallax },
+      ]);
+    }, parallax);
+    await page.waitForTimeout(600);
+    // 9 px below each card's bottom edge.
+    const [high = [0, 0, 0], low = [0, 0, 0]] = await samplePixels(page, [
+      [640, 179],
+      [640, 689],
+    ]);
+    return { high: luma(high), low: luma(low) };
+  };
+  const flat = await below(0);
+  const deep = await below(0.6);
+  test.info().annotations.push({
+    type: "parallax",
+    description: `9 px below the top/bottom card: plain sun ${flat.high.toFixed(0)}/${flat.low.toFixed(0)}, parallax 0.6 ${deep.high.toFixed(0)}/${deep.low.toFixed(0)}`,
+  });
+  expect(Math.abs(flat.high - flat.low)).toBeLessThan(4);
+  expect(deep.high - deep.low).toBeGreaterThan(20);
+});
