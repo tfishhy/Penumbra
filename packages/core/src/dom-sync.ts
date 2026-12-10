@@ -1,5 +1,5 @@
 import { createMaskRegistry, type MaskImage, wantsMask } from "./mask.ts";
-import { materialId, parseColor } from "./material.ts";
+import { type MaterialKnobs, materialId, parseColor } from "./material.ts";
 import type { Slab } from "./slab.ts";
 
 /**
@@ -74,9 +74,32 @@ interface Entry {
   albedo: [number, number, number];
   /** data-light: the colour it shines (its own value, else albedo), or null. */
   light: [number, number, number] | null;
+  /** data-roughness / data-metalness / data-transmission, if any is set. */
+  knobs: MaterialKnobs | undefined;
 }
 
 const SELECTOR = "[data-depth]";
+
+/** A 0..1 number attribute (a bare number or a percentage), or undefined. */
+function unit(raw: string | undefined): number | undefined {
+  if (raw === undefined) return undefined;
+  const t = raw.trim();
+  const v = Number.parseFloat(t);
+  if (!Number.isFinite(v)) return undefined;
+  return Math.min(Math.max(t.endsWith("%") ? v / 100 : v, 0), 1);
+}
+
+/** An element's material knobs (data-roughness, -metalness, -transmission). */
+function knobsOf(el: HTMLElement): MaterialKnobs | undefined {
+  const knobs: MaterialKnobs = {};
+  const roughness = unit(el.dataset.roughness);
+  const metalness = unit(el.dataset.metalness);
+  const transmission = unit(el.dataset.transmission);
+  if (roughness !== undefined) knobs.roughness = roughness;
+  if (metalness !== undefined) knobs.metalness = metalness;
+  if (transmission !== undefined) knobs.transmission = transmission;
+  return Object.keys(knobs).length > 0 ? knobs : undefined;
+}
 
 /**
  * `masks`: rasterise `data-depth-shape="alpha"` shapes (needs a renderer that
@@ -160,6 +183,9 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       "data-material",
       "data-emission",
       "data-light",
+      "data-roughness",
+      "data-metalness",
+      "data-transmission",
       "class",
       "style",
       "hidden",
@@ -255,6 +281,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         albedo: parseColor(el.dataset.emission) ?? parseColor(style.backgroundColor) ?? [1, 1, 1],
         frame: frameOf(style),
         light: null,
+        knobs: knobsOf(el),
       });
       const entry = next[next.length - 1] as Entry;
       if (el.dataset.light !== undefined) {
@@ -314,6 +341,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     };
     if (frame && frame.angle !== 0) slab.rotation = frame.angle;
     if (e.light) slab.light = e.light;
+    if (e.knobs) slab.knobs = e.knobs;
     if (e.uneven) {
       const [tl, tr, br, bl] = e.radii.map(px);
       slab.radii = [tl ?? 0, tr ?? 0, br ?? 0, bl ?? 0];

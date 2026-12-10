@@ -204,8 +204,10 @@ fn glassFilter(i: u32) -> vec3f {
   return c / max(max(c.r, max(c.g, c.b)), 1e-3);
 }
 
+// look.w is the material slot: the table index plus 16 × any per-element
+// knobs (packMaterialSlot in src/material.ts); the index is the low 4 bits.
 fn materialOf(look: Look) -> Material {
-  return materials[min(u32(look.w), MAX_MATERIALS - 1u)];
+  return materials[u32(look.w) % MAX_MATERIALS];
 }
 
 // Centre of a slab in document space. A fixed slab's rect is stored in

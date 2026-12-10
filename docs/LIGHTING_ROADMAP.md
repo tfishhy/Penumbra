@@ -443,7 +443,15 @@ All of it compiles in only when some slab uses one of these materials (a `MATX` 
   - **Test:** `materials-range.spec` "translucent…" under the sun. The shadow in the gap right of the tile reads 101 for matte and 160 for translucent (light theme; on a dark page both are 13). The top reads 172 for matte and 184 for translucent (177 and 186 dark). Without the row, both equal matte. Unit: `lightThrough`, and translucency packed at `c.z`. Image `3.8-translucent.png` (light and dark).
   - decision: the glow and the lighter shadow come from the same knob, since a body that lets light through does both.
   - Follow-up: glows that cover a whole top (translucent, plastic, iridescent) lower the contrast of a dark label on it. Text-aware highlights could come with the Phase 4 text work.
-- [ ] **3.9 Custom material API:** `data-material` plus CSS-like knobs (`data-roughness`, `data-metalness`, `data-transmission`) for fine control.
+- [x] **3.9 Custom material API:** `data-material` plus CSS-like knobs (`data-roughness`, `data-metalness`, `data-transmission`) for fine control.
+  - **Done:** the DOM sync reads `data-roughness`, `data-metalness` and `data-transmission` (0..1 or a percentage) into `Slab.knobs`, and rereads them when they change. The slab record has no spare fields, so the knobs ride on its material float: table index + 16 × three 6-bit codes (0 = unset, else 1 + value × 62), an exact integer in a float32 (`packMaterialSlot`). `materialOf` takes the index as the low 4 bits. Under a new `KNOBS` override, `withKnobs` applies them on top of the table row:
+    - roughness r sets the exponent by the Beckmann match (α = r², n = 2/α² − 2) and the sheen from 0.5 to 0.05;
+    - metalness sets `metal` and at least 0.8 × of it as `reflect`;
+    - transmission sets `transmission`.
+  - The shadow's opacity uses the knob too (`opacityOf`), so the stained-glass tint and the glass path follow. Lab: matte tiles with `data-roughness="0.2"` and `data-transmission="0.6"`.
+  - **Test:** `materials-range.spec` "knobs…". Roughness 0.2 on matte gives a highlight of 209 under the lamp against 177 beside it (matte: 178/177). Transmission 0.6 lightens the shadow from 101 to 171. Without the knobs, both tiles equal matte. Unit: slot packing and decoding fields, `hasKnobs`, `opacityOf`, emitters unaffected. Image `3.9-knobs.png` (light and dark).
+  - decision: pack into the material float rather than grow the slab record (16 → 20 floats would cost every page memory and bandwidth); 6 bits (63 levels) per knob is finer than the eye can tell on a highlight.
+  - Not tested by pixels: metalness (unit-tested packing; same `metal`/`reflect` terms as the metal row, which have pixel tests).
 
 ## Phase 4 — Effects
 
@@ -554,4 +562,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-10 · 3.5 · 94303ad · Acrylic (edge glow in the dye's colour, MATX). Bench n=100 medium 366.8 ms (default path unchanged). e2e 89/89, unit 139/139. Core 23.90 KB gzip (scene chunk). decision: per-pixel light, not the sheet's total.
 - 2026-12-10 · 3.6 · 3d89316 · Velvet (silhouette sheen, MATX); strip wraps upward. Bench n=100 medium 373.1 ms (drift; default path unchanged, no MATX). e2e 90/90, unit 139/139.
 - 2026-12-10 · 3.7 · 9bbca29 · Iridescent (thin-film hue from the light angle, MATX). Bench n=100 medium A/B 388.7 → 375.6 ms (drift; default path unchanged). e2e 91/91, unit 139/139. decision: half-saturated film.
-- 2026-12-10 · 3.8 · (this commit) · Translucent (lightThrough sets opacity; glow from low lights, MATX). Bench n=100 medium 379.6 ms (drift, as at 3.7). e2e 92/92, unit 140/140. decision: one knob for shadow and glow.
+- 2026-12-10 · 3.8 · a5d363a · Translucent (lightThrough sets opacity; glow from low lights, MATX). Bench n=100 medium 379.6 ms (drift, as at 3.7). e2e 92/92, unit 140/140. decision: one knob for shadow and glow.
+- 2026-12-10 · 3.9 · (this commit) · Material knobs (data-roughness/metalness/transmission; packed in the material float; KNOBS override). Bench n=100 medium 373.4 ms. e2e 93/93, unit 144/144. Core 25.73 KB gzip total. decision: pack, don't grow the slab record.

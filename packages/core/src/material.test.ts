@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  hasKnobs,
   isExtended,
   lightThrough,
   MATERIAL_FLOATS,
@@ -7,6 +8,7 @@ import {
   MATERIALS,
   MAX_MATERIALS,
   materialId,
+  packMaterialSlot,
   packMaterials,
   parseColor,
 } from "./material.ts";
@@ -67,6 +69,24 @@ describe("packMaterials", () => {
     ] as const) {
       expect(isExtended(MATERIALS[name])).toBe(false);
     }
+  });
+  it("packs per-element knobs above the table index, 6 bits each", () => {
+    expect(packMaterialSlot(3)).toBe(3);
+    expect(packMaterialSlot(3, {})).toBe(3);
+    const slot = packMaterialSlot(5, { roughness: 0, metalness: 1, transmission: 0.5 });
+    expect(slot % 16).toBe(5);
+    const code = Math.floor(slot / 16);
+    expect(code & 63).toBe(1); // roughness 0 → 1 + 0
+    expect((code >> 6) & 63).toBe(63); // metalness 1 → 1 + 62
+    expect((code >> 12) & 63).toBe(32); // transmission 0.5 → 1 + 31
+    expect(
+      Number.isInteger(
+        Math.fround(packMaterialSlot(15, { roughness: 1, metalness: 1, transmission: 1 })),
+      ),
+    ).toBe(true);
+    expect(hasKnobs(undefined)).toBe(false);
+    expect(hasKnobs({})).toBe(false);
+    expect(hasKnobs({ roughness: 0.3 })).toBe(true);
   });
   it("only the emissive material emits", () => {
     for (const name of MATERIAL_NAMES) {

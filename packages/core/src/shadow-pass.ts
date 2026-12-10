@@ -32,6 +32,7 @@ import commonSource from "./shaders/common.wgsl?raw";
 import shadowSource from "./shaders/shadows.wgsl?raw";
 import {
   changedRange,
+  hasSlabKnobs,
   isGlass,
   isTintedGlass,
   needsFrame,
@@ -166,6 +167,8 @@ interface Features {
   sky: boolean;
   /** Some slab uses an extended material (paper, acrylic…; see isExtended). */
   matx: boolean;
+  /** Some slab has per-element material knobs (data-roughness…). */
+  knobs: boolean;
 }
 
 /**
@@ -241,6 +244,7 @@ export function createShadowPass(
     spot,
     sky,
     matx,
+    knobs,
   }: Features) => {
     const constants = {
       HAZE: haze ? 1 : 0,
@@ -252,6 +256,7 @@ export function createShadowPass(
       SPOT: spot ? 1 : 0,
       SKY: sky ? 1 : 0,
       MATX: matx ? 1 : 0,
+      KNOBS: knobs ? 1 : 0,
     };
     const pipeline = (label: string, entryPoint: string, targets: GPUColorTargetState[]) =>
       device.createRenderPipeline({
@@ -287,9 +292,10 @@ export function createShadowPass(
     spot: false,
     sky: false,
     matx: false,
+    knobs: false,
   };
   const featureKey = () =>
-    `${features.haze},${features.tint},${features.frame},${features.hue},${features.glass},${features.shaped},${features.spot},${features.sky},${features.matx}`;
+    `${features.haze},${features.tint},${features.frame},${features.hue},${features.glass},${features.shaped},${features.spot},${features.sky},${features.matx},${features.knobs}`;
   let pipelines = shadingPipelines(features);
   variants.set(featureKey(), pipelines);
   // Switch pipeline variants when a feature turns on or off. "auto"
@@ -652,6 +658,7 @@ export function createShadowPass(
         tint: slabs.some(isTintedGlass),
         glass: slabs.some(isGlass),
         matx: slabs.some((s) => EXTENDED_MATERIALS.has(s.material ?? 0)),
+        knobs: slabs.some(hasSlabKnobs),
         frame: slabs.some(needsFrame),
       });
       // A re-created buffer is empty: everything must be uploaded.

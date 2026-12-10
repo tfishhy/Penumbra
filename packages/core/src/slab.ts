@@ -1,4 +1,11 @@
-import { lightThrough, MATERIAL_NAMES, MATERIALS } from "./material.ts";
+import {
+  hasKnobs,
+  lightThrough,
+  MATERIAL_NAMES,
+  MATERIALS,
+  type MaterialKnobs,
+  packMaterialSlot,
+} from "./material.ts";
 
 /**
  * A slab: a lit element, modelled as a rounded rectangle floating at height z.
@@ -49,6 +56,11 @@ export interface Slab {
    * elementLight in light.ts).
    */
   light?: readonly [number, number, number];
+  /**
+   * Per-element material knobs (data-roughness, data-metalness,
+   * data-transmission), overriding the material's own values.
+   */
+  knobs?: MaterialKnobs;
 }
 
 /**
@@ -84,13 +96,28 @@ const OPACITY = MATERIAL_NAMES.map((name) => {
  * (stained glass). The tint is the colour's hue: the colour divided by its
  * brightest channel (glassFilter() in common.wgsl), so grey is no tint.
  */
+/** Share of light a slab's shadow blocks: its material's, or its own data-transmission. */
+export function opacityOf(s: Slab): number {
+  const material = s.material ?? 0;
+  const base = OPACITY[material] ?? 1;
+  const t = s.knobs?.transmission;
+  if (t === undefined || base <= 0) return base; // emitters cast no shadow regardless
+  const m = MATERIALS[MATERIAL_NAMES[material] ?? "matte"];
+  return 1 - Math.max(Math.min(Math.max(t, 0), 1), m.translucency ?? 0);
+}
+
+/** Whether a slab has per-element material knobs (the KNOBS feature). */
+export function hasSlabKnobs(s: Slab): boolean {
+  return hasKnobs(s.knobs);
+}
+
 export function isGlass(s: Slab): boolean {
-  const opacity = OPACITY[s.material ?? 0] ?? 1;
+  const opacity = opacityOf(s);
   return opacity < 1 && opacity > 0; // lets light through (emitters are 0)
 }
 
 export function isTintedGlass(s: Slab): boolean {
-  const opacity = OPACITY[s.material ?? 0] ?? 1;
+  const opacity = opacityOf(s);
   if (opacity >= 1 || opacity <= 0 || !s.albedo) return false; // opaque, or an emitter
   const [r, g, b] = s.albedo;
   const max = Math.max(r, g, b);
@@ -106,7 +133,8 @@ export const SLAB_FLOATS = 16;
  *
  *   [0..3]   centre.x, centre.y, halfWidth, halfHeight
  *   [4..7]   radius, z, fixed (0 or 1), opacity
- *   [8..11]  albedo r, g, b, material index
+ *   [8..11]  albedo r, g, b, material slot (table index + 16 × knobs;
+ *            packMaterialSlot in material.ts)
  *   [12..15] cos(rotation) + 4·(mask slot + 1), sin(rotation),
  *            radii TL+TR, radii BR+BL
  *
@@ -149,12 +177,12 @@ export function packSlabs(
     // the viewport, the rest stay put in the document.
     data[o + 6] = s.fixed ? 1 : 0;
     const material = s.material ?? 0;
-    data[o + 7] = OPACITY[material] ?? 1;
+    data[o + 7] = opacityOf(s);
     const [r, g, b] = s.albedo ?? [1, 1, 1];
     data[o + 8] = r;
     data[o + 9] = g;
     data[o + 10] = b;
-    data[o + 11] = material;
+    data[o + 11] = packMaterialSlot(material, s.knobs);
     const angle = s.rotation ?? 0;
     data[o + 12] = Math.cos(angle) + (s.mask === undefined ? 0 : 4 * (s.mask + 1));
     data[o + 13] = Math.sin(angle);

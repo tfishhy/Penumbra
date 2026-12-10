@@ -238,3 +238,35 @@ test("translucent: a lighter shadow, and a glow in its colour from a low light",
     expect(tTop - mTop).toBeGreaterThan(4);
   }
 });
+
+test("knobs: data-roughness gives matte a sharp highlight, data-transmission a lighter shadow", async ({
+  page,
+}) => {
+  // Tile 12 is matte with data-roughness 0.2, tile 13 matte with
+  // data-transmission 0.6. Roughness: the lamp over the tile's top left, as
+  // for chrome. Transmission: the shadow in the gap right of the tile.
+  const y = (i: number) => tileY(i) + 12;
+  await waitForScene(page, "/lab.html?materials=1&haze=0&light=lamp");
+  const lampAt = async (i: number) => {
+    await page.mouse.click(tileX(i) + 18, y(i));
+    await page.waitForTimeout(800);
+    const [under = [0, 0, 0], side = [0, 0, 0]] = await samplePixels(page, [
+      [tileX(i) + 18, y(i)],
+      [tileX(i) + 58, y(i)],
+    ]);
+    return { under: luma(under), side: luma(side) };
+  };
+  const matte = await lampAt(0);
+  const rough = await lampAt(12);
+  const [mShadow = [0, 0, 0], tShadow = [0, 0, 0]] = await strip(page, "light=sun&theme=light", [
+    [tileX(0) + TILE.w + 5, tileY(0) + 48],
+    [tileX(13) + TILE.w + 5, tileY(13) + 48],
+  ]);
+  test.info().annotations.push({
+    type: "knobs",
+    description: `under/side: matte ${matte.under.toFixed(0)}/${matte.side.toFixed(0)}, roughness 0.2 ${rough.under.toFixed(0)}/${rough.side.toFixed(0)}; shadow: matte ${luma(mShadow).toFixed(0)}, transmission 0.6 ${luma(tShadow).toFixed(0)}`,
+  });
+  // A sharp highlight under the lamp that matte doesn't have.
+  expect(rough.under - rough.side - (matte.under - matte.side)).toBeGreaterThan(15);
+  expect(luma(tShadow) - luma(mShadow)).toBeGreaterThan(15);
+});

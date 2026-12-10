@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { MATERIAL_NAMES } from "./material.ts";
-import { changedRange, isTintedGlass, needsFrame, packSlabs, SLAB_FLOATS } from "./slab.ts";
+import {
+  changedRange,
+  isGlass,
+  isTintedGlass,
+  needsFrame,
+  opacityOf,
+  packSlabs,
+  SLAB_FLOATS,
+} from "./slab.ts";
 
 describe("packSlabs", () => {
   it("converts top-left rects to centre + half-size", () => {
@@ -118,5 +126,25 @@ describe("isTintedGlass", () => {
     // Emitters cast no shadow at all, so they never filter light.
     const emissive = MATERIAL_NAMES.indexOf("emissive");
     expect(isTintedGlass({ ...rect, material: emissive, albedo: [1, 0.5, 0.1] })).toBe(false);
+  });
+});
+
+describe("per-element material knobs", () => {
+  const box = { x: 0, y: 0, width: 10, height: 10, radius: 0, z: 8 };
+  it("data-transmission lightens a slab's shadow and makes it glass", () => {
+    expect(opacityOf(box)).toBe(1);
+    const through = { ...box, knobs: { transmission: 0.6 } };
+    expect(opacityOf(through)).toBeCloseTo(0.4);
+    expect(isGlass(through)).toBe(true);
+    expect(packSlabs([through])[7]).toBeCloseTo(0.4);
+  });
+  it("an emitter casts no shadow whatever its knobs", () => {
+    const emissive = MATERIAL_NAMES.indexOf("emissive");
+    expect(opacityOf({ ...box, material: emissive, knobs: { transmission: 0.2 } })).toBe(0);
+  });
+  it("packs the knobs into the material slot", () => {
+    const data = packSlabs([{ ...box, material: 2, knobs: { roughness: 0.5 } }]);
+    expect((data[11] ?? 0) % 16).toBe(2);
+    expect(data[11]).toBeGreaterThan(16);
   });
 });

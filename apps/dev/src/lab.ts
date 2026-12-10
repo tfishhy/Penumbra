@@ -190,9 +190,10 @@ function showElementLight() {
 showElementLight();
 
 // ?materials=1: a strip of material tiles along the bottom (roadmap Phase
-// 3), each [material, colour]. They share one kraft colour, so each one can
-// be compared with the matte tile.
-const MATERIAL_TILES: [string, string][] = [
+// 3), each [material, colour, knobs?]. They share one kraft colour, so each
+// one can be compared with the matte tile. The last ones are matte with
+// per-element knobs (data-roughness, data-transmission; roadmap 3.9).
+const MATERIAL_TILES: [string, string, Record<string, string>?][] = [
   ["matte", "#c8a978"],
   ["paper", "#c8a978"],
   ["gloss", "#c8a978"],
@@ -205,17 +206,23 @@ const MATERIAL_TILES: [string, string][] = [
   ["velvet", "#c8a978"],
   ["iridescent", "#c8a978"],
   ["translucent", "#c8a978"],
+  ["matte", "#c8a978", { roughness: "0.2" }],
+  ["matte", "#c8a978", { transmission: "0.6" }],
 ];
 if (params.get("materials") === "1") {
   const strip = document.createElement("div");
   strip.className = "material-strip";
-  for (const [material, colour] of MATERIAL_TILES) {
+  for (const [material, colour, knobs = {}] of MATERIAL_TILES) {
     const tile = document.createElement("div");
     tile.className = "material-tile";
     tile.dataset.depth = "12";
     tile.dataset.material = material;
     tile.style.background = colour;
     tile.textContent = material;
+    for (const [knob, value] of Object.entries(knobs)) {
+      tile.setAttribute(`data-${knob}`, value);
+      tile.textContent += ` ${knob.slice(0, 5)} ${value}`;
+    }
     strip.append(tile);
   }
   document.body.append(strip);

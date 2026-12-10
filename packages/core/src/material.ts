@@ -268,6 +268,55 @@ export const MATERIALS: Record<MaterialName, Material> = {
 };
 
 /**
+ * Per-element fine control over a material (data-roughness, data-metalness,
+ * data-transmission), each 0..1. An unset knob keeps the material's own value.
+ *  - roughness:    0 = mirror-sharp highlight, 1 = no visible highlight;
+ *                  sets the sheen's exponent and strength together (a rough
+ *                  surface spreads its reflection, so its peak is lower).
+ *  - metalness:    how far highlights take the element's colour (metal),
+ *                  and how strongly it mirrors nearby glows.
+ *  - transmission: how much light passes through (glass), so how light its
+ *                  shadow is.
+ */
+export interface MaterialKnobs {
+  roughness?: number;
+  metalness?: number;
+  transmission?: number;
+}
+
+/** Levels per knob on the GPU: 6 bits each, 0 meaning "unset". */
+const KNOB_LEVELS = 62;
+const knobCode = (v: number | undefined) =>
+  v === undefined || !Number.isFinite(v)
+    ? 0
+    : 1 + Math.round(Math.min(Math.max(v, 0), 1) * KNOB_LEVELS);
+
+/**
+ * The slab record's material float: the table index (0..15) plus 16 × the
+ * knobs, 6 bits each (roughness, metalness, transmission). At most
+ * 16 × 2^18 ≈ 4.2 M, an exact integer in a float32. withKnobs in
+ * shadows.wgsl decodes it; a slab without knobs is its plain index.
+ */
+export function packMaterialSlot(material: number, knobs?: MaterialKnobs): number {
+  if (!knobs) return material;
+  const code =
+    knobCode(knobs.roughness) +
+    64 * knobCode(knobs.metalness) +
+    4096 * knobCode(knobs.transmission);
+  return material + 16 * code;
+}
+
+/** Whether any knob is set (the KNOBS feature). */
+export function hasKnobs(knobs: MaterialKnobs | undefined): boolean {
+  return (
+    knobs !== undefined &&
+    (knobs.roughness !== undefined ||
+      knobs.metalness !== undefined ||
+      knobs.transmission !== undefined)
+  );
+}
+
+/**
  * Share of the light a material lets through its body: glass's
  * transmission, or a translucent material's diffuse translucency.
  */
