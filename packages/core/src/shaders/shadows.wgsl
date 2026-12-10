@@ -241,6 +241,53 @@ fn visibility(p: vec2f, z: f32, tile: u32, l: Light, lp: vec2f, owner: i32) -> v
   return v * filtered;
 }
 
+// --- Caustics: light focused by glass edges --------------------------------
+//
+// A glass slab's rounded edge is a lens: light that crosses it is bent
+// inward and focused into a bright band just inside the slab's shadow, as
+// under a glass of water. Model the band as the difference of two tight
+// covers of the same cast shadow, shrunk by CAUSTIC_INSET and CAUSTIC_INSET
+// + CAUSTIC_WIDTH: a ring CAUSTIC_WIDTH px wide just inside the shadow's
+// edge. It is sharper than the penumbra (σ × CAUSTIC_SHARP), since a lens
+// focuses, and it carries the glass's transmission and colour. The returned
+// light is added to the receiver like a highlight. Only glass pages run it
+// (GLASS), and only glass slabs above the receiver pay for the two covers.
+const CAUSTIC_INSET = 1.5;
+const CAUSTIC_WIDTH = 3.0;
+const CAUSTIC_SHARP = 0.35;
+const CAUSTIC_GAIN = 0.7;
+
+fn causticAt(p: vec2f, z: f32, tile: u32, l: Light, lp: vec2f) -> vec3f {
+  var sum = vec3f(0.0);
+  let count = tileCounts[tile];
+  for (var i = 0u; i < count; i++) {
+    let index = tileSlabs[tile * MAX_PER_TILE + i];
+    let s = slab(index);
+    let opacity = s.params.w;
+    if (s.params.y <= z || opacity >= 1.0 || opacity <= 0.0 || (FRAME && s.mask >= 0)) {
+      continue; // only glass above this point focuses light onto it
+    }
+    let sh = castShadow(s, l, z, lp);
+    if (sh.sigma <= 0.0) {
+      continue;
+    }
+    let local = toLocal(s, p - sh.center);
+    let sigma = max(sh.sigma * CAUSTIC_SHARP, 0.5);
+    let r = cornerRadius(s, local) * sh.scale;
+    let outer = sh.halfSize - vec2f(CAUSTIC_INSET);
+    let inner = outer - vec2f(CAUSTIC_WIDTH);
+    if (min(inner.x, inner.y) <= 0.0) {
+      continue; // too small to focus a ring
+    }
+    let ring = roundedBoxShadow(local, outer, max(r - CAUSTIC_INSET, 0.0), sigma) -
+      roundedBoxShadow(local, inner, max(r - CAUSTIC_INSET - CAUSTIC_WIDTH, 0.0), sigma);
+    if (ring > 0.0) {
+      sum += glassFilter(index) * (ring * (1.0 - opacity) * CAUSTIC_GAIN);
+    }
+  }
+  return sum;
+}
+
 // --- Haze: light made visible by the air ------------------------------------
 //
 // In clear air a light is invisible until it hits something. In hazy air,
@@ -656,6 +703,10 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       continue; // out of this light's range: no shadow, no highlight
     }
     var vc = visibility(p, z, tile, l, lp, lightOwner(li));
+    if (GLASS && lightKind(l) != KIND_AMBIENT) {
+      // Caustics: light the glass above focuses here (added, like a glint).
+      glow += l.color.rgb * (l.color.w * reach) * causticAt(p, z, tile, l, lp);
+    }
     if (SPOT) {
       // Outside a spotlight's cone the page is in its shadow: the pool of
       // light is everything the cone leaves unshadowed.

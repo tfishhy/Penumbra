@@ -270,3 +270,49 @@ test("knobs: data-roughness gives matte a sharp highlight, data-transmission a l
   expect(rough.under - rough.side - (matte.under - matte.side)).toBeGreaterThan(15);
   expect(luma(tShadow) - luma(mShadow)).toBeGreaterThan(15);
 });
+
+test("caustics: glass focuses a lamp's light into a bright band just inside its shadow", async ({
+  page,
+}) => {
+  // A clear glass plate 30 px above a grey floor, under a lamp straight above
+  // its centre: the shadow is the plate scaled by 310/280, so its edge is
+  // 11 px outside the plate's. A row of pixels runs out from the plate's
+  // right edge across the shadow and its penumbra.
+  await waitForScene(page, "/glow.html?bounce=0");
+  await page.evaluate(() => {
+    for (const el of document.querySelectorAll("[data-depth]")) el.removeAttribute("data-depth");
+    const add = (css: string, depth: string, material: string) => {
+      const d = document.createElement("div");
+      d.dataset.depth = depth;
+      d.dataset.material = material;
+      d.style.cssText = `position:absolute;${css}`;
+      document.body.append(d);
+    };
+    add("left:340px;top:200px;width:600px;height:400px;background:#6b6f78", "2", "matte");
+    add(
+      "left:540px;top:340px;width:200px;height:120px;border-radius:12px;background:rgba(255,255,255,0.15)",
+      "32",
+      "glass",
+    );
+    (window as unknown as { penumbra: { setLights(l: unknown[]): void } }).penumbra.setLights([
+      { type: "point", x: 640, y: 400, height: 310, size: 10, strength: 0.6, intensity: 1.2 },
+    ]);
+  });
+  await page.waitForTimeout(800);
+  const xs = Array.from({ length: 20 }, (_, i) => 742 + i);
+  const px = await samplePixels(
+    page,
+    xs.map((x): [number, number] => [x, 400]),
+  );
+  const l = px.map(luma);
+  // A bump: some pixel brighter than the pixels 3 px either side of it.
+  let bump = 0;
+  for (let i = 3; i < l.length - 3; i++) {
+    bump = Math.max(bump, Math.min(l[i]! - l[i - 3]!, l[i]! - l[i + 3]!));
+  }
+  test.info().annotations.push({
+    type: "caustic",
+    description: `row ${l.map((v) => v.toFixed(0)).join(" ")}; bump ${bump.toFixed(1)}`,
+  });
+  expect(bump).toBeGreaterThan(4);
+});

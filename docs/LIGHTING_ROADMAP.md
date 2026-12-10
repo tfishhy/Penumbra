@@ -455,7 +455,21 @@ All of it compiles in only when some slab uses one of these materials (a `MATX` 
 
 ## Phase 4 — Effects
 
-- [ ] **4.1 Caustics:** bright, focused light patterns under glass edges.
+**Plan (Phase 4).** Effects are extra light added on top of what the engine already computes. Each is behind an override, or keyed to a feature that is already one, so a page that doesn't use it pays nothing.
+- **4.1 caustics:** a narrow band of focused light just inside a glass slab's shadow. It is the difference of two tight covers of the same cast shadow, coloured by the glass filter, and runs only on glass pages (`GLASS`).
+- **4.2 reflections:** on gloss, a soft mirror image of each lamp and nearby emitter. This extends the metal reflection of bounce light to gloss, with a sharper lobe.
+- **4.3 bloom:** a blurred copy of the brightest output (emitters, strong highlights) added back. It uses the low-res pass's existing mip, under a new override.
+- **4.4 light leaks:** where two slabs nearly touch, the thin gap between their shadows gets a bright line. It is the product of their covers' edges, under the existing loop.
+- **4.5 embossed text:** text inside raised elements gets a one-pixel highlight and shadow from the text mask (1.8's alpha masks), opt-in with `data-depth-text`.
+- **4.6 hover and press:** `data-depth-hover`, `data-depth-press`. The DOM sync animates z on pointer events; the shadow follows on the existing animated path.
+- **4.7 parallax:** shadows slide slightly with scroll, via an offset on the light direction. Opt-in.
+
+
+- [x] **4.1 Caustics:** bright, focused light patterns under glass edges.
+  - **Done:** `causticAt()` in the light loop (glass pages only, `GLASS`). A glass slab's rounded edge acts as a lens and focuses the light crossing it into a band just inside its shadow. For each glass slab above the point, the band is the difference of two tight covers of its cast shadow: shrunk by 1.5 px and by 4.5 px, with blur σ × 0.35, since a lens focuses. It carries the glass's transmission and colour (`glassFilter`) and is added like a highlight, × `CAUSTIC_GAIN` 0.7. Red glass throws a red caustic, clear glass a white one.
+  - **Test:** `materials-range.spec` "caustics…": a clear glass plate 30 px above a grey floor, under a lamp over its centre. A row out from the plate's edge rises 90 → 186 → 105 → 111 across the shadow: a bump 67 levels above the pixels 3 px either side (measured at gain 0.9; at 0.7 it still passes). Without caustics the row only rises. Image `4.1-caustics.png` (clear glass under a centred lamp; red glass under an offset one).
+  - decision: one ring all around the shadow rather than a true refraction pattern (the side facing the light would be brighter in reality); it reads as glass at UI scale and costs two covers per glass slab.
+  - Owner check: the cost on glass-heavy pages on a real GPU (two extra box-shadow covers per glass slab per light).
 - [ ] **4.2 Reflections on glossy surfaces:** a soft reflection of nearby lights, and of emitters, on gloss elements.
 - [ ] **4.3 Bloom:** bright emitters and highlights bleed light softly past their edges.
 - [ ] **4.4 Light leaks and gaps:** light through gaps between close elements makes thin bright lines on the surface below.
@@ -565,4 +579,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-10 · 3.7 · 9bbca29 · Iridescent (thin-film hue from the light angle, MATX). Bench n=100 medium A/B 388.7 → 375.6 ms (drift; default path unchanged). e2e 91/91, unit 139/139. decision: half-saturated film.
 - 2026-12-10 · 3.8 · a5d363a · Translucent (lightThrough sets opacity; glow from low lights, MATX). Bench n=100 medium 379.6 ms (drift, as at 3.7). e2e 92/92, unit 140/140. decision: one knob for shadow and glow.
 - 2026-12-10 · 3.9 · cff758b · Material knobs (data-roughness/metalness/transmission; packed in the material float; KNOBS override). Bench n=100 medium 373.4 ms. e2e 93/93, unit 144/144. Core 25.73 KB gzip total. decision: pack, don't grow the slab record.
-- 2026-12-10 · checkpoint: phase 3 · (this commit) · Unit 144/144, e2e 93/93, lint and types clean, core 25.73 KB gzip. HOW_IT_WORKS "Materials (Phase 3)"; ADR 0016 (extended terms from one direct-light sum; knobs packed in the material float); README (materials sentence, chrome and iridescent images) and REBRIEF updated; changesets for every Phase 3 feature; docs screenshots re-run (unchanged). Owner check added for the material strip.
+- 2026-12-10 · checkpoint: phase 3 · 0eb41fa · Unit 144/144, e2e 93/93, lint and types clean, core 25.73 KB gzip. HOW_IT_WORKS "Materials (Phase 3)"; ADR 0016 (extended terms from one direct-light sum; knobs packed in the material float); README (materials sentence, chrome and iridescent images) and REBRIEF updated; changesets for every Phase 3 feature; docs screenshots re-run (unchanged). Owner check added for the material strip.
+- 2026-12-10 · 4.1 · (this commit) · Caustics: a focused band inside glass shadows, in the glass's colour (GLASS pages only). Bench n=100 medium 385.7 ms (bench page has no glass; drift). e2e 94/94, unit 144/144. decision: a ring, not a refraction pattern.
