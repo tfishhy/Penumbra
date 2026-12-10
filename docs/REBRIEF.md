@@ -77,6 +77,10 @@ Hand this file to any AI or person to explain what the product is and where it s
   - **`data-depth-hover`, `data-depth-press`:** elements rise on hover or focus and sink when pressed; the shadow eases.
   - **`parallax` on a sun:** perspective; shadows fan out from the viewport's centre and turn as you scroll.
   - Lab: `?materials=1&lift=1` (hover the tiles), `?light=sun&parallax=0.8`.
+- **Presets and showcase** (roadmap Phase 5, ADR 0018, `docs/HOW_IT_WORKS.md` "Presets (Phase 5)"):
+  - **`preset`:** `createScene({ preset })` and `scene.setPreset()` with six rigs: studio, desk-lamp, sunset, neon-night (dark), overcast, gallery. Plain light lists placed in viewport fractions; no shader work. React forwards a `preset` prop.
+  - **Showcase:** `presets.html?preset=<name>` lights a small product page per preset; `?gallery=1` shows all six for screenshots and a demo video.
+  - **Docs:** `docs/api.md` opens with "At a glance": every light, material and effect with a thumbnail; a unit test keeps it complete.
 - **Progress tracker:** `docs/LIGHTING_ROADMAP.md`. Its checkboxes and Log are the live state of the lighting work.
 - **Site draft** (`apps/site`, Astro):
   - a landing page lit by the engine, with a lights on/off switch;

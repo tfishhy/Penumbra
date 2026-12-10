@@ -184,3 +184,19 @@ Phase 4 added effects on top of the light the engine already computes. Each is b
 
 **Parallax (`parallax` on a sun).** A sun with perspective is packed as a lamp fixed to the viewport at height H = viewport height ÷ parallax. It sits at the centre − the sun's shadow step × H, with size softness × H. At the centre its shadows match the sun's exactly; elsewhere they fan out, so shadows turn as the page scrolls. It reuses the positioned-light path, so there is no shader change.
 
+## Presets (Phase 5)
+
+A preset is a function from a name and the viewport size to a light list, plus a theme for the one rig that needs a dark page (neon-night). Nothing about it reaches the GPU as a new feature: the rigs are built from lights the engine already has, so each compiles exactly the overrides those lights need (studio's softbox turns on `SHAPED`, gallery's spots `SPOT`, neon-night's tubes the tube path) and nothing else.
+
+**Placement.** Lamps are placed in fractions of the viewport (desk-lamp's bulb at 22 % across and 20 % down, studio's softbox a third of the page wide, neon-night's tubes at 8 % and 92 %, gallery's spots at 20 %, 50 % and 80 %), so a rig fits any page size. A preset is placed once, for the viewport at the time it is chosen; `setPreset` places it again.
+
+**The rigs.**
+- studio: a wide softbox up and to the left (contact-hardening shadows), a weak fill sun from the other side so shadows never go flat black, and a sky.
+- desk-lamp: one warm point lamp low over the top-left corner; shadows lengthen and fan out with distance from it, and its colour warms the ground it lights.
+- sunset: `sunAt(17.6)`, low in the west (on the right) and warm, with long, soft shadows, a little haze, and a violet `shadowColor`, since shadows at dusk take the sky's colour; a sky gradient brighter from above.
+- neon-night: the dark theme, with a magenta tube down the left edge and a cyan one down the right. Each side of the page takes its tube's colour, shadows fall away from both, and a little haze makes the tubes' light visible.
+- overcast: sky only, broad and bright; shadows only where things touch.
+- gallery: three warm spots from above over a dim room; pools of light, the rest in shadow.
+
+**Theme.** A preset's theme (or light, if it names none) applies only while the app hasn't chosen one: `createScene({ preset, theme })` and `setTheme` win. Showcase pages read `scene.theme` to pick their own colours.
+
