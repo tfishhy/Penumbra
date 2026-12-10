@@ -50,6 +50,14 @@ test("the glow keeps the emitter's hue, brightening up to its edge with no rim",
       sum(outside[i - 1] ?? [0, 0, 0]) - 3,
     );
   }
+  // The emitter shows its own CSS colour (#ff7a1a): no highlight or veil
+  // washes it out.
+  const css: Rgb = [255, 122, 26];
+  for (let i = 0; i < 3; i++)
+    expect(Math.abs((face[i] ?? 0) - (css[i] ?? 0)), `face ${face}`).toBeLessThanOrEqual(4);
+  // Bloom: the page right beside the edge glows at well over half the
+  // emitter's own red.
+  expect(outside.at(-1)?.[0] ?? 0).toBeGreaterThan(0.55 * (face[0] ?? 0));
   // No lighter (whitish) rim on the emitter: its edge pixels match its face.
   for (const c of inside) {
     expect(Math.abs(sum(c) - sum(face)), `edge ${c} vs face ${face}`).toBeLessThanOrEqual(8);

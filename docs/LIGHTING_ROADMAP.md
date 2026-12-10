@@ -173,11 +173,13 @@ Each step gets a before/after image of the lab orb and `/glow.html?theme=dark`, 
     - Near-card text contrast without and with the glow: dark 11.8 → 10.5, light 12.8 → 11.1.
     - Test: contrast with the glow stays above 0.8× of the contrast without it, and above 7:1, in both themes.
     - decision: the veil stays an "over" in both themes. An additive (screen) veil would keep white text white, but it needs colour > alpha in the premultiplied canvas, which WebGPU leaves undefined. A second canvas with `mix-blend-mode: plus-lighter` would do it properly; that's noted as an idea for Phase 4 effects (an additive light layer), not needed for contrast.
-- [ ] **0.6 Emissive element itself.**
+- [x] **0.6 Emissive element itself.**
   - It should look like it's emitting: a slight bloom past its edge, and its colour saturated, not washed out.
-- [ ] **0.7 Glow tests.**
+  - **Done** (by 0.2 and 0.3): the face shows its exact CSS colour, with no highlights and no veil. The fluence blur spreads the emitter's light past its outline, so the page 1 px out glows at ~65% of the emitter's red: a bloom without a hard edge. Tested in glow.spec (face within 4 levels of #ff7a1a; the pixel beside the edge above 55% of its red).
+- [x] **0.7 Glow tests.**
   - Pixel tests for hue, smoothness (no steps above N levels between neighbouring pixels in the glow), and text contrast.
   - Refresh the docs images.
+  - **Done:** `e2e/glow.spec.ts` covers hue, edge (no rim, no ring, bloom, face colour), smoothness (curvature) and text contrast in both themes. Docs images (`glow-*`, `showcase-*`) re-rendered.
 
 ## Phase 1 — Realism of what exists (full rendering)
 
@@ -335,4 +337,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-10 · 0.2 · d79f962 · No highlights on emitters, emitter shadows filled by their glow, edge pixels veiled; fixed overlay at half resolution under emulated DPR. Bench (SwiftShader, n=100, medium): GPU p50 296 ms, 350 ms with 4 emitters (bounce 38 ms).
 - 2026-12-10 · 0.3 · 818f714 · Fluence blur (separable Gaussian): rings, lobes and notch gone; curvature test. Bench (SwiftShader, n=100, medium, 4 emitters): GPU p50 367 ms, bounce 43.6 ms (was 37.7). Core 15.6 KB gzip.
 - 2026-12-10 · 0.4 · e748053 · Inverse-square term in the glow (t0 = reach × 0.22). decision: 0.22 over 0.125 so the card beside an emitter keeps a visible tint. Bench (SwiftShader, n=100, medium, 4 emitters): GPU p50 361 ms, bounce 41.8 ms.
-- 2026-12-10 · 0.5 · (this commit) · Dark mode measured: text contrast in the glow 11.8 → 10.5 (dark), 12.8 → 11.1 (light); contrast tests added. decision: keep the "over" veil (additive needs colour > alpha, undefined in WebGPU).
+- 2026-12-10 · 0.5 · 349e621 · Dark mode measured: text contrast in the glow 11.8 → 10.5 (dark), 12.8 → 11.1 (light); contrast tests added. decision: keep the "over" veil (additive needs colour > alpha, undefined in WebGPU).
+- 2026-12-10 · 0.6 + 0.7 · (this commit) · Emitter face and bloom asserted; glow tests complete; docs images refreshed. Phase 0 done.
