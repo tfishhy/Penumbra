@@ -286,8 +286,11 @@ Each step gets a before/after image of the lab orb and `/glow.html?theme=dark`, 
   - Verified, no change needed. Rims are computed from the signed distance in CSS px, so the bevel is 1.5 CSS px at every DPR. Profiles across the dark gloss tile's lit edge: DPR 1: one px at 80; DPR 2: 76, 77, 57; DPR 3: 27, 68, 76, 74, 61, 49 (a smooth rise and fade, no hard line). The shade side on a light tile fades the same way (DPR 3: 252, 246, 237, 226, 205). `docs/images/roadmap/1.13-rims.png`: dark/light × DPR 1/2.
   - Test (realism.spec): the rim's brightness integrated per CSS px is 39 / 44 / 42 at DPR 1 / 2 / 3; must stay within 30%.
   - decision: no minimum bevel in device px: at DPR 1 the 1.5 px bevel is a single pixel, as a real 1.5 px bevel would be.
-- [ ] **1.14 Highlights respect occlusion everywhere.**
+- [x] **1.14 Highlights respect occlusion everywhere.**
   - A rim in another element's shadow gets no highlight, and partly shadowed rims get partial highlights.
+  - Verified, no change needed: every per-light highlight (rim diffuse, rim shade, sheen) is scaled by that light's visibility v at the pixel, a continuous 0..1 from the soft shadow, so partial shadow gives a partial highlight. Sky lift (1.9) scales with the shadowing too, and the coloured-light veil (1.10) with v.
+  - Test (realism.spec): a dark gloss card's lit rim over its face: lit 96, inside a tall occluder's sharp sun shadow 9, under a wide penumbra 19.
+  - decision: the Fresnel rim (glass, a little on gloss) stays light-independent: it reflects the surroundings, not a light, so a shadow doesn't remove it. That is the residual 9.
 - [ ] **1.15 Glass realism.**
   - Brighter Fresnel edges, a refraction hint (a slight offset of the light behind it), and a soft inner shadow.
   - Text under coloured shadows must keep contrast.
@@ -411,4 +414,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-10 · 1.10 · 5be5260 · Coloured lights veil the ground they light (red − blue 11 → 39 lit, shadows unchanged). HUE override keeps white-lit pages at cost: bench n=100 medium 309.6 ms. e2e 63/63. decision: veil over multiply.
 - 2026-12-10 · 1.11 · 056ca84 · `shadowColor` per light, theme default cool navy on light pages (shadow b − r −7 → +10). Bench n=100 medium 310.5 ms. Core 18.73 KB. e2e 64/64, unit 99/99.
 - 2026-12-10 · 1.12 · c7a5047 · Direct lights combine energy-consistently (fill each other, never black); highlights roll off. Bench n=100 medium 318 → 338 ms (SwiftShader). Core 18.91 KB. e2e 65/65, unit 102/102. decision: AO multiplies on top (keeps grounding; default rig unchanged).
-- 2026-12-10 · 1.13 · (this commit) · Rims verified: same width and brightness per CSS px at DPR 1/2/3 (39/44/42), smooth profiles on lit and shade sides. No shader change (bench unchanged, 338 ms). decision: no device-px minimum bevel.
+- 2026-12-10 · 1.13 · d315990 · Rims verified: same width and brightness per CSS px at DPR 1/2/3 (39/44/42), smooth profiles on lit and shade sides. No shader change (bench unchanged, 338 ms). decision: no device-px minimum bevel.
+- 2026-12-10 · 1.14 · (this commit) · Occluded rims verified (lit 96, shadowed 9, penumbra 19); test added. No shader change (bench unchanged). decision: Fresnel stays light-independent.

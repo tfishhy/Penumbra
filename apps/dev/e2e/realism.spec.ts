@@ -365,3 +365,53 @@ test("rim highlights have the same width and brightness in CSS px at every DPR",
   // one pixel at DPR 1).
   expect(Math.max(m1, m2, m3) / Math.min(m1, m2, m3), masses.join(" ")).toBeLessThan(1.3);
 });
+
+test("rims lose their highlight in another element's shadow, partly in its penumbra", async ({
+  page,
+}) => {
+  await waitForScene(page, "/glow.html?bounce=0");
+  // A dark gloss card (highlights show best on dark), its lit left rim, and
+  // a tall occluder up and to the left whose sun shadow can cover that rim.
+  await page.evaluate(() => {
+    const add = (css: string, depth: string, id: string) => {
+      const d = document.createElement("div");
+      d.id = id;
+      d.dataset.depth = depth;
+      d.dataset.material = "gloss";
+      d.style.cssText = `position:absolute;${css}`;
+      document.body.append(d);
+    };
+    add("left:400px;top:300px;width:220px;height:160px;background:#1d1d1f", "12", "card");
+    add("left:250px;top:200px;width:120px;height:200px;background:#1d1d1f", "80", "occluder");
+  });
+  const rim = async (softness: number, occluded: boolean) => {
+    await page.evaluate(
+      ([softness, occluded]) => {
+        const o = document.getElementById("occluder");
+        if (o) o.style.display = occluded ? "" : "none";
+        (window as unknown as { penumbra: { setLights(l: unknown[]): void } }).penumbra.setLights([
+          { type: "directional", angle: 135, elevation: 35, softness, strength: 0.5, intensity: 1 },
+        ]);
+      },
+      [softness, occluded] as const,
+    );
+    await page.waitForTimeout(400);
+    // The rim's first px inside the card, and the card's face, at y = 360
+    // (inside the occluder's shadow: it falls ~97 px down-right of it).
+    const [edge, face] = await samplePixels(page, [
+      [400.5, 360],
+      [430, 360],
+    ]);
+    const lum = (c: [number, number, number] | undefined) => (c ? c[0] + c[1] + c[2] : 0);
+    return lum(edge) - lum(face);
+  };
+  const lit = await rim(0.05, false);
+  const hard = await rim(0.05, true); // deep in a sharp shadow
+  const soft = await rim(0.6, true); // a wide penumbra across the rim
+  // Measured: lit 96, sharp shadow 9 (gloss's Fresnel, which reflects the
+  // surroundings, not the sun), wide penumbra 19.
+  expect(lit).toBeGreaterThan(40);
+  expect(hard).toBeLessThan(lit * 0.15);
+  expect(soft).toBeGreaterThan(hard);
+  expect(soft).toBeLessThan(lit);
+});
