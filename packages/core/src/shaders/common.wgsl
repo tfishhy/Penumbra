@@ -391,7 +391,8 @@ fn castShadow(s: Slab, l: Light, receiverZ: f32, lp: vec2f) -> CastShadow {
     // dz·cot(elevation) and blurred by a penumbra that widens linearly with
     // the gap (similar triangles from the sun's apparent size). The 0.5px
     // floor keeps a softness-0 shadow anti-aliased instead of a jagged step.
-    // Ambient is the same with no slide (geom.xy = 0) and blur = gap ×
+    // Ambient is the same with blur = gap × spread and a slide straight down
+    // the screen for a sky gradient (geom.xy = (0, shift); else 0)
     // spread: a huge overhead light (see AmbientLight in src/light.ts).
     return CastShadow(c + l.geom.xy * dz, s.rect.zw, 1.0, max(dz * l.params.z, 0.5));
   }

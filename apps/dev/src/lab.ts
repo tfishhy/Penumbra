@@ -1,9 +1,19 @@
 import { createScene, type LightInput, type Quality, type Theme } from "penumbra-light";
 
 // Light lab: the newest lighting effects on one page.
-// URL: ?light=cursor|lamp|area|spot|tube|element|sun|overhead|edge&side=left|right|top|bottom&haze=0..1&theme=dark|light (the toolbar edits them).
+// URL: ?light=cursor|lamp|area|spot|tube|element|sky|sun|overhead|edge&side=left|right|top|bottom&haze=0..1&theme=dark|light&gradient=0..1 (sky mode) (the toolbar edits them).
 
-type Mode = "cursor" | "lamp" | "area" | "spot" | "tube" | "element" | "sun" | "overhead" | "edge";
+type Mode =
+  | "cursor"
+  | "lamp"
+  | "area"
+  | "spot"
+  | "tube"
+  | "element"
+  | "sky"
+  | "sun"
+  | "overhead"
+  | "edge";
 
 const params = new URLSearchParams(location.search);
 let mode = (params.get("light") ?? "cursor") as Mode;
@@ -63,6 +73,16 @@ function lights(): LightInput[] {
       // The orange orb is itself the light (data-light, set below): a dim
       // sun and the sky, so its own light shows.
       return [{ type: "directional", angle: 135, strength: 0.15, intensity: 0.3 }, sky];
+    case "sky":
+      // Only the sky, brighter toward the top of the screen by ?gradient=
+      // (default 1): shadows slide down, undersides darken.
+      return [
+        {
+          type: "ambient",
+          strength: theme === "dark" ? 0.5 : 0.45,
+          gradient: Number(params.get("gradient") ?? 1),
+        },
+      ];
     case "edge":
       return [{ type: "edge", side, height: 140, size: 90, strength: 0.6, haze }, sky];
     case "overhead":

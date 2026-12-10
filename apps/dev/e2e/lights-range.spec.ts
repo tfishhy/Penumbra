@@ -192,3 +192,28 @@ test("element as a light: a data-light element tints and shadows its neighbours,
   expect(onR).toBeGreaterThanOrEqual(offR - 3); // no shadow of its own
   expect(onR - onB).toBeGreaterThan(offR - offB + 15); // warmer
 });
+
+test("sky gradient: brighter above, so shadows slide down and undersides darken", async ({
+  page,
+}) => {
+  // Sky only, even (gradient 0) vs brighter above (1). Tall's top is at
+  // y 176, its bottom at y 310 (x 283 is its middle).
+  const points: [number, number][] = [
+    [283, 150], // the page above Tall
+    [283, 320], // the page below it
+  ];
+  for (let y = 304; y < 310; y++) points.push([283, y]); // its bottom bevel
+  const even = await sample(page, "/lab.html?light=sky&gradient=0&haze=0&theme=light", points);
+  const lit = await sample(page, "/lab.html?light=sky&gradient=1&haze=0&theme=light", points);
+  const [aboveEven = 0, belowEven = 0, ...bevelEven] = even;
+  const [aboveLit = 0, belowLit = 0, ...bevelLit] = lit;
+  const underEven = Math.min(...bevelEven);
+  const underLit = Math.min(...bevelLit);
+  test.info().annotations.push({
+    type: "sky",
+    description: `above ${aboveEven.toFixed(0)}→${aboveLit.toFixed(0)}, below ${belowEven.toFixed(0)}→${belowLit.toFixed(0)}, underside ${underEven.toFixed(0)}→${underLit.toFixed(0)}`,
+  });
+  expect(aboveLit - aboveEven).toBeGreaterThan(5); // less shadow above
+  expect(belowEven - belowLit).toBeGreaterThan(6); // more below
+  expect(underEven - underLit).toBeGreaterThan(15); // the bottom bevel is shaded
+});

@@ -1,4 +1,4 @@
-import { type Light, shadowStep } from "./light.ts";
+import { type Light, shadowStep, skyShift } from "./light.ts";
 import { MATERIAL_NAMES, MATERIALS, parseColor } from "./material.ts";
 import type { Quality } from "./quality.ts";
 import type { Renderer } from "./renderer.ts";
@@ -43,7 +43,7 @@ export function cssShadow(gap: number, opacity: number, lights: readonly Light[]
     if (l.type !== "directional" && l.type !== "ambient") continue; // no CSS equivalent
     const alpha = round(Math.min(l.strength * opacity, 1) * 100) / 100;
     if (alpha <= 0) continue;
-    const [sx, sy] = l.type === "directional" ? shadowStep(l) : [0, 0];
+    const [sx, sy] = l.type === "directional" ? shadowStep(l) : [0, skyShift(l)];
     const sigma = gap * (l.type === "directional" ? l.softness : l.spread);
     const blur = Math.max(sigma, 0.5) * BLUR_PER_SIGMA;
     // Over a white page, CSS's mix toward C equals the engine's multiply by C.

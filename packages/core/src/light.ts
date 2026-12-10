@@ -134,6 +134,14 @@ export interface AmbientLight extends LightBase {
    * theme's (1 on dark, 0 on light).
    */
   lift?: number;
+  /**
+   * How much brighter the sky is toward the top of the screen than the
+   * bottom, 0..1 (default 0: even), as in a room lit from above. Shadows
+   * slide down the screen (SKY_SHIFT px per px of height at 1) and the
+   * bottom bevels of raised elements, which face away from the bright part,
+   * are shaded.
+   */
+  gradient?: number;
 }
 
 /** A viewport edge. */
@@ -628,6 +636,14 @@ export const ELEMENT_LIGHT_REACH = 200;
 /** How far above an element's top its light is, CSS px. */
 export const ELEMENT_LIGHT_LIFT = 40;
 
+/** Px a sky shadow slides down per px of height, at gradient 1. */
+export const SKY_SHIFT = 0.3;
+
+/** How far down the screen a sky's shadows slide per px of height. */
+export function skyShift(light: AmbientLight): number {
+  return SKY_SHIFT * Math.min(Math.max(light.gradient ?? 0, 0), 1);
+}
+
 /** Whether packing this light needs the viewport's size (right or bottom edge). */
 export function needsViewport(light: Light): boolean {
   return light.type === "edge" && (light.side === "right" || light.side === "bottom");
@@ -690,7 +706,12 @@ export function packLights(
       );
     } else if (light.type === "ambient") {
       const lift = Math.min(Math.max(light.lift ?? 0, 0), 1);
-      out.set([0, 0, 0, lift, LIGHT_KIND.ambient, strength, Math.max(light.spread, 0), 0], o);
+      // geom.y: the gradient's slide down the screen (castShadow treats it
+      // like a sun's shadowStep).
+      out.set(
+        [0, skyShift(light), 0, lift, LIGHT_KIND.ambient, strength, Math.max(light.spread, 0), 0],
+        o,
+      );
     } else if (light.type === "overhead" || light.type === "edge") {
       // A bar along a viewport edge (overhead: the top), fixed to the
       // viewport, `offset` outside it.

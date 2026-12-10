@@ -338,6 +338,15 @@ override GLASS: bool = false;
 // True while some light is a spotlight: only then is the cone (spotReach)
 // evaluated in the light loops.
 override SPOT: bool = false;
+// True while the sky has a gradient (AmbientLight.gradient): only then are
+// bottom bevels shaded by it.
+override SKY: bool = false;
+
+// How strongly a sky gradient shades a bevel facing straight down the screen
+// (× the sky's strength, × gradient). geom.y holds gradient × SKY_SHIFT
+// (src/light.ts).
+const SKY_UNDERSIDE = 0.6;
+const SKY_SHIFT = 0.3;
 
 // How much of spotlight `index` reaches point (p, z): 1 inside its cone, 0
 // outside, smoothstep across the cone's feathered edge (between the cosines
@@ -597,6 +606,12 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     // v)·(1 − C), a mix from 1 toward C; for black C the plain 1 − s·(1 − v)).
     if (lightKind(l) == KIND_AMBIENT) {
       occlusion *= 1.0 - l.params.y * reach * (1.0 - vc) * (1.0 - l.extra.yzw);
+      if (SKY && index >= 0) {
+        // A sky brighter above: a bevel facing down the screen (normal.y > 0,
+        // CSS y runs down) sees its darker part, and is shaded.
+        let under = max(surf.normal.y, 0.0) * l.geom.y / SKY_SHIFT;
+        occlusion *= 1.0 - SKY_UNDERSIDE * l.params.y * under;
+      }
     } else {
       let w = shadowWeight(l.params.y * reach);
       lost += w * (1.0 - vc) * (1.0 - l.extra.yzw);

@@ -32,6 +32,13 @@ describe("cssShadow", () => {
     expect(cssShadow(8, 1, [sun, sky]).match(/px rgb/g)).toHaveLength(2); // ...of two shadows
   });
 
+  it("slides a graded sky's shadow down, as the engine does", () => {
+    // 10 px up, gradient 1: 0.3 px per px of height.
+    expect(cssShadow(10, 1, [{ ...sky, gradient: 1 } as Light])).toBe(
+      "0px 3px 20px rgb(0 0 0 / 0.2)",
+    );
+  });
+
   it("is transparent (not 'none') when nothing casts, so it can start a list", () => {
     expect(cssShadow(0, 1, [sun])).toBe("0 0 #0000");
     expect(cssShadow(8, 0, [sun])).toBe("0 0 #0000");

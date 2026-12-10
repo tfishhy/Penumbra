@@ -22,8 +22,10 @@ import {
   packLights,
   pointShadow,
   resolveLight,
+  SKY_SHIFT,
   type SpotLight,
   shadowStep,
+  skyShift,
   spotCone,
   spotReach,
   type TubeLight,
@@ -390,5 +392,19 @@ describe("element lights", () => {
     );
     expect(fixed.shapes[3]).toBe(-1);
     expect(fixed.data[3]).toBe(1);
+  });
+});
+
+describe("sky gradient", () => {
+  it("slides the sky's shadows down the screen, clamped to 0..1", () => {
+    const sky = resolveLight({ type: "ambient" });
+    expect(sky.type === "ambient" && skyShift(sky)).toBe(0);
+    const graded = { ...sky, type: "ambient" as const, spread: 1, gradient: 1 };
+    expect(skyShift(graded)).toBe(SKY_SHIFT);
+    expect(skyShift({ ...graded, gradient: 3 })).toBe(SKY_SHIFT);
+    expect(skyShift({ ...graded, gradient: 0.5 })).toBeCloseTo(SKY_SHIFT / 2);
+    const { data } = packLights([graded], null);
+    expect(data[0]).toBe(0);
+    expect(data[1]).toBeCloseTo(SKY_SHIFT);
   });
 });

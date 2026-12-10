@@ -155,6 +155,8 @@ interface Features {
   glass: boolean;
   /** Some light is a spotlight: its cone is evaluated (see spotReach). */
   spot: boolean;
+  /** The sky has a gradient: bottom bevels are shaded. */
+  sky: boolean;
 }
 
 /**
@@ -215,7 +217,7 @@ export function createShadowPass(
   // override constants (HAZE, TINT, FRAME, HUE)
   // are fixed per pipeline, so a variant without a feature carries none of
   // its code (see shadows.wgsl).
-  const shadingPipelines = ({ haze, tint, frame, hue, glass, shaped, spot }: Features) => {
+  const shadingPipelines = ({ haze, tint, frame, hue, glass, shaped, spot, sky }: Features) => {
     const constants = {
       HAZE: haze ? 1 : 0,
       TINT: tint ? 1 : 0,
@@ -224,6 +226,7 @@ export function createShadowPass(
       GLASS: glass ? 1 : 0,
       SHAPED: shaped ? 1 : 0,
       SPOT: spot ? 1 : 0,
+      SKY: sky ? 1 : 0,
     };
     const pipeline = (label: string, entryPoint: string, targets: GPUColorTargetState[]) =>
       device.createRenderPipeline({
@@ -257,9 +260,10 @@ export function createShadowPass(
     glass: false,
     shaped: false,
     spot: false,
+    sky: false,
   };
   const featureKey = () =>
-    `${features.haze},${features.tint},${features.frame},${features.hue},${features.glass},${features.shaped},${features.spot}`;
+    `${features.haze},${features.tint},${features.frame},${features.hue},${features.glass},${features.shaped},${features.spot},${features.sky}`;
   let pipelines = shadingPipelines(features);
   variants.set(featureKey(), pipelines);
   // Switch pipeline variants when a feature turns on or off. "auto"
@@ -589,6 +593,7 @@ export function createShadowPass(
       // in the rest.
       shaped: packed.shapes.some((v, i) => v !== 0 && i % LIGHT_SHAPE_FLOATS < 3),
       spot: lights.some((l) => l.type === "spot"),
+      sky: lights.some((l) => l.type === "ambient" && (l.gradient ?? 0) > 0),
     });
   };
 
