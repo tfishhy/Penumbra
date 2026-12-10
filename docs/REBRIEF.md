@@ -93,6 +93,7 @@ Hand this file to any AI or person to explain what the product is and where it s
   - **Label contrast:** dev page `/contrast.html`; translucent's glow is capped so 7:1 body text keeps 4.5:1 in both themes.
   - **Incremental rescans:** a change re-reads only its subtree's styles (11 reads instead of 2,431 at 1,200 elements).
 - **Light from glowing elements; fallback bars** (roadmap Phase 8, ADR 0021): edges facing a glowing element catch its light (fluence gradient × outline normal, a 3 px band); the CSS fallback casts overhead and edge bars per element.
+- **Readable text, then lighting for any mood** (roadmap Phase 9, ADR 0022): glow capped per element from its ink and surface colours (AA kept); `night` (inverse-square pools, exposure curve, light added on dark pages), `glare`, `warmth`, `grounded` long shadows, sky-coloured shade, `pattern` (window, blinds, leaves, water; projected along the light's rays), `temperature` in kelvin. Patterns, grounded, caustics and bloom load their shader code on first use. Sixteen scenarios on one page, each tested on its cue.
 - **Progress tracker:** `docs/LIGHTING_ROADMAP.md`. Its checkboxes and Log are the live state of the lighting work.
 - **Site draft** (`apps/site`, Astro):
   - a landing page lit by the engine, with a lights on/off switch;
@@ -116,6 +117,7 @@ Pages on the dev server (`pnpm dev`):
 - `/showcase.html`: materials next to plain CSS shadows.
 - `/robust.html`: real-page cases (scroll box, `overflow: hidden`, fixed header, sticky note; `?many=1200`).
 - `/contrast.html`: body-text labels on surfaces that can glow, under a low lamp and beside a glowing button (`?theme=dark`, `?lamp=0`).
+- `/scenarios.html`: one ordinary page lit sixteen ways (`?s=day|lamp|screen|window|panes|blinds|leaves|pool|candle|studio|golden|moon|neon|gallery|flashlight|fire`, `?off` for before/after).
 - `/presets.html`: one page per lighting preset (`?preset=studio|desk-lamp|sunset|neon-night|overcast|gallery`); `?gallery=1` shows all six side by side.
 - `/glow.html`: bounce light.
 - `/`: the dev page.

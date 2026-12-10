@@ -321,36 +321,8 @@ fn glareAt(l: Light, p: vec2f, lp: vec2f) -> f32 {
   let s = 1.0 + r2 / (GLARE_REACH * GLARE_REACH);
   return g * (exp(-r2) + GLARE_SKIRT / (s * sqrt(s)));
 }
-const BLOOM_RADIUS = 22.0;
-const BLOOM_GAIN = 0.5;
-
-// How strongly a material's highlight blooms: its sheen × how concentrated
-// the highlight is (log2 of the exponent over 16, in six octaves: gloss
-// 0.26, chrome 1). Mirrors bloomOf() in src/material.ts.
-fn bloomOf(m: Material) -> f32 {
-  return m.a.z * clamp(log2(max(m.a.w, 1.0) / 16.0) / 6.0, 0.0, 1.0);
-}
-
-fn bloomAt(p: vec2f, l: Light, li: u32, lp: vec2f) -> f32 {
-  let d = distance(p, lp);
-  if (d > 3.0 * BLOOM_RADIUS || any(lightShapes[li].bar.xyz != vec3f(0.0))) {
-    return 0.0; // far from the lamp, or a light with extent (no single point)
-  }
-  let px = (lp - u.scroll) * u.pxPerCss;
-  if (any(px < vec2f(0.0))) {
-    return 0.0; // the lamp's footprint is off screen
-  }
-  let r = receiverAt(lp, tileAt(px), u.pxPerCss);
-  if (r.top < 0 || r.cover < 0.5 || l.geom.z <= r.topZ) {
-    return 0.0; // over the page itself, or the lamp is below that top
-  }
-  let look = lookOf(u32(r.top));
-  var m = materialOf(look);
-  if (KNOBS && look.w >= 16.0) {
-    m = withKnobs(m, u32(look.w) / 16u);
-  }
-  return bloomOf(m) * BLOOM_GAIN * exp(-d * d / (2.0 * BLOOM_RADIUS * BLOOM_RADIUS));
-}
+// The code (bloomAt) is in bloom.wgsl, loaded the first time a page has a
+// blooming material under a lamp; bloom-stub.wgsl stands in until then.
 
 // --- Caustics: light focused by glass edges --------------------------------
 //
@@ -566,6 +538,14 @@ const NIGHT_GAIN = 2.0;
 // strength 0.3 lifts the darkest parts to about half the page's colour,
 // enough for muted body text to keep 3:1.
 const NIGHT_SKY = 1.2;
+// On a dark page the room's light can't only darken: the page's own colour
+// is already near black, so a lamp, a screen or the moon would show nothing.
+// There the lamplight (not the sky's fill) is also added on top, in its colour, up to
+// NIGHT_ADD in full light (the same exposure curve), the way a dark-themed
+// UI shows light falling on it. Faded in as the page's luminance drops from
+// NIGHT_DARK.y to NIGHT_DARK.x, so light pages are unchanged.
+const NIGHT_ADD = 0.25;
+const NIGHT_DARK = vec2f(0.15, 0.5);
 
 // Warm falloff (roadmap 9.5): an incandescent lamp dimmed, or the edge of
 // its pool in a photo, is redder than its core: less of the light reaches,
@@ -858,6 +838,7 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   var hueSum = vec3f(0.0); // Σ w·chroma over the coloured lights (see below)
   var hueClear = 1.0;      // Π (1 − w): how little of the page they tint
   var lamps = vec3f(0.0);  // night: Σ colour × intensity × pool × visibility
+  var fill = vec3f(0.0);   // night: the sky's share of lamps (not added on dark pages)
   var glint = vec3f(0.0);  // small, sharp highlights: not held by the text cap
   var look = Look(1.0, 1.0, 1.0, 0.0);
   var m: Material;
@@ -930,7 +911,9 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
         // developer's control over how much detail the dark keeps.
         // In its colour: a lamp-lit room's fill is the lamps' own light
         // bounced around, so it's warm.
-        lamps += l.color.rgb * (l.params.y * NIGHT_SKY) * vc;
+        let sky = l.color.rgb * (l.params.y * NIGHT_SKY) * vc;
+        lamps += sky;
+        fill += sky;
       }
     }
     // This light's share, toward its shadow colour C (alone: k = 1 − s·(1 −
@@ -1113,6 +1096,12 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   // Emitters are light sources: the dark room doesn't dim them.
   if (u.night > 0.0 && !(index >= 0 && m.b.w > 0.0)) {
     k *= nightRoom(lamps);
+    let dark = 1.0 - smoothstep(NIGHT_DARK.x, NIGHT_DARK.y, dot(u.pageColor, vec3f(0.2126, 0.7152, 0.0722)));
+    if (dark > 0.0) {
+      // The sky's fill isn't added: it keeps the dark readable (via k), it
+      // isn't a light falling on the page.
+      glow += (1.0 - exp(-(lamps - fill) * NIGHT_GAIN)) * (NIGHT_ADD * u.night * dark);
+    }
   }
   // Raised tops only (the page is the reference), not emitters (they are
   // their own light; their opacity is 0 anyway). Shadows on the top take its

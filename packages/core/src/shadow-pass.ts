@@ -30,6 +30,7 @@ import {
   type QualityLevel,
 } from "./quality.ts";
 import binSource from "./shaders/bin.wgsl?raw";
+import bloomStub from "./shaders/bloom-stub.wgsl?raw";
 import causticsStub from "./shaders/caustics-stub.wgsl?raw";
 import commonSource from "./shaders/common.wgsl?raw";
 import goboStub from "./shaders/gobo-stub.wgsl?raw";
@@ -239,7 +240,7 @@ export function createShadowPass(
   });
   // Optional effects whose shader code is loaded only once a page uses
   // them (patterns: gobo.wgsl; grounded shadows: grounded.wgsl; glass
-  // caustics: caustics.wgsl), so they
+  // caustics: caustics.wgsl; highlight bloom: bloom.wgsl), so they
   // don't add to every page's download; until then a stub stands in.
   // Loading one rebuilds the module and the pipelines.
   const extras = {
@@ -257,6 +258,13 @@ export function createShadowPass(
       wanted: false,
       loading: false,
     },
+    bloom: {
+      stub: bloomStub,
+      load: () => import("./shaders/bloom.wgsl?raw"),
+      code: null as string | null,
+      wanted: false,
+      loading: false,
+    },
     glass: {
       stub: causticsStub,
       load: () => import("./shaders/caustics.wgsl?raw"),
@@ -270,7 +278,8 @@ export function createShadowPass(
     shadowSource +
     (extras.gobo.code ?? extras.gobo.stub) +
     (extras.grounded.code ?? extras.grounded.stub) +
-    (extras.glass.code ?? extras.glass.stub);
+    (extras.glass.code ?? extras.glass.stub) +
+    (extras.bloom.code ?? extras.bloom.stub);
   let shadeModule = device.createShaderModule({ label: "penumbra shade", code: shadeCode() });
 
   const binPipeline = device.createComputePipeline({
@@ -371,7 +380,7 @@ export function createShadowPass(
   // Switch pipeline variants when a feature turns on or off. "auto"
   // layouts tie bind groups to their pipeline, so those are rebuilt too.
   const selectFeatures = (change: Partial<Features>) => {
-    for (const name of ["gobo", "grounded", "glass"] as const) {
+    for (const name of ["gobo", "grounded", "glass", "bloom"] as const) {
       const extra = extras[name];
       const on = change[name];
       if (on === undefined) continue;
