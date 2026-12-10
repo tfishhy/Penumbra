@@ -435,3 +435,44 @@ test("embossed text: glyph edges lit toward the light and shaded away, turning w
   expect(fromLeft.left - fromLeft.right).toBeGreaterThan(12);
   expect(fromRight.right - fromRight.left).toBeGreaterThan(12);
 });
+
+test("hover and press: the shadow grows as an element rises on hover and shrinks as it is pressed", async ({
+  page,
+}) => {
+  await waitForScene(page, "/glow.html?bounce=0&theme=light");
+  await page.evaluate(() => {
+    for (const el of document.querySelectorAll("[data-depth]")) el.removeAttribute("data-depth");
+    const b = document.createElement("button");
+    b.id = "lift";
+    b.dataset.depth = "4";
+    b.dataset.depthHover = "24";
+    b.dataset.depthPress = "1";
+    b.style.cssText =
+      "position:absolute;left:500px;top:300px;width:200px;height:80px;border:0;border-radius:12px;background:#f4f1ea";
+    document.body.append(b);
+    (window as unknown as { penumbra: { setLights(l: unknown[]): void } }).penumbra.setLights([
+      { type: "directional", angle: 160, elevation: 45, softness: 0.05, strength: 0.6 },
+    ]);
+  });
+  // Below the button's bottom edge, where a taller element's shadow reaches.
+  const spot: [number, number] = [610, 392];
+  const read = async () => {
+    await page.waitForTimeout(600); // the ease settles in ~200 ms
+    return luma((await samplePixels(page, [spot]))[0] ?? [0, 0, 0]);
+  };
+  await page.mouse.move(100, 100);
+  const rest = await read();
+  await page.mouse.move(600, 340);
+  const hover = await read();
+  await page.mouse.down();
+  const press = await read();
+  await page.mouse.up();
+  const back = await read();
+  test.info().annotations.push({
+    type: "lift",
+    description: `luma 12 px below the button: rest ${rest.toFixed(0)}, hover ${hover.toFixed(0)}, press ${press.toFixed(0)}, released ${back.toFixed(0)}`,
+  });
+  expect(rest - hover).toBeGreaterThan(25); // risen: its shadow reaches further
+  expect(press - hover).toBeGreaterThan(25); // pressed: the shadow pulls in
+  expect(Math.abs(back - hover)).toBeLessThan(6); // released while hovered: up again
+});

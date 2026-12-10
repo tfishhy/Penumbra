@@ -76,7 +76,46 @@ interface Entry {
   light: [number, number, number] | null;
   /** data-roughness / data-metalness / data-transmission, if any is set. */
   knobs: MaterialKnobs | undefined;
+  /**
+   * The lifts that move this element: its own (data-depth-hover/-press) and
+   * its lit ancestors', as their elements. Its z is z plus their offsets.
+   */
+  chain: HTMLElement[];
 }
+
+/** A hover/press lift's state: the offset from its resting depth, eased toward target. */
+interface Lift {
+  offset: number;
+  target: number;
+}
+
+/** Time constant of the hover/press ease, ms: 95% there after ~180 ms. */
+export const LIFT_TAU = 60;
+
+/** An element's lift target for its state: press, else hover or keyboard focus, else rest. */
+export function liftTarget(
+  rest: number,
+  hover: number | undefined,
+  press: number | undefined,
+  state: { hovered: boolean; pressed: boolean },
+): number {
+  if (state.pressed && press !== undefined) return press - rest;
+  if (state.hovered && hover !== undefined) return hover - rest;
+  return 0;
+}
+
+/** One step of the lift ease: exponential toward the target, snapping when close. */
+export function stepLift(l: Lift, dt: number, instant: boolean): boolean {
+  if (l.offset === l.target) return false;
+  const next = instant ? l.target : l.target + (l.offset - l.target) * Math.exp(-dt / LIFT_TAU);
+  l.offset = Math.abs(next - l.target) < 0.05 ? l.target : next;
+  return true;
+}
+
+const depthNumber = (raw: string | undefined) => {
+  const v = Number.parseFloat(raw ?? "");
+  return Number.isFinite(v) ? v : undefined;
+};
 
 const SELECTOR = "[data-depth]";
 
@@ -180,6 +219,8 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     attributeFilter: [
       "data-depth",
       "data-depth-animated",
+      "data-depth-hover",
+      "data-depth-press",
       "data-material",
       "data-emission",
       "data-light",
@@ -216,6 +257,76 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
   for (const type of ["load", "transitionend", "animationend"]) {
     document.addEventListener(type, onLoadish, capture);
   }
+
+  // --- Hover and press (data-depth-hover, data-depth-press) ----------------
+  //
+  // A lifted element rises (or sinks) to another depth while hovered (or
+  // keyboard-focused) and pressed. The browser already knows those states
+  // (:hover, :focus-visible, :active, touch included), so pointer and focus
+  // events only ask it again, for the few lifted elements. The offset eases
+  // toward its target in read(), one step per frame, and the renderer keeps
+  // drawing while one moves. Under reduced motion it jumps.
+  const lifts = new Map<HTMLElement, Lift>();
+  let liftsMoving = false;
+  let lastStep = 0;
+  const reducedMotion = () =>
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+  const updateLiftTargets = () => {
+    let changed = false;
+    for (const [el, l] of lifts) {
+      const target = liftTarget(
+        depthNumber(el.dataset.depth) ?? 0,
+        depthNumber(el.dataset.depthHover),
+        depthNumber(el.dataset.depthPress),
+        { hovered: el.matches(":hover, :focus-visible"), pressed: el.matches(":active") },
+      );
+      if (target !== l.target) {
+        l.target = target;
+        changed = true;
+      }
+    }
+    if (changed && !liftsMoving) {
+      liftsMoving = true;
+      lastStep = performance.now();
+      onDirty();
+    }
+  };
+  const onLiftEvent = () => {
+    if (lifts.size > 0) updateLiftTargets();
+  };
+  const liftEvents = [
+    "pointerover",
+    "pointerout",
+    "pointerdown",
+    "pointerup",
+    "pointercancel",
+    "focusin",
+    "focusout",
+  ];
+  for (const type of liftEvents)
+    document.addEventListener(type, onLiftEvent, { capture: true, passive: true });
+  /** An entry's current height: its resting z plus its chain's lifts. */
+  const zNow = (e: Entry) => {
+    let z = e.z;
+    for (const el of e.chain) z += lifts.get(el)?.offset ?? 0;
+    return z;
+  };
+  /** Advance every moving lift by one frame; whether any moved. */
+  const stepLifts = () => {
+    if (!liftsMoving) return false;
+    const now = performance.now();
+    const dt = Math.min(now - lastStep, 100);
+    lastStep = now;
+    const instant = reducedMotion();
+    let moved = false;
+    let moving = false;
+    for (const l of lifts.values()) {
+      if (stepLift(l, dt, instant)) moved = true;
+      if (l.offset !== l.target) moving = true;
+    }
+    liftsMoving = moving;
+    return moved;
+  };
 
   // --- Scan: find elements and cache their costly properties ----------------
 
@@ -282,6 +393,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         frame: frameOf(style),
         light: null,
         knobs: knobsOf(el),
+        chain: [],
       });
       const entry = next[next.length - 1] as Entry;
       if (el.dataset.light !== undefined) {
@@ -295,6 +407,25 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     for (const el of before) if (!after.has(el)) resizes.unobserve(el);
     for (const el of after) if (!before.has(el)) resizes.observe(el);
     maskRegistry?.retain(after);
+
+    // Hover/press lifts: each element's chain is its own lift (if any) and
+    // its lit ancestors'. Their state survives rescans (keyed by element).
+    const liftEls = new Set<HTMLElement>();
+    for (const e of next) {
+      for (
+        let a: HTMLElement | null = e.el;
+        a;
+        a = a.parentElement?.closest<HTMLElement>(SELECTOR) ?? null
+      ) {
+        if (a.dataset.depthHover !== undefined || a.dataset.depthPress !== undefined) {
+          e.chain.push(a);
+          liftEls.add(a);
+        }
+      }
+    }
+    for (const el of lifts.keys()) if (!liftEls.has(el)) lifts.delete(el);
+    for (const el of liftEls) if (!lifts.has(el)) lifts.set(el, { offset: 0, target: 0 });
+    updateLiftTargets();
 
     entries = next;
     animatedCount = next.filter((e) => e.animated).length;
@@ -334,7 +465,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       width,
       height,
       radius,
-      z: e.z,
+      z: zNow(e),
       fixed: e.fixed,
       material: e.material,
       albedo: e.albedo,
@@ -358,15 +489,20 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       if (needsRescan) rescan();
       const { scrollX, scrollY } = window;
 
+      const lifted = stepLifts();
       if (needsRead) {
         slabs = entries.map((e) => toSlab(e, scrollX, scrollY));
-      } else if (animatedCount > 0 || scrollDirty) {
-        // Partial re-read: only the elements that can have moved.
+      } else if (animatedCount > 0 || scrollDirty || lifted) {
+        // Partial re-read: only the elements that can have moved. A lift
+        // changes only z, so those slabs are copied with the new height.
         let changed = false;
         for (let i = 0; i < entries.length; i++) {
           const e = entries[i] as Entry;
           if (e.animated || (scrollDirty && e.sticky)) {
             slabs[i] = toSlab(e, scrollX, scrollY);
+            changed = true;
+          } else if (lifted && e.chain.length > 0 && slabs[i]) {
+            slabs[i] = { ...(slabs[i] as Slab), z: zNow(e) };
             changed = true;
           }
         }
@@ -387,7 +523,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     },
 
     get animating() {
-      return animatedCount > 0;
+      return animatedCount > 0 || liftsMoving;
     },
 
     refresh: markRescan,
@@ -410,6 +546,8 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       for (const type of ["load", "transitionend", "animationend"]) {
         document.removeEventListener(type, onLoadish, capture);
       }
+      for (const type of liftEvents)
+        document.removeEventListener(type, onLiftEvent, { capture: true });
     },
   };
 }

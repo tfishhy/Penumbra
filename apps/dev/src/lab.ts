@@ -219,6 +219,11 @@ if (params.get("materials") === "1") {
     tile.dataset.material = material;
     tile.style.background = colour;
     tile.textContent = material;
+    if (params.get("lift") === "1") {
+      // Roadmap 4.6: rise on hover, sink when pressed.
+      tile.dataset.depthHover = "28";
+      tile.dataset.depthPress = "3";
+    }
     for (const [knob, value] of Object.entries(knobs)) {
       tile.setAttribute(`data-${knob}`, value);
       tile.textContent += ` ${knob.slice(0, 5)} ${value}`;
