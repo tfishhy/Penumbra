@@ -143,7 +143,7 @@ Each step gets a before/after image of the lab orb and `/glow.html?theme=dark`, 
     - **Found on the way, a real bug:** under an emulated DPR (devtools device mode, headless tests), Chromium reports `devicePixelContentBoxSize` in CSS px, so the overlay rendered at half resolution and was stretched, blurring every edge by a device pixel. That blur was the last of the dark ring at DPR 2. `observeCanvasSize` now trusts the device size only when it agrees with CSS size × DPR.
     - Test: `e2e/glow.spec.ts` (hue within 10°, brighter pixel by pixel up to the edge, edge equals face).
     - The matte-rim test's bound was loosened from −3 to −1: it had only held because of the blur.
-- [ ] **0.3 Fix the low-quality look.**
+- [x] **0.3 Fix the low-quality look.**
   - Blockiness comes from the probe grid (2/4/8 px), the bilinear `upper()` merge and the half-resolution veil.
   - Options:
     - smoother interpolation between cascades (the "bilinear fix" from the radiance-cascades literature);
@@ -151,6 +151,12 @@ Each step gets a before/after image of the lab orb and `/glow.html?theme=dark`, 
     - a small blur on the fluence texture;
     - shading the veil at full resolution.
   - Measure the cost of each.
+  - **Done:**
+    - A contrast-boosted image (`docs/images/roadmap/0.3-orb-contrast-*`) showed the real defects: rings where cascade intervals hand over, star-like lobes along the few ray directions, and a dark notch.
+    - A separable Gaussian blur of the fluence (σ 2.5 texels, 13 taps × 2 passes: `gi_blur_x`/`gi_blur_y` in bounce.wgsl) removes all three. Glow from an area light is smooth anyway; only glow shadows soften a little.
+    - Chosen over more cascade-0 directions and the bilinear fix because it fixes all three at once and costs ~6 ms on SwiftShader (bounce 37.7 → 43.6 ms, n=100, 4 emitters), a small share on real GPUs.
+    - Test: the glow's curvature along a diagonal out from the lab orb is 1.0 with the blur and 2.3 without; the limit is 1.6.
+    - Full-res veil sampling: not needed, since the veil is sampled bilinearly per pixel already.
 - [ ] **0.4 Glow falloff.**
   - It should fade like real light, bright near and soft far, without the visible edge of the reach window.
   - Compare against a radial gradient with inverse-square falloff.
@@ -316,4 +322,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 
 - 2026-12-10 · roadmap written · — · Phase 0 (glow) first, as the owner asked.
 - 2026-12-10 · 0.1 · 1887744 · Glow diagnosis: white emitter rim, dark ring from the emitter's own shadows, 4-direction "plus" halo, muddy brown "over" veil on dark pages. Hue itself is correct.
-- 2026-12-10 · 0.2 · (this commit) · No highlights on emitters, emitter shadows filled by their glow, edge pixels veiled; fixed overlay at half resolution under emulated DPR. Bench (SwiftShader, n=100, medium): GPU p50 296 ms, 350 ms with 4 emitters (bounce 38 ms).
+- 2026-12-10 · 0.2 · d79f962 · No highlights on emitters, emitter shadows filled by their glow, edge pixels veiled; fixed overlay at half resolution under emulated DPR. Bench (SwiftShader, n=100, medium): GPU p50 296 ms, 350 ms with 4 emitters (bounce 38 ms).
+- 2026-12-10 · 0.3 · (this commit) · Fluence blur (separable Gaussian): rings, lobes and notch gone; curvature test. Bench (SwiftShader, n=100, medium, 4 emitters): GPU p50 367 ms, bounce 43.6 ms (was 37.7). Core 15.6 KB gzip.

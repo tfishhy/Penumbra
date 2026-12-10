@@ -55,3 +55,36 @@ test("the glow keeps the emitter's hue, brightening up to its edge with no rim",
     expect(Math.abs(sum(c) - sum(face)), `edge ${c} vs face ${face}`).toBeLessThanOrEqual(8);
   }
 });
+
+test("the glow is smooth: no rings or steps along a line out from the emitter", async ({
+  page,
+}) => {
+  await waitForScene(page, "/lab.html?light=sun&theme=dark&quality=medium");
+  const orb = await box(page, ".orb");
+  // A diagonal (where cascade lobes and rings showed most) from just
+  // outside the orb's outline to 140 px away, every CSS px.
+  const r = orb.width / 2;
+  const points = Array.from({ length: 140 }, (_, i) => {
+    const d = r + 3 + i;
+    return [orb.cx - d * Math.SQRT1_2, orb.cy - d * Math.SQRT1_2] as [number, number];
+  });
+  let px: Rgb[] = [];
+  await expect(async () => {
+    px = await samplePixels(page, points);
+    expect(sum(px[0] ?? [0, 0, 0])).toBeGreaterThan(sum(px.at(-1) ?? [0, 0, 0]) + 60);
+  }).toPass({ timeout: 10_000 });
+  // Smooth light has small second differences (curvature). A ring or a
+  // step makes a spike; measured on the red channel (the glow's own),
+  // averaged over 3 px to see past the dither.
+  const red = px.map((c) => c[0]);
+  const avg = red.map(
+    (_, i) => ((red[i - 1] ?? red[i] ?? 0) + (red[i] ?? 0) + (red[i + 1] ?? red[i] ?? 0)) / 3,
+  );
+  let worst = 0;
+  for (let i = 2; i < avg.length - 2; i++) {
+    worst = Math.max(worst, Math.abs((avg[i + 1] ?? 0) - 2 * (avg[i] ?? 0) + (avg[i - 1] ?? 0)));
+  }
+  test.info().annotations.push({ type: "glow curvature", description: worst.toFixed(2) });
+  // Measured: 1.0 with the fluence blur, 2.3 without it (rings, lobes).
+  expect(worst, JSON.stringify(red)).toBeLessThan(1.6);
+});

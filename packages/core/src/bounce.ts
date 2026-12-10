@@ -9,7 +9,7 @@ import commonSource from "./shaders/common.wgsl?raw";
  *
  * Per frame, one compute pass: the scene texture, then cascades n−1 … 1
  * (each reading the one above it), then cascade 0 into the fluence texture
- * that the shading passes sample.
+ * (blurred in two more dispatches, x then y) that the shading passes sample.
  */
 export interface Bounce {
   /** Size the grid for this frame's view and write the cascade uniforms. */
@@ -68,6 +68,8 @@ export function createBounce(device: GPUDevice): Bounce {
   const scenePipeline = pipeline("gi_scene");
   const cascadePipeline = pipeline("gi_cascade");
   const finalPipeline = pipeline("gi_final");
+  const blurXPipeline = pipeline("gi_blur_x");
+  const blurYPipeline = pipeline("gi_blur_y");
 
   const giData = new ArrayBuffer(MAX_CASCADES * GI_STRIDE);
   const giF32 = new Float32Array(giData);
@@ -91,9 +93,18 @@ export function createBounce(device: GPUDevice): Bounce {
   let cascades: Cascade[] = [];
   let sceneTexture: GPUTexture | null = null;
   let fluenceTexture: GPUTexture | null = null;
+  // gi_final writes the raw fluence here; the blur's x pass writes `blurTemp`.
+  let rawTexture: GPUTexture | null = null;
+  let blurTemp: GPUTexture | null = null;
   let fluenceView: GPUTextureView | null = null;
   let rayBuffers: [GPUBuffer, GPUBuffer] | null = null;
-  let groups: { scene: GPUBindGroup; cascades: GPUBindGroup[]; final: GPUBindGroup } | null = null;
+  let groups: {
+    scene: GPUBindGroup;
+    cascades: GPUBindGroup[];
+    final: GPUBindGroup;
+    blurX: GPUBindGroup;
+    blurY: GPUBindGroup;
+  } | null = null;
   let groupsShared: readonly GPUBindGroupEntry[] | null = null;
   let spacingCss = 0;
   let reachTexels = 1;
@@ -105,6 +116,8 @@ export function createBounce(device: GPUDevice): Bounce {
     cascades = Array.from({ length: n }, (_, i) => cascade(i, w, h));
     sceneTexture?.destroy();
     fluenceTexture?.destroy();
+    rawTexture?.destroy();
+    blurTemp?.destroy();
     rayBuffers?.[0].destroy();
     rayBuffers?.[1].destroy();
     const texture = (label: string) =>
@@ -117,6 +130,8 @@ export function createBounce(device: GPUDevice): Bounce {
     sceneTexture = texture("penumbra bounce scene");
     fluenceTexture = texture("penumbra fluence");
     fluenceView = fluenceTexture.createView();
+    rawTexture = texture("penumbra fluence (raw)");
+    blurTemp = texture("penumbra fluence (blur x)");
     // Cascade 0 is never stored (gi_final consumes it directly), so the
     // buffers hold the largest of cascades 1…n−1. At least 1 ray: WebGPU
     // can't bind an empty buffer.
@@ -155,7 +170,11 @@ export function createBounce(device: GPUDevice): Bounce {
   // nothing above), since a binding can't be left empty.
   const getGroups = (shared: readonly GPUBindGroupEntry[]) => {
     if (groups && groupsShared === shared) return groups;
-    if (!sceneTexture || !fluenceView || !rayBuffers) throw new Error("bounce not sized");
+    if (!sceneTexture || !fluenceView || !rawTexture || !blurTemp || !rayBuffers) {
+      throw new Error("bounce not sized");
+    }
+    const raw = rawTexture.createView();
+    const temp = blurTemp.createView();
     const [rayA, rayB] = rayBuffers;
     const rb = (i: number) => (i % 2 === 0 ? rayA : rayB);
     const gi = (i: number): GPUBindGroupEntry => ({
@@ -189,7 +208,17 @@ export function createBounce(device: GPUDevice): Bounce {
         gi(0),
         ...read,
         { binding: 14, resource: { buffer: rb(1) } },
+        { binding: 16, resource: raw },
+      ]),
+      blurX: group("penumbra gi_blur_x", blurXPipeline, [
+        gi(0),
+        { binding: 16, resource: temp },
+        { binding: 17, resource: raw },
+      ]),
+      blurY: group("penumbra gi_blur_y", blurYPipeline, [
+        gi(0),
         { binding: 16, resource: fluenceView },
+        { binding: 17, resource: temp },
       ]),
     };
     groupsShared = shared;
@@ -229,6 +258,12 @@ export function createBounce(device: GPUDevice): Bounce {
       pass.setPipeline(finalPipeline);
       pass.setBindGroup(0, g.final);
       pass.dispatchWorkgroups(Math.ceil(w / 8), Math.ceil(h / 8));
+      pass.setPipeline(blurXPipeline);
+      pass.setBindGroup(0, g.blurX);
+      pass.dispatchWorkgroups(Math.ceil(w / 8), Math.ceil(h / 8));
+      pass.setPipeline(blurYPipeline);
+      pass.setBindGroup(0, g.blurY);
+      pass.dispatchWorkgroups(Math.ceil(w / 8), Math.ceil(h / 8));
       pass.end();
     },
 
@@ -243,6 +278,8 @@ export function createBounce(device: GPUDevice): Bounce {
     destroy() {
       sceneTexture?.destroy();
       fluenceTexture?.destroy();
+      rawTexture?.destroy();
+      blurTemp?.destroy();
       rayBuffers?.[0].destroy();
       rayBuffers?.[1].destroy();
       giBuffer.destroy();

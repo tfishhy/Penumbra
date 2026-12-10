@@ -16,6 +16,7 @@
 //   gi_final    cascade 0 (a probe per grid texel, 4 rays), merged with
 //               cascade 1 and averaged over the 4 directions: the light
 //               arriving at each texel from all around, its *fluence*.
+//   gi_blur_x/y a small Gaussian blur of the fluence, in two passes.
 //               → the fluence texture, which shading turns into a veil.
 //
 // Units: positions and distances along rays are in grid texels unless the
@@ -57,6 +58,9 @@ struct Gi {
 @group(0) @binding(14) var<storage, read> upperRays: array<vec2u>;
 @group(0) @binding(15) var<storage, read_write> rays: array<vec2u>;
 @group(0) @binding(16) var fluenceOut: texture_storage_2d<rgba16float, write>;
+// The blur's input: gi_final's raw fluence (x pass), or the x pass's
+// result (y pass).
+@group(0) @binding(17) var blurIn: texture_2d<f32>;
 
 const TAU = 6.283185307;
 
@@ -216,4 +220,45 @@ fn gi_final(@builtin(global_invocation_id) id: vec3u) {
     sum += trace(o, d);
   }
   textureStore(fluenceOut, id.xy, vec4f(sum * 0.25, 1.0));
+}
+
+// --- 5. Smoothing ------------------------------------------------------------------
+//
+// Radiance cascades leave artifacts a smooth UI glow can't hide: faint rings
+// where one cascade's interval hands over to the next, and lobes along each
+// cascade's few ray directions (cascade 0 has only 4). Real glow from an
+// area light is smooth wherever nothing blocks it, so a Gaussian blur of the
+// fluence over a few texels removes them and loses nothing a viewer would
+// miss: the edges of glow shadows soften a little, as they would behind
+// a real soft light. A 2D Gaussian is the product of two 1D ones, so it runs
+// as an x pass and a y pass: 2 × 13 taps a texel instead of 13².
+// The grid is small (a texel per 2–8 CSS px), so this costs little.
+
+const BLUR_RADIUS = 6;       // taps each side
+const BLUR_SIGMA = 2.5;      // texels
+
+fn blur(id: vec2u, axis: vec2i) {
+  if (any(id.xy >= gi.grid)) {
+    return;
+  }
+  let last = vec2i(gi.grid) - 1;
+  var sum = vec3f(0.0);
+  var total = 0.0;
+  for (var k = -BLUR_RADIUS; k <= BLUR_RADIUS; k++) {
+    let w = exp(-f32(k * k) / (2.0 * BLUR_SIGMA * BLUR_SIGMA));
+    let q = clamp(vec2i(id.xy) + axis * k, vec2i(0), last); // edges: repeat
+    sum += w * textureLoad(blurIn, q, 0).rgb;
+    total += w;
+  }
+  textureStore(fluenceOut, id.xy, vec4f(sum / total, 1.0));
+}
+
+@compute @workgroup_size(8, 8)
+fn gi_blur_x(@builtin(global_invocation_id) id: vec3u) {
+  blur(id.xy, vec2i(1, 0));
+}
+
+@compute @workgroup_size(8, 8)
+fn gi_blur_y(@builtin(global_invocation_id) id: vec3u) {
+  blur(id.xy, vec2i(0, 1));
 }
