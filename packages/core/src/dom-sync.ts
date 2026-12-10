@@ -45,8 +45,13 @@ interface Entry {
   el: HTMLElement;
   /** Absolute height (data-depth plus the nearest lit ancestor's). */
   z: number;
-  /** Corner radius: a px value, or a percentage of the shorter side. */
-  radius: { value: number; percent: boolean };
+  /**
+   * Corner radii, CSS order (top-left, top-right, bottom-right,
+   * bottom-left): a px value, or a percentage of the shorter side.
+   */
+  radii: CornerRadius[];
+  /** Whether the corners differ (then the slab carries all four). */
+  uneven: boolean;
   /** Its own 2D rotation and scale (CSS transform / rotate), if any. */
   frame: Frame | null;
   /** position: fixed itself or via an ancestor: rect stays in viewport space. */
@@ -207,13 +212,20 @@ export function createDomSync(root: Element, onDirty: () => void): DomSync {
         if (p === "sticky") sticky = true;
       }
 
-      // border-radius can be "12px", "50%", or elliptical "10px 20px":
-      // take the first value (slabs have one circular radius).
-      const r = style.borderTopLeftRadius.split(" ")[0] ?? "0";
+      // Each corner can be "12px", "50%", or elliptical "10px 20px": take
+      // its first value (slab corners are circular).
+      const radii = [
+        style.borderTopLeftRadius,
+        style.borderTopRightRadius,
+        style.borderBottomRightRadius,
+        style.borderBottomLeftRadius,
+      ].map(parseRadius);
+      const [r0] = radii;
       next.push({
         el,
         z,
-        radius: { value: Number.parseFloat(r) || 0, percent: r.endsWith("%") },
+        radii,
+        uneven: radii.some((r) => r.value !== r0?.value || r.percent !== r0?.percent),
         fixed,
         sticky,
         animated: el.closest("[data-depth-animated]") !== null,
@@ -258,9 +270,10 @@ export function createDomSync(root: Element, onDirty: () => void): DomSync {
       width = e.el.offsetWidth * frame.scaleX;
       height = e.el.offsetHeight * frame.scaleY;
     }
-    const radius = e.radius.percent
-      ? (e.radius.value / 100) * Math.min(width, height)
-      : e.radius.value * (frame ? Math.min(frame.scaleX, frame.scaleY) : 1);
+    const scale = frame ? Math.min(frame.scaleX, frame.scaleY) : 1;
+    const px = (r: CornerRadius | undefined) =>
+      !r ? 0 : r.percent ? (r.value / 100) * Math.min(width, height) : r.value * scale;
+    const radius = px(e.radii[0]);
     const slab: Slab = {
       x: r.left + r.width / 2 - width / 2 + sx,
       y: r.top + r.height / 2 - height / 2 + sy,
@@ -273,6 +286,10 @@ export function createDomSync(root: Element, onDirty: () => void): DomSync {
       albedo: e.albedo,
     };
     if (frame && frame.angle !== 0) slab.rotation = frame.angle;
+    if (e.uneven) {
+      const [tl, tr, br, bl] = e.radii.map(px);
+      slab.radii = [tl ?? 0, tr ?? 0, br ?? 0, bl ?? 0];
+    }
     return slab;
   };
 
@@ -374,4 +391,15 @@ function frameOf(style: CSSStyleDeclaration): Frame | null {
   }
   if (Math.abs(angle) < 1e-4 && scaleX === 1 && scaleY === 1) return null;
   return { angle: Math.abs(angle) < 1e-4 ? 0 : angle, scaleX, scaleY };
+}
+
+interface CornerRadius {
+  value: number;
+  percent: boolean;
+}
+
+/** A computed corner radius ("12px", "50%", or elliptical "10px 20px": the first value). */
+function parseRadius(css: string): CornerRadius {
+  const r = css.split(" ")[0] ?? "0";
+  return { value: Number.parseFloat(r) || 0, percent: r.endsWith("%") };
 }

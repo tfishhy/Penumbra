@@ -63,6 +63,10 @@ struct Slab {
   // (cos θ, sin θ) of its rotation θ about the centre (clockwise on screen,
   // as CSS rotate()); (1, 0) if unrotated. rect.zw is the unrotated half size.
   rot: vec2f,
+  // Corner radii: top-left, top-right, bottom-right, bottom-left (CSS
+  // order), each already clamped. All equal to params.x unless the element
+  // has uneven corners (border-radius: 10px 30px).
+  corners: vec4f,
 }
 
 // How the slab's own surface looks, read only for the receiving surface.
@@ -74,7 +78,9 @@ struct SlabRecord {
   rect: vec4f,
   params: vec4f,
   look: vec4f,
-  frame: vec4f, // xy = (cos θ, sin θ)
+  // xy = (cos θ, sin θ); zw = the corner radii, two per float (see
+  // unpackRadii).
+  frame: vec4f,
 }
 
 // One row of the material table; see src/material.ts for what each knob does.
@@ -95,12 +101,34 @@ const MAX_MATERIALS = 8u;
 // Without its rotation: for passes that only run where nothing is rotated
 // (see slab() in shadows.wgsl). (1, 0) is no rotation.
 fn slabAt(i: u32) -> Slab {
-  return Slab(slabs[i].rect, slabs[i].params, vec2f(1.0, 0.0));
+  let params = slabs[i].params;
+  return Slab(slabs[i].rect, params, vec2f(1.0, 0.0), vec4f(params.x));
 }
 
-// With its rotation (one more 16-byte load).
+// With its rotation and corner radii (one more 16-byte load).
 fn slabFrameAt(i: u32) -> Slab {
-  return Slab(slabs[i].rect, slabs[i].params, slabs[i].frame.xy);
+  let f = slabs[i].frame;
+  return Slab(slabs[i].rect, slabs[i].params, f.xy, vec4f(unpackRadii(f.z), unpackRadii(f.w)));
+}
+
+// Two radii in one float, as packed by packSlabs: a + 4096·b, with a and b
+// in half-pixel steps (0 … 4095, i.e. up to 2047.5 px). Integers below 2^24
+// are exact in an f32, so this round-trips exactly.
+fn unpackRadii(v: f32) -> vec2f {
+  let b = floor(v / 4096.0);
+  return vec2f(v - b * 4096.0, b) * 0.5;
+}
+
+// The radius of the corner on the side of `local` (a point in the slab's
+// frame, relative to its centre or its shadow's centre; y points down).
+// Rounding only changes the SDF near a corner, and every point near a
+// corner is in that corner's quadrant, so picking by quadrant is exact for
+// the outline. For a blurred shadow it is a close approximation: across the
+// centre lines, where the choice switches, the corners are far away.
+fn cornerRadius(s: Slab, local: vec2f) -> f32 {
+  // (tl, tr) on top, (bl, br) below; then left or right.
+  let row = select(s.corners.wz, s.corners.xy, local.y < 0.0);
+  return select(row.y, row.x, local.x < 0.0);
 }
 
 // A vector d from the slab's centre (or its shadow's), in the slab's own
@@ -258,7 +286,9 @@ fn lightFalloff(l: Light, p: vec2f) -> f32 {
 struct CastShadow {
   center: vec2f,
   halfSize: vec2f,
-  radius: f32,
+  // The shadow's size over the slab's (1 for a sun, k for a lamp): its
+  // corner radii are the slab's × this.
+  scale: f32,
   sigma: f32,
 }
 
@@ -275,7 +305,7 @@ fn castShadow(s: Slab, l: Light, receiverZ: f32) -> CastShadow {
     // floor keeps a softness-0 shadow anti-aliased instead of a jagged step.
     // Ambient is the same with no slide (geom.xy = 0) and blur = gap ×
     // spread: a huge overhead light (see AmbientLight in src/light.ts).
-    return CastShadow(c + l.geom.xy * dz, s.rect.zw, s.params.x, max(dz * l.params.z, 0.5));
+    return CastShadow(c + l.geom.xy * dz, s.rect.zw, 1.0, max(dz * l.params.z, 0.5));
   }
   // Point light at height h: the shadow is the slab scaled about the light's
   // footprint by k = (h − receiverZ) / (h − z) (similar triangles), with a
@@ -288,7 +318,7 @@ fn castShadow(s: Slab, l: Light, receiverZ: f32) -> CastShadow {
   let denom = max(h - z, h / MAX_SHADOW_SCALE);
   let k = (h - receiverZ) / denom;
   let lp = lightPos(l);
-  return CastShadow(lp + (c - lp) * k, s.rect.zw * k, s.params.x * k, max(l.params.z * dz / denom, 0.5));
+  return CastShadow(lp + (c - lp) * k, s.rect.zw * k, k, max(l.params.z * dz / denom, 0.5));
 }
 
 // Bounding box (document CSS px) of everything slab s can influence: the

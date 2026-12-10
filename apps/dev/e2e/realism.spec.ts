@@ -125,3 +125,28 @@ test("rotated elements cast shadows of their real shape, not their bounding box"
     expect(sum(open) - sum(near), `${near} vs ${open}`).toBeGreaterThan(30);
   }).toPass({ timeout: 10_000 });
 });
+
+test("per-corner radii shape the outline and the shadow", async ({ page }) => {
+  await waitForScene(page, "/glow.html?bounce=0");
+  await page.evaluate(() => {
+    const d = document.createElement("div");
+    d.dataset.depth = "24";
+    // Square corners except a big round bottom-left one.
+    d.style.cssText =
+      "position:absolute;left:500px;top:400px;width:200px;height:140px;background:#fff;border-radius:0 0 0 70px";
+    document.body.append(d);
+    (window as unknown as { penumbra: { setLights(l: unknown[]): void } }).penumbra.setLights([
+      { type: "ambient" },
+    ]);
+  });
+  await expect(async () => {
+    // Inside the box, outside the rounded corner (its circle is centred at
+    // (570, 470) with radius 70: this point is 84 px from it); and the open page.
+    const [corner, open] = await samplePixels(page, [
+      [510, 530],
+      [900, 300],
+    ]);
+    const sum = (c: [number, number, number] | undefined) => (c ? c[0] + c[1] + c[2] : 0);
+    expect(sum(open) - sum(corner), `${corner} vs ${open}`).toBeGreaterThan(30);
+  }).toPass({ timeout: 10_000 });
+});

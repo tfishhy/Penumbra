@@ -31,6 +31,28 @@ export interface Slab {
    * so that its centre is the rotated element's centre. Default 0.
    */
   rotation?: number;
+  /**
+   * Per-corner radii, CSS order: top-left, top-right, bottom-right,
+   * bottom-left. Overrides `radius` (which stays the fallback). Default:
+   * `radius` at every corner.
+   */
+  radii?: readonly [number, number, number, number];
+}
+
+/**
+ * Whether a slab needs its frame in the shading loops (the FRAME override):
+ * it is rotated, or its corners differ.
+ */
+export function needsFrame(s: Slab): boolean {
+  if ((s.rotation ?? 0) !== 0) return true;
+  const r = s.radii;
+  return r !== undefined && (r[0] !== r[1] || r[1] !== r[2] || r[2] !== r[3]);
+}
+
+/** Two radii (px) in one float: a + 4096·b in half-pixel steps (unpackRadii in common.wgsl). */
+function packRadii(a: number, b: number): number {
+  const q = (r: number) => Math.min(Math.max(Math.round(r * 2), 0), 4095);
+  return q(a) + 4096 * q(b);
 }
 
 /**
@@ -68,11 +90,12 @@ export const SLAB_FLOATS = 16;
  *   [0..3]   centre.x, centre.y, halfWidth, halfHeight
  *   [4..7]   radius, z, fixed (0 or 1), opacity
  *   [8..11]  albedo r, g, b, material index
- *   [12..15] cos(rotation), sin(rotation), 0, 0
+ *   [12..15] cos(rotation), sin(rotation), radii TL+TR, radii BR+BL
  *
- * The rotation is read by the shading loops only on pages that have a
- * rotated slab (the ROTATE override in shadows.wgsl), so other pages pay
- * for the 16 bytes of memory but not for the reads.
+ * The last vec4 (the "frame") is read by the shading loops only on pages
+ * with a rotated slab or uneven corners (the FRAME override in
+ * shadows.wgsl), so other pages pay for its 16 bytes of memory but not for
+ * the reads. Each radius is clamped to a pill, like `radius`.
  *
  * The first two are the geometry the shadow loops read for every slab near
  * every pixel; the third is read only for the surface a pixel is on. So the
@@ -97,7 +120,9 @@ export function packSlabs(
     data[o + 1] = s.y + hh;
     data[o + 2] = hw;
     data[o + 3] = hh;
-    data[o + 4] = Math.min(Math.max(s.radius, 0), hw, hh);
+    const clampRadius = (r: number) => Math.min(Math.max(r, 0), hw, hh);
+    const radius = clampRadius(s.radius);
+    data[o + 4] = radius;
     data[o + 5] = s.z;
     // The shader adds `fixed × scroll` to the centre: fixed slabs follow
     // the viewport, the rest stay put in the document.
@@ -112,8 +137,9 @@ export function packSlabs(
     const angle = s.rotation ?? 0;
     data[o + 12] = Math.cos(angle);
     data[o + 13] = Math.sin(angle);
-    data[o + 14] = 0;
-    data[o + 15] = 0;
+    const [tl, tr, br, bl] = (s.radii ?? [radius, radius, radius, radius]).map(clampRadius);
+    data[o + 14] = packRadii(tl ?? 0, tr ?? 0);
+    data[o + 15] = packRadii(br ?? 0, bl ?? 0);
   });
   return data;
 }

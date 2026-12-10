@@ -231,9 +231,15 @@ Each step gets a before/after image of the lab orb and `/glow.html?theme=dark`, 
     - The DOM sync reads the element's own transform (matrix, `rotate`, `scale`).
     - ADR 0010. No cost without rotation: n=100 medium 299 ms vs 296 ms.
     - Test (realism.spec): just outside a 45°-rotated square's edge, inside its bounding box, the page shows the square's contact shadow.
-- [ ] **1.7 Element shapes.**
+- [x] **1.7 Element shapes.**
   - Circles, pills and per-corner radii (`border-radius: 10px 30px`); there are currently only uniform radii.
   - `clip-path: circle()` and `ellipse()` if cheap.
+  - **Done:**
+    - Circles and pills already worked: the radius is clamped to a pill.
+    - **Per-corner radii:** `Slab.radii`. They are packed two per float, in half-pixel steps, in the frame vec4, and the shader picks the radius by quadrant (`cornerRadius()`). That's exact for the outline and close for the blurred shadow, whose corners are far from the quadrant lines. The `ROTATE` override became `FRAME`: on when a slab is rotated or has uneven corners.
+    - The DOM sync reads all four `border-*-radius` values.
+    - Test (realism.spec): inside the box, outside a big rounded corner, the page shows the contact shadow.
+    - decision: no `clip-path` and no elliptical corners (`10px / 20px`). Both need a different SDF per slab, a branch in the hottest loop, and they're rare on lit UI surfaces. Elliptical corners use their first value; noted in docs/api.md.
 - [ ] **1.8 Shadows of text and icons (alpha shapes).**
   - Opt-in `data-depth-shape="alpha"`: the element's rendered alpha becomes its shadow shape, via a small mask atlas texture.
   - Research how to get the mask without breaking the "never touch the DOM" rule: SVG for icons, a canvas text measure for text.
@@ -377,4 +383,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-10 · 1.4 · ded0b97 · No seams at steps (low/medium vs high ≤ 3 levels). Lab and showcase now honour ?quality.
 - 2026-12-10 · A6 · 7cfb853 · Fluence blur σ in CSS px (10 px, ≥ 1.5 cells): the same halo at every quality. Bench bounce: low 13, medium 44, high 183 ms (SwiftShader).
 - 2026-12-10 · 1.5 · 42dd5ab · Overlap verified: per-light visibilities multiply, darkening applied once; six stacked cards 114 vs 132. decision: no soft limit needed.
-- 2026-12-10 · 1.6 · (this commit) · Rotated slabs (ADR 0010). Bench n=100/500 medium: 299/303 ms. Core 16.35 KB gzip. e2e 59/59, unit 94/94.
+- 2026-12-10 · 1.6 · ca9892a · Rotated slabs (ADR 0010). Bench n=100/500 medium: 299/303 ms. Core 16.35 KB gzip. e2e 59/59, unit 94/94.
+- 2026-12-10 · 1.7 · (this commit) · Per-corner radii (FRAME override). Bench n=100 medium 293 ms; glow 354 ms. Core 16.78 KB gzip. e2e 60/60, unit 95/95. decision: no clip-path / elliptical corners.

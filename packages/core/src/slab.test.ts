@@ -6,8 +6,36 @@ describe("packSlabs", () => {
   it("converts top-left rects to centre + half-size", () => {
     const data = packSlabs([{ x: 10, y: 20, width: 100, height: 40, radius: 8, z: 6 }]);
     // Default material 0 (matte, opaque), default albedo white.
-    // Unrotated: (cos, sin) = (1, 0).
-    expect(Array.from(data)).toEqual([60, 40, 50, 20, 8, 6, 0, 1, 1, 1, 1, 0, 1, 0, 0, 0]);
+    // Unrotated: (cos, sin) = (1, 0). Corners: 8 px each, packed two per
+    // float in half-pixel steps: 16 + 4096 × 16.
+    const corners = 16 + 4096 * 16;
+    expect(Array.from(data)).toEqual([
+      60,
+      40,
+      50,
+      20,
+      8,
+      6,
+      0,
+      1,
+      1,
+      1,
+      1,
+      0,
+      1,
+      0,
+      corners,
+      corners,
+    ]);
+  });
+
+  it("packs per-corner radii, each clamped to a pill", () => {
+    const data = packSlabs([
+      { x: 0, y: 0, width: 100, height: 40, radius: 4, z: 1, radii: [4, 15.5, 99, 0] },
+    ]);
+    // TL 4, TR 15.5 → 8 + 4096 × 31; BR 99 clamps to 20, BL 0 → 40 + 0.
+    expect(data[14]).toBe(8 + 4096 * 31);
+    expect(data[15]).toBe(40);
   });
 
   it("packs the rotation as its cosine and sine", () => {

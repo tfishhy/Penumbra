@@ -27,3 +27,4 @@ Option 2.
 - 16 more bytes per slab uploaded.
 - An element rotating by CSS animation needs `data-depth-animated`, as anything that moves does. Its transform is then re-read every frame.
 - The CPU reference `influenceBox` in src/tiles.ts doesn't take rotation; only the GPU's does.
+- Update (roadmap 1.7): the frame vec4's other half holds per-corner radii (two per float, half-pixel steps), and the override is now `FRAME`: on when a slab is rotated *or* has uneven corners. `cornerRadius()` picks a radius by the query point's quadrant.

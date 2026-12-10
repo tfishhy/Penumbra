@@ -79,7 +79,8 @@ fn receiverAt(p: vec2f, tile: u32, pxPerCss: f32) -> Receiver {
   for (var i = 0u; i < count; i++) {
     let index = tileSlabs[tile * MAX_PER_TILE + i];
     let s = slab(index);
-    let sdCss = sdRoundedBox(toLocal(s, p - slabCenter(s)), s.rect.zw, s.params.x);
+    let local = toLocal(s, p - slabCenter(s));
+    let sdCss = sdRoundedBox(local, s.rect.zw, cornerRadius(s, local));
     let sd = sdCss * pxPerCss;
     r.edgeDist = min(r.edgeDist, abs(sd));
     let c = clamp(0.5 - sd, 0.0, 1.0);
@@ -148,7 +149,8 @@ fn surfaceAt(p: vec2f, s: Slab, m: Material, sd: f32) -> Surface {
   if (bevel <= 0.0 || t >= bevel) {
     return Surface(vec3f(0.0, 0.0, 1.0), 0.0);
   }
-  let g = toWorld(s, sdgRoundedBox(toLocal(s, p - slabCenter(s)), s.rect.zw, s.params.x).yz);
+  let local = toLocal(s, p - slabCenter(s));
+  let g = toWorld(s, sdgRoundedBox(local, s.rect.zw, cornerRadius(s, local)).yz);
   let sinT = saturate(1.0 - max(t, 0.0) / bevel);
   return Surface(vec3f(g * sinT, sqrt(1.0 - sinT * sinT)), sinT);
 }
@@ -194,7 +196,8 @@ fn visibility(p: vec2f, z: f32, tile: u32, l: Light) -> vec3f {
     }
     let sh = castShadow(s, l, z);
     if (sh.sigma > 0.0) {
-      let cover = roundedBoxShadow(toLocal(s, p - sh.center), sh.halfSize, sh.radius, sh.sigma);
+      let local = toLocal(s, p - sh.center);
+      let cover = roundedBoxShadow(local, sh.halfSize, cornerRadius(s, local) * sh.scale, sh.sigma);
       let opacity = s.params.w;
       if (TINT && opacity < 1.0 && opacity > 0.0) {
         filtered *= 1.0 - cover * (1.0 - (1.0 - opacity) * glassFilter(index));
@@ -248,13 +251,14 @@ override HAZE: bool = false;
 // visibility()); without it every glass shadow is grey and the loop stays
 // scalar.
 override TINT: bool = false;
-// True when some slab is rotated (a CSS transform): only then do the loops
-// below load each slab's rotation and rotate their SDF queries. Otherwise
-// slab() returns the unrotated slab and toLocal() folds away.
-override ROTATE: bool = false;
+// True when some slab is rotated (a CSS transform) or has uneven corner
+// radii: only then do the loops below load each slab's frame (rotation and
+// corners). Otherwise slab() returns the plain slab, and toLocal() and
+// cornerRadius() fold away.
+override FRAME: bool = false;
 
 fn slab(i: u32) -> Slab {
-  if (ROTATE) {
+  if (FRAME) {
     return slabFrameAt(i);
   }
   return slabAt(i);
@@ -280,7 +284,8 @@ fn occlusionAt(q: vec2f, z: f32) -> vec3f {
       continue;
     }
     // Soft outline (a few px), so shafts have soft edges.
-    let inside = saturate(0.5 - sdRoundedBox(toLocal(s, q - slabCenter(s)), s.rect.zw, s.params.x) / 4.0);
+    let local = toLocal(s, q - slabCenter(s));
+    let inside = saturate(0.5 - sdRoundedBox(local, s.rect.zw, cornerRadius(s, local)) / 4.0);
     if (inside <= 0.0) {
       continue;
     }

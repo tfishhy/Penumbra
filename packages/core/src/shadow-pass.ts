@@ -7,7 +7,14 @@ import { lightingScale, lightingSize, type Quality } from "./quality.ts";
 import binSource from "./shaders/bin.wgsl?raw";
 import commonSource from "./shaders/common.wgsl?raw";
 import shadowSource from "./shaders/shadows.wgsl?raw";
-import { changedRange, isTintedGlass, packSlabs, SLAB_FLOATS, type Slab } from "./slab.ts";
+import {
+  changedRange,
+  isTintedGlass,
+  needsFrame,
+  packSlabs,
+  SLAB_FLOATS,
+  type Slab,
+} from "./slab.ts";
 import { MAX_PER_TILE, TILE_SIZE } from "./tiles.ts";
 
 /**
@@ -100,8 +107,8 @@ interface Features {
   haze: boolean;
   /** Some glass is coloured: tinted shadows. */
   tint: boolean;
-  /** Some slab is rotated (a CSS transform): rotated SDF queries. */
-  rotate: boolean;
+  /** Some slab is rotated (a CSS transform) or has uneven corners: per-slab frames. */
+  frame: boolean;
 }
 
 export function createShadowPass(
@@ -134,12 +141,12 @@ export function createShadowPass(
     alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" },
   };
   // The shading pipelines come in variants, one per set of optional
-  // features (haze, coloured glass, rotated slabs), each compiled only once
-  // a page needs it. The shader's override constants (HAZE, TINT, ROTATE)
+  // features (haze, coloured glass, rotated slabs or uneven corners), each compiled only once
+  // a page needs it. The shader's override constants (HAZE, TINT, FRAME)
   // are fixed per pipeline, so a variant without a feature carries none of
   // its code (see shadows.wgsl).
-  const shadingPipelines = ({ haze, tint, rotate }: Features) => {
-    const constants = { HAZE: haze ? 1 : 0, TINT: tint ? 1 : 0, ROTATE: rotate ? 1 : 0 };
+  const shadingPipelines = ({ haze, tint, frame }: Features) => {
+    const constants = { HAZE: haze ? 1 : 0, TINT: tint ? 1 : 0, FRAME: frame ? 1 : 0 };
     const pipeline = (label: string, entryPoint: string, targets: GPUColorTargetState[]) =>
       device.createRenderPipeline({
         label,
@@ -159,14 +166,14 @@ export function createShadowPass(
     };
   };
   const variants = new Map<string, ReturnType<typeof shadingPipelines>>();
-  const features: Features = { haze: false, tint: false, rotate: false };
+  const features: Features = { haze: false, tint: false, frame: false };
   let pipelines = shadingPipelines(features);
   variants.set("false,false", pipelines);
   // Switch pipeline variants when a feature turns on or off. "auto"
   // layouts tie bind groups to their pipeline, so those are rebuilt too.
   const selectFeatures = (change: Partial<Features>) => {
     Object.assign(features, change);
-    const key = `${features.haze},${features.tint},${features.rotate}`;
+    const key = `${features.haze},${features.tint},${features.frame}`;
     let next = variants.get(key);
     if (!next) {
       next = shadingPipelines(features);
@@ -372,7 +379,7 @@ export function createShadowPass(
       scratch = packSlabs(slabs, scratch);
       selectFeatures({
         tint: slabs.some(isTintedGlass),
-        rotate: slabs.some((s) => (s.rotation ?? 0) !== 0),
+        frame: slabs.some(needsFrame),
       });
       // A re-created buffer is empty: everything must be uploaded.
       const range = grew
