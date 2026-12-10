@@ -217,3 +217,36 @@ test("sky gradient: brighter above, so shadows slide down and undersides darken"
   expect(belowEven - belowLit).toBeGreaterThan(6); // more below
   expect(underEven - underLit).toBeGreaterThan(15); // the bottom bevel is shaded
 });
+
+test("time of day: shadows sweep from right to down to left, and dusk is warm", async ({
+  page,
+}) => {
+  // sunAt(7), sunAt(12), sunAt(17.5) as the sun, with the sky. Tall spans
+  // x 154..413, y 176..310.
+  const at = async (time: number) => {
+    await waitForScene(page, `/lab.html?light=time&time=${time}&haze=0&theme=light`);
+    await page.waitForTimeout(800);
+    const px = await samplePixels(page, [
+      [100, 280], // left of Tall
+      [470, 280], // right of it
+      [283, 335], // below it
+      [283, 160], // above it
+      [1200, 750], // open page
+    ]);
+    const [left = 0, right = 0, below = 0, above = 0] = px.map(luma);
+    const [r = 0, , b = 0] = px[4] ?? [];
+    return { left, right, below, above, warmth: r - b };
+  };
+  const morning = await at(7);
+  const noon = await at(12);
+  const dusk = await at(17.5);
+  test.info().annotations.push({
+    type: "time",
+    description: JSON.stringify({ morning, noon, dusk }),
+  });
+  expect(morning.left - morning.right).toBeGreaterThan(30); // falls right
+  expect(noon.above - noon.below).toBeGreaterThan(20); // falls down
+  expect(Math.abs(noon.left - noon.right)).toBeLessThan(10);
+  expect(dusk.right - dusk.left).toBeGreaterThan(12); // falls left
+  expect(dusk.warmth - noon.warmth).toBeGreaterThan(8); // orange light
+});

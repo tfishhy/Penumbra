@@ -63,7 +63,7 @@ Returns at once. The renderer starts asynchronously, and every setting made befo
 
 ## Lights
 
-Every field is optional; the defaults are `DEFAULT_LIGHT`, `DEFAULT_POINT_LIGHT`, `DEFAULT_CURSOR_LIGHT`, `DEFAULT_OVERHEAD_LIGHT`, `DEFAULT_EDGE_LIGHT` and `DEFAULT_AMBIENT_LIGHT`.
+Every field is optional; the defaults are `DEFAULT_LIGHT`, `DEFAULT_POINT_LIGHT`, `DEFAULT_CURSOR_LIGHT`, `DEFAULT_OVERHEAD_LIGHT`, `DEFAULT_EDGE_LIGHT`, `DEFAULT_AREA_LIGHT`, `DEFAULT_SPOT_LIGHT`, `DEFAULT_TUBE_LIGHT` and `DEFAULT_AMBIENT_LIGHT`.
 
 | Type | Fields (defaults) |
 |---|---|
@@ -76,6 +76,8 @@ Every field is optional; the defaults are `DEFAULT_LIGHT`, `DEFAULT_POINT_LIGHT`
 | `spot` (a spotlight) | a lamp at `x`, `y` (document px), `height` 400, aimed at `target` (`{ x, y }` on the page; default straight below): it lights a cone of half-angle `cone` 25° and leaves the rest of the page in its shadow, a pool of light. The pool's edge fades over the outer `feather` 0.3 of the cone; `size` 6 keeps shadows inside it hard. `strength` 0.5 is how dark the page outside the pool goes. |
 | `tube` (neon) | a tube of light from (`x1`, `y1`) to (`x2`, `y2`) in the document (default 200 px long), `height` 120, `size` 8, `radius` 600, `color` `#ff4fd8`. Each point is lit from the tube's nearest point: shadows fall straight away from it on either side, and its colour tints the page around it. |
 | `ambient` (sky) | `spread` 1: contact shadows whose blur grows with height. `lift` (0..1): how much lighter raised surfaces come out, more the higher they are; default from the theme (dark 1, light 0), also for your own `lights`. `gradient` (0..1, default 0): a sky brighter toward the top of the screen, as in a room lit from above; its shadows slide down (0.3 px per px of height at 1, also in the CSS fallback) and the bottom bevels of raised elements are shaded |
+
+**Time of day:** `sunAt(time)` returns the sun's `angle`, `elevation`, `color`, `strength`, `intensity` and `softness` for a time: hours since midnight (`17.5`), `"HH:MM"` or a `Date` (local time). Use it as `scene.setLight(sunAt("18:30"))` or `{ type: "directional", ...sunAt(9) }`. The sun rises at 6:00 on the left of the screen (shadows fall right), is highest (65°) and white at noon (shadows fall down), and sets at 18:00 on the right (shadows fall left). Low suns are warm (dawn a little pinker, dusk more orange) with longer, softer, fainter shadows. At night a faint, cool moon stands in. A simple model of a day, not an astronomical one.
 
 All lights also take `strength` (how dark the light's full shadow is when it is the only light, 0–1), `intensity` (highlight brightness) and `color` (CSS hex or `rgb()`). A coloured light tints its highlights and the ground it lights (warm under a warm lamp, more where it is brighter; its shadows stay neutral). The tint grows with `intensity` and the colour's saturation; white lights add none. `shadowColor` is the colour the light's shadows go toward (a full shadow multiplies the page by it, ×`strength`); default from the theme: a faint navy `#0a1226` on light pages, black on dark ones. Under `prefers-contrast: more`, shadows and highlights are halved.
 

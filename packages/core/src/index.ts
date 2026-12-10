@@ -39,3 +39,4 @@ export {
 export type { GpuTimings } from "./shadow-pass.ts";
 export type { Slab } from "./slab.ts";
 export { THEME_LIGHTS, type Theme, type ThemeOption } from "./theme.ts";
+export { sunAt } from "./time-of-day.ts";
