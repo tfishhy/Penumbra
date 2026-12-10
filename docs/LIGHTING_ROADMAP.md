@@ -221,9 +221,16 @@ Each step gets a before/after image of the lab orb and `/glow.html?theme=dark`, 
   - The multiply model may need a soft limit.
   - **Done (verified, no change needed):** for one light, the slabs' *visibilities* multiply, and the darkening is applied once: k = 1 − strength·(1 − v). So a point blocked by many slabs is as dark as one blocked by one. Six stacked cards (depths 20–50, sun + sky) reach a darkest 114 against 132 for one card: a little darker from the height and the extra sky shadow, with no banding (`docs/images/roadmap/1.5-six-stacked.png`). Darkening that piles up across several *lights* is item 1.12.
   - Test (realism.spec): six stacked cards darker than one by less than 20%.
-- [ ] **1.6 Transforms.**
+- [x] **1.6 Transforms.**
   - Rotated and scaled elements (CSS `transform`) cast shadows of their real shape and angle, not their bounding box.
   - Add a rotation field to slabs; rotate the SDF in the shader.
+  - **Done:**
+    - `Slab.rotation` is packed as (cos, sin) in a 4th vec4.
+    - `toLocal()` rotates each SDF and shadow query into the slab's frame; `rotatedExtent()` widens the bin boxes.
+    - The shading loops do this only under `override ROTATE`.
+    - The DOM sync reads the element's own transform (matrix, `rotate`, `scale`).
+    - ADR 0010. No cost without rotation: n=100 medium 299 ms vs 296 ms.
+    - Test (realism.spec): just outside a 45°-rotated square's edge, inside its bounding box, the page shows the square's contact shadow.
 - [ ] **1.7 Element shapes.**
   - Circles, pills and per-corner radii (`border-radius: 10px 30px`); there are currently only uniform radii.
   - `clip-path: circle()` and `ellipse()` if cheap.
@@ -369,4 +376,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-10 · 1.3 · 094e7c6 · Contact shadows profiled (good); A3 fixed: emitters cast no shadow. decision: none at all rather than 70% filled (still read as a brown blob).
 - 2026-12-10 · 1.4 · ded0b97 · No seams at steps (low/medium vs high ≤ 3 levels). Lab and showcase now honour ?quality.
 - 2026-12-10 · A6 · 7cfb853 · Fluence blur σ in CSS px (10 px, ≥ 1.5 cells): the same halo at every quality. Bench bounce: low 13, medium 44, high 183 ms (SwiftShader).
-- 2026-12-10 · 1.5 · (this commit) · Overlap verified: per-light visibilities multiply, darkening applied once; six stacked cards 114 vs 132. decision: no soft limit needed.
+- 2026-12-10 · 1.5 · 42dd5ab · Overlap verified: per-light visibilities multiply, darkening applied once; six stacked cards 114 vs 132. decision: no soft limit needed.
+- 2026-12-10 · 1.6 · (this commit) · Rotated slabs (ADR 0010). Bench n=100/500 medium: 299/303 ms. Core 16.35 KB gzip. e2e 59/59, unit 94/94.

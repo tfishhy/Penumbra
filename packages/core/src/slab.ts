@@ -25,6 +25,12 @@ export interface Slab {
   material?: number;
   /** The element's own colour, 0..1 RGB (tints metal highlights). Default white. */
   albedo?: readonly [number, number, number];
+  /**
+   * Rotation about the centre, radians, clockwise on screen (as CSS
+   * `rotate()`). x, y, width and height are then the *unrotated* box, placed
+   * so that its centre is the rotated element's centre. Default 0.
+   */
+  rotation?: number;
 }
 
 /**
@@ -54,14 +60,19 @@ export function isTintedGlass(s: Slab): boolean {
 }
 
 /** Floats per slab in the GPU storage buffer. Must match `struct SlabRecord` in common.wgsl. */
-export const SLAB_FLOATS = 12;
+export const SLAB_FLOATS = 16;
 
 /**
- * Pack slabs into the GPU layout. Per slab, three vec4f:
+ * Pack slabs into the GPU layout. Per slab, four vec4f:
  *
  *   [0..3]   centre.x, centre.y, halfWidth, halfHeight
  *   [4..7]   radius, z, fixed (0 or 1), opacity
  *   [8..11]  albedo r, g, b, material index
+ *   [12..15] cos(rotation), sin(rotation), 0, 0
+ *
+ * The rotation is read by the shading loops only on pages that have a
+ * rotated slab (the ROTATE override in shadows.wgsl), so other pages pay
+ * for the 16 bytes of memory but not for the reads.
  *
  * The first two are the geometry the shadow loops read for every slab near
  * every pixel; the third is read only for the surface a pixel is on. So the
@@ -98,6 +109,11 @@ export function packSlabs(
     data[o + 9] = g;
     data[o + 10] = b;
     data[o + 11] = material;
+    const angle = s.rotation ?? 0;
+    data[o + 12] = Math.cos(angle);
+    data[o + 13] = Math.sin(angle);
+    data[o + 14] = 0;
+    data[o + 15] = 0;
   });
   return data;
 }

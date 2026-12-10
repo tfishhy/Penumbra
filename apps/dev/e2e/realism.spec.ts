@@ -91,3 +91,37 @@ test("overlapping shadows don't pile up: six stacked cards barely darker than on
   // and add sky shadow, so a little darker, but nowhere near black.
   expect(six, `one ${one}, six ${six}`).toBeGreaterThan(one * 0.8);
 });
+
+test("rotated elements cast shadows of their real shape, not their bounding box", async ({
+  page,
+}) => {
+  await waitForScene(page, "/glow.html?bounce=0");
+  await page.evaluate(() => {
+    const d = document.createElement("div");
+    d.id = "diamond";
+    d.dataset.depth = "24";
+    d.style.cssText =
+      "position:absolute;left:500px;top:420px;width:120px;height:120px;background:#fff;border-radius:6px;transform:rotate(45deg)";
+    document.body.append(d);
+    (window as unknown as { penumbra: { setLights(l: unknown[]): void } }).penumbra.setLights([
+      { type: "ambient" },
+    ]);
+  });
+  // The square's centre, and the midpoint of its lower-right edge: half its
+  // side (60 px) out along the 45° diagonal.
+  const cx = 560;
+  const cy = 480;
+  const edge = 60 * Math.SQRT1_2;
+  const out = (d: number): [number, number] => [
+    cx + edge + d * Math.SQRT1_2,
+    cy + edge + d * Math.SQRT1_2,
+  ];
+  await expect(async () => {
+    // 4 px outside the edge (inside the bounding box), and the open page.
+    const [near, open] = await samplePixels(page, [out(4), [cx + 200, cy - 150]]);
+    const sum = (c: [number, number, number] | undefined) => (c ? c[0] + c[1] + c[2] : 0);
+    // A contact shadow right outside the rotated edge: had the slab been its
+    // bounding box, this point would count as the card's own (unshadowed) top.
+    expect(sum(open) - sum(near), `${near} vs ${open}`).toBeGreaterThan(30);
+  }).toPass({ timeout: 10_000 });
+});

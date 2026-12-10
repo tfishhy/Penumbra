@@ -60,6 +60,9 @@ struct Slab {
   // z = 1 if the slab is position: fixed, else 0,
   // w = opacity: the share of light it blocks (1 − its material's transmission).
   params: vec4f,
+  // (cos θ, sin θ) of its rotation θ about the centre (clockwise on screen,
+  // as CSS rotate()); (1, 0) if unrotated. rect.zw is the unrotated half size.
+  rot: vec2f,
 }
 
 // How the slab's own surface looks, read only for the receiving surface.
@@ -71,6 +74,7 @@ struct SlabRecord {
   rect: vec4f,
   params: vec4f,
   look: vec4f,
+  frame: vec4f, // xy = (cos θ, sin θ)
 }
 
 // One row of the material table; see src/material.ts for what each knob does.
@@ -88,8 +92,42 @@ const MAX_MATERIALS = 8u;
 
 // Load only the geometry of slab i. Reading `slabs[i]` whole would also
 // load `look`; even when unused, not every shader compiler drops that read.
+// Without its rotation: for passes that only run where nothing is rotated
+// (see slab() in shadows.wgsl). (1, 0) is no rotation.
 fn slabAt(i: u32) -> Slab {
-  return Slab(slabs[i].rect, slabs[i].params);
+  return Slab(slabs[i].rect, slabs[i].params, vec2f(1.0, 0.0));
+}
+
+// With its rotation (one more 16-byte load).
+fn slabFrameAt(i: u32) -> Slab {
+  return Slab(slabs[i].rect, slabs[i].params, slabs[i].frame.xy);
+}
+
+// A vector d from the slab's centre (or its shadow's), in the slab's own
+// unrotated frame, where its SDF is an axis-aligned rounded box: d rotated
+// by −θ. Rotating the query point instead of the box is exact for the SDF,
+// and for the blurred shadow too, since a Gaussian blur looks the same in
+// every direction. The shadow of a rotated slab is the same shape slid
+// (sun) or scaled about the lamp (point light), so it has the same θ.
+fn toLocal(s: Slab, d: vec2f) -> vec2f {
+  let c = s.rot.x;
+  let sn = s.rot.y;
+  return vec2f(c * d.x + sn * d.y, -sn * d.x + c * d.y);
+}
+
+// The reverse, for directions (SDF gradients → screen): rotate by +θ.
+fn toWorld(s: Slab, d: vec2f) -> vec2f {
+  let c = s.rot.x;
+  let sn = s.rot.y;
+  return vec2f(c * d.x - sn * d.y, sn * d.x + c * d.y);
+}
+
+// Half size of the axis-aligned box around a box of half size h rotated
+// like s.
+fn rotatedExtent(s: Slab, h: vec2f) -> vec2f {
+  let c = abs(s.rot.x);
+  let sn = abs(s.rot.y);
+  return vec2f(c * h.x + sn * h.y, sn * h.x + c * h.y);
 }
 
 fn lookOf(i: u32) -> Look {
@@ -260,8 +298,9 @@ fn castShadow(s: Slab, l: Light, receiverZ: f32) -> CastShadow {
 // in src/tiles.ts.
 fn influenceBox(s: Slab) -> vec4f {
   let c = slabCenter(s);
-  var lo = c - s.rect.zw - 1.0;
-  var hi = c + s.rect.zw + 1.0;
+  let e = rotatedExtent(s, s.rect.zw);
+  var lo = c - e - 1.0;
+  var hi = c + e + 1.0;
   for (var i = 0u; i < u.lightCount; i++) {
     let l = lights[i];
     let sh = castShadow(s, l, 0.0); // the shadow on the page: the largest gap
@@ -269,8 +308,9 @@ fn influenceBox(s: Slab) -> vec4f {
       continue;
     }
     let margin = 3.0 * sh.sigma + 1.0;
-    lo = min(lo, min(c - s.rect.zw, sh.center - sh.halfSize) - margin);
-    hi = max(hi, max(c + s.rect.zw, sh.center + sh.halfSize) + margin);
+    let she = rotatedExtent(s, sh.halfSize);
+    lo = min(lo, min(c - e, sh.center - she) - margin);
+    hi = max(hi, max(c + e, sh.center + she) + margin);
   }
   return vec4f(lo, hi);
 }

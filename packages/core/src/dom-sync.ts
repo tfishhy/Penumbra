@@ -47,6 +47,8 @@ interface Entry {
   z: number;
   /** Corner radius: a px value, or a percentage of the shorter side. */
   radius: { value: number; percent: boolean };
+  /** Its own 2D rotation and scale (CSS transform / rotate), if any. */
+  frame: Frame | null;
   /** position: fixed itself or via an ancestor: rect stays in viewport space. */
   fixed: boolean;
   /** Inside position: sticky: its document position changes with scroll. */
@@ -219,6 +221,7 @@ export function createDomSync(root: Element, onDirty: () => void): DomSync {
         // An emitter's colour is the light it gives off: data-emission if
         // set, else its background, like any other element's albedo.
         albedo: parseColor(el.dataset.emission) ?? parseColor(style.backgroundColor) ?? [1, 1, 1],
+        frame: frameOf(style),
       });
     }
 
@@ -244,20 +247,33 @@ export function createDomSync(root: Element, onDirty: () => void): DomSync {
     // viewport space for fixed ones (the shader adds scroll back).
     const sx = e.fixed ? 0 : scrollX;
     const sy = e.fixed ? 0 : scrollY;
+    // An animated element's transform can change every frame: re-read it.
+    const frame = e.animated ? frameOf(getComputedStyle(e.el)) : e.frame;
+    let width = r.width;
+    let height = r.height;
+    if (frame && e.el instanceof HTMLElement) {
+      // getBoundingClientRect is the box around the rotated element; its
+      // centre is the element's centre, but its size isn't the element's.
+      // The layout size times the transform's scale is.
+      width = e.el.offsetWidth * frame.scaleX;
+      height = e.el.offsetHeight * frame.scaleY;
+    }
     const radius = e.radius.percent
-      ? (e.radius.value / 100) * Math.min(r.width, r.height)
-      : e.radius.value;
-    return {
-      x: r.left + sx,
-      y: r.top + sy,
-      width: r.width,
-      height: r.height,
+      ? (e.radius.value / 100) * Math.min(width, height)
+      : e.radius.value * (frame ? Math.min(frame.scaleX, frame.scaleY) : 1);
+    const slab: Slab = {
+      x: r.left + r.width / 2 - width / 2 + sx,
+      y: r.top + r.height / 2 - height / 2 + sy,
+      width,
+      height,
       radius,
       z: e.z,
       fixed: e.fixed,
       material: e.material,
       albedo: e.albedo,
     };
+    if (frame && frame.angle !== 0) slab.rotation = frame.angle;
+    return slab;
   };
 
   return {
@@ -311,4 +327,51 @@ export function createDomSync(root: Element, onDirty: () => void): DomSync {
       }
     },
   };
+}
+
+/** An element's own 2D rotation (radians, clockwise on screen) and scale. */
+interface Frame {
+  angle: number;
+  scaleX: number;
+  scaleY: number;
+}
+
+/**
+ * The rotation and scale of an element's own CSS transform: `transform`
+ * (resolved by the browser to `matrix(a, b, c, d, e, f)`) and the separate
+ * `rotate` and `scale` properties. Null when there is none, the common case.
+ * Skew and 3D transforms are approximated by their 2D rotation and scale.
+ * Ancestors' transforms aren't followed: a rotated *container* still lights
+ * its children as unrotated boxes (a known limit, see docs/api.md).
+ */
+function frameOf(style: CSSStyleDeclaration): Frame | null {
+  let angle = 0;
+  let scaleX = 1;
+  let scaleY = 1;
+  const t = style.transform;
+  if (t && t !== "none") {
+    const m = t.match(/matrix(3d)?\(([^)]+)\)/);
+    const v = m?.[2]?.split(",").map(Number.parseFloat) ?? [];
+    // matrix(a, b, c, d, …) and matrix3d(a, b, _, _, c, d, …)
+    const [a, b, c, d] = m?.[1] ? [v[0], v[1], v[4], v[5]] : [v[0], v[1], v[2], v[3]];
+    if (a !== undefined && b !== undefined && c !== undefined && d !== undefined) {
+      angle = Math.atan2(b, a);
+      scaleX = Math.hypot(a, b);
+      scaleY = Math.hypot(c, d);
+    }
+  }
+  // `rotate: 30deg` and `scale: 1.2` apply on top of `transform`.
+  const rotate = style.rotate;
+  if (rotate && rotate !== "none") {
+    const deg = rotate.match(/(-?[\d.]+)deg\s*$/);
+    if (deg?.[1]) angle += (Number.parseFloat(deg[1]) * Math.PI) / 180;
+  }
+  const scale = style.scale;
+  if (scale && scale !== "none") {
+    const [sx = 1, sy = sx] = scale.split(/\s+/).map(Number.parseFloat);
+    scaleX *= sx;
+    scaleY *= sy;
+  }
+  if (Math.abs(angle) < 1e-4 && scaleX === 1 && scaleY === 1) return null;
+  return { angle: Math.abs(angle) < 1e-4 ? 0 : angle, scaleX, scaleY };
 }

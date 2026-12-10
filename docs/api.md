@@ -16,6 +16,8 @@ const scene = createScene(); // lights every [data-depth] element under <body>
 | `data-emission="#7c5cff"` | Glow colour of an emissive element. Default: its background colour. |
 | `data-depth-animated` | Re-read this element (and its lit descendants) every frame, for CSS animations and transitions that move it. |
 
+Rotated and scaled elements (CSS `transform`, or the `rotate` and `scale` properties) cast shadows of their real shape and angle. Only the element's own transform counts: children of a rotated container are lit as unrotated boxes. Skew and 3D transforms are approximated by their 2D rotation and scale. In manual mode, a slab takes `rotation` (radians, clockwise).
+
 The engine never changes layout, hit-testing, focus order or the accessibility tree. With WebGPU it draws on a `pointer-events: none`, `aria-hidden` canvas over the page. Without WebGPU, the CSS fallback adds zero-specificity `box-shadow`s, so your own `box-shadow` always wins.
 
 ## `createScene(options?): Scene`

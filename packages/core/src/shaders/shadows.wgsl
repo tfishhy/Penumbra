@@ -78,8 +78,8 @@ fn receiverAt(p: vec2f, tile: u32, pxPerCss: f32) -> Receiver {
   let count = tileCounts[tile];
   for (var i = 0u; i < count; i++) {
     let index = tileSlabs[tile * MAX_PER_TILE + i];
-    let s = slabAt(index);
-    let sdCss = sdRoundedBox(p - slabCenter(s), s.rect.zw, s.params.x);
+    let s = slab(index);
+    let sdCss = sdRoundedBox(toLocal(s, p - slabCenter(s)), s.rect.zw, s.params.x);
     let sd = sdCss * pxPerCss;
     r.edgeDist = min(r.edgeDist, abs(sd));
     let c = clamp(0.5 - sd, 0.0, 1.0);
@@ -148,7 +148,7 @@ fn surfaceAt(p: vec2f, s: Slab, m: Material, sd: f32) -> Surface {
   if (bevel <= 0.0 || t >= bevel) {
     return Surface(vec3f(0.0, 0.0, 1.0), 0.0);
   }
-  let g = sdgRoundedBox(p - slabCenter(s), s.rect.zw, s.params.x).yz;
+  let g = toWorld(s, sdgRoundedBox(toLocal(s, p - slabCenter(s)), s.rect.zw, s.params.x).yz);
   let sinT = saturate(1.0 - max(t, 0.0) / bevel);
   return Surface(vec3f(g * sinT, sqrt(1.0 - sinT * sinT)), sinT);
 }
@@ -188,13 +188,13 @@ fn visibility(p: vec2f, z: f32, tile: u32, l: Light) -> vec3f {
   let count = tileCounts[tile];
   for (var i = 0u; i < count; i++) {
     let index = tileSlabs[tile * MAX_PER_TILE + i];
-    let s = slabAt(index);
+    let s = slab(index);
     if (s.params.y <= z) {
       continue; // level with or below the receiver: can't shadow it
     }
     let sh = castShadow(s, l, z);
     if (sh.sigma > 0.0) {
-      let cover = roundedBoxShadow(p - sh.center, sh.halfSize, sh.radius, sh.sigma);
+      let cover = roundedBoxShadow(toLocal(s, p - sh.center), sh.halfSize, sh.radius, sh.sigma);
       let opacity = s.params.w;
       if (TINT && opacity < 1.0 && opacity > 0.0) {
         filtered *= 1.0 - cover * (1.0 - (1.0 - opacity) * glassFilter(index));
@@ -248,6 +248,17 @@ override HAZE: bool = false;
 // visibility()); without it every glass shadow is grey and the loop stays
 // scalar.
 override TINT: bool = false;
+// True when some slab is rotated (a CSS transform): only then do the loops
+// below load each slab's rotation and rotate their SDF queries. Otherwise
+// slab() returns the unrotated slab and toLocal() folds away.
+override ROTATE: bool = false;
+
+fn slab(i: u32) -> Slab {
+  if (ROTATE) {
+    return slabFrameAt(i);
+  }
+  return slabAt(i);
+}
 const HAZE_SAMPLES = 16u;
 const HAZE_GAIN = 0.6;
 const SUN_HAZE = 0.35;
@@ -263,13 +274,13 @@ fn occlusionAt(q: vec2f, z: f32) -> vec3f {
   let count = tileCounts[tile];
   for (var i = 0u; i < count; i++) {
     let index = tileSlabs[tile * MAX_PER_TILE + i];
-    let s = slabAt(index);
+    let s = slab(index);
     let rise = s.params.y - z;
     if (rise <= 0.0) {
       continue;
     }
     // Soft outline (a few px), so shafts have soft edges.
-    let inside = saturate(0.5 - sdRoundedBox(q - slabCenter(s), s.rect.zw, s.params.x) / 4.0);
+    let inside = saturate(0.5 - sdRoundedBox(toLocal(s, q - slabCenter(s)), s.rect.zw, s.params.x) / 4.0);
     if (inside <= 0.0) {
       continue;
     }
@@ -330,7 +341,7 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   if (index >= 0) {
     look = lookOf(u32(index));
     m = materialOf(look);
-    surf = surfaceAt(p, slabAt(u32(index)), m, sd);
+    surf = surfaceAt(p, slab(u32(index)), m, sd);
   }
   // On a flat top n = up, so n·ℓ − ℓ.z = 0: no rim light or shade, and the
   // only highlight left is the sheen. Most pixels of a matte page (all of

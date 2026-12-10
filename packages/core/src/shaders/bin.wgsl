@@ -28,7 +28,7 @@ fn bin_main(@builtin(global_invocation_id) id: vec3u) {
 
   var count = 0u;
   for (var i = 0u; i < u.slabCount && count < MAX_PER_TILE; i++) {
-    let b = influenceBox(slabAt(i));
+    let b = influenceBox(slabFrameAt(i));
     if (b.x <= hi.x && lo.x <= b.z && b.y <= hi.y && lo.y <= b.w) {
       tileSlabs[tile * MAX_PER_TILE + count] = i;
       count++;

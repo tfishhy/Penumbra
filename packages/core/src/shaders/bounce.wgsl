@@ -87,8 +87,8 @@ fn gi_scene(@builtin(global_invocation_id) id: vec3u) {
   let count = tileCounts[tile];
   for (var i = 0u; i < count; i++) {
     let index = tileSlabs[tile * MAX_PER_TILE + i];
-    let s = slabAt(index);
-    if ((top < 0 || s.params.y > z) && sdRoundedBox(p - slabCenter(s), s.rect.zw, s.params.x) < 0.0) {
+    let s = slabFrameAt(index);
+    if ((top < 0 || s.params.y > z) && sdRoundedBox(toLocal(s, p - slabCenter(s)), s.rect.zw, s.params.x) < 0.0) {
       top = i32(index);
       z = s.params.y;
     }

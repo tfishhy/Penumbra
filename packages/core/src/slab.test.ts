@@ -6,7 +6,16 @@ describe("packSlabs", () => {
   it("converts top-left rects to centre + half-size", () => {
     const data = packSlabs([{ x: 10, y: 20, width: 100, height: 40, radius: 8, z: 6 }]);
     // Default material 0 (matte, opaque), default albedo white.
-    expect(Array.from(data)).toEqual([60, 40, 50, 20, 8, 6, 0, 1, 1, 1, 1, 0]);
+    // Unrotated: (cos, sin) = (1, 0).
+    expect(Array.from(data)).toEqual([60, 40, 50, 20, 8, 6, 0, 1, 1, 1, 1, 0, 1, 0, 0, 0]);
+  });
+
+  it("packs the rotation as its cosine and sine", () => {
+    const data = packSlabs([
+      { x: 0, y: 0, width: 10, height: 10, radius: 0, z: 1, rotation: Math.PI / 6 },
+    ]);
+    expect(data[12]).toBeCloseTo(Math.sqrt(3) / 2);
+    expect(data[13]).toBeCloseTo(0.5);
   });
 
   it("packs albedo and material index, and the material's opacity with the geometry", () => {
