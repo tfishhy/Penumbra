@@ -72,6 +72,7 @@ function draw() {
     lightingSize: shadows.lightingSize,
     level: shadows.level,
     effectsOff: shadows.effectsOff,
+    drawInterval: shadows.drawInterval,
     gpu: shadows.gpuTimings,
   });
 }

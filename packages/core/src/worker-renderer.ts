@@ -67,8 +67,10 @@ export async function createWorkerRenderer(
   }
 
   let quality = options.quality;
-  // The worker draws whenever the main thread sends a frame, so it never
-  // spreads its draws out (drawInterval stays 1); it does drop effects.
+  // The worker draws whenever the main thread sends a frame. When quality
+  // "auto" is at its floor and still over budget, it reports a draw
+  // interval N, and this thread posts only every Nth animation frame while
+  // something changed (roadmap 7.5), as the main-thread renderer draws.
   let stats: Omit<SceneStats, "quality" | "slabs" | "lastFrame"> = {
     frames: 0,
     skippedFrames: 0,
@@ -79,7 +81,7 @@ export async function createWorkerRenderer(
     gpu: null,
   };
   worker.addEventListener("message", (event: MessageEvent<FromWorker>) => {
-    if (event.data.type === "stats") stats = { ...event.data, drawInterval: 1 };
+    if (event.data.type === "stats") stats = event.data;
   });
 
   let destroyed = false;
@@ -89,6 +91,7 @@ export async function createWorkerRenderer(
   let pendingSlabs: readonly Slab[] | null = options.slabs ?? null;
   let lastFrame: FrameStats | null = null;
   let posted = 0;
+  let sincePost = 0;
 
   const sync: DomSync | null = options.slabs
     ? null
@@ -99,6 +102,13 @@ export async function createWorkerRenderer(
   const frame = () => {
     requested = false;
     if (destroyed || size.width === 0) return;
+    // Paced: skip this frame (layout read included: it stays pending in the
+    // DOM sync) and try again next one.
+    if (++sincePost < stats.drawInterval) {
+      invalidate();
+      return;
+    }
+    sincePost = 0;
     const start = performance.now();
     const slabs = sync ? sync.read() : pendingSlabs;
     pendingSlabs = null;

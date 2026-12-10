@@ -52,5 +52,7 @@ export type FromWorker =
       lightingSize: readonly [number, number];
       level: QualityLevel;
       effectsOff: readonly ("bounce" | "haze")[];
+      /** Quality "auto" at its floor: draw only every Nth frame (roadmap 7.5). */
+      drawInterval: number;
       gpu: GpuTimings | null;
     };

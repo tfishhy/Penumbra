@@ -62,3 +62,61 @@ test("the worker follows scroll and DOM changes", async ({ page }) => {
   await page.evaluate(() => document.querySelector(".card")?.setAttribute("data-depth", "40"));
   await expect.poll(async () => maxDiff(before, await grid(page, ".card"))).toBeGreaterThan(10);
 });
+
+// Roadmap 7.5: in worker mode, quality "auto" at its floor spreads the
+// draws out as the main-thread renderer does: the worker reports its draw
+// interval and the main thread posts only every Nth animation frame.
+test("auto in the worker spreads its draws out", async ({ page }) => {
+  test.setTimeout(180_000);
+  await waitForScene(page, "/?theme=dark&worker&quality=auto");
+  type S = { level: string; drawInterval: number; lastFrame: { frame: number } | null };
+  const stats = () =>
+    page.evaluate(() => (window as unknown as { penumbra: { stats(): S } }).penumbra.stats());
+  const poke = () =>
+    page.evaluate(() => {
+      const w = window as unknown as {
+        penumbra: { lights: unknown[]; setLights(l: unknown[]): void };
+      };
+      w.penumbra.setLights([...w.penumbra.lights]);
+    });
+  // SwiftShader takes hundreds of ms a frame: auto walks down to its floor.
+  await expect(async () => {
+    await poke();
+    await page.waitForTimeout(100);
+    const s = await stats();
+    expect(s.level).toBe("low");
+    expect(s.drawInterval).toBeGreaterThan(1);
+  }).toPass({ timeout: 150_000 });
+
+  // Change the scene every animation frame for 2 s: frames posted to the
+  // worker go at most every interval-th one.
+  const { rafs, posted, interval } = await page.evaluate(async () => {
+    const w = window as unknown as {
+      penumbra: {
+        lights: unknown[];
+        setLights(l: unknown[]): void;
+        stats(): { drawInterval: number; lastFrame: { frame: number } | null };
+      };
+    };
+    const first = w.penumbra.stats().lastFrame?.frame ?? 0;
+    let rafs = 0;
+    await new Promise<void>((done) => {
+      const end = performance.now() + 2000;
+      const tick = () => {
+        rafs++;
+        w.penumbra.setLights([...w.penumbra.lights]);
+        if (performance.now() < end) requestAnimationFrame(tick);
+        else done();
+      };
+      requestAnimationFrame(tick);
+    });
+    const s = w.penumbra.stats();
+    return { rafs, posted: (s.lastFrame?.frame ?? 0) - first, interval: s.drawInterval };
+  });
+  test.info().annotations.push({
+    type: "paced",
+    description: `${posted} frames posted in ${rafs} animation frames, every ${interval}`,
+  });
+  expect(posted).toBeGreaterThan(0);
+  expect(posted).toBeLessThanOrEqual(Math.ceil(rafs / 2) + 1);
+});
