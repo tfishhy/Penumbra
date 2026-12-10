@@ -192,7 +192,7 @@ Each step gets a before/after image of the lab orb and `/glow.html?theme=dark`, 
   - **A3 → 1.3:** an emitter's own cast shadow (the lab orb under sun or lamp) reads as a brown blob in the light theme. It is tinted by the TINT path and only 70% filled. A glowing thing shouldn't look dirty.
   - **A4 → 1.9:** dark theme cast shadows are nearly invisible (lab, sun): depth reads only from rims.
   - **A5 → 1.15:** on dark pages, coloured glass "shadows" read as saturated coloured light (a red pool under red glass). That's plausible, but strong; check contrast of text inside one.
-  - **A6 → 1.17:** at low quality (8 px grid), the showcase emissive tile's glow is a pinkish blotch on the tile. (Confirmed at real low quality in 1.4: the fluence blur's σ is in grid cells, so the halo is 4× wider at low than at high.)
+  - **A6 → 1.17:** at low quality (8 px grid), the showcase emissive tile's glow is a pinkish blotch on the tile. (Confirmed at real low quality in 1.4: the fluence blur's σ is in grid cells, so the halo is 4× wider at low than at high.) **Fixed:** σ is now 10 CSS px at every quality, with a floor of 1.5 cells (`BLUR_SIGMA_CSS` in bounce.ts). Low and high now match (`docs/images/roadmap/A6-glow-low-vs-high.png`). Bounce cost on SwiftShader (n=100, 4 emitters): low 13 ms, medium 44 ms, high 183 ms. High has 4× the texels and r = 13 taps.
   - Not artifacts: under the lab's low lamp (220 px), low cards' shadows sit far from them, which is correct for that height.
 - [x] **1.2 Half-resolution artifacts.**
   - Remove the blocky vertical banding in soft gradients at "medium" (seen in the lab).
@@ -365,4 +365,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-10 · 1.1 · 4dd532a · Audit: 6 artifacts listed (A1 haze banding, A2 blocky shaft edges, A3 brown emitter shadow, A4 faint dark-theme shadows, A5 strong glass light on dark, A6 low-quality glow blotch).
 - 2026-12-10 · 1.2 · 6000c94 · Half-res verified: medium = high in soft shadows; A1 is 1-level dither (streak RMS 0.02). decision: no change; test added.
 - 2026-12-10 · 1.3 · 094e7c6 · Contact shadows profiled (good); A3 fixed: emitters cast no shadow. decision: none at all rather than 70% filled (still read as a brown blob).
-- 2026-12-10 · 1.4 · (this commit) · No seams at steps (low/medium vs high ≤ 3 levels). Lab and showcase now honour ?quality.
+- 2026-12-10 · 1.4 · ded0b97 · No seams at steps (low/medium vs high ≤ 3 levels). Lab and showcase now honour ?quality.
+- 2026-12-10 · A6 · (this commit) · Fluence blur σ in CSS px (10 px, ≥ 1.5 cells): the same halo at every quality. Bench bounce: low 13, medium 44, high 183 ms (SwiftShader).

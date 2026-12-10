@@ -44,6 +44,14 @@ export interface BounceView {
 /** Horizon slope for occlusion (see march() in bounce.wgsl): ≈ 14°. */
 export const SLOPE = 0.25;
 
+/**
+ * The fluence blur (gi_blur_x/y in bounce.wgsl): σ in CSS px, so the halo
+ * is the same size at every quality, but at least 1.5 grid texels, enough
+ * to smooth the cascade artifacts of the coarse low-quality grid.
+ */
+const BLUR_SIGMA_CSS = 10;
+const BLUR_MIN_SIGMA = 1.5;
+
 /** Bytes per cascade uniform (struct Gi), and the stride between them. */
 const GI_BYTES = 64;
 const GI_STRIDE = 256; // minUniformBufferOffsetAlignment
@@ -161,6 +169,7 @@ export function createBounce(device: GPUDevice): Bounce {
       f32[o + 10] = c.start;
       f32[o + 11] = c.end;
       f32[o + 12] = reachTexels;
+      f32[o + 13] = Math.max(BLUR_SIGMA_CSS / spacingCss, BLUR_MIN_SIGMA);
     });
     device.queue.writeBuffer(giBuffer, 0, giData, 0, count * GI_STRIDE);
   };

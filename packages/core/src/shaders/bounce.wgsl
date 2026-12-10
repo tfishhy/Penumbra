@@ -44,6 +44,8 @@ struct Gi {
   end: f32,
   // How far glow reaches, texels (see reachWindow).
   reach: f32,
+  // The fluence blur's σ, texels (see blur()).
+  blurSigma: f32,
 }
 
 @group(0) @binding(10) var<uniform> gi: Gi;
@@ -242,21 +244,25 @@ fn gi_final(@builtin(global_invocation_id) id: vec3u) {
 // fluence over a few texels removes them and loses nothing a viewer would
 // miss: the edges of glow shadows soften a little, as they would behind
 // a real soft light. A 2D Gaussian is the product of two 1D ones, so it runs
-// as an x pass and a y pass: 2 × 13 taps a texel instead of 13².
-// The grid is small (a texel per 2–8 CSS px), so this costs little.
+// as an x pass and a y pass: 2 × (2r + 1) taps a texel instead of (2r + 1)².
+// σ is a fixed size on screen (bounce.ts: 10 CSS px, at least 1.5 texels),
+// so the halo looks the same at every quality; r = ⌈2.5σ⌉ taps each side
+// covers the Gaussian to within 1%. The grid is small (a texel per 2–8 CSS
+// px), so this costs little.
 
-const BLUR_RADIUS = 6;       // taps each side
-const BLUR_SIGMA = 2.5;      // texels
+const BLUR_MAX_RADIUS = 16; // taps each side (σ up to 6.4 texels)
 
 fn blur(id: vec2u, axis: vec2i) {
   if (any(id.xy >= gi.grid)) {
     return;
   }
   let last = vec2i(gi.grid) - 1;
+  let sigma = gi.blurSigma;
+  let radius = min(i32(ceil(2.5 * sigma)), BLUR_MAX_RADIUS);
   var sum = vec3f(0.0);
   var total = 0.0;
-  for (var k = -BLUR_RADIUS; k <= BLUR_RADIUS; k++) {
-    let w = exp(-f32(k * k) / (2.0 * BLUR_SIGMA * BLUR_SIGMA));
+  for (var k = -radius; k <= radius; k++) {
+    let w = exp(-f32(k * k) / (2.0 * sigma * sigma));
     let q = clamp(vec2i(id.xy) + axis * k, vec2i(0), last); // edges: repeat
     sum += w * textureLoad(blurIn, q, 0).rgb;
     total += w;

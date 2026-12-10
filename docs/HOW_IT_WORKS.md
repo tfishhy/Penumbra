@@ -38,7 +38,7 @@ weight(t) = (1 − t²/reach²)² × 1 / (1 + (t / t0)²),   t0 = 0.22 × reach
 ```
 The first factor is a window that ends the glow smoothly at `reach`. The second is the inverse-square fade of a light standing a height t0 above the page: full strength close in, then 1/t². Without it, light in a flat 2D world fades only as 1/t, which left a long, muddy wash.
 
-**Smoothing.** A cascade only has a few ray directions, and its intervals end abruptly. Both show up as faint rings and star-shaped lobes. A Gaussian blur (σ = 2.5 cells) removes them. It runs as an x pass then a y pass, because a 2D Gaussian is the product of two 1D ones: 2 × 13 taps instead of 169.
+**Smoothing.** A cascade only has a few ray directions, and its intervals end abruptly. Both show up as faint rings and star-shaped lobes. A Gaussian blur (σ = 10 CSS px, so the same at every quality) removes them. It runs as an x pass then a y pass, because a 2D Gaussian is the product of two 1D ones: at medium, 2 × 13 taps instead of 169.
 
 **Veil.** The canvas can only be laid *over* the page. To tint a white card orange, we lay the glow's hue over it with an opacity that grows with the light's brightness:
 ```
