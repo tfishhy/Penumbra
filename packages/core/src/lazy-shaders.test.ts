@@ -1,0 +1,53 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+// Optional effects keep their WGSL in a file loaded on first use, with a
+// stub standing in until then (shadow-pass.ts, `extras`). These check that
+// the always-loaded shader (common.wgsl + shadows.wgsl) no longer carries
+// their code, and that each stub matches its file's function signatures,
+// so swapping one for the other still compiles.
+const shader = (name: string) =>
+  readFileSync(new URL(`shaders/${name}.wgsl`, import.meta.url), "utf8");
+const code = (src: string) => src.replace(/\/\/.*$/gm, "");
+const signatures = (code: string) => code.match(/^fn [^{]+/gm)?.map((s) => s.trim()) ?? [];
+
+const LAZY = ["gobo", "grounded", "caustics", "bloom", "haze", "knobs", "glare", "rim"];
+
+describe("shader code loaded on demand", () => {
+  const core = shader("common") + shader("shadows");
+
+  it("leaves haze, glare and glow rims out of the core shader", () => {
+    for (const fn of ["airLight", "hazeAt", "fs_haze", "fs_haze_blur", "glareAt", "glowRim"]) {
+      expect(core).not.toMatch(new RegExp(`fn ${fn}\\(`));
+    }
+    expect(core).not.toMatch(/fn glassEdgeAt\(/);
+    expect(core).not.toMatch(/fn withKnobs\(/);
+  });
+
+  it.each(LAZY)("%s: the stub has the file's signatures", (name) => {
+    const real = signatures(shader(name));
+    for (const sig of signatures(shader(`${name}-stub`))) {
+      expect(real).toContain(sig);
+    }
+  });
+
+  // Pipelines use "auto" layouts, which keep only the bindings a shader
+  // uses, while the bind groups always carry every one: a binding only a
+  // function the stub replaces uses must still be named by the stub (the
+  // file's own entry points only run in pipelines built once it's loaded).
+  it.each(LAZY)("%s: the stub keeps the file's bindings", (name) => {
+    const bindings = [...core.matchAll(/@binding\(\d+\) var(?:<[^>]*>)? (\w+)/g)].map(
+      (m) => m[1] ?? "",
+    );
+    const coreUses = code(core).replace(/^@group.*$/gm, "");
+    const file = code(shader(name));
+    const stub = code(shader(`${name}-stub`));
+    const real = signatures(stub)
+      .map((sig) => file.slice(file.indexOf(sig), file.indexOf("\n}\n", file.indexOf(sig))))
+      .join("\n");
+    for (const b of bindings) {
+      const used = new RegExp(`\\b${b}\\b`);
+      if (used.test(real) && !used.test(coreUses)) expect(stub).toMatch(used);
+    }
+  });
+});

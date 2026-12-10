@@ -33,8 +33,12 @@ import binSource from "./shaders/bin.wgsl?raw";
 import bloomStub from "./shaders/bloom-stub.wgsl?raw";
 import causticsStub from "./shaders/caustics-stub.wgsl?raw";
 import commonSource from "./shaders/common.wgsl?raw";
+import glareStub from "./shaders/glare-stub.wgsl?raw";
 import goboStub from "./shaders/gobo-stub.wgsl?raw";
 import groundedStub from "./shaders/grounded-stub.wgsl?raw";
+import hazeStub from "./shaders/haze-stub.wgsl?raw";
+import knobsStub from "./shaders/knobs-stub.wgsl?raw";
+import rimStub from "./shaders/rim-stub.wgsl?raw";
 import shadowSource from "./shaders/shadows.wgsl?raw";
 import {
   changedRange,
@@ -240,46 +244,34 @@ export function createShadowPass(
   });
   // Optional effects whose shader code is loaded only once a page uses
   // them (patterns: gobo.wgsl; grounded shadows: grounded.wgsl; glass
-  // caustics: caustics.wgsl; highlight bloom: bloom.wgsl), so they
+  // caustics: caustics.wgsl; highlight bloom: bloom.wgsl; haze's passes:
+  // haze.wgsl; material knobs: knobs.wgsl; glare: glare.wgsl; edges
+  // catching a glow: rim.wgsl, with bounce light), so they
   // don't add to every page's download; until then a stub stands in.
   // Loading one rebuilds the module and the pipelines.
+  const extra = (stub: string, load: () => Promise<{ default: string }>) => ({
+    stub,
+    load,
+    code: null as string | null,
+    wanted: false,
+    loading: false,
+  });
   const extras = {
-    gobo: {
-      stub: goboStub,
-      load: () => import("./shaders/gobo.wgsl?raw"),
-      code: null as string | null,
-      wanted: false,
-      loading: false,
-    },
-    grounded: {
-      stub: groundedStub,
-      load: () => import("./shaders/grounded.wgsl?raw"),
-      code: null as string | null,
-      wanted: false,
-      loading: false,
-    },
-    bloom: {
-      stub: bloomStub,
-      load: () => import("./shaders/bloom.wgsl?raw"),
-      code: null as string | null,
-      wanted: false,
-      loading: false,
-    },
-    glass: {
-      stub: causticsStub,
-      load: () => import("./shaders/caustics.wgsl?raw"),
-      code: null as string | null,
-      wanted: false,
-      loading: false,
-    },
+    gobo: extra(goboStub, () => import("./shaders/gobo.wgsl?raw")),
+    grounded: extra(groundedStub, () => import("./shaders/grounded.wgsl?raw")),
+    glass: extra(causticsStub, () => import("./shaders/caustics.wgsl?raw")),
+    bloom: extra(bloomStub, () => import("./shaders/bloom.wgsl?raw")),
+    haze: extra(hazeStub, () => import("./shaders/haze.wgsl?raw")),
+    knobs: extra(knobsStub, () => import("./shaders/knobs.wgsl?raw")),
+    glare: extra(glareStub, () => import("./shaders/glare.wgsl?raw")),
+    rim: extra(rimStub, () => import("./shaders/rim.wgsl?raw")),
   };
   const shadeCode = () =>
     commonSource +
     shadowSource +
-    (extras.gobo.code ?? extras.gobo.stub) +
-    (extras.grounded.code ?? extras.grounded.stub) +
-    (extras.glass.code ?? extras.glass.stub) +
-    (extras.bloom.code ?? extras.bloom.stub);
+    Object.values(extras)
+      .map((x) => x.code ?? x.stub)
+      .join("");
   let shadeModule = device.createShaderModule({ label: "penumbra shade", code: shadeCode() });
 
   const binPipeline = device.createComputePipeline({
@@ -380,8 +372,9 @@ export function createShadowPass(
   // Switch pipeline variants when a feature turns on or off. "auto"
   // layouts tie bind groups to their pipeline, so those are rebuilt too.
   const selectFeatures = (change: Partial<Features>) => {
-    for (const name of ["gobo", "grounded", "glass", "bloom"] as const) {
+    for (const name of Object.keys(extras) as (keyof typeof extras)[]) {
       const extra = extras[name];
+      if (name === "rim") continue; // no override: loaded with bounce
       const on = change[name];
       if (on === undefined) continue;
       extra.wanted = on;
@@ -413,7 +406,7 @@ export function createShadowPass(
         extra.code = m.default;
         shadeModule = device.createShaderModule({ label: "penumbra shade", code: shadeCode() });
         variants.clear();
-        selectFeatures({ [name]: extra.wanted });
+        selectFeatures(name === "rim" ? {} : { [name]: extra.wanted });
         onChange?.();
       },
       (error: unknown) => {
@@ -593,6 +586,7 @@ export function createShadowPass(
       (m) => {
         if (destroyed) return;
         bounce = m.createBounce(device);
+        loadExtra("rim"); // edges catching the glow
         onChange?.();
       },
       (error: unknown) => {

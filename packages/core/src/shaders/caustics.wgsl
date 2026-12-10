@@ -35,3 +35,15 @@ fn causticAt(p: vec2f, z: f32, tile: u32, l: Light, lp: vec2f) -> vec3f {
   }
   return sum;
 }
+
+// The outline's direction and falloff near a glass slab's edge.
+fn glassEdgeAt(p: vec2f, s: Slab, sd: f32) -> GlassEdge {
+  let t = -sd;
+  if (t >= GLASS_EDGE || t < 0.0) {
+    return GlassEdge(vec2f(0.0), 0.0);
+  }
+  let local = toLocal(s, p - slabCenter(s));
+  let g = toWorld(s, sdgRoundedBox(local, s.rect.zw, cornerRadius(s, local)).yz);
+  let f = 1.0 - t / GLASS_EDGE;
+  return GlassEdge(g, f * f);
+}

@@ -80,10 +80,11 @@ test("the glow is smooth: no rings or steps along a line out from the emitter", 
   await expect(async () => {
     px = await samplePixels(page, points);
     expect(sum(px[0] ?? [0, 0, 0])).toBeGreaterThan(sum(px.at(-1) ?? [0, 0, 0]) + 60);
-    // 20 s: the lab compiles several pipeline variants (haze, glass, frames)
-    // plus the bounce chunk; on SwiftShader under a parallel run that took
-    // over 10 s (alone: ~5 s).
-  }).toPass({ timeout: 20_000 });
+    // 30 s: the lab compiles several pipeline variants (haze, glass, frames)
+    // plus the bounce chunk, and rebuilds the shader for each lazy shader
+    // chunk; on SwiftShader under a parallel run that took over 20 s once
+    // (alone: ~5 s).
+  }).toPass({ timeout: 30_000 });
   // Smooth light has small second differences (curvature). A ring or a
   // step makes a spike; measured on the red channel (the glow's own),
   // averaged over 3 px to see past the dither.

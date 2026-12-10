@@ -311,16 +311,7 @@ const GLARE_CORE = 6.0;
 const GLARE_SKIRT = 0.35;
 const GLARE_REACH = 4.0;
 
-fn glareAt(l: Light, p: vec2f, lp: vec2f) -> f32 {
-  let g = lightGlare(l);
-  if (g <= 0.0) {
-    return 0.0;
-  }
-  let c = max(l.params.z * 0.5, GLARE_CORE);
-  let r2 = dot(p - lp, p - lp) / (c * c);
-  let s = 1.0 + r2 / (GLARE_REACH * GLARE_REACH);
-  return g * (exp(-r2) + GLARE_SKIRT / (s * sqrt(s)));
-}
+// glareAt is in glare.wgsl, loaded the first time a light has glare.
 // The code (bloomAt) is in bloom.wgsl, loaded the first time a page has a
 // blooming material under a lamp; bloom-stub.wgsl stands in until then.
 
@@ -393,16 +384,8 @@ struct GlassEdge {
   falloff: f32, // (1 − t/GLASS_EDGE)², 0 beyond GLASS_EDGE
 }
 
-fn glassEdgeAt(p: vec2f, s: Slab, sd: f32) -> GlassEdge {
-  let t = -sd;
-  if (t >= GLASS_EDGE || t < 0.0) {
-    return GlassEdge(vec2f(0.0), 0.0);
-  }
-  let local = toLocal(s, p - slabCenter(s));
-  let g = toWorld(s, sdgRoundedBox(local, s.rect.zw, cornerRadius(s, local)).yz);
-  let f = 1.0 - t / GLASS_EDGE;
-  return GlassEdge(g, f * f);
-}
+// glassEdgeAt is in caustics.wgsl with the rest of glass's light, loaded
+// the first time a page has glass.
 
 // Pipelines are compiled with HAZE = false unless a light uses haze (see
 // shadow-pass.ts). The constant is fixed at pipeline creation, so the
@@ -447,34 +430,8 @@ override MATX: bool = false;
 // for them (withKnobs).
 override KNOBS: bool = false;
 
-// A material with an element's own knobs applied. `code` is the slot over 16:
-// three 6-bit fields (roughness, metalness, transmission), 0 = unset, else
-// 1 + value × 62.
-fn withKnobs(base: Material, code: u32) -> Material {
-  var m = base;
-  let rough = code & 63u;
-  let metal = (code >> 6u) & 63u;
-  let through = (code >> 12u) & 63u;
-  if (rough > 0u) {
-    // Roughness r → Blinn–Phong exponent by the usual Beckmann match:
-    // α = r², n = 2/α² − 2 (r 0.25 → 510, 0.5 → 30, 1 → 1 after the clamp). A
-    // rough surface spreads its reflection over more angles, so its peak is
-    // lower: the sheen falls from 0.5 to 0.05 as well.
-    let r = f32(rough - 1u) / 62.0;
-    let a = max(r * r, 0.02);
-    m.a.w = clamp(2.0 / (a * a) - 2.0, 1.0, 2000.0);
-    m.a.z = mix(0.5, 0.05, r);
-  }
-  if (metal > 0u) {
-    let k = f32(metal - 1u) / 62.0;
-    m.b.x = k;                 // highlights in the element's colour
-    m.c.y = max(m.c.y, 0.8 * k); // and mirrors nearby glows, as metal does
-  }
-  if (through > 0u) {
-    m.b.y = f32(through - 1u) / 62.0; // transmission: the glass terms
-  }
-  return m;
-}
+// withKnobs (an element's own roughness, metalness and transmission) is in
+// knobs.wgsl, loaded the first time a page uses a knob.
 
 // Paper's subsurface light: how far in from the outline it fades (1/e),
 // CSS px. Light scattered through the sheet's fibres re-emerges near the
@@ -655,89 +612,6 @@ fn slab(i: u32) -> Slab {
   }
   return slabAt(i);
 }
-const HAZE_SAMPLES = 16u;
-const HAZE_GAIN = 0.6;
-const SUN_HAZE = 0.15;
-const SHAFT_HEIGHT = 40.0; // CSS px of rise for a slab to block fully
-const SHAFT_LENGTH = 700.0; // CSS px: the longest march (and a sun's)
-const SHAFT_FADE = 2.0; // weight falls by e^-2 from the pixel to the march's end
-const SHAFT_SOFT = 4.0; // CSS px: the narrowest a shaft's edge fades over
-const SHAFT_SOFT_MAX = 36.0; // CSS px: most extra softening (tile lists reach this far)
-
-// How much of the haze light the slabs at document point q block, per
-// channel, for a surface at height z. `soft` is how wide (CSS px) a slab's
-// outline fades: the shaft's penumbra at q.
-fn occlusionAt(q: vec2f, z: f32, soft: f32) -> vec3f {
-  let tile = tileAt((q - u.scroll) * u.pxPerCss);
-  var clear = vec3f(1.0);
-  let count = tileCounts[tile];
-  for (var i = 0u; i < count; i++) {
-    let index = tileSlabs[tile * MAX_PER_TILE + i];
-    let s = slab(index);
-    let rise = s.params.y - z;
-    if (rise <= 0.0) {
-      continue;
-    }
-    // Soft outline, so shafts have soft edges.
-    let local = toLocal(s, q - slabCenter(s));
-    var inside = saturate(0.5 - sdRoundedBox(local, s.rect.zw, cornerRadius(s, local)) / soft);
-    if (FRAME && s.mask >= 0) {
-      inside = maskCover(s.mask, local, s.rect.zw, 0.5 * soft); // the same softness
-    }
-    if (inside <= 0.0) {
-      continue;
-    }
-    let opacity = s.params.w;
-    var block = vec3f(opacity);
-    if (TINT && opacity < 1.0 && opacity > 0.0) {
-      block = 1.0 - (1.0 - opacity) * glassFilter(index);
-    }
-    clear *= 1.0 - block * (inside * saturate(rise / SHAFT_HEIGHT));
-  }
-  return 1.0 - clear;
-}
-
-// `noise` (0..1, per pixel) jitters where the samples fall, turning the
-// banding of a few samples into fine grain.
-//
-// Shaft edges: a light of radius `size` at height h seen past an edge at
-// distance d spreads that edge over about size × d / h (similar triangles,
-// as for a lamp's penumbra). So a sample's occluders fade over
-// SHAFT_SOFT + that, capped at SHAFT_SOFT_MAX: shafts from a big light (a
-// softbox) blur as they stream away, instead of keeping the hard, straight
-// edges of a single ray direction. A sun keeps the fixed SHAFT_SOFT.
-fn airLight(p: vec2f, z: f32, l: Light, lp: vec2f, reach: f32, noise: f32) -> vec3f {
-  var toward: vec2f;
-  var light = reach;
-  var spread = 0.0; // extra softness per px marched
-  if (lightKind(l) == KIND_POSITIONED) {
-    let d = lp - p;
-    let h2 = l.geom.z * l.geom.z;
-    light *= h2 / (h2 + dot(d, d));
-    let len = length(d);
-    toward = d * (min(len, SHAFT_LENGTH) / max(len, 1e-3));
-    spread = l.params.z / max(l.geom.z, 1.0);
-  } else {
-    // geom.xy points away from the sun.
-    toward = -normalize(l.geom.xy + vec2f(1e-6, 0.0)) * SHAFT_LENGTH;
-    light = SUN_HAZE;
-  }
-  if (light <= 0.001) {
-    return vec3f(0.0);
-  }
-  var clear = vec3f(0.0);
-  var total = 0.0;
-  let marched = length(toward);
-  for (var j = 0u; j < HAZE_SAMPLES; j++) {
-    let t = (f32(j) + noise) / f32(HAZE_SAMPLES);
-    let w = exp(-SHAFT_FADE * t);
-    let soft = SHAFT_SOFT + min(spread * marched * t, SHAFT_SOFT_MAX);
-    clear += w * (1.0 - occlusionAt(p + toward * t, z, soft));
-    total += w;
-  }
-  return l.color.rgb * (l.extra.x * HAZE_GAIN * light) * (clear / total);
-}
-
 // Light and shade for the surface at height z (slab `index`, or -1 for the
 // page) at point p, as a premultiplied colour for the overlay, with the
 // bounce light's veil on top.
@@ -1168,33 +1042,7 @@ const GLOW_RIM = 1.4;
 const GLOW_RIM_PX = 3.0;
 const GLOW_RIM_BAND = 10.5; // 3.5 × GLOW_RIM_PX: past it the band is < 3 %
 const GLOW_RIM_STEP = 6.0;
-fn glowRim(p: vec2f, s: Slab, sd: f32) -> vec3f {
-  let uv = (p - u.scroll) * u.bounceScale;
-  let luma = vec3f(0.2126, 0.7152, 0.0722);
-  let at = textureSampleLevel(fluence, lightingSampler, uv, 0.0).rgb;
-  let peak = max(at.r, max(at.g, at.b));
-  if (peak <= 0.0) {
-    return vec3f(0.0);
-  }
-  let dx = vec2f(GLOW_RIM_STEP * u.bounceScale.x, 0.0);
-  let dy = vec2f(0.0, GLOW_RIM_STEP * u.bounceScale.y);
-  let g = vec2f(
-    dot(textureSampleLevel(fluence, lightingSampler, uv + dx, 0.0).rgb, luma) -
-      dot(textureSampleLevel(fluence, lightingSampler, uv - dx, 0.0).rgb, luma),
-    dot(textureSampleLevel(fluence, lightingSampler, uv + dy, 0.0).rgb, luma) -
-      dot(textureSampleLevel(fluence, lightingSampler, uv - dy, 0.0).rgb, luma),
-  );
-  let len = length(g);
-  if (len <= 1e-6) {
-    return vec3f(0.0);
-  }
-  let local = toLocal(s, p - slabCenter(s));
-  let outward = toWorld(s, sdgRoundedBox(local, s.rect.zw, cornerRadius(s, local)).yz);
-  let facing = max(dot(outward, g / len), 0.0);
-  let band = exp(-max(-sd, 0.0) / GLOW_RIM_PX);
-  let beta = 1.0 - exp(-u.bounceGain * dot(at, luma));
-  return at / peak * (beta * facing * band * GLOW_RIM);
-}
+// glowRim is in rim.wgsl, loaded with bounce light (it reads the glow).
 
 // --- Bounce light: a coloured veil ----------------------------------------
 //
@@ -1278,108 +1126,8 @@ fn tinted(k: vec3f, L: vec3f) -> vec4f {
 // same height as the pixel: a bilateral (edge-aware) bilinear filter. If
 // none matches (a slab narrower than a cell), it falls back to plain
 // bilinear.
-const HAZE_CELL = 4.0;
-
-// Per-cell jitter for the march: interleaved gradient noise on the cell's
-// position in the document, so it stays put while scrolling. The bilinear
-// fetch then turns it into a soft grain instead of banding.
-fn hazeNoise(cell: vec2f) -> f32 {
-  return fract(52.9829189 * fract(dot(cell, vec2f(0.06711056, 0.00583715))));
-}
-
-@fragment
-fn fs_haze(@builtin(position) frag: vec4f) -> @location(0) vec4f {
-  // frag.xy is the cell's centre in haze texels; p its document position.
-  let p = frag.xy * HAZE_CELL + u.scroll;
-  let tile = tileAt((p - u.scroll) * u.pxPerCss);
-  let r = receiverAt(p, tile, u.pxPerCss);
-  // The surface most of the cell centre is on.
-  let z = select(r.belowZ, r.topZ, r.cover >= 0.5);
-  let noise = hazeNoise(floor(p / HAZE_CELL));
-  var air = vec3f(0.0);
-  for (var li = 0u; li < u.lightCount; li++) {
-    let l = lights[li];
-    if (l.extra.x <= 0.0 || lightKind(l) == KIND_AMBIENT) {
-      continue;
-    }
-    let lp = shinesFrom(l, li, p);
-    var reach = lightFalloff(l, p, lp);
-    if (SPOT) {
-      // The cone through the air, taken where it meets this surface: a
-      // visible cone of light over the pool (the air above, a few hundred px
-      // up, would widen toward the lamp; this keeps one evaluation a cell).
-      reach *= spotReach(l, li, p, z);
-    }
-    if (reach > 0.0) {
-      air += airLight(p, z, l, lp, reach, noise);
-    }
-  }
-  return vec4f(air, z);
-}
-
-// The march's jitter leaves grain (one random offset per cell), and a
-// shaft's edge is only as soft as one cell. A small blur over the cells
-// fixes both: 5×5 Gaussian taps (σ = 1.2 cells ≈ 5 CSS px), again counting
-// only cells marched for the same height as the centre, so the blur never
-// crosses a slab's edge. 25 loads per cell over 1/16 of the CSS pixels:
-// about 1.5 loads per pixel.
-const HAZE_BLUR_SIGMA = 1.2;
-
-@fragment
-fn fs_haze_blur(@builtin(position) frag: vec4f) -> @location(0) vec4f {
-  let dims = vec2i(textureDimensions(hazeRaw));
-  let c = vec2i(frag.xy);
-  let z = textureLoad(hazeRaw, c, 0).a;
-  var sum = vec3f(0.0);
-  var total = 0.0;
-  for (var dy = -2; dy <= 2; dy++) {
-    for (var dx = -2; dx <= 2; dx++) {
-      let texel = textureLoad(hazeRaw, clamp(c + vec2i(dx, dy), vec2i(0), dims - 1), 0);
-      if (abs(texel.a - z) < 0.5) {
-        let w = exp(-f32(dx * dx + dy * dy) / (2.0 * HAZE_BLUR_SIGMA * HAZE_BLUR_SIGMA));
-        sum += w * texel.rgb;
-        total += w;
-      }
-    }
-  }
-  return vec4f(sum / total, z); // total ≥ 1: the centre always matches
-}
-
-// The air light at p over a surface at height z: bilinear over the 4
-// nearest cells, counting only those marched for the same height.
-fn hazeAt(p: vec2f, z: f32) -> vec3f {
-  let dims = vec2i(textureDimensions(hazeLight));
-  let f = (p - u.scroll) / HAZE_CELL - 0.5; // in texels, from texel centres
-  // Usual case, away from slab edges: all 4 cells were marched for this
-  // height, so one hardware-filtered sample is the answer (one gather of
-  // the heights to check, as in fs_composite).
-  let uv = (f + 0.5) / vec2f(dims);
-  let z4 = textureGather(3, hazeLight, lightingSampler, uv);
-  if (all(abs(z4 - z) < vec4f(0.5))) {
-    return textureSampleLevel(hazeLight, lightingSampler, uv, 0.0).rgb;
-  }
-  let base = vec2i(floor(f));
-  let t = f - floor(f);
-  var same = vec3f(0.0);
-  var sameW = 0.0;
-  var plain = vec3f(0.0);
-  for (var k = 0; k < 4; k++) {
-    let o = vec2i(k & 1, k >> 1);
-    let texel = textureLoad(hazeLight, clamp(base + o, vec2i(0), dims - 1), 0);
-    let wx = select(1.0 - t.x, t.x, o.x == 1);
-    let wy = select(1.0 - t.y, t.y, o.y == 1);
-    let w = wx * wy;
-    plain += w * texel.rgb;
-    if (abs(texel.a - z) < 0.5) {
-      same += w * texel.rgb;
-      sameW += w;
-    }
-  }
-  if (sameW > 1e-4) {
-    return same / sameW;
-  }
-  return plain;
-}
+// HAZE_CELL, hazeAt, the march (airLight) and the fs_haze and fs_haze_blur
+// passes are all in haze.wgsl, loaded the first time a page has haze.
 
 // Exact shading at p: on the top surface, and on edge pixels blended with
 // the surface below by coverage (only edge pixels pay twice). Premultiplied
