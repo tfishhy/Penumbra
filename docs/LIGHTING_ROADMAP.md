@@ -469,6 +469,7 @@ Items from `PROJECT_BRIEF.md` not covered above. Interleave them when a phase ch
 - After Phase 0: look at `/glow.html?theme=dark` and say whether it looks right.
 - After Phase 1: on a real GPU, check which level `quality: "auto"` settles at (`scene.stats().level`) on the dev page and the lab with haze. Then check whether the 4 ms / 1 ms thresholds feel right: no visible switching, and high on a desktop GPU.
 - After Phase 1: look at `/lab.html?light=lamp&haze=0.6&theme=dark` and `?light=sun&haze=1&theme=dark` and say whether the shafts read well (soft edges, no grain, no grey wash).
+- After Phase 2: on a real GPU, open the lab's Spotlight, Softbox, Neon tube, Element as a light, Candle and Red, green and blue lamps modes (`/lab.html?light=spot`, `area`, `tube`, `element`, `candle`, `rgb`; try `&theme=dark&haze=0.6` too). Say whether each reads as that light, whether the candle's flicker looks like a flame rather than a strobe, and what `scene.stats().level` settles at while it animates.
 
 ## Log
 
@@ -512,4 +513,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-10 · 2.7 · 5d6813d · Sky gradient: shadows slide down, undersides shaded (SKY override). Bench A/B n=100 medium 390.0 ms before vs 390.2 ms after (machine drift from 380). e2e 82/82 (one flaky rerun), unit 129/129. decision: default 0, themes unchanged.
 - 2026-12-10 · 2.8 · a991e68 · Time of day: `sunAt(time)` helper (no engine change). Bench n=100 medium 388.6 ms. Core 24.04 KB gzip. e2e 83/83, unit 133/133. decision: screen-space sun path.
 - 2026-12-10 · 2.9 · ef4d1ef · Flicker and pulse (`animateLight`, a frame loop only while animating; still under reduced motion). Bench n=100 medium 374.4 ms. Core 24.38 KB gzip. e2e 84/84, unit 137/137. decision: animate on the CPU, not in the shader.
-- 2026-12-10 · 2.10 · (this commit) · RGB lamps showcase; coloured lights' tints now add (R+G+B = no tint). Bench n=100 medium 366.0 ms. e2e 85/85 (after the two timeout fixes), unit 137/137. decision: additive mixing among coloured lights only.
+- 2026-12-10 · 2.10 · acf9638 · RGB lamps showcase; coloured lights' tints now add (R+G+B = no tint). Bench n=100 medium 366.0 ms. e2e 85/85 (after the two timeout fixes), unit 137/137. decision: additive mixing among coloured lights only.
+- 2026-12-10 · checkpoint: phase 2 · (this commit) · Unit 137/137, e2e 85/85, lint and types clean, core 24.38 KB gzip. HOW_IT_WORKS "Types of light (Phase 2)"; ADR 0014 (lights with extent: representative point) and 0015 (additive colour mixing, CPU animation); README (feature list, spot and RGB images) and REBRIEF updated; changesets for every Phase 2 feature; docs screenshots re-run (unchanged). Owner check added for the new light modes.

@@ -53,6 +53,15 @@ Hand this file to any AI or person to explain what the product is and where it s
   - **Quality "auto":** picks low, medium or high from measured GPU time (median of 12 frames, 4 ms budget, hysteresis); `stats().level`.
   - **Haze:** marched at 4×4 CSS px in its own pass, then a height-aware blur: +13% cost instead of +41%, soft shafts, no grey wash under a sun.
   - Software-renderer bench (n=100, medium): about 350–380 ms per frame. That depends on the machine, so compare runs only on the same machine.
+- **Types of light** (roadmap Phase 2, ADRs 0014–0015, `docs/HOW_IT_WORKS.md` "Types of light"):
+  - **Lights with extent:** one GPU path lights each pixel from the nearest point of a light's shape (the representative point), with a size-based penumbra that hardens near contact. It drives `overhead` (a bar above the viewport), `edge` (a window on any side), `area` (a softbox), `tube` (neon) and element lights.
+  - **`spot`:** an aimed cone with a feathered pool edge and hard shadows inside.
+  - **`data-light`:** any lit element becomes a real light for its neighbours and never shadows itself.
+  - **Sky `gradient`:** a sky brighter from above; shadows slide down, undersides darken.
+  - **`sunAt(time)`:** a time-of-day sun (warm and low at dawn and dusk, white at noon, a moon at night).
+  - **`flicker`, `pulse`:** candle and neon animation, CPU-side, still under reduced motion.
+  - **Coloured lights mix additively:** red, green and blue lamps light the page white; with complementary shadow colours they cast cyan, magenta and yellow shadows.
+  - Each light type is optional and compiled in only when used (`SHAPED`, `SPOT` and `SKY` overrides); the default bench is unchanged (366–390 ms on this machine, which drifts).
 - **Progress tracker:** `docs/LIGHTING_ROADMAP.md`. Its checkboxes and Log are the live state of the lighting work.
 - **Site draft** (`apps/site`, Astro):
   - a landing page lit by the engine, with a lights on/off switch;
@@ -69,7 +78,7 @@ pnpm dev                             # http://localhost:5173
 
 Pages on the dev server (`pnpm dev`):
 - `/lab.html`: **Light lab** with the newest lighting.
-  - Pick Cursor, Lamp (click to move it) or Sun.
+  - Pick Cursor, Lamp (click to move it), Sun, Overhead bar, Window, Softbox, Spotlight (click to aim), Neon tube, Element as a light, Sky only, Time of day (`?time=17.5`), Candle (flickers) or Red, green and blue lamps.
   - Drag the Haze slider.
   - See the red and blue glass cast coloured light.
   - URL parameters: `?light=lamp&haze=1&theme=dark`.
@@ -84,7 +93,7 @@ The site draft runs with `pnpm --filter @penumbra/site dev`. Use Chrome or Edge,
 - **Real-hardware numbers.** Run `pnpm --filter @penumbra/bench bench` (headed) on a real GPU. The budget is ≤ 4 ms GPU at "medium" on integrated graphics.
 - **New lighting work in progress:**
   - **emitter rim light:** glowing elements catch the rims of nearby elements, using the gradient of the bounce fluence;
-  - more ideas: a time-of-day sun, coloured shadow tint (cool shadows under warm light), caustics at glass edges.
+  - next in the roadmap: Phase 3 (looks); more ideas: caustics at glass edges.
 - **M6 (site):** the draft exists; deploying is the owner's decision.
 - **M7 (AI layer):**
   - a Claude skill that adds depth to UI components by their role;

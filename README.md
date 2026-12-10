@@ -6,7 +6,7 @@ A WebGPU engine that renders cast shadows, ambient occlusion, highlights and bou
 
 ![Material showcase: tiles lit by Penumbra on the left, the same markup with a layered CSS box-shadow on the right](docs/images/showcase-sun-light.png)
 
-> 🚧 Early development: **M5 (package v0.1)** built: the npm package `penumbra-light` (first release pending), with React bindings, a CSS fallback and opt-in worker rendering. Suns, lamps, a cursor light and sky light (contact shadows), edge highlights and sheen, and materials (matte, gloss, metal, glass, frosted, emissive). Glowing elements tint their surroundings through 2D radiance cascades, with glow shadows behind tall elements. There are light and dark themes, and the engine respects reduced-motion and contrast preferences. Lights combine by sharing the page's light, so overlapping shadows never pile up to black. Shadows take a cool sky colour, dark pages show height as lift, coloured lamps tint what they reach, and haze draws soft light shafts. Elements can be rotated, have uneven corners, or cast the shadow of an icon's shape (`data-depth-shape="alpha"`). Quality `"auto"` picks the lighting resolution from measured GPU time. See the [material showcase](https://tfishhy.github.io/Penumbra/showcase.html) next to plain CSS shadows, and run the [benchmark](https://tfishhy.github.io/Penumbra/bench/) on your machine (real-hardware numbers are pending). [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md) has the vision and roadmap; [`docs/decisions`](docs/decisions) has the architecture decisions, and [`docs/HOW_IT_WORKS.md`](docs/HOW_IT_WORKS.md) explains the techniques.
+> 🚧 Early development: **M5 (package v0.1)** built: the npm package `penumbra-light` (first release pending), with React bindings, a CSS fallback and opt-in worker rendering. Suns, lamps, a cursor light and sky light (contact shadows), edge highlights and sheen, and materials (matte, gloss, metal, glass, frosted, emissive). Glowing elements tint their surroundings through 2D radiance cascades, with glow shadows behind tall elements. There are light and dark themes, and the engine respects reduced-motion and contrast preferences. Lights combine by sharing the page's light, so overlapping shadows never pile up to black. Shadows take a cool sky colour, dark pages show height as lift, coloured lamps tint what they reach, and haze draws soft light shafts. Elements can be rotated, have uneven corners, or cast the shadow of an icon's shape (`data-depth-shape="alpha"`). Quality `"auto"` picks the lighting resolution from measured GPU time. Beyond suns and lamps there are overhead and window lights, softboxes with contact-hardening shadows, spotlights, neon tubes, elements that glow as real lights (`data-light`), a sky brighter from above, a time-of-day sun (`sunAt("18:30")`), candle flicker and pulsing neon, and coloured lights that mix like light (red, green and blue lamps cast cyan, magenta and yellow shadows). See the [material showcase](https://tfishhy.github.io/Penumbra/showcase.html) next to plain CSS shadows, and run the [benchmark](https://tfishhy.github.io/Penumbra/bench/) on your machine (real-hardware numbers are pending). [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md) has the vision and roadmap; [`docs/decisions`](docs/decisions) has the architecture decisions, and [`docs/HOW_IT_WORKS.md`](docs/HOW_IT_WORKS.md) explains the techniques.
 
 ## Use (the v0.1 API: [`docs/api.md`](docs/api.md))
 
@@ -22,7 +22,7 @@ npm i penumbra-light
 <script type="module">
   import { createScene } from "penumbra-light";
   const scene = createScene({ theme: "auto" }); // CSS fallback without WebGPU
-  // Optional: your own lights (sun, lamps, cursor, sky)
+  // Optional: your own lights (sun, lamps, cursor, sky, spot, area, tube, overhead, edge)
   scene.setLights([{ type: "directional", angle: 135 }, { type: "cursor" }, { type: "ambient" }]);
 </script>
 ```
@@ -38,6 +38,8 @@ An emissive element glows in its background colour, or in `data-emission="#00b4f
 | ![Dark theme with a cursor light over a gloss tile](docs/images/showcase-cursor-dark.png) | ![A lamp casting shadows away from itself](docs/images/showcase-lamp-light.png) |
 | **Bounce light** (dark) | **Bounce light** (light) |
 | ![An orange emissive button lights the page and the card beside it; a tall wall below casts a glow shadow](docs/images/glow-dark.png) | ![The same in the light theme: the near card picks up an orange tint](docs/images/glow-light.png) |
+| **Spotlight** (light; dark with haze) | **Red, green and blue lamps** (before the mixing fix, after, dark with haze) |
+| ![A spotlight's pool with hard shadows inside](docs/images/roadmap/2.4-spot.png) | ![Cyan, magenta and yellow shadows from three coloured lamps](docs/images/roadmap/2.10-rgb.png) |
 
 ## Develop
 

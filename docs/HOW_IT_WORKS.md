@@ -101,3 +101,38 @@ That is about 5% white at 8 px and 11% at 48 px, like the elevation overlays of 
 - a level it had to leave twice is never chosen again, so it settles instead of flip-flopping.
 
 **Cheaper, softer haze.** Air light changes slowly, so the shaft march runs once per 4×4 CSS px cell in its own pass (see "Haze and stained glass" above). Then a 5×5 blur mixes only cells marched for the same surface height, and shading reads the result with a height-aware bilinear filter. Haze cost went from +41% to +13%. A sun's even veil is kept faint, because on a dark page an even veil just reads as grey: the shafts are what show.
+
+## Types of light (Phase 2)
+
+Phase 2 added new kinds of light. Most of them share one GPU path; the rest are built on top of the existing kinds.
+
+**Lights with extent: the representative point.** A real light has a size and shape: a bar, a softbox, a neon tube. Integrating over its whole area per pixel would be expensive. Instead, each pixel is lit from the *point of the light nearest to it*, and the light's `size` widens the penumbra, as for a lamp. A light's shape is stored as an oriented rectangle (`lightShapes`, two vec4s per light):
+- a point lamp is 0 × 0;
+- a bar or tube is a segment (centre ± `along`);
+- a panel is a rectangle (± `along`, ± half width across).
+
+`lightPoint()` clamps the pixel onto that shape. The shadow, highlights, falloff and haze then all use that point. Because the penumbra is `size × gap / (height − occluder height)`, a low element's shadow stays crisp near contact while a high one's goes soft: contact-hardening, as under a real softbox. Tile binning bounds each slab's shadow over the light points its centre and four corners see. All of this is compiled in only when some light has extent (the `SHAPED` override; unused, it cost 5%).
+
+**The kinds built on it.**
+- `overhead` and `edge`: bars fixed to the viewport, along its top or any side. Each point is lit from straight above or straight across, so shadows fall straight down the page or stretch away from a "window".
+- `area`: a softbox panel in the document. Its default size is (width + depth) / 4.
+- `tube`: a coloured segment (neon).
+- `spot`: a point lamp with a cone. Outside the cone the page counts as in the light's shadow, so the light draws a pool. Its edge fades by a smoothstep between the cosines of the cone's outer and inner angles (`SPOT` override).
+- `data-light`: an element becomes an area light over its own box, 40 px above its top, so siblings at its height cast shadows away from it. The element itself is excluded from its own light's shadows: its slab index is stored in the shape's spare float, and the visibility loop skips it.
+
+**Sky gradient.** A room is lit more from above. The sky light's `gradient` slides its contact shadows down the screen (0.3 px per px of height). It does this through the same offset a sun's shadow uses, so it costs nothing. It also shades bevels facing down (`SKY` override).
+
+**Time of day.** `sunAt(time)` is a helper, not engine code. Over the day the sun sweeps across the screen, left → top → right. Its height is 65° × sin(fraction of the day). Its colour follows height through a 2000 K → 5500 K-like ramp, and low suns give longer, softer, fainter shadows.
+
+**Flicker and pulse.** `animateLight(light, t)` scales a light's strength and intensity:
+- flicker: a sum of four sines at unrelated frequencies, so it never visibly repeats and needs no random state;
+- pulse: a raised cosine.
+
+A flickering lamp also sways by up to 3 px, so its shadows dance. The scene re-sends animated lights each frame and runs no loop otherwise. Reduced motion stills them.
+
+**Coloured lights add.** A coloured light tints the ground with a veil of its hue. With several coloured lights, the veils used to stack as successive "over"s, so red, green and blue averaged to grey and greyed the page. Now their chromas add, each weighted by w = 0.22 · intensity · reach · visibility, and the veil's opacity is (1 − Π(1 − w)) × the saturation of the sum:
+- one light gives exactly the old veil;
+- red + green + blue sum to white and tint nothing;
+- where one is blocked, the other two tint the ground their mix.
+
+Give each light its complement as `shadowColor`, and every shadow loses only its own light's colour: the classic cyan, magenta and yellow shadows.
