@@ -106,9 +106,17 @@ The package should be releasable at every checkpoint, even though publishing is 
 
 ## Phase 0 — Fix the glow (owner's top complaint)
 
+**Plan.** Find out where the glow goes wrong by measuring before changing anything (0.1). Then fix it in this order:
+1. the composite: how glow light is added to the page (0.2, 0.5);
+2. the cascade quality: the shape of the halo (0.3);
+3. the falloff (0.4);
+4. the emitter itself (0.6).
+
+Each step gets a before/after image of the lab orb and `/glow.html?theme=dark`, saved in `docs/images/roadmap/`.
+
 > "In dark mode the glow is super low quality. I see white in the orange glow."
 
-- [ ] **0.1 Diagnose the white.**
+- [x] **0.1 Diagnose the white.**
   - Screenshot `/glow.html?theme=dark` at quality high and medium, zoomed 4×.
   - Suspects:
     - **a.** Emissive elements still get highlights (sheen, Fresnel, rim) in white.
@@ -117,6 +125,14 @@ The package should be releasable at every checkpoint, even though publishing is 
     - **d.** Dithering or 8-bit steps.
     - **e.** The light theme's white sun rim on top of the glow.
   - Write what each suspect contributes in the Log before changing code.
+  - **Findings** (pixels sampled on a line out from the emitter; images in `docs/images/roadmap/0.1-*`):
+    - **b. Hue is not the problem in open air.** It stays at 24–25° against the emitter's 26° from the edge to 160 px out. No clipping toward white there.
+    - **a. A white rim on the emitter.** Its 1 px bevel highlight (sun rim and sheen, screen-blended white) makes the edge lighter: lightness 0.63 against 0.55 on the face. Small, but it reads as a whitish outline. Emitters shouldn't take white highlights.
+    - **c. A dark ring around the emitter.** The emitter's own contact shadow (sky) and sun shadow darken the page right beside it, and the veil covers only part of that. So the brightest place shows a dark rim. An emitter's light should fill its own shadow.
+    - **New: a square, "plus"-shaped halo.** The glow bulges along the x and y axes and pinches on the diagonals: cascade 0 has only 4 directions, so the first ring of light is direction-aliased. This is the main "low quality" look.
+    - **New: muddy far glow.** On a dark page the veil is an "over" in the glow colour: orange × β over near-black gives brown paint, not light. Light on a dark page should add (screen), and the veil's tint is only right on bright surfaces.
+    - **d. Dithering:** not visible. **e. Sun rim:** the same as a.
+    - Whatever exactly the owner saw (maybe the older build on Pages), these are the defects in the current build.
 - [ ] **0.2 Fix the colour.**
   - A glow must keep its hue from the emitter outward, with no white core except on the emitter itself, if that's intended.
   - Check the hue angle of pixels along a line out from the emitter: within ±10° of the emitter's hue.
@@ -292,3 +308,4 @@ Items from `PROJECT_BRIEF.md` not covered above. Interleave them when a phase ch
 Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 
 - 2026-12-10 · roadmap written · — · Phase 0 (glow) first, as the owner asked.
+- 2026-12-10 · 0.1 · (this commit) · Glow diagnosis: white emitter rim, dark ring from the emitter's own shadows, 4-direction "plus" halo, muddy brown "over" veil on dark pages. Hue itself is correct.
