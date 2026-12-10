@@ -1,6 +1,13 @@
 # Lighting roadmap — the working plan
 
-The document an autonomous session follows. Read this first, then `docs/REBRIEF.md` (what exists) and `PROJECT_BRIEF.md` (the vision).
+The document an autonomous session follows.
+
+**`PROJECT_BRIEF.md` is the source of truth.** It's the owner's original prompt: vision, architecture, milestones M0–M8, budgets, and working rules (§11). This roadmap is how to get there from today. Where the two disagree, the brief wins, except for the owner's later instructions recorded here:
+- no Cloudflare and no deploying for now; the site waits;
+- lighting realism first, then range;
+- never stop to ask.
+
+Read the brief fully, then `CLAUDE.md`, then `docs/REBRIEF.md` (what exists), then this file.
 
 **Goal.** Make Penumbra the most convincing light on the web. Two stages:
 1. **Realism first.** Every effect that exists today must look right, with no artifacts, and hold up in both themes.
@@ -41,6 +48,20 @@ The document an autonomous session follows. Read this first, then `docs/REBRIEF.
    - Write it in the Log as `decision: …`, so the owner can overrule it later.
    - If the roadmap runs out, add new items to Phase 4 from what the audit (1.1) and your screenshots show, and keep going.
 10. **What the cloud can't see:** speed and colour on real GPUs. Note anything that needs the owner's eyes under **Owner checks** at the bottom.
+
+### The brief's working rules (§11), always on
+
+- **Plan first.** One phase at a time; at the start of each, write a short plan in the phase's heading area of this file (not a question to the owner).
+- **ADRs.** Significant decisions are ADRs (context, options, decision, consequences). They double as interview material.
+- **Verify visually** with Playwright screenshots, not just unit tests.
+- **Measure before optimising.** Numbers go in commit messages.
+- **Comment shaders thoroughly.** Explain the maths so **Lucas can explain every line in an interview**.
+- **No dependency for resume keywords.** Every tool must solve a real problem.
+- **Small, reviewable commits.**
+- **Explain to Lucas** (the owner must understand and own all of it). For each item, the commit body says in plain words what changed and why it works. After each phase, add a section to `docs/HOW_IT_WORKS.md` (create it if missing): the idea, a diagram in words, and the key formula, written for someone who'll be asked about it in an interview.
+- **Scope (brief §2, non-goals):**
+  - 2.5D UI only: rounded-rect slabs at heights, with no meshes and no 3D engine.
+  - **Never read DOM pixels.** Shapes and colours come from layout, computed styles, SVG geometry, font metrics or attributes.
 
 ### It's a reusable library: product rules (brief §7, milestones M5–M8)
 
@@ -227,9 +248,35 @@ Each material is a row in `material.ts` with a lab tile, and gets a test where i
 - [ ] **5.2 Showcase page:** one beautiful page per preset, plus a gallery for screenshots and a future demo video.
 - [ ] **5.3 Docs:** every light, material and effect in `docs/api.md`, with an image.
 
+## Phase 6 — The rest of the brief, for a real-world library
+
+Items from `PROJECT_BRIEF.md` not covered above. Interleave them when a phase checkpoint shows they're needed; otherwise do them after Phase 5.
+
+- [ ] **6.1 Visual regression across three engines** (brief §5). Add Playwright WebKit and Firefox projects:
+  - Where WebGPU is missing they exercise the CSS fallback; where present, the GPU path.
+  - Screenshot-diff tests with tolerances for the showcase and lab pages.
+- [ ] **6.2 Real-page robustness** (brief §10):
+  - stacking contexts and `z-index`;
+  - `position: fixed` and `position: sticky`;
+  - **nested scroll containers** (stretch goal);
+  - iframes (document as a limitation);
+  - elements clipped by `overflow: hidden` parents;
+  - very many elements (1000+).
+  
+  Each case gets a dev page and a test, or a documented limitation in `docs/api.md`.
+- [ ] **6.3 Graceful degradation** (brief §8): `quality: "auto"` lowers resolution and turns off bounce and haze on weak GPUs or mobile, and never takes the page below 60 fps. Works with 1.17.
+- [ ] **6.4 Resume metrics** (brief §9):
+  - The bench reports the most lit elements at 60 fps.
+  - GPU ms per pass, including the new effects, is recorded in `bench/results`.
+  - `docs/REBRIEF.md` gets the numbers.
+- [ ] **6.5 Framework check:** the smoke test covers Vite. Add a Next.js page check for the React bindings, as a dev app, not CI work.
+
 ## Later (not this run)
 
-- **M6 site:** finish the docs and benchmarks pages. Don't deploy.
+- **M6 site** (`apps/site`, Astro draft):
+  - Finish the docs and benchmarks pages, and make the landing show the new lights.
+  - The brief's Monaco editor became CodeMirror (mobile support, size), and server-stored share links became links in the URL. Both are recorded in `docs/plans/M6-site.md`.
+  - Don't deploy: the owner decides about Cloudflare and domains.
 - **M7 AI layer:** Claude skill, `llms.txt`, MCP before/after screenshots.
 - **M8 launch:** the owner decides.
 
