@@ -342,3 +342,42 @@ test("bloom: a lamp's reflection in chrome bleeds a halo onto the page beside it
   });
   expect(chrome - matte).toBeGreaterThan(8);
 });
+
+test("light leaks: the gap between two close cards throws a thin line of light into their shadow", async ({
+  page,
+}) => {
+  // Two cards 40 px up, 4 px apart (one above the other), under a lamp 200 px
+  // up at their top left: their shadows are scaled 200/160 = 1.25 from the
+  // lamp, so the gap (y 460–464) lands at y ≈ 512–518 in the shadow, past
+  // the cards' right edge (x 744; the shadow reaches x ≈ 790).
+  await waitForScene(page, "/glow.html?bounce=0&theme=light");
+  await page.evaluate(() => {
+    for (const el of document.querySelectorAll("[data-depth]")) el.removeAttribute("data-depth");
+    const add = (css: string) => {
+      const d = document.createElement("div");
+      d.dataset.depth = "40";
+      d.style.cssText = `position:absolute;background:#e8e4dc;border-radius:6px;${css}`;
+      document.body.append(d);
+    };
+    add("left:500px;top:300px;width:244px;height:160px");
+    add("left:500px;top:464px;width:244px;height:60px");
+    (window as unknown as { penumbra: { setLights(l: unknown[]): void } }).penumbra.setLights([
+      { type: "point", x: 560, y: 250, height: 200, size: 8, strength: 0.7 },
+    ]);
+  });
+  await page.waitForTimeout(800);
+  const ys = Array.from({ length: 31 }, (_, i) => 500 + i);
+  const l = (
+    await samplePixels(
+      page,
+      ys.map((y): [number, number] => [765, y]),
+    )
+  ).map(luma);
+  const line = Math.max(...l.slice(8, 22));
+  const shadow = Math.min(...l.slice(0, 6), ...l.slice(25));
+  test.info().annotations.push({
+    type: "leak",
+    description: `column x 765, y 500–530: ${l.map((v) => v.toFixed(0)).join(" ")}`,
+  });
+  expect(line - shadow).toBeGreaterThan(30);
+});
