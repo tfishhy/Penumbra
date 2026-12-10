@@ -355,6 +355,9 @@ const SUBSURFACE_PX = 7.0;
 // and travels to the cut edges, which glow; seen from above, that is a
 // narrow band just inside the outline.
 const EDGE_GLOW_PX = 2.5;
+// Iridescence: colour cycles per unit of sinθ (θ the light's angle from
+// straight down). About a third of a cycle 50 px from a lamp 220 px up.
+const IRIDESCENT_CYCLES = 1.6;
 
 // How strongly a sky gradient shades a bevel facing straight down the screen
 // (× the sky's strength, × gradient). geom.y holds gradient × SKY_SHIFT
@@ -693,7 +696,21 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     if (m.c.x > 0.0) {
       sheen *= brushLines(p, m.c.x);
     }
-    glow += c * tint * (sheen * spec);
+    var specTint = tint;
+    if (MATX && m.d.w > 0.0) {
+      // Iridescent (a thin film, as on a soap bubble or holographic foil):
+      // light reflected off the film's top and bottom interferes, and which
+      // wavelengths add up depends on the path difference, which changes
+      // with the angle of incidence. So the highlight's hue cycles with the
+      // light's angle: rings of colour around a lamp, a rainbow along a rim.
+      // sinθ (|ℓ.xy|) is cheap and monotonic; IRIDESCENT_CYCLES colour cycles
+      // per unit of it, and the three channels peak a third of a cycle apart.
+      let phase = IRIDESCENT_CYCLES * length(ldir.xy) + 0.15;
+      let film = 0.5 + 0.5 * cos(6.2831853 * (phase + vec3f(0.0, 0.333, 0.667)));
+      // Half-saturated: a real film also reflects some white off its top.
+      specTint = mix(tint, mix(vec3f(1.0), film, 0.55), m.d.w);
+    }
+    glow += c * specTint * (sheen * spec);
   }
   if (highlights) {
     glow += vec3f(m.b.z * surf.steepness * surf.steepness); // Fresnel rim

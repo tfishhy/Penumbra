@@ -27,7 +27,7 @@ npm i penumbra-light
 </script>
 ```
 
-`data-depth` is a height in CSS px, relative to the nearest lit ancestor. `data-material` is one of `matte` (default), `gloss`, `metal`, `brushed`, `paper`, `plastic`, `chrome`, `acrylic`, `velvet`, `glass`, `frosted` or `emissive`.
+`data-depth` is a height in CSS px, relative to the nearest lit ancestor. `data-material` is one of `matte` (default), `gloss`, `metal`, `brushed`, `paper`, `plastic`, `chrome`, `acrylic`, `velvet`, `iridescent`, `glass`, `frosted` or `emissive`.
 
 React: `<DepthProvider>` creates the scene, and `<Depth z={12}>` raises an element (see [`docs/api.md`](docs/api.md#react-penumbra-lightreact)).
 

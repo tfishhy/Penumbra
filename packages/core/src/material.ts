@@ -74,6 +74,7 @@ export const MATERIAL_NAMES = [
   "chrome",
   "acrylic",
   "velvet",
+  "iridescent",
 ] as const;
 export type MaterialName = (typeof MATERIAL_NAMES)[number];
 
@@ -234,6 +235,19 @@ export const MATERIALS: Record<MaterialName, Material> = {
     fresnel: 0,
     emission: 0,
     velvet: 1.6,
+  },
+  // Iridescent or holographic: a broad highlight whose hue cycles with the
+  // light's angle (a thin film's interference colours).
+  iridescent: {
+    rim: 0.5,
+    bevel: 2,
+    sheen: 0.3,
+    shininess: 6,
+    metal: 0,
+    transmission: 0,
+    fresnel: 0.05,
+    emission: 0,
+    iridescence: 1,
   },
 };
 

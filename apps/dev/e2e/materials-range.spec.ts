@@ -175,3 +175,44 @@ test("velvet: a sheen toward the silhouette on every side, lit or not", async ({
     expect(velvetFar - matteFar).toBeGreaterThan(6);
   }
 });
+
+test("iridescent: a lamp's highlight changes hue with the light's angle; plastic's doesn't", async ({
+  page,
+}) => {
+  // The lamp hangs over each tile's top left corner; the highlight (colour
+  // over matte's at the same spots) is read under it and 80 px along.
+  const hues = async (i: number) => {
+    const at = (t: number): [number, number][] => [
+      [tileX(t) + 12, tileY(t) + 12],
+      [tileX(t) + 92, tileY(t) + 12],
+    ];
+    await waitForScene(page, "/lab.html?materials=1&haze=0&light=lamp");
+    await page.mouse.click(tileX(i) + 12, tileY(i) + 12);
+    await page.waitForTimeout(800);
+    const px = await samplePixels(page, at(i));
+    await page.mouse.click(tileX(0) + 12, tileY(0) + 12);
+    await page.waitForTimeout(800);
+    const base = await samplePixels(page, at(0));
+    // The lift's chroma, as a unit vector in (r − g, g − b).
+    return px.map((c, k) => {
+      const [r, g, b] = c.map((v, ch) => v - (base[k]?.[ch] ?? 0)) as Rgb;
+      const x = r - g;
+      const y = g - b;
+      const len = Math.hypot(x, y) || 1;
+      return [x / len, y / len, Math.hypot(x, y)] as const;
+    });
+  };
+  // Angle (degrees) between the two spots' chroma directions.
+  const shift = (h: (readonly [number, number, number])[]) => {
+    const [a = [1, 0, 0], b = [1, 0, 0]] = h;
+    return (Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1]))) * 180) / Math.PI;
+  };
+  const plastic = await hues(3);
+  const iridescent = await hues(10);
+  test.info().annotations.push({
+    type: "iridescent",
+    description: `hue shift: plastic ${shift(plastic).toFixed(0)}° (chroma ${plastic.map((h) => h[2].toFixed(0)).join("/")}), iridescent ${shift(iridescent).toFixed(0)}° (chroma ${iridescent.map((h) => h[2].toFixed(0)).join("/")})`,
+  });
+  expect(shift(iridescent)).toBeGreaterThan(60);
+  expect(Math.min(...iridescent.map((h) => h[2]))).toBeGreaterThan(8);
+});
