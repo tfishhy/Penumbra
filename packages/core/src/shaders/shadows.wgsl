@@ -538,6 +538,31 @@ fn nightRoom(lamps: vec3f) -> vec3f {
   let room = NIGHT_FLOOR + (1.0 - NIGHT_FLOOR) * (1.0 - exp(-lamps * NIGHT_GAIN));
   return mix(vec3f(1.0), room, u.night);
 }
+
+// Night vision (the Purkinje shift): in dim light the eye's rods take over
+// from its cones. Rods see no colour and are most sensitive to blue-green,
+// so a dark room looks grey and faintly blue while a lamp's pool, bright
+// enough for the cones, keeps its colour. Where the room is dark (its
+// brightness `room` below NIGHT_SEEN.y, fully below .x), the page's colour
+// under k is pulled toward its own luminance in NIGHT_BLUE, by up to
+// NIGHT_VISION. As with tinted(), k is a per-channel multiplier, so the
+// shift is made exact on the page's background colour P: the target colour
+// is luma(P·k) × NIGHT_BLUE, and the multiplier that gives it is that / P.
+// Other colours on the page (text, images) are shifted by the same
+// multipliers: toward blue, a little less grey than the background.
+const NIGHT_VISION = 0.45;
+const NIGHT_SEEN = vec2f(0.05, 0.25);
+const NIGHT_BLUE = vec3f(0.87, 1.0, 1.33); // luma 1
+fn nightVision(k: vec3f, room: vec3f) -> vec3f {
+  let luma = vec3f(0.2126, 0.7152, 0.0722);
+  let s = u.night * NIGHT_VISION * (1.0 - smoothstep(NIGHT_SEEN.x, NIGHT_SEEN.y, dot(room, luma)));
+  if (s <= 0.0) {
+    return k;
+  }
+  let page = max(u.pageColor, vec3f(0.02));
+  let seen = dot(page * k, luma) * NIGHT_BLUE;
+  return mix(k, min(seen / page, vec3f(1.0)), s);
+}
 // Iridescence: colour cycles per unit of sinθ (θ the light's angle from
 // straight down). About a third of a cycle 50 px from a lamp 220 px up.
 const IRIDESCENT_CYCLES = 1.6;
@@ -969,7 +994,8 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   var k = max((1.0 - lost / (1.0 + weights)) * occlusion * rimK * inner, vec3f(u.shadowFloor));
   // Emitters are light sources: the dark room doesn't dim them.
   if (u.night > 0.0 && !(index >= 0 && m.b.w > 0.0)) {
-    k *= nightRoom(lamps);
+    let room = nightRoom(lamps);
+    k = nightVision(k * room, room);
     let dark = 1.0 - smoothstep(NIGHT_DARK.x, NIGHT_DARK.y, dot(u.pageColor, vec3f(0.2126, 0.7152, 0.0722)));
     if (dark > 0.0) {
       // The sky's fill isn't added: it keeps the dark readable (via k), it
