@@ -1,7 +1,7 @@
 import { createScene, type LightInput, type Quality, sunAt, type Theme } from "penumbra-light";
 
 // Light lab: the newest lighting effects on one page.
-// URL: ?light=cursor|lamp|area|spot|tube|element|sky|time|sun|overhead|edge&side=left|right|top|bottom&haze=0..1&theme=dark|light&gradient=0..1 (sky mode) (the toolbar edits them).
+// URL: ?light=cursor|lamp|area|spot|tube|element|sky|time|candle|sun|overhead|edge&side=left|right|top|bottom&haze=0..1&theme=dark|light&gradient=0..1 (sky mode) (the toolbar edits them).
 
 type Mode =
   | "cursor"
@@ -12,6 +12,7 @@ type Mode =
   | "element"
   | "sky"
   | "time"
+  | "candle"
   | "sun"
   | "overhead"
   | "edge";
@@ -66,6 +67,7 @@ function lights(): LightInput[] {
           size: 6,
           radius: 700,
           strength: 0.6,
+          pulse: Number(params.get("pulse") ?? 0),
           haze,
         },
         sky,
@@ -87,6 +89,23 @@ function lights(): LightInput[] {
     case "time":
       // The sun at ?time= (hours, default 17.5: late afternoon), see sunAt.
       return [{ type: "directional", ...sunAt(Number(params.get("time") ?? 17.5)), haze }, sky];
+    case "candle":
+      // A warm, low lamp that flickers (click to move it): its light and
+      // shadows waver. Still under prefers-reduced-motion.
+      return [
+        {
+          type: "point",
+          ...lamp,
+          height: 160,
+          size: 12,
+          radius: 700,
+          strength: 0.75,
+          color: "#ffb46b",
+          flicker: Number(params.get("flicker") ?? 0.6),
+          haze,
+        },
+        sky,
+      ];
     case "edge":
       return [{ type: "edge", side, height: 140, size: 90, strength: 0.6, haze }, sky];
     case "overhead":
@@ -174,7 +193,7 @@ if (form) {
 
 addEventListener("click", (e) => {
   if (
-    (mode !== "lamp" && mode !== "area" && mode !== "spot") ||
+    (mode !== "lamp" && mode !== "area" && mode !== "spot" && mode !== "candle") ||
     (e.target as Element).closest("form")
   )
     return;

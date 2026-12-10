@@ -250,3 +250,46 @@ test("time of day: shadows sweep from right to down to left, and dusk is warm", 
   expect(dusk.right - dusk.left).toBeGreaterThan(12); // falls left
   expect(dusk.warmth - noon.warmth).toBeGreaterThan(8); // orange light
 });
+
+test("flicker: a candle's light and shadows waver, and hold still under reduced motion", async ({
+  page,
+}) => {
+  // A warm lamp at (461, 336), 160 px up, flicker 0.6. Points in and around
+  // Tall's shadow and on the lit page near the lamp.
+  const points: [number, number][] = [
+    [150, 170],
+    [130, 150],
+    [100, 250],
+    [160, 310],
+    [500, 400],
+    [420, 300],
+  ];
+  // The largest change of any channel at any point across up to `count`
+  // frames 400 ms apart (software rendering can be slow: stop early once
+  // past `enough`).
+  const variation = async (count: number, enough: number) => {
+    await waitForScene(page, "/lab.html?light=candle&haze=0&theme=light");
+    await page.waitForTimeout(800);
+    const frames: Rgb[][] = [];
+    let most = 0;
+    for (let i = 0; i < count && most <= enough; i++) {
+      frames.push(await samplePixels(page, points));
+      for (const [p] of points.entries()) {
+        for (let c = 0; c < 3; c++) {
+          const values = frames.map((f) => f[p]?.[c] ?? 0);
+          most = Math.max(most, Math.max(...values) - Math.min(...values));
+        }
+      }
+      await page.waitForTimeout(400);
+    }
+    return most;
+  };
+  const moving = await variation(8, 6);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const still = await variation(4, 255);
+  test
+    .info()
+    .annotations.push({ type: "flicker", description: `moving ${moving}, still ${still}` });
+  expect(moving).toBeGreaterThan(6);
+  expect(still).toBeLessThanOrEqual(1);
+});

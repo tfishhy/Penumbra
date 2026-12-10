@@ -17,6 +17,14 @@ describe("adaptLights", () => {
     expect(adaptLights([sun, cursor, sky], { ...none, reducedMotion: true })).toEqual([sun, sky]);
   });
 
+  it("stills flickering and pulsing lights for reduced motion", () => {
+    const candle = { ...resolveLight({ type: "point" }), flicker: 0.5, pulse: 0.3 };
+    expect(adaptLights([candle], { ...none, reducedMotion: true })).toEqual([
+      { ...candle, flicker: 0, pulse: 0 },
+    ]);
+    expect(adaptLights([candle], none)).toEqual([candle]);
+  });
+
   it("tones every shadow and highlight down for more contrast", () => {
     const [adapted] = adaptLights([sun], { ...none, moreContrast: true });
     expect(adapted?.strength).toBeCloseTo(sun.strength * CONTRAST_GAIN);

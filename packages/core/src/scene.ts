@@ -1,8 +1,10 @@
 import { createCssRenderer } from "./css-renderer.ts";
 import { createGpuRenderer } from "./gpu-renderer.ts";
 import {
+  animateLight,
   DEFAULT_LIGHT,
   type DirectionalLight,
+  isAnimated,
   type Light,
   type LightInput,
   resolveLight,
@@ -198,10 +200,33 @@ export function createScene(options: SceneOptions = {}): Scene {
     }
   };
 
+  // Flickering and pulsing lights: while any is on (and WebGPU draws), a
+  // frame loop re-sends them as they are at that moment (animateLight).
+  // Nothing runs otherwise. Reduced motion stills them (adaptLights).
+  let shown: Light[] = [];
+  let animationFrame = 0;
+  const animate = (now: number) => {
+    animationFrame = requestAnimationFrame(animate);
+    renderer?.setLights(
+      shown.map((l) => animateLight(l, now / 1000)),
+      pointer,
+    );
+  };
+  const runAnimation = (on: boolean) => {
+    if (on && !animationFrame && typeof requestAnimationFrame === "function") {
+      animationFrame = requestAnimationFrame(animate);
+    } else if (!on && animationFrame) {
+      cancelAnimationFrame(animationFrame);
+      animationFrame = 0;
+    }
+  };
+
   function applyLights() {
     const lights = adaptLights(configuredLights(), prefs.current);
-    // Only the WebGPU renderer can draw a cursor light.
+    shown = lights;
+    // Only the WebGPU renderer can draw a cursor light, or animate.
     trackPointer(mode !== "css" && lights.some((l) => l.type === "cursor"));
+    runAnimation(!destroyed && mode !== "css" && lights.some(isAnimated));
     renderer?.setLights(lights, pointer);
   }
   applyLights();
@@ -328,6 +353,7 @@ export function createScene(options: SceneOptions = {}): Scene {
       if (destroyed) return;
       destroyed = true;
       trackPointer(false);
+      runAnimation(false);
       prefs.stop();
       renderer?.destroy();
       renderer = null;

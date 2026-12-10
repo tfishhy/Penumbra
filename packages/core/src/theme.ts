@@ -13,7 +13,7 @@
  * dark edge nobody can see.
  */
 
-import type { AmbientLight, DirectionalLight, Light } from "./light.ts";
+import { type AmbientLight, type DirectionalLight, isAnimated, type Light } from "./light.ts";
 
 /** A resolved theme. */
 export type Theme = "light" | "dark";
@@ -78,6 +78,7 @@ export function adaptLights(
 ): Light[] {
   return lights
     .filter((l) => !(prefs.reducedMotion && l.type === "cursor"))
+    .map((l) => (prefs.reducedMotion && isAnimated(l) ? { ...l, flicker: 0, pulse: 0 } : l))
     .map((l) =>
       prefs.moreContrast
         ? { ...l, strength: l.strength * CONTRAST_GAIN, intensity: l.intensity * CONTRAST_GAIN }

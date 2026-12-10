@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   type AreaLight,
+  animateLight,
   areaShape,
   areaSize,
   BAR_HALF_LENGTH,
@@ -12,7 +13,9 @@ import {
   ELEMENT_LIGHT_REACH,
   edgeBar,
   elementLight,
+  FLICKER_JITTER,
   falloff,
+  isAnimated,
   LIGHT_FLOATS,
   LIGHT_KIND,
   LIGHT_SHAPE_FLOATS,
@@ -406,5 +409,34 @@ describe("sky gradient", () => {
     const { data } = packLights([graded], null);
     expect(data[0]).toBe(0);
     expect(data[1]).toBeCloseTo(SKY_SHIFT);
+  });
+});
+
+describe("flicker and pulse", () => {
+  const lamp = resolveLight({ type: "point", x: 100, y: 100, strength: 0.6, intensity: 1 });
+
+  it("leaves steady lights alone", () => {
+    expect(isAnimated(lamp)).toBe(false);
+    expect(animateLight(lamp, 3.2)).toBe(lamp);
+  });
+
+  it("flickers within [1 − amount, 1], irregularly, and the flame sways", () => {
+    const candle = { ...lamp, flicker: 0.4 };
+    expect(isAnimated(candle)).toBe(true);
+    const ks = Array.from({ length: 200 }, (_, i) => animateLight(candle, i / 60).strength / 0.6);
+    expect(Math.min(...ks)).toBeGreaterThanOrEqual(0.6 - 1e-9);
+    expect(Math.max(...ks)).toBeLessThanOrEqual(1 + 1e-9);
+    expect(Math.max(...ks) - Math.min(...ks)).toBeGreaterThan(0.2); // it really moves
+    const at = animateLight(candle, 0.3);
+    expect(at.type === "point" && Math.abs(at.x - 100)).toBeLessThanOrEqual(FLICKER_JITTER * 0.4);
+  });
+
+  it("pulses once per period, full at the start, deepest halfway", () => {
+    const neon = { ...lamp, pulse: 0.5, pulsePeriod: 2 };
+    expect(animateLight(neon, 0).intensity).toBeCloseTo(1);
+    expect(animateLight(neon, 1).intensity).toBeCloseTo(0.5);
+    expect(animateLight(neon, 2).intensity).toBeCloseTo(1);
+    const still = animateLight(neon, 1);
+    expect(still.type === "point" && still.x).toBe(100); // a pulse doesn't move it
   });
 });
