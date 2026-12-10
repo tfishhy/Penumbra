@@ -99,3 +99,62 @@ test("1200 lit elements: every one gets a slab and a shadow", async ({ page }) =
   expect(stats.slabs).toBeGreaterThanOrEqual(1200);
   expect(lum(top) - lum(beside)).toBeGreaterThan(8);
 });
+
+// Roadmap 7.4: a change to one element rescans its subtree, not the page.
+// getComputedStyle is counted (the rescan's cost: ~10 ms at 1,200 elements
+// when every lit element is re-read).
+test("a change to one of 1,200 elements rescans only its subtree", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.addInitScript(() => {
+    const w = window as unknown as { styleReads: number };
+    w.styleReads = 0;
+    const original = window.getComputedStyle.bind(window);
+    window.getComputedStyle = (el: Element, pseudo?: string | null) => {
+      w.styleReads++;
+      return original(el, pseudo);
+    };
+  });
+  await waitForScene(page, "/robust.html?many=1200");
+  const slabs = () =>
+    page.evaluate(
+      () =>
+        (window as unknown as { penumbra: { stats(): { slabs: number } } }).penumbra.stats().slabs,
+    );
+  const frames = () =>
+    page.evaluate(
+      () =>
+        new Promise<void>((done) =>
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => requestAnimationFrame(() => done())),
+          ),
+        ),
+    );
+  await expect.poll(slabs).toBeGreaterThan(1200);
+  const before = await slabs();
+  const reads = () => page.evaluate(() => (window as unknown as { styleReads: number }).styleReads);
+
+  // Raise one chip and add one: a few style reads, not 1,200.
+  await page.evaluate(() => {
+    (window as unknown as { styleReads: number }).styleReads = 0;
+    const chips = document.querySelectorAll<HTMLElement>(".chip");
+    const first = chips[0];
+    if (first) first.dataset.depth = "12";
+    const added = document.createElement("div");
+    added.className = "chip";
+    added.dataset.depth = "6";
+    document.querySelector("#many")?.append(added);
+  });
+  await expect.poll(slabs).toBe(before + 1);
+  await frames();
+  const incremental = await reads();
+  test.info().annotations.push({ type: "style reads", description: `one change: ${incremental}` });
+  expect(incremental).toBeLessThan(60);
+
+  // A new stylesheet still rescans everything: hiding the chips drops them.
+  await page.evaluate(() => {
+    const style = document.createElement("style");
+    style.textContent = ".chip { display: none; }";
+    document.head.append(style);
+  });
+  await expect.poll(slabs).toBeLessThan(50);
+});

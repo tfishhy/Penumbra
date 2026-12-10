@@ -161,6 +161,18 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
   // One per entry, parallel to `entries`; null where clippers hide it.
   let slabs: (Slab | null)[] = [];
   let needsRescan = true;
+  // What the next rescan must look at again (roadmap 7.4). A full rescan
+  // re-reads every lit element's computed style (~10 ms at 1,200); most
+  // mutations touch one subtree, so only the lit elements inside the
+  // subtrees in `rescanRoots` are re-read, and the rest keep their cached
+  // entries. `rescanAll` (stylesheets, refresh(), the first scan) re-reads all.
+  let rescanAll = true;
+  const rescanRoots = new Set<Node>();
+  /** Past this many touched subtrees, one full pass is cheaper. */
+  const MAX_RESCAN_ROOTS = 32;
+  // Every lit element seen by the last scan: its z, and its entry (null if
+  // hidden). Reused for elements outside the touched subtrees.
+  let scanned = new Map<Element, { z: number; entry: Entry | null }>();
   let needsRead = true;
   let scrollDirty = false;
   let innerScrollDirty = false;
@@ -173,6 +185,16 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
   };
   const markRescan = () => {
     needsRescan = true;
+    rescanAll = true;
+    markDirty();
+  };
+  /**
+   * Rescan only the lit elements inside `node` (none: only drop removed ones).
+   */
+  const markRescanIn = (node: Node | null) => {
+    needsRescan = true;
+    if (node) rescanRoots.add(node);
+    if (rescanRoots.size > MAX_RESCAN_ROOTS) rescanAll = true;
     markDirty();
   };
   // A shape that finishes rasterising changes its slab (box → mask).
@@ -191,28 +213,32 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     n instanceof Element && (n.matches(SELECTOR) || n.querySelector(SELECTOR) !== null);
   const isStylesheet = (n: Node) =>
     n instanceof HTMLStyleElement || (n instanceof HTMLLinkElement && n.rel === "stylesheet");
-  const classify = (r: MutationRecord): "ignore" | "rescan" | "reread" => {
+  //  A rescan is "all" when CSS itself changed (it can restyle anything),
+  //  else "subtree": the lit elements under the returned nodes (none, for a
+  //  removal: the removed elements are simply dropped).
+  type Kind = "ignore" | "reread" | "all" | { subtree: Node[] };
+  const classify = (r: MutationRecord): Kind => {
     if (isOverlay(r.target)) return "ignore";
     switch (r.type) {
       case "attributes":
         // data-depth* changes membership or z (even when the attribute was
         // just removed, so the target no longer matches). data-material,
-        // class, style and hidden restyle the target and its subtree only.
+        // class, style and hidden restyle the target and its subtree only
+        // (sibling and :has() selectors aside: see refresh()).
         return r.attributeName?.startsWith("data-depth") ||
           r.attributeName === "data-light" ||
           containsLit(r.target)
-          ? "rescan"
+          ? { subtree: [r.target] }
           : "reread";
       case "characterData":
         // Text inside a <style> element is CSS.
-        return r.target.parentNode instanceof HTMLStyleElement ? "rescan" : "reread";
+        return r.target.parentNode instanceof HTMLStyleElement ? "all" : "reread";
       default: {
         const nodes = [...r.addedNodes, ...r.removedNodes];
         if (nodes.length > 0 && nodes.every(isOverlay)) return "ignore";
-        return r.target instanceof HTMLStyleElement ||
-          nodes.some((n) => containsLit(n) || isStylesheet(n))
-          ? "rescan"
-          : "reread";
+        if (r.target instanceof HTMLStyleElement || nodes.some(isStylesheet)) return "all";
+        if (!nodes.some(containsLit)) return "reread";
+        return { subtree: [...r.addedNodes].filter(containsLit) };
       }
     }
   };
@@ -220,8 +246,12 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     let dirty = false;
     for (const r of records) {
       const kind = classify(r);
-      if (kind === "rescan") return markRescan();
+      if (kind === "all") return markRescan();
       if (kind === "reread") dirty = true;
+      else if (kind !== "ignore") {
+        markRescanIn(null);
+        for (const n of kind.subtree) markRescanIn(n);
+      }
     }
     if (dirty) markDirty();
   });
@@ -349,6 +379,8 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       ...(root.matches(SELECTOR) ? [root] : []),
       ...root.querySelectorAll(SELECTOR),
     ] as HTMLElement[];
+    const roots = rescanAll ? null : [...rescanRoots];
+    const nextScanned = new Map<Element, { z: number; entry: Entry | null }>();
 
     // Ancestor positioning is looked up per element up to the root; cache
     // the answer per ancestor so shared ancestors are only checked once.
@@ -381,12 +413,26 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     const zOf = new Map<Element, number>();
     const next: Entry[] = [];
     for (const el of els) {
+      // Outside every touched subtree: nothing that decides its entry has
+      // changed (its own attributes and style, and its ancestors', would
+      // have made one of them a root), so keep it.
+      const old = roots ? scanned.get(el) : undefined;
+      if (old && roots && !roots.some((r) => r.contains(el))) {
+        zOf.set(el, old.z);
+        nextScanned.set(el, old);
+        if (old.entry) {
+          old.entry.chain = [];
+          next.push(old.entry);
+        }
+        continue;
+      }
       // querySelectorAll returns document order, so a lit ancestor has
       // already been processed and its z is known.
       const litParent = el.parentElement?.closest(SELECTOR);
       const parentZ = litParent ? (zOf.get(litParent) ?? 0) : 0;
       const z = parentZ + (Number.parseFloat(el.dataset.depth ?? "") || 0);
       zOf.set(el, z);
+      nextScanned.set(el, { z, entry: null });
 
       const style = getComputedStyle(el);
       if (style.display === "none" || style.visibility === "hidden") continue;
@@ -439,6 +485,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         chain: [],
       });
       const entry = next[next.length - 1] as Entry;
+      nextScanned.set(el, { z, entry });
       if (el.dataset.light !== undefined) {
         entry.light = parseColor(el.dataset.light) ?? entry.albedo;
       }
@@ -474,6 +521,9 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     animatedCount = next.filter((e) => e.animated).length;
     pageColor = backgroundOf(document.body) ?? backgroundOf(document.documentElement) ?? [1, 1, 1];
     needsRescan = false;
+    rescanAll = false;
+    rescanRoots.clear();
+    scanned = nextScanned;
   };
 
   // --- Read: one batched pass over getBoundingClientRect --------------------
