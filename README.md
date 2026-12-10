@@ -53,6 +53,7 @@ Requires Node 22 and pnpm 10.
 pnpm install
 pnpm dev          # dev page at http://localhost:5173 (?debug tints the overlay; ?angle=&elevation=&softness=&strength= set the light; ?theme=)
                   # showcase at http://localhost:5173/showcase.html (?light=sun|lamp|cursor&theme=light|dark)
+                  # presets at http://localhost:5173/presets.html (?preset=sunset; ?gallery=1 shows all six)
 pnpm test         # unit tests (Vitest)
 pnpm test:e2e     # browser tests (Playwright, software WebGPU)
 pnpm --filter @penumbra/dev screenshots          # regenerate docs/images from the showcase

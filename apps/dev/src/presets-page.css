@@ -1,0 +1,252 @@
+/* Preset showcase pages. Each preset gets page colours that suit its light:
+   a rig is tuned for a kind of page, the way a photographer's is. */
+:root {
+  font-family: system-ui, sans-serif;
+  --page: #eef0f3;
+  --surface: #ffffff;
+  --text: #1c1d21;
+  --muted: #5a5e69;
+  --accent: #2f5bea;
+  --accent-text: #fff;
+  --glass: rgb(120 170 255 / 0.4);
+  --metal: #c3c7cf;
+  --velvet: #6b2f4a;
+  --velvet-text: #f6e9ef;
+  --glow: #ff8a2a;
+  color: var(--text);
+  background: var(--page);
+}
+:root[data-preset="desk-lamp"] {
+  --page: #efe8dc;
+  --surface: #fbf7f0;
+  --accent: #b5532a;
+}
+:root[data-preset="sunset"] {
+  --page: #f4e9df;
+  --surface: #fff8f1;
+  --accent: #c2410c;
+  --glass: rgb(255 140 90 / 0.4);
+}
+:root[data-preset="neon-night"] {
+  --page: #121320;
+  --surface: #1e2031;
+  --text: #ecebf5;
+  --muted: #a6a7bf;
+  --accent: #d63ab8;
+  --glass: rgb(80 220 240 / 0.22);
+  --metal: #555a6b;
+  --velvet: #3a1a4a;
+  --glow: #3ae0ff;
+}
+:root[data-preset="overcast"] {
+  --page: #f2f4f6;
+  --surface: #ffffff;
+  --accent: #3b6e8f;
+}
+:root[data-preset="gallery"] {
+  --page: #d9d5cf;
+  --surface: #f6f3ee;
+  --accent: #23211f;
+  --glass: rgb(255 255 255 / 0.4);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+button {
+  font: inherit;
+  border: 0;
+  border-radius: 12px;
+  padding: 12px 22px;
+  cursor: pointer;
+}
+
+.bar {
+  position: fixed;
+  inset: 16px 24px auto;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 18px;
+  border-radius: 14px;
+  background: var(--surface);
+  font-size: 14px;
+  z-index: 1;
+}
+.bar a {
+  color: var(--muted);
+  text-decoration: none;
+}
+.bar a[aria-current] {
+  color: var(--text);
+  font-weight: 600;
+}
+.links {
+  display: flex;
+  gap: 14px;
+  flex: 1;
+}
+#status {
+  color: var(--muted);
+  font-size: 12px;
+}
+:root[data-embed] .bar {
+  display: none;
+}
+
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  gap: 36px 40px;
+  align-content: center;
+  box-sizing: border-box;
+  min-height: 100vh;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 104px 48px 48px;
+}
+.hero {
+  padding: 36px 44px;
+  border-radius: 24px;
+  background: var(--surface);
+}
+.kicker {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.hero h1 {
+  margin: 8px 0 12px;
+  font-size: 56px;
+  line-height: 1;
+  text-transform: capitalize;
+}
+.blurb {
+  margin: 0 0 28px;
+  max-width: 480px;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.5;
+}
+.actions {
+  display: flex;
+  gap: 14px;
+}
+.primary {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.secondary {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08);
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-around;
+}
+.badge {
+  display: grid;
+  place-items: center;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: var(--glow);
+  color: #1c1200;
+  font-weight: 700;
+}
+
+.cards {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+}
+.card {
+  padding: 20px 22px;
+  border-radius: 18px;
+  background: var(--surface);
+}
+.card h2 {
+  margin: 0 0 6px;
+  font-size: 17px;
+}
+.card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.card.glass {
+  background: var(--glass);
+}
+.card.metal {
+  background: var(--metal);
+}
+.card.velvet {
+  background: var(--velvet);
+  color: var(--velvet-text);
+}
+.card.velvet p {
+  color: inherit;
+  opacity: 0.8;
+}
+
+.toggle {
+  width: 72px;
+  height: 36px;
+  padding: 4px;
+  box-sizing: border-box;
+  border-radius: 18px;
+  background: var(--metal);
+}
+.knob {
+  display: block;
+  width: 28px;
+  height: 28px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(3, 640px);
+  gap: 16px;
+  padding: 16px;
+  background: #0d0d10;
+}
+.gallery figure {
+  position: relative;
+  margin: 0;
+  width: 640px;
+  height: 400px;
+  overflow: hidden;
+  border-radius: 10px;
+}
+/* Each frame is a 1280 × 800 page drawn at half size. */
+.gallery iframe {
+  width: 1280px;
+  height: 800px;
+  border: 0;
+  transform: scale(0.5);
+  transform-origin: 0 0;
+}
+.gallery figcaption {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.6);
+  color: #fff;
+  font:
+    600 13px system-ui,
+    sans-serif;
+}

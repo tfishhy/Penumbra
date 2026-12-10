@@ -67,3 +67,20 @@ test.describe("bounce", () => {
     });
   }
 });
+
+// The lighting presets (roadmap 5.2): the gallery page, all six at once.
+test.describe("presets", () => {
+  test.use({ viewport: { width: 1968, height: 848 } });
+  test("preset gallery", async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.goto("/presets.html?gallery=1&quality=medium");
+    for (let k = 0; k < 6; k++)
+      await page
+        .frameLocator("iframe")
+        .nth(k)
+        .locator("#status[data-state='ready']")
+        .waitFor({ state: "attached", timeout: 120_000 });
+    await page.waitForTimeout(3000);
+    await page.screenshot({ path: out("presets-gallery.png") });
+  });
+});

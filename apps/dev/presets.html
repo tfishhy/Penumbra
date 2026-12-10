@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Penumbra · presets</title>
+    <link rel="stylesheet" href="/src/presets-page.css" />
+  </head>
+  <body>
+    <!-- One page per preset (?preset=studio|desk-lamp|…). With ?gallery=1
+         the body is replaced by all six, each in its own frame. -->
+    <nav class="bar" data-depth="6" data-material="plastic" aria-label="Presets">
+      <strong class="brand">Penumbra</strong>
+      <span id="links" class="links"></span>
+      <a class="gallery-link" href="?gallery=1">Gallery</a>
+      <output id="status" data-state="starting">starting…</output>
+    </nav>
+    <main class="page">
+      <section class="hero" data-depth="28" data-material="paper" aria-labelledby="title">
+        <p class="kicker" id="kicker">Preset</p>
+        <h1 id="title" data-depth-text>Studio</h1>
+        <p id="blurb" class="blurb"></p>
+        <div class="actions">
+          <button type="button" class="primary" data-depth="10" data-depth-hover="18" data-depth-press="2" data-material="gloss">Get started</button>
+          <button type="button" class="secondary" data-depth="6" data-depth-hover="14" data-depth-press="1" data-material="matte">Read the docs</button>
+        </div>
+      </section>
+      <aside class="side" aria-label="Status">
+        <div class="badge" data-depth="16" data-material="emissive">
+          <span>Live</span>
+        </div>
+        <div class="toggle" data-depth="4" data-material="chrome" role="presentation">
+          <span class="knob" data-depth="10" data-material="gloss"></span>
+        </div>
+      </aside>
+      <section class="cards" aria-label="Materials">
+        <article class="card" data-depth="14" data-material="plastic">
+          <h2>Plastic</h2>
+          <p>A soft glint that follows the light.</p>
+        </article>
+        <article class="card glass" data-depth="22" data-material="glass">
+          <h2>Glass</h2>
+          <p>Coloured light through it, bright edges.</p>
+        </article>
+        <article class="card metal" data-depth="14" data-material="brushed">
+          <h2>Brushed</h2>
+          <p>Highlights stretched along the grain.</p>
+        </article>
+        <article class="card velvet" data-depth="14" data-material="velvet">
+          <h2>Velvet</h2>
+          <p>Sheen toward its edges.</p>
+        </article>
+      </section>
+    </main>
+    <script type="module" src="/src/presets-page.ts"></script>
+  </body>
+</html>

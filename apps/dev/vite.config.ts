@@ -20,6 +20,7 @@ export default defineConfig({
         glow: resolve(import.meta.dirname, "glow.html"),
         react: resolve(import.meta.dirname, "react.html"),
         lab: resolve(import.meta.dirname, "lab.html"),
+        presets: resolve(import.meta.dirname, "presets.html"),
       },
     },
   },
