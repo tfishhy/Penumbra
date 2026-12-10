@@ -1,7 +1,7 @@
 # Penumbra — rebrief (state of the project)
 
 Hand this file to any AI or person to explain what the product is and where it stands.
-`PROJECT_BRIEF.md` is the original brief; `docs/decisions/` holds the architecture decision records (ADRs 0001–0007); `docs/api.md` is the API.
+`PROJECT_BRIEF.md` is the original brief; `docs/decisions/` holds the architecture decision records (ADRs 0001–0013); `docs/api.md` is the API.
 
 ## What it is
 
@@ -22,7 +22,7 @@ Hand this file to any AI or person to explain what the product is and where it s
 ## Features done
 
 - **Lights:** directional (sun), point (lamp), cursor and ambient (sky / contact shadows); up to 8.
-- **Materials:** matte, gloss, metal, glass, frosted, emissive.
+- **Materials:** matte, gloss, metal, brushed (anisotropic metal), glass, frosted, emissive.
 - **Themes and preferences:** light/dark themes; `prefers-reduced-motion` and `prefers-contrast` are respected.
 - **Bounce light** (M4): emissive elements tint their surroundings through 2D radiance cascades, a lazy-loaded chunk (ADR 0005).
 - **Package** (M5):
@@ -30,7 +30,7 @@ Hand this file to any AI or person to explain what the product is and where it s
   - CSS `box-shadow` fallback without WebGPU.
   - React bindings (`penumbra-light/react`: `DepthProvider`, `Depth`, `useScene`).
   - Opt-in worker rendering (`worker: true`, OffscreenCanvas).
-  - Core ~15 KB gzip.
+  - Core ~21 KB gzip (budget 30 KB).
 - **Release tooling:**
   - Changesets and a release workflow, idle until an `NPM_TOKEN` secret is added.
   - CI: lint, types, unit tests, Playwright with software WebGPU, a bundle-size budget, the bench, and a consumer smoke test.
@@ -44,6 +44,15 @@ Hand this file to any AI or person to explain what the product is and where it s
   - the falloff is inverse-square-like: a bright core, a soft tail, no muddy wash on dark pages.
   - Also fixed: the overlay rendered at half resolution under an emulated DPR.
   - `e2e/glow.spec.ts` pins hue, edge, bloom, smoothness and text contrast.
+- **Realism pass** (roadmap Phase 1, ADRs 0010–0013, `docs/HOW_IT_WORKS.md` "Realism"):
+  - **Energy:** lights share the page's light, so several lights fill each other's shadows and never compound to black; highlights roll off instead of clipping.
+  - **Colour:** per-light `shadowColor` (cool navy in the light theme); coloured lamps tint the ground they light; coloured shadows are exact on any page colour.
+  - **Dark pages:** raised surfaces get a sky lift (lighter with height), and a shadow floor keeps text readable.
+  - **Shapes:** rotated elements, per-corner radii, and opt-in alpha shapes for icons (`data-depth-shape="alpha"`).
+  - **Glass and metal:** Fresnel, a refraction hint and an inner shadow on glass; metals mirror nearby glow; `brushed` metal stretches glints.
+  - **Quality "auto":** picks low, medium or high from measured GPU time (median of 12 frames, 4 ms budget, hysteresis); `stats().level`.
+  - **Haze:** marched at 4×4 CSS px in its own pass, then a height-aware blur: +13% cost instead of +41%, soft shafts, no grey wash under a sun.
+  - Software-renderer bench (n=100, medium): about 350–380 ms per frame. That depends on the machine, so compare runs only on the same machine.
 - **Progress tracker:** `docs/LIGHTING_ROADMAP.md`. Its checkboxes and Log are the live state of the lighting work.
 - **Site draft** (`apps/site`, Astro):
   - a landing page lit by the engine, with a lights on/off switch;
@@ -74,7 +83,6 @@ The site draft runs with `pnpm --filter @penumbra/site dev`. Use Chrome or Edge,
 
 - **Real-hardware numbers.** Run `pnpm --filter @penumbra/bench bench` (headed) on a real GPU. The budget is ≤ 4 ms GPU at "medium" on integrated graphics.
 - **New lighting work in progress:**
-  - finish and record ADR 0008 (haze and tinted glass);
   - **emitter rim light:** glowing elements catch the rims of nearby elements, using the gradient of the bounce fluence;
   - more ideas: a time-of-day sun, coloured shadow tint (cool shadows under warm light), caustics at glass edges.
 - **M6 (site):** the draft exists; deploying is the owner's decision.

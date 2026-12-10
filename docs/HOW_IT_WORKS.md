@@ -67,3 +67,37 @@ That is linear for faint light and saturates smoothly near the emitter. The hue 
 **Stained glass.** A glass slab lets through `transmission × hue` of the light, per colour channel, so its shadow takes its colour. One canvas has a single alpha, though, so a colour shadow is written as two layers: a grey darken by the brightest channel, plus a colour "over" whose opacity is 1 − min(t), where t is the per-channel filter. On a white page this is exact.
 
 Both effects are compiled out (WGSL `override` constants) on pages that don't use them.
+
+## Realism (Phase 1)
+
+Phase 1 made the existing light behave more like real light. Each part below is one idea with its formula.
+
+**Several lights share the light, they don't stack darkness.** The page's colour is what it looks like with every light on. Each light supplies a share of that light, and a shadow removes only the share of the lights it blocks. A light of strength *s* (how dark its full shadow is when it's the only light) gets the weight *w = s / (1 − s)*, with *s* capped at 0.95. A point that sees fraction *v* of each light keeps
+
+  k = 1 − Σ wᵢ·(1 − vᵢ)·(1 − Cᵢ) / (1 + Σ wᵢ)
+
+where *C* is that light's shadow colour. One light alone gives exactly *1 − s·(1 − v)*, as before. With two equal lights, each one's shadow is filled by the other, and nothing compounds to black. Contact shadows (ambient occlusion) multiply on top, because they are about how open the surface is, not about which light reaches it. Bright highlights pass through a soft knee (`rollOff`) instead of clipping.
+
+**Shadows have a colour.** Outdoors, shadows are lit by the blue sky, so they look cool. Each light has a `shadowColor`: its shadow darkens *toward* that colour. The light theme uses a deep navy (`#0a1226`) and the dark theme uses black. On the page this is a multiply by `mix(1, C, darkness)`, scaled by the page's own colour so that shadows stay exact on coloured backgrounds.
+
+**Dark pages show height as lift.** A shadow on a near-black page has almost nothing to darken. A raised surface sees more open sky than the page around it, so it comes out lighter:
+
+  lift(z) = 0.12 · (1 − e^(−z/16))
+
+That is about 5% white at 8 px and 11% at 48 px, like the elevation overlays of dark UI systems. A shadow on the surface takes its lift away too. The dark theme turns lift on through its ambient light (`lift: 1`).
+
+**Coloured light colours the page.** A warm lamp should warm what it reaches. The overlay can't multiply the page brighter in one channel, so coloured light is a veil of the light's hue. Its opacity is *0.22 · intensity · reach · visibility · saturation*, capped at 0.3 so text keeps its contrast. White light has saturation 0 and adds nothing; in a shadow the colour goes with the light.
+
+**Shapes.** Slabs can be rotated (a CSS transform), have a different radius per corner, or, opted in with `data-depth-shape="alpha"`, take the shape of an icon's alpha (ADRs 0010, 0011). Shadows, highlights and haze all use the real shape.
+
+**Glass and metal.**
+- Glass has a Fresnel rim. Light entering the lit side bends through the slab, so the edge facing *away* from a light glows softly; this is the refraction hint. The thick sides darken slightly, an inner shadow, within 8 px of the outline.
+- Metals reflect nearby glowing elements more strongly than matte surfaces do (`reflect`).
+- `brushed` metal stretches its glint along the brushing: the Blinn–Phong half-vector's x is shrunk by the anisotropy, so the highlight lobe is wider in x.
+
+**Quality "auto".** The engine measures each drawn frame's GPU time, from timestamp queries or, without them, the time until the queue reports the work done. It decides on the median of 12 frames:
+- it steps down a resolution above 4 ms;
+- it steps up only below 1 ms, because a step up costs roughly 2.5–4×;
+- a level it had to leave twice is never chosen again, so it settles instead of flip-flopping.
+
+**Cheaper, softer haze.** Air light changes slowly, so the shaft march runs once per 4×4 CSS px cell in its own pass (see "Haze and stained glass" above). Then a 5×5 blur mixes only cells marched for the same surface height, and shading reads the result with a height-aware bilinear filter. Haze cost went from +41% to +13%. A sun's even veil is kept faint, because on a dark page an even veil just reads as grey: the shafts are what show.

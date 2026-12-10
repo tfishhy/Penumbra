@@ -19,7 +19,7 @@ const shots = [
 
 for (const [light, theme] of shots) {
   test(`showcase ${light} ${theme}`, async ({ page }) => {
-    await page.goto(`/showcase.html?light=${light}&theme=${theme}`);
+    await page.goto(`/showcase.html?light=${light}&theme=${theme}&quality=medium`);
     await page.locator("#status[data-state='ready']").waitFor();
     if (light === "cursor") {
       const gloss = await page.locator("#lit .tile").nth(1).boundingBox();
@@ -34,7 +34,7 @@ for (const [light, theme] of shots) {
 test.describe("close-up", () => {
   test.use({ deviceScaleFactor: 2 });
   test("showcase close-up", async ({ page }) => {
-    await page.goto("/showcase.html?light=sun&theme=light");
+    await page.goto("/showcase.html?light=sun&theme=light&quality=medium");
     await page.locator("#status[data-state='ready']").waitFor();
     await page.waitForTimeout(1000);
     for (const side of ["lit", "css"]) {
@@ -60,7 +60,7 @@ test.describe("bounce", () => {
   test.use({ viewport: { width: 1280, height: 520 } });
   for (const [name, query] of glowShots) {
     test(name, async ({ page }) => {
-      await page.goto(`/glow.html?${query}`);
+      await page.goto(`/glow.html?${query}&quality=medium`);
       await page.locator("#status[data-state='ready']").waitFor();
       await page.waitForTimeout(1500); // the bounce chunk loads, then a frame
       await page.screenshot({ path: out(`${name}.png`) });

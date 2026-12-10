@@ -6,7 +6,7 @@ A WebGPU engine that renders cast shadows, ambient occlusion, highlights and bou
 
 ![Material showcase: tiles lit by Penumbra on the left, the same markup with a layered CSS box-shadow on the right](docs/images/showcase-sun-light.png)
 
-> 🚧 Early development: **M5 (package v0.1)** built: the npm package `penumbra-light` (first release pending), with React bindings, a CSS fallback and opt-in worker rendering. Suns, lamps, a cursor light and sky light (contact shadows), edge highlights and sheen, and materials (matte, gloss, metal, glass, frosted, emissive). Glowing elements tint their surroundings through 2D radiance cascades, with glow shadows behind tall elements. There are light and dark themes, and the engine respects reduced-motion and contrast preferences. See the [material showcase](https://tfishhy.github.io/Penumbra/showcase.html) next to plain CSS shadows, and run the [benchmark](https://tfishhy.github.io/Penumbra/bench/) on your machine (real-hardware numbers are pending). [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md) has the vision and roadmap; [`docs/decisions`](docs/decisions) has the architecture decisions, and [`docs/HOW_IT_WORKS.md`](docs/HOW_IT_WORKS.md) explains the techniques.
+> 🚧 Early development: **M5 (package v0.1)** built: the npm package `penumbra-light` (first release pending), with React bindings, a CSS fallback and opt-in worker rendering. Suns, lamps, a cursor light and sky light (contact shadows), edge highlights and sheen, and materials (matte, gloss, metal, glass, frosted, emissive). Glowing elements tint their surroundings through 2D radiance cascades, with glow shadows behind tall elements. There are light and dark themes, and the engine respects reduced-motion and contrast preferences. Lights combine by sharing the page's light, so overlapping shadows never pile up to black. Shadows take a cool sky colour, dark pages show height as lift, coloured lamps tint what they reach, and haze draws soft light shafts. Elements can be rotated, have uneven corners, or cast the shadow of an icon's shape (`data-depth-shape="alpha"`). Quality `"auto"` picks the lighting resolution from measured GPU time. See the [material showcase](https://tfishhy.github.io/Penumbra/showcase.html) next to plain CSS shadows, and run the [benchmark](https://tfishhy.github.io/Penumbra/bench/) on your machine (real-hardware numbers are pending). [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md) has the vision and roadmap; [`docs/decisions`](docs/decisions) has the architecture decisions, and [`docs/HOW_IT_WORKS.md`](docs/HOW_IT_WORKS.md) explains the techniques.
 
 ## Use (the v0.1 API: [`docs/api.md`](docs/api.md))
 
@@ -27,7 +27,7 @@ npm i penumbra-light
 </script>
 ```
 
-`data-depth` is a height in CSS px, relative to the nearest lit ancestor. `data-material` is one of `matte` (default), `gloss`, `metal`, `glass`, `frosted` or `emissive`.
+`data-depth` is a height in CSS px, relative to the nearest lit ancestor. `data-material` is one of `matte` (default), `gloss`, `metal`, `brushed`, `glass`, `frosted` or `emissive`.
 
 React: `<DepthProvider>` creates the scene, and `<Depth z={12}>` raises an element (see [`docs/api.md`](docs/api.md#react-penumbra-lightreact)).
 

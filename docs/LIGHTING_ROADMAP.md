@@ -42,7 +42,7 @@ Read the brief fully, then `CLAUDE.md`, then `docs/REBRIEF.md` (what exists), th
    - deploy, publish to npm, or set up Cloudflare;
    - work on CI or release tooling unless a test is broken;
    - change the public API's existing names (new options are fine; document them in `docs/api.md`).
-8. **Big design choices** get an ADR (`docs/decisions/NNNN-title.md`). The next number is **0008**: write it for haze and tinted glass first.
+8. **Big design choices** get an ADR (`docs/decisions/NNNN-title.md`). The next number is **0014**: write it for haze and tinted glass first.
 9. **Never stop to ask the owner.**
    - When a choice is unclear (naming, defaults, which option looks better), pick the option that looks more like real light and keeps the default path fast.
    - Write it in the Log as `decision: …`, so the owner can overrule it later.
@@ -415,6 +415,8 @@ Items from `PROJECT_BRIEF.md` not covered above. Interleave them when a phase ch
 
 - Run `pnpm --filter @penumbra/bench bench` on a real GPU and paste the JSON. The budget is ≤ 4 ms GPU at medium on integrated graphics.
 - After Phase 0: look at `/glow.html?theme=dark` and say whether it looks right.
+- After Phase 1: on a real GPU, check which level `quality: "auto"` settles at (`scene.stats().level`) on the dev page and the lab with haze. Then check whether the 4 ms / 1 ms thresholds feel right: no visible switching, and high on a desktop GPU.
+- After Phase 1: look at `/lab.html?light=lamp&haze=0.6&theme=dark` and `?light=sun&haze=1&theme=dark` and say whether the shafts read well (soft edges, no grain, no grey wash).
 
 ## Log
 
@@ -447,4 +449,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-10 · 1.16 · be26812 · `brushed` material (anisotropic streak, brushing lines); metals reflect nearby glow (reflect 0.8). Bench n=100 medium 353 ms (344 before, the bigger material record). Core 19.68 KB. e2e 71/71, unit 105/105. decision: horizontal brushing only.
 - 2026-12-10 · 1.17 · 2a187c8 · Quality "auto" adapts from measured GPU time (median of 12 frames, down > 4 ms, up < 1 ms, no return to a level left twice); `stats().level`. SwiftShader settles at low after ~74 nudges. Bench n=100 medium 377 ms vs 398 ms for be26812 on the same (restarted, slower) machine. e2e 72/72, unit 110/110. decision: e2e pins medium by default.
 - 2026-12-10 · 1.18 · 109bb84 · Haze in its own pass at one texel per 4×4 CSS px, height-aware bilinear fetch. Haze 0.6 cost +41% → +11.9% (384.8 → 430.6 ms; pass 22 ms). Bench gains `--haze`. decision: fixed 4 CSS px cell.
-- 2026-12-10 · 1.19 · (this commit) · Haze look: sun veil 0.35 → 0.15 (dark page L* +22 → +10, shafts keep contrast); height-aware 5×5 blur pass over the haze cells (grain 0.7 → 0.4 levels, soft shaft edges, no tile steps). Haze 0.6 cost now +13.4% (380.0 → 431.0 ms, haze passes 27 ms). e2e 75/75. decision: card tops get the page's haze.
+- 2026-12-10 · 1.19 · 71c1d3e · Haze look: sun veil 0.35 → 0.15 (dark page L* +22 → +10, shafts keep contrast); height-aware 5×5 blur pass over the haze cells (grain 0.7 → 0.4 levels, soft shaft edges, no tile steps). Haze 0.6 cost now +13.4% (380.0 → 431.0 ms, haze passes 27 ms). e2e 75/75. decision: card tops get the page's haze.
+- 2026-12-10 · checkpoint: phase 1 · (this commit) · Unit 110/110 (+6 bench), e2e 75/75, lint and types clean, core 21.10 KB gzip. HOW_IT_WORKS "Realism (Phase 1)"; ADR 0012 (light energy and colour) and 0013 (adaptive quality, low-res haze); README and REBRIEF updated; changesets for every Phase 1 feature; docs screenshots re-run, now pinned to quality=medium (auto would drop to low on SwiftShader). Owner checks added for auto thresholds and haze look.
