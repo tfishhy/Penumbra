@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Penumbra · scenarios</title>
+    <link rel="stylesheet" href="/src/scenarios.css" />
+  </head>
+  <body>
+    <!-- One ordinary site, lit many ways (docs/LIGHTING_SCENARIOS.md). No
+         props: the page is the same in every scenario; only the lights
+         change. ?s=<scenario>, ?off (the page with Penumbra off). -->
+    <nav class="bar" data-depth="10">
+      <strong>Fieldnote</strong>
+      <span>Journal</span><span>Recipes</span><span>About</span>
+      <select id="pick" aria-label="Scenario"></select>
+      <label><input id="off" type="checkbox" /> Off</label>
+      <output id="status" data-state="starting">starting…</output>
+    </nav>
+    <header class="hero">
+      <div class="intro" data-depth="24">
+        <p class="kicker">Issue 14</p>
+        <h1>Slow food for short days</h1>
+        <p>Twelve recipes that fill the kitchen with steam and the house with something good, from a weekday soup to a whole Sunday.</p>
+        <div class="actions">
+          <button type="button" class="primary" data-depth="8" data-material="gloss">Read the issue</button>
+          <button type="button" data-depth="8">Subscribe</button>
+        </div>
+      </div>
+      <figure class="photo" data-depth="16" aria-label="A bowl of soup"></figure>
+    </header>
+    <main class="cards">
+      <article data-depth="12"><h2>Barley soup</h2><p>Leeks, thyme and a long, slow simmer.</p></article>
+      <article data-depth="12"><h2>Rye loaf</h2><p>Two days, almost no work.</p></article>
+      <article data-depth="12"><h2>Baked apples</h2><p>With oats, butter and a little brown sugar.</p></article>
+      <article data-depth="12"><h2>Mulled cider</h2><p>Cloves, orange peel, a cinnamon stick.</p></article>
+    </main>
+    <script type="module" src="/src/scenarios.ts"></script>
+  </body>
+</html>

@@ -617,19 +617,56 @@ Plan: 8.1 lets bounce light catch the rims that face a glowing element, using th
   - **Test:** unit "lampShadow: overhead and edge bars" (3 tests: straight down and longer further down; fixed to the viewport while scrolling; away from the side, right and bottom need the viewport). `fallback.spec` "an overhead bar casts down, an edge bar away from its side": on the lab with `renderer=css`, the pillar's shadow points down (x ≈ 0) under the overhead bar, the lower blue glass's is longer than the higher card's, and it points right under a left window and left under a right one. It fails without the change. Image `8.2-css-bars.png` (WebGPU overhead bar; the same in CSS; a CSS window edge).
   - decision: falloff at the element (see Done): it matches what is visible on the GPU, where darkness at each pixel is scaled by the reach there.
 
-## Phase 9 — Readable text everywhere, a richer fallback, and the AI layer
+## Phase 9 — Readable text, then lighting for any mood
 
 Added by decision: the owner asked for continuous work with full freedom.
 
-Plan: 9.1 protects labels by their actual text colour instead of one fixed cap. 9.2 gives the no-WebGPU fallback a lit edge facing the key light. 9.3 checks text under tinted glass. 9.4 and 9.5 start the brief's M7 AI layer as code: `llms.txt` and a Claude skill that adds depth to UI by role. Then a checkpoint.
+Plan (first): 9.1 protects labels by their actual text colour instead of one fixed cap. 9.2 gives the no-WebGPU fallback a lit edge facing the key light. 9.3 checks text under tinted glass. 9.4 and 9.5 start the brief's M7 AI layer as code: `llms.txt` and a Claude skill that adds depth to UI by role. Then a checkpoint.
 
 - decision: mix lighting polish (9.1–9.3) with the first AI-layer pieces (9.4–9.5), since lighting's known gaps are closed and M7 is code that needs no deploying.
 
-- [ ] **9.1 Labels protected by their text colour.** Read each lit element's text colour at scan time and cap glow on its top so its own text keeps 4.5:1 (or its starting contrast, if lower), instead of one fixed cap on translucent only.
-- [ ] **9.2 Fallback highlights.** The CSS fallback is flat on top; give each element a faint inset highlight on the edge facing the key light.
-- [ ] **9.3 Text under tinted glass.** Measure text behind coloured glass and frosted panels in both themes; fix any that drops below AA.
-- [ ] **9.4 `llms.txt`.** A plain-text guide to the API for AI tools, generated from `docs/api.md`, with a test that it stays in sync.
-- [ ] **9.5 Claude skill: add depth by role.** A skill in `packages/skill/` that tells an AI how to add `data-depth`, materials and lights to a UI by each element's role (card, button, modal, nav), with worked examples.
+- [x] **9.1 Labels protected by their text colour.** Read each lit element's text colour at scan time and cap glow on its top so its own text keeps 4.5:1 (or its starting contrast, if lower), instead of one fixed cap on translucent only.
+  - **Done:** at scan time each lit element with any text in it records its own text colour (which its unlit children inherit) and its surface (its background, else its nearest lit ancestor's, else the page's). `glowCap` (contrast.ts) bisects for the largest white screen that keeps the text at 4.5:1, or 90 % of its starting contrast when it starts lower, and packs it into the slab (params.z, beside the fixed flag). The shader holds the lightening on that top, away from the rim, to the cap, keeping its hue, and the glow veil (bounce light) shares the same cap. Elements whose text has room keep their full glow.
+  - **Test:** `contrast.spec` gains muted-ink cases (`?ink=muted`, grey text just above AA). Translucent then reads 4.37:1 light and 4.62:1 dark (it was 3.44 and 3.9 with only the fixed cap) and must keep ≥ 4.3 / 4.4. Unit `contrast.test.ts` (luminance, ratio, cap). Image `9.1-text-aware-glow.png`.
+  - decision: the cap counts the veil as well as direct glow: the muted label failed under the glowing button's veil, not the lamp.
+
+Re-planned 2026-12-10 (twice). The owner shared photos of lamp-lit rooms as an example of the *feel* light should be able to give (soft glow around lights, warm falloff, rich soft shadows), and was clear that Penumbra is a set of lighting tools, not a "cozy" option: developers build the mood. So this phase builds general tools, guided by a scenario study (`docs/LIGHTING_SCENARIOS.md`: sixteen moods, from lamp-lit rooms to moonlight, golden hour, neon and stage light) and by trying twelve of them on one ordinary site (`apps/dev/scenarios.html`).
+
+- decision: no mood presets from this phase (no "cozy"); every item is a general tool that works in any colour.
+- decision: the scenario page's first pass ordered the work: night legibility, long soft shadows and the lit side's colour came first, ahead of patterns (gobos).
+
+- [x] **9.2 Night: a dark room.** A scene option (`night`, 0..1) that darkens everything outside the lights' reach toward near-black, while lit pools keep their brightness. Check: on the lab, at night 1 a pixel far from every lamp is ≤ 15 % of the page's luminance, and one in a lamp's pool keeps ≥ 80 % of its day value.
+  - **Done:** `night` (0..1, `scene.setNight`, React prop) is a uniform. At night each positioned light *adds* light instead of only casting shadow: its pool is the inverse-square law with the cosine of arrival, (1 + d²/h²)^−3/2 relative to the spot under it (`nightPool`, CPU twin in light.ts), × its reach window × its visibility, so things still shadow the pool. The room's brightness is NIGHT_FLOOR (3 %) up to 1 by a film-like exposure curve, 1 − e^(−2E), in the lamps' colour, multiplying the encoded colour (like a photo's tone curve, whose toe crushes the dim parts). Emitters aren't dimmed (they are the light), and the coloured-light tint fades out at night (the pools carry the colour).
+  - **Test:** `night.spec` "night: far from the lamp…" (lab: the far corner drops to ≤ 15 % of its day luminance, the pool keeps ≥ 80 %). Unit `nightPool` (half at 0.77 h, inverse cube far away, lower lamp smaller pool). Image `9-scenarios-first-pass.png` (lamp-lit).
+  - decision: a uniform branch, not a pipeline variant: one float compare per pixel, coherent across the frame.
+  - decision: exposure curve instead of a clamp: a clamp gave over-driven lamps a flat-topped disc.
+- [x] **9.3 Lamp glare.** A per-light `glare` (0..1): a soft halo drawn at the light's position, brightest at its core and falling off like a lens's glare, in the light's colour. Off by default; costs nothing when no light has it.
+  - **Done:** `glare` on positioned lights: a point-spread function of a Gaussian core (half the lamp's size, ≥ 6 px) plus an inverse-power skirt (0.35 / (1 + (r/4c)²)^3/2), at the light's nearest point (a tube glows along its length), in its colour × min(intensity, 1). Packed beside the viewport flag in geom.w; compiled only while a light has it (GLARE). Glare, bloom, caustics and sharp reflections (shininess ≥ 40) are glints: 9.1's text cap leaves them alone.
+  - **Test:** `night.spec` "glare: a lamp glows where it hangs, and nowhere else" (core +40, 30 px away +8, 400 px away unchanged). Unit packing test.
+- [x] **9.4 Warm falloff.** A per-light `warmth` (0..1): the light's hue shifts toward deep amber as its intensity falls off, like dimmed incandescent light in a photo.
+  - **Done:** `warmth`: where e of the full light arrives, channels × (1, 0.6, 0.25)^(w·(1 − e)) (`warmFade`, CPU twin): red never drops, so the light only warms toward amber, then red-brown. Night pools and glare use it.
+  - **Test:** unit `warmFade` (core unchanged, edge amber); visible in `9-scenarios-first-pass.png`.
+- [x] **9.5 Fill at night.** Ambient and directional lights add light at night (a fill the developer sets by their strength), so shadows hold detail and text stays readable; moonlight becomes possible. Check: on the scenarios page at night, text in the darkest part keeps ≥ 3:1 with a sky fill of 0.3, and a moonlit directional light visibly lights a dark page.
+  - **Done:** at night, directional lights add their colour × intensity where unblocked (moonlight), and sky lights add a fill in their own colour × strength × 1.2, past their contact shadows. A warm fill reads as a lamp-lit room's bounced light, a white one as grey fog: the colour is the developer's. Also found and fixed: night now multiplies the encoded colour directly as a photo's tone curve does (a linear-light conversion was tried and made every night scene flat grey), with a 3 % floor.
+  - **Test:** `night.spec` "night fill": on the scenarios page at night, a sky light of 0.3 keeps muted body text at ≥ 3:1 where a lamp alone leaves it at 1:1, and moonlight more than doubles the dark page's brightness. Image `9.5-night-fill.png` (lamp, candle, fire, screen, moon, golden hour).
+  - decision: the fill takes the sky light's colour (white by default) rather than a fixed warm tint: moods differ (a blue fill for a screen-lit room).
+- [x] **9.6 Long shadows soften and fade.** Every light's shadow is sharp where the object meets it and grows softer and fainter with distance from it, faster for wider lights (the sun's disc, a window). Check: at golden hour, a long shadow's far end is at least 3× blurrier and lighter than its near end.
+  - **Done:** a new `grounded` option (scene, `setGrounded`, React prop) treats elements as solid blocks standing on the surface below, not plates floating at their height. Every layer of the block casts the plate shadow a slab at its gap would; the shadow is their union, found per pixel by a golden-section search (7 steps) for the nearest layer, whose blurred shadow is the coverage. It starts at the base, sharp (a layer touching the receiver has no penumbra), and softens toward the tip. Compiled only while on (GROUNDED).
+  - **Test:** `grounded.spec`: at golden hour, just under a card's bottom-right corner, the floating copy misses (it lands ~20 px left) and the grounded shadow covers it (≥ 15 darker). Image `9.6-grounded.png` (floating, then grounded).
+  - decision: an option, not the new default: floating cards are the look of today's UI and every existing test; grounded is for scenes with low lights.
+- [ ] **9.7 The lit side takes the light's colour.** In daylight, a coloured key light warms (or cools) the surfaces it lights, and its shadows keep the fill's colour: warm light, cool shade. Check: at golden hour, a lit surface is measurably warmer than the same surface with Penumbra off, and its shadow cooler.
+- [ ] **9.8 Projected patterns (gobos).** A light can cast a pattern: window panes, blinds, leaves, water. Softened by distance, optionally animated.
+- [ ] **9.9 Colour temperature.** `temperature` in kelvin on any light (1800 K candle to 10 000 K sky), as lighting people speak.
+- [ ] **9.10 The scenarios page.** Every scenario reads as itself; a test per scenario's key cue; a before/after toggle.
+
+## Phase 10 — A richer fallback, text under glass, and the AI layer
+
+Moved from Phase 9 by the 2026-12-10 re-plan.
+
+- [ ] **10.1 Fallback highlights.** The CSS fallback is flat on top; give each element a faint inset highlight on the edge facing the key light.
+- [ ] **10.2 Text under tinted glass.** Measure text behind coloured glass and frosted panels in both themes; fix any that drops below AA.
+- [ ] **10.3 `llms.txt`.** A plain-text guide to the API for AI tools, generated from `docs/api.md`, with a test that it stays in sync.
+- [ ] **10.4 Claude skill: add depth by role.** A skill in `packages/skill/` that tells an AI how to add `data-depth`, materials and lights to a UI by each element's role (card, button, modal, nav), with worked examples.
 
 ## Later (not this run)
 
@@ -736,4 +773,11 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-10 · checkpoint: phase 7 · a5e8999 · Unit 172/172, e2e 115/115 (full run at 7.5; no runtime change since), lint and types clean, core 28.69 KB gzip (CSS fallback now a 2.70 KB lazy chunk). HOW_IT_WORKS "Every mode alike (Phase 7)"; ADR 0020; README and REBRIEF updated; changesets worker-parity, css-lamps, label-contrast, incremental-rescans, worker-pacing; docs screenshots re-run (unchanged). Owner check added for CSS lamps, translucent look and worker pacing.
 - 2026-12-10 · 8.1 glow rims · 27e68fd · Edges facing a glowing element catch its light (fluence gradient × outline normal, a 3 px band). e2e 117/117 (two alpha-shape waits lengthened after timeouts in the full run), unit 172/172. Bench 395.5 ms; with 4 glows 433.8 ms (bounce 45.3, shade 106.7).
 - 2026-12-10 · 8.2 CSS bars · 2fd84c0 · The CSS fallback casts overhead and edge bars per element, repainted on scroll; lamp falloff taken at the element. e2e 118/118, unit 175/175. Core 29.01 KB (fallback chunk 2.86 KB). Bench 380.3 ms (software, medium, n=100).
-- 2026-12-10 · checkpoint: phase 8 · (this commit) · Unit 175/175, e2e 118/118 (full run at 8.2; no runtime change since), lint and types clean, core 29.01 KB gzip. HOW_IT_WORKS "Light from glowing elements, and the fallback's bars (Phase 8)"; ADR 0021; README and REBRIEF updated; changesets glow-rims and css-bars; docs screenshots re-run (warm edges beside the emissive elements in the showcase, glow page and presets). Owner check added.
+- 2026-12-10 · checkpoint: phase 8 · 3dc566c · Unit 175/175, e2e 118/118 (full run at 8.2; no runtime change since), lint and types clean, core 29.01 KB gzip. HOW_IT_WORKS "Light from glowing elements, and the fallback's bars (Phase 8)"; ADR 0021; README and REBRIEF updated; changesets glow-rims and css-bars; docs screenshots re-run (warm edges beside the emissive elements in the showcase, glow page and presets). Owner check added.
+- 2026-12-10 · 9 re-plan · (this commit) · Owner interview: Penumbra stays a set of tools a developer composes into any mood (no mood presets). docs/LIGHTING_SCENARIOS.md walks 16 real-light scenarios through the scenarios page; Phase 9 is ordered by what they showed was missing.
+- 2026-12-10 · 9.1 text-aware glow · (this commit) · Glow over an element with text is capped per slab from its ink and surface colours (glowCap), veil included; glints (chrome, knobs) are exempt. Muted ink holds ≥4.3:1 light, ≥4.4:1 dark.
+- 2026-12-10 · 9.2 night · (this commit) · `night` (0–1) darkens the page to what the lights reach: pools fall off as (1+d²/h²)^−1.5, emitters stay lit. Far corner ≤15% of day, pool ≥80%.
+- 2026-12-10 · 9.3 glare · (this commit) · `glare` on a light (or `data-glare`) adds a point-spread halo where it hangs; off costs nothing (GLARE override).
+- 2026-12-10 · 9.4 warm falloff · (this commit) · `warmth` (or `data-warmth`) reddens a light's colour as it fades, like a dimmed filament.
+- 2026-12-10 · 9.5 fill at night · (this commit) · Ambient light lifts the night floor in its own colour: muted text keeps 3:1 at fill 0.3; moonlight lights a dark page.
+- 2026-12-10 · 9.6 grounded · (this commit) · `grounded` swaps the stretched shadow for a swept block found per layer (golden-section, 7 steps), so long shadows stay attached (corner pixel 227→202). Unit 186/186, e2e 124/124, lint and types clean. Core 29.28 KB (published shaders now drop whitespace and shorten their own names: −1.6 KB). Bench 368.9 ms (software, medium, n=100).

@@ -23,6 +23,7 @@ export default defineConfig({
         presets: resolve(import.meta.dirname, "presets.html"),
         robust: resolve(import.meta.dirname, "robust.html"),
         contrast: resolve(import.meta.dirname, "contrast.html"),
+        scenarios: resolve(import.meta.dirname, "scenarios.html"),
       },
     },
   },

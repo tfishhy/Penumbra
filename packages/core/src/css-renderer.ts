@@ -417,6 +417,12 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       glow = bounce ? bounce.strength : 0;
       write();
     },
+    setGrounded() {
+      // CSS box-shadows stay plates.
+    },
+    setNight() {
+      // Not yet in CSS: the room stays lit (roadmap 9.2 follow-up).
+    },
     setSlabs() {
       // Manual mode needs WebGPU: CSS can only light elements.
     },

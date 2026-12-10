@@ -62,6 +62,10 @@ export interface ShadowPass {
    * the frame must be redrawn).
    */
   setSlabs(slabs: readonly Slab[]): number;
+  /** How dark the room is away from the lights, 0 (day) .. 1 (night). Default 0. */
+  setNight(night: number): void;
+  /** Elements as solid blocks (attached, contact-hardening shadows) or floating plates. */
+  setGrounded(grounded: boolean): void;
   /** The page's background colour (0..1 RGB), for coloured shadows. Default white. */
   setPageColor(rgb: readonly [number, number, number]): void;
   /** Upload one alpha mask (all its mip levels) into its atlas slot. */
@@ -132,9 +136,11 @@ const HAZE_FORMAT: GPUTextureFormat = "rgba16float";
  *                                     byte 28  lightCount  u32
  *   byte 32  bounceScale vec2f        byte 40  bounceGain  f32
  *                                     byte 44  (padding)
+ *   byte 48  pageColor   vec3f        byte 60  shadowFloor f32
+ *   byte 64  night       f32          byte 68  (padding to 80)
  * (pxPerCss is *lighting* pixels per CSS px.)
  */
-const UNIFORM_BYTES = 64; // struct Uniforms in common.wgsl, padded to 16
+const UNIFORM_BYTES = 80; // struct Uniforms in common.wgsl, padded to 16
 /**
  * Veil gain per unit of strength: opacity = 1 − exp(−gain × luminance of
  * the fluence). Tuned so a white button's light tints the card beside it
@@ -177,6 +183,10 @@ interface Features {
   knobs: boolean;
   /** Some slab's material has a sharp enough highlight to bloom. */
   bloom: boolean;
+  /** Some light has glare: a halo where it hangs (see glareAt). */
+  glare: boolean;
+  /** Elements are solid blocks: shadows attached to their base (see nearestLayer). */
+  grounded: boolean;
 }
 
 /**
@@ -258,6 +268,8 @@ export function createShadowPass(
     matx,
     knobs,
     bloom,
+    glare,
+    grounded,
   }: Features) => {
     const constants = {
       HAZE: haze ? 1 : 0,
@@ -271,6 +283,8 @@ export function createShadowPass(
       MATX: matx ? 1 : 0,
       KNOBS: knobs ? 1 : 0,
       BLOOM: bloom ? 1 : 0,
+      GLARE: glare ? 1 : 0,
+      GROUNDED: grounded ? 1 : 0,
     };
     const pipeline = (label: string, entryPoint: string, targets: GPUColorTargetState[]) =>
       device.createRenderPipeline({
@@ -308,9 +322,11 @@ export function createShadowPass(
     matx: false,
     knobs: false,
     bloom: false,
+    glare: false,
+    grounded: false,
   };
   const featureKey = () =>
-    `${features.haze},${features.tint},${features.frame},${features.hue},${features.glass},${features.shaped},${features.spot},${features.sky},${features.matx},${features.knobs},${features.bloom}`;
+    `${features.haze},${features.tint},${features.frame},${features.hue},${features.glass},${features.shaped},${features.spot},${features.sky},${features.matx},${features.knobs},${features.bloom},${features.glare},${features.grounded}`;
   let pipelines = shadingPipelines(features);
   variants.set(featureKey(), pipelines);
   // Switch pipeline variants when a feature turns on or off. "auto"
@@ -647,6 +663,9 @@ export function createShadowPass(
       shaped: packed.shapes.some((v, i) => v !== 0 && i % LIGHT_SHAPE_FLOATS < 3),
       spot: lights.some((l) => l.type === "spot"),
       sky: lights.some((l) => l.type === "ambient" && (l.gradient ?? 0) > 0),
+      glare: lights.some(
+        (l) => (l.glare ?? 0) > 0 && l.type !== "ambient" && l.type !== "directional",
+      ),
     });
   };
 
@@ -659,7 +678,7 @@ export function createShadowPass(
       let key = "";
       for (const [i, s] of slabs.entries()) {
         if (s.light) {
-          key += `${i},${s.x},${s.y},${s.width},${s.height},${s.z},${s.rotation ?? 0},${s.fixed ?? false},${s.light};`;
+          key += `${i},${s.x},${s.y},${s.width},${s.height},${s.z},${s.rotation ?? 0},${s.fixed ?? false},${s.light},${s.lightGlare ?? 0},${s.lightWarmth ?? 0};`;
         }
       }
       const lightsChanged = key !== elementKey;
@@ -705,6 +724,14 @@ export function createShadowPass(
       loadBounce();
       const uploaded = range ? range[1] - range[0] : 0;
       return lightsChanged ? Math.max(uploaded, 1) : uploaded;
+    },
+
+    setNight(night) {
+      uniformF32[16] = Math.min(Math.max(night, 0), 1);
+    },
+
+    setGrounded(grounded) {
+      selectFeatures({ grounded });
     },
 
     setPageColor(rgb) {

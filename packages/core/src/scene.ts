@@ -76,6 +76,23 @@ export interface SceneOptions extends OverlayOptions {
    */
   bounce?: false | BounceOptions;
   /**
+   * How dark the room is away from the lights: 0 (default) is day, where
+   * lights cast shadows on a lit page; 1 is night, where lights *add* light
+   * to a dark page: positioned lights (point, spot, tube…) as pools that
+   * fall off by the inverse-square law, directional lights (moonlight)
+   * evenly, and sky (ambient) lights as a fill by their strength. WebGPU
+   * only for now.
+   */
+  night?: number;
+  /**
+   * Elements as solid blocks standing on the surface below them, rather
+   * than plates floating at their height (default false). A block's shadow
+   * starts at its base, sharp, and grows softer toward its far end; under a
+   * low light this keeps long shadows attached and real. Costs a few more
+   * shadow evaluations per pixel while on.
+   */
+  grounded?: boolean;
+  /**
    * Which renderer to use: "auto" (default) is WebGPU where available and
    * the CSS fallback elsewhere; "webgpu" never falls back (the scene's mode
    * becomes "none" without WebGPU); "css" always uses the fallback.
@@ -130,6 +147,10 @@ export interface Scene {
   setQuality(quality: Quality): void;
   /** Change the bounce light (see SceneOptions.bounce). */
   setBounce(bounce: false | BounceOptions): void;
+  /** Change how dark the room is away from the lights (see SceneOptions.night). */
+  setNight(night: number): void;
+  /** Elements as solid blocks or floating plates (see SceneOptions.grounded). */
+  setGrounded(grounded: boolean): void;
   /** Current numbers: slab count, last frame's CPU cost, GPU pass times. */
   stats(): SceneStats;
   /**
@@ -165,6 +186,8 @@ export function createScene(options: SceneOptions = {}): Scene {
   // A preset's rig, placed for the current viewport; its theme applies
   // unless the app chose one.
   let themeChosen = options.theme !== undefined;
+  let night = options.night ?? 0;
+  let grounded = options.grounded ?? false;
   const loadPreset = (name: PresetName) => {
     const view =
       typeof window === "undefined"
@@ -311,6 +334,8 @@ export function createScene(options: SceneOptions = {}): Scene {
     // Everything configured so far (slabs were passed at creation).
     renderer?.setQuality(quality);
     renderer?.setBounce(bounce);
+    renderer?.setNight(night);
+    renderer?.setGrounded(grounded);
     applyLights();
     return mode;
   };
@@ -372,6 +397,14 @@ export function createScene(options: SceneOptions = {}): Scene {
     setBounce(next) {
       bounce = bounceSettings(next);
       renderer?.setBounce(bounce);
+    },
+    setGrounded(next) {
+      grounded = next;
+      renderer?.setGrounded(next);
+    },
+    setNight(next) {
+      night = next;
+      renderer?.setNight(next);
     },
     stats() {
       return (

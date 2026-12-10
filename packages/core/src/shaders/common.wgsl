@@ -37,6 +37,9 @@ struct Uniforms {
   // The least a shadow may keep of the page's colour (0 on light pages; up
   // to SHADOW_FLOOR on near-black ones; see shadowFloor() in shadow-pass.ts).
   shadowFloor: f32,
+  // How dark the room is away from the lights, 0 (day) .. 1 (night); see
+  // nightRoom() in shadows.wgsl.
+  night: f32,
 }
 
 // One light; see LIGHT_FLOATS in src/light.ts for the packing.
@@ -66,7 +69,8 @@ struct Slab {
   // centre.xy, halfSize.xy in document CSS px (viewport px if fixed).
   rect: vec4f,
   // x = corner radius (pre-clamped on the CPU), y = absolute height z,
-  // z = 1 if the slab is position: fixed, else 0,
+  // z = 1 if the slab is position: fixed, else 0, plus 2 × its glow cap
+  //     in 255ths (slabGlowCap),
   // w = opacity: the share of light it blocks (1 − its material's transmission).
   params: vec4f,
   // (cos θ, sin θ) of its rotation θ about the centre (clockwise on screen,
@@ -190,6 +194,13 @@ fn rotatedExtent(s: Slab, h: vec2f) -> vec2f {
   return vec2f(c * h.x + sn * h.y, sn * h.x + c * h.y);
 }
 
+// The most the overlay may lighten slab s's top, so its own text keeps its
+// contrast (src/contrast.ts): packed as 2 × the cap in 255ths on top of the
+// fixed flag (packSlabs). 1 = no limit.
+fn slabGlowCap(s: Slab) -> f32 {
+  return floor(s.params.z * 0.5) / 255.0;
+}
+
 fn lookOf(i: u32) -> Look {
   return slabs[i].look;
 }
@@ -212,10 +223,11 @@ fn materialOf(look: Look) -> Material {
 
 // Centre of a slab in document space. A fixed slab's rect is stored in
 // viewport coordinates, so adding the scroll offset puts it in the document
-// wherever the viewport currently is. `params.z` is 0 or 1, so this is a
-// branch-free "if fixed".
+// wherever the viewport currently is. The fixed flag (0 or 1) is params.z
+// mod 2 (the glow cap rides above it), so this is a branch-free "if fixed".
 fn slabCenter(s: Slab) -> vec2f {
-  return s.rect.xy + s.params.z * u.scroll;
+  let fixed = s.params.z - 2.0 * floor(s.params.z * 0.5);
+  return s.rect.xy + fixed * u.scroll;
 }
 
 // --- Signed distance to a rounded box (Inigo Quilez) -----------------------
@@ -299,7 +311,21 @@ fn lightKind(l: Light) -> u32 {
 // A positioned light's footprint in document space (the cursor's position is
 // in viewport px, like a fixed slab's: add the scroll back).
 fn lightPos(l: Light) -> vec2f {
-  return l.geom.xy + l.geom.w * u.scroll;
+  return l.geom.xy + lightViewport(l) * u.scroll;
+}
+
+// geom.w of a positioned light packs three things: 1 if it's in viewport px
+// (else 0), plus 2 × (glare + 1001 × warmth), each in thousandths (see
+// packLights). All are integers below 2²⁴, so f32 holds them exactly.
+fn lightViewport(l: Light) -> f32 {
+  return l.geom.w - 2.0 * floor(l.geom.w * 0.5);
+}
+fn lightGlare(l: Light) -> f32 {
+  let code = floor(l.geom.w * 0.5);
+  return (code - 1001.0 * floor(code / 1001.0)) / 1000.0;
+}
+fn lightWarmth(l: Light) -> f32 {
+  return floor(floor(l.geom.w * 0.5) / 1001.0) / 1000.0;
 }
 
 // The point of a positioned light that lights p: for a point light, the

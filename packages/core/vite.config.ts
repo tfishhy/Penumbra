@@ -1,4 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 
 /**
@@ -8,14 +10,81 @@ import { defineConfig, type Plugin } from "vite";
  * "//" always starts a comment. Development builds keep the source as is.
  */
 export function minifyWgsl(source: string): string {
-  return source
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/\/\/[^\n]*/g, "")
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .join("\n");
+  return (
+    source
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/\/\/[^\n]*/g, "")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .join("\n")
+      // Whitespace around punctuation and operators carry no meaning in WGSL
+      // (identifiers and keywords stay separated: only spaces next to a
+      // symbol go).
+      .replace(/\s*([=+\-*/<>,;:{}()[\]!&|%^~.@])\s*/g, "$1")
+  );
 }
+
+/**
+ * Shortens the shaders' own names (functions, constants, locals, structs
+ * and their fields) to `_a`, `_b`… in the published build: ~1.4 KB gzip.
+ * One table serves every shader file, so code shared between files
+ * (common.wgsl is prepended to each pass) keeps matching. Left alone:
+ * entry points and override flags (JS names them), anything inside an
+ * attribute (`@builtin(position)`), names of 1–2 letters (swizzles like
+ * `.xy`), and a lowercase non-function name that is also called (it
+ * shadows a builtin such as `max`).
+ */
+export function wgslRenames(sources: string[]): Map<string, string> {
+  const all = sources.map(minifyWgsl).join("\n");
+  const tokens = new Set(all.match(/[A-Za-z_]\w*/g));
+  const declared = new Set(
+    [...all.matchAll(/\b(?:fn|const|let|var(?:<[^>]*>)?|struct|alias)\s+([A-Za-z_]\w*)/g)].map(
+      (m) => m[1] ?? "",
+    ),
+  );
+  const fns = new Set([...all.matchAll(/\bfn\s+(\w+)/g)].map((m) => m[1]));
+  const keep = new Set(
+    [...all.matchAll(/@(?:vertex|fragment|compute)[^{;]*?\bfn\s+(\w+)/g)].map((m) => m[1]),
+  );
+  for (const m of all.matchAll(/@\w+\(([^)]*)\)/g))
+    for (const t of m[1]?.match(/\w+/g) ?? []) keep.add(t);
+  for (const n of declared)
+    if (!fns.has(n) && /^[a-z]/.test(n) && new RegExp(`\\b${n}\\(`).test(all)) keep.add(n);
+  const uses = (n: string) => all.match(new RegExp(`\\b${n}\\b`, "g"))?.length ?? 0;
+  const names = [...declared]
+    .filter((n) => n.length > 2 && !keep.has(n) && !/^[xyzwrgba]+$/.test(n))
+    .map((n) => ({ n, w: uses(n) * n.length }))
+    .sort((a, b) => b.w - a.w || (a.n < b.n ? -1 : 1));
+  const short = (k: number) => {
+    let s = "";
+    for (let i = k; i >= 0; i = Math.floor(i / 26) - 1)
+      s = "abcdefghijklmnopqrstuvwxyz"[i % 26] + s;
+    return `_${s}`;
+  };
+  const map = new Map<string, string>();
+  let k = 0;
+  for (const { n } of names) {
+    let s = short(k++);
+    while (tokens.has(s)) s = short(k++);
+    map.set(n, s);
+  }
+  return map;
+}
+
+export function renameWgsl(source: string, map: Map<string, string>): string {
+  if (!map.size) return source;
+  const re = new RegExp(`\\b(${[...map.keys()].join("|")})\\b`, "g");
+  return source.replace(re, (n) => map.get(n) ?? n);
+}
+
+const shaderDir = join(import.meta.dirname, "src", "shaders");
+const renames = wgslRenames(
+  readdirSync(shaderDir)
+    .filter((f) => f.endsWith(".wgsl"))
+    .sort()
+    .map((f) => readFileSync(join(shaderDir, f), "utf8")),
+);
 
 const wgsl = (): Plugin => ({
   name: "penumbra-wgsl-minify",
@@ -23,7 +92,8 @@ const wgsl = (): Plugin => ({
   async load(id) {
     const [file, query] = id.split("?");
     if (!file?.endsWith(".wgsl") || query !== "raw") return null;
-    return `export default ${JSON.stringify(minifyWgsl(await readFile(file, "utf8")))};`;
+    const code = renameWgsl(minifyWgsl(await readFile(file, "utf8")), renames);
+    return `export default ${JSON.stringify(code)};`;
   },
 });
 

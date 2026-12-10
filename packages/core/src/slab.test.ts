@@ -24,7 +24,7 @@ describe("packSlabs", () => {
       20,
       8,
       6,
-      0,
+      510, // not fixed (0) + 2 × 255: no glow cap
       1,
       1,
       1,
@@ -88,8 +88,11 @@ describe("packSlabs", () => {
 describe("fixed flag", () => {
   it("is packed into the third param", () => {
     const slab = { x: 0, y: 0, width: 2, height: 2, radius: 0, z: 1 };
-    expect(packSlabs([slab])[6]).toBe(0);
-    expect(packSlabs([{ ...slab, fixed: true }])[6]).toBe(1);
+    // fixed + 2 × the glow cap in 255ths (255: no cap).
+    expect(packSlabs([slab])[6]).toBe(510);
+    expect(packSlabs([{ ...slab, fixed: true }])[6]).toBe(511);
+    expect(packSlabs([{ ...slab, glowCap: 0.2 }])[6]).toBe(2 * 51);
+    expect(packSlabs([{ ...slab, fixed: true, glowCap: 0.2 }])[6]).toBe(2 * 51 + 1);
   });
 });
 

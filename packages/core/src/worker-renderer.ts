@@ -177,6 +177,14 @@ export async function createWorkerRenderer(
       send({ type: "bounce", bounce });
       invalidate();
     },
+    setNight(night) {
+      send({ type: "night", night });
+      invalidate();
+    },
+    setGrounded(grounded) {
+      send({ type: "grounded", grounded });
+      invalidate();
+    },
     setSlabs(slabs) {
       pendingSlabs = slabs;
       invalidate();

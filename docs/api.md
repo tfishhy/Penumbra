@@ -80,7 +80,7 @@ Every light, material and effect, each with a picture rendered by the engine (cl
 | `data-roughness="0.3"`, `data-metalness="1"`, `data-transmission="0.5"` | Fine control over the element's material, each 0..1 (or a percentage); an unset one keeps the material's value. Roughness 0 gives a mirror-sharp highlight and 1 none; metalness tints highlights with the element's colour and mirrors nearby glows; transmission lets light through like glass (a lighter shadow, tinted by a coloured element). WebGPU; the CSS fallback honours `data-transmission` only through the material. In manual mode, a slab takes `knobs: { roughness, metalness, transmission }`. |
 | `data-emission="#7c5cff"` | Glow colour of an emissive element. Default: its background colour. |
 | `data-depth-shape="alpha"` | On an `<img>` or inline `<svg>`: cast the shadow of its shape (its alpha) instead of its box. Up to 8 shapes per page; a cross-origin image without CORS keeps its box shadow. Works in worker mode too (shapes are rasterised on the main thread and sent as bitmaps). |
-| `data-light="#ff8a1f"` | The element is a real light: it lights its neighbours in that colour (no value: its own background or `data-emission` colour) and lower ones cast shadows away from it. It shines from 40 px above its top, reaches about 200 px past its own size, and never shadows itself. Counts toward the 8 lights, after the app's own. WebGPU only. In manual mode, a slab takes `light: [r, g, b]` (0..1). |
+| `data-light="#ff8a1f"` | The element is a real light: it lights its neighbours in that colour (no value: its own background or `data-emission` colour) and lower ones cast shadows away from it. It shines from 40 px above its top, reaches about 200 px past its own size, and never shadows itself. Counts toward the 8 lights, after the app's own. `data-glare` and `data-warmth` (0–1; bare means 1) give it a light's `glare` (the element blooms into a soft halo) and `warmth`. WebGPU only. In manual mode, a slab takes `light: [r, g, b]` (0..1). |
 | `data-depth-text` | Embossed text: the element's text gets a 1 px highlight on the side facing the scene's key light (the strongest sun, lamp or cursor) and a 1 px shade on the far side, turning as the light moves. `data-depth-text="engraved"` swaps them, for text cut into the surface. It sets `text-shadow` (from the custom properties `--penumbra-emboss` and `--penumbra-engrave` on the root), so it works with the CSS fallback too, and overrides any text-shadow of the element's own. |
 | `data-depth-hover="20"`, `data-depth-press="2"` | The depth the element rises to while hovered (or keyboard-focused, `:focus-visible`) and sinks to while pressed (`:active`). Its shadow eases there in about 0.2 s (instantly under reduced motion), and its lit descendants move with it. The element itself doesn't move; only its light does. |
 | `data-depth-animated` | Re-read this element (and its lit descendants) every frame, for CSS animations and transitions that move it. |
@@ -111,6 +111,8 @@ Returns at once. The renderer starts asynchronously, and every setting made befo
 | `theme` | `"light" \| "dark" \| "auto"` | `"light"` | Which default light rig to use; `"auto"` follows `prefers-color-scheme`. On `"dark"`, raised surfaces are lifted (lighter with height), since a shadow on a near-black page can barely darken it. |
 | `quality` | `"low" \| "medium" \| "high" \| "auto"` | `"auto"` | Lighting resolution: ¼, ½ or full. `"auto"` starts at ½, then picks the highest resolution whose measured GPU frame time stays under 4 ms (see below). |
 | `bounce` | `false \| { strength?, reach? }` | `{ strength: 1, reach: 512 }` | Bounce light from emissive elements. |
+| `night` | `number` 0–1 | `0` | How dark the room is away from the lights. 0 is day (lights cast shadows on a lit page); 1 is night: the page is lit only by its positioned lights (point, cursor, spot, area, tube), each a pool that falls off by the inverse-square law, and falls to near-black outside them. Directional lights (moonlight) light it evenly by their colour × `intensity`, and sky (ambient) lights fill it by their `strength`, in their `color` (0.3 keeps muted text at 3:1 in the darkest parts; a warm fill reads as a lamp-lit room's bounced light), both where nothing blocks them. WebGPU only for now (the CSS fallback stays lit). |
+| `grounded` | `boolean` | `false` | Elements are solid blocks standing on the surface below them, not plates floating at their height. A block's shadow starts at its base, sharp, and grows softer toward its far end (contact hardening), so long shadows from a low sun or lamp stay attached and look real. A few more shadow evaluations per pixel while on. WebGPU only. |
 | `renderer` | `"auto" \| "webgpu" \| "css"` | `"auto"` | `"auto"`: WebGPU, else the CSS fallback. |
 | `worker` | `boolean` | `false` | Run the GPU work in a worker (OffscreenCanvas). Falls back to the main thread where unsupported. Strict CSPs need `worker-src blob:`. See [ADR 0007](decisions/0007-opt-in-worker-rendering.md). |
 | `slabs` | `Slab[]` | — | Manual mode: light these rectangles instead of the DOM (WebGPU only). |
@@ -131,6 +133,8 @@ Returns at once. The renderer starts asynchronously, and every setting made befo
 | `setTheme(theme)` / `theme` | Change the theme / the theme in effect (`"auto"` resolved). |
 | `setQuality(quality)` | Change the lighting resolution. |
 | `setBounce(false \| { strength?, reach? })` | Change the bounce light. |
+| `setNight(n)` | Change how dark the room is away from the lights (see `night`). |
+| `setGrounded(b)` | Elements as solid blocks or floating plates (see `grounded`). |
 | `setSlabs(slabs)` | Manual mode: replace all slabs. |
 | `refresh()` | Re-scan the whole DOM next frame, for changes no observer can see: rules added with `insertRule`, or sibling and `:has()` selectors restyling lit elements outside the changed subtree (a change re-reads only its own subtree). |
 | `stats()` | `{ frames, skippedFrames, slabs, quality, level, lightingSize, lastFrame, gpu }`; `level` is the resolution in use (what `"auto"` chose); `gpu` holds pass times in ms where the browser supports timestamp queries (`binMs`, `bounceMs`, `hazeMs`, `shadeMs`, `compositeMs`, `totalMs`). |
@@ -167,6 +171,10 @@ All lights also take `strength` (how dark the light's full shadow is when it is 
 
 Directional, point, cursor, overhead, edge, area, spot and tube lights also take `haze` (0–1, default 0): hazy air that makes the light visible, with dark shafts behind raised elements ("god rays"). Costs one extra march per pixel while any light has it; pages without haze pay nothing. See [ADR 0008](decisions/0008-haze-and-tinted-glass.md).
 
+Positioned lights (point, cursor, spot, area, tube, overhead, edge) also take:
+- `glare` (0–1, default 0): the light glows where it hangs, a soft halo with a bright core (half its `size` across, at least 6 px) and a long faint skirt, as a lamp does in a photo. In the light's colour × `intensity`. Pages without glare pay nothing.
+- `warmth` (0–1, default 0): its colour deepens toward amber as it fades, near-white at the lamp, orange, then red-brown at the edge of its pool, like dim incandescent light. Shows in night rooms and in glare.
+
 Glass and frosted elements with a coloured background cast coloured shadows (stained glass): the light through them takes their hue. Grey or near-grey glass stays neutral.
 
 ## Renderers compared
@@ -196,7 +204,7 @@ import { Depth, DepthProvider } from "penumbra-light/react";
 
 | Export | |
 |---|---|
-| `<DepthProvider {...SceneOptions}>` | Owns one scene while mounted. `lights`, `light`, `theme`, `quality` and `bounce` follow prop changes (compared by value, so inline arrays are fine). Other options are read at mount. |
+| `<DepthProvider {...SceneOptions}>` | Owns one scene while mounted. `lights`, `light`, `theme`, `quality`, `bounce`, `night` and `grounded` follow prop changes (compared by value, so inline arrays are fine). Other options are read at mount. |
 | `<Depth z material? emission? animated? as?>` | Renders `as` (default `div`) with `data-depth`, `data-material`, `data-emission` and `data-depth-animated`. All other props go to the element. |
 | `useScene()` | The nearest provider's `Scene`, or `null` (outside a provider, during server rendering, or before mount). |
 

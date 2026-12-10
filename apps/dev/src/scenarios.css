@@ -1,0 +1,124 @@
+/* One ordinary site for every scenario: a light, warm-neutral page (a dark
+   one for scenarios that set data-theme="dark"). */
+:root {
+  --page: #efe9e1;
+  --surface: #fbf8f3;
+  --ink: #26221d;
+  --muted: #645c52;
+  --accent: #8c3b1e;
+  font-family: system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--page);
+}
+:root[data-theme="dark"] {
+  --page: #1b1a1f;
+  --surface: #27262d;
+  --ink: #ece8e1;
+  --muted: #aaa39a;
+  --accent: #e0895a;
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+.bar {
+  position: sticky;
+  top: 12px;
+  z-index: 1;
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  margin: 12px 24px;
+  padding: 12px 20px;
+  border-radius: 14px;
+  background: var(--surface);
+  font-size: 14px;
+}
+.bar span {
+  color: var(--muted);
+  text-decoration: none;
+}
+.bar select {
+  margin-left: auto;
+}
+#status {
+  color: var(--muted);
+  font-size: 12px;
+}
+.hero {
+  display: grid;
+  grid-template-columns: 1fr 380px;
+  gap: 40px;
+  padding: 48px 64px 32px;
+}
+.intro {
+  padding: 36px;
+  border-radius: 20px;
+  background: var(--surface);
+}
+.kicker {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+h1 {
+  margin: 8px 0 12px;
+  font:
+    500 44px / 1.1 Georgia,
+    serif;
+}
+.intro p {
+  max-width: 34em;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 20px;
+}
+button {
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font:
+    600 15px system-ui,
+    sans-serif;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
+}
+button.primary {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: none;
+}
+.photo {
+  margin: 0;
+  border-radius: 20px;
+  background: radial-gradient(circle at 50% 55%, #e9c58f 0 22%, #b0623a 23% 30%, #6b4a36 31% 100%);
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 24px;
+  padding: 0 64px 64px;
+}
+.cards article {
+  padding: 22px;
+  border-radius: 14px;
+  background: var(--surface);
+}
+.cards h2 {
+  margin: 0 0 6px;
+  font:
+    500 20px Georgia,
+    serif;
+}
+.cards p {
+  margin: 0;
+  color: var(--muted);
+}

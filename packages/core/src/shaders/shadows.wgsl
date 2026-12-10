@@ -211,6 +211,68 @@ fn toLight(l: Light, p: vec2f, z: f32, lp: vec2f) -> vec3f {
 // rasteriser, making the whole loop per-channel cost ~35% more shading time.)
 // owner: the slab an element light comes from (lightOwner), which doesn't
 // shadow its own light; −1 for any other light.
+// --- Grounded shadows: elements as solid blocks (roadmap 9.6) ---------------
+//
+// By default a raised element is a thin plate floating at its height, so its
+// shadow is a copy of its shape, slid away from the light and blurred evenly:
+// right for cards that hover, but under a low sun those copies come loose
+// from their cards and read as flat slabs. With `grounded`, an element is a
+// solid block standing on the surface below it: every horizontal layer of
+// the block, at gap g ∈ [0, dz] above the receiver, casts the plate shadow
+// that a slab at that gap would. The shadow is their union: it starts at the
+// block's base (where it is sharp: a layer touching the receiver casts no
+// blur) and runs out to the tip, growing softer with distance (the penumbra
+// of the layer at gap g is g × the light's spread). That is contact
+// hardening, and it's what makes long shadows look real.
+//
+// The union is found per pixel as the layer whose (unblurred) shape is
+// nearest: for a sun every layer is the same rounded box slid along a line,
+// and a convex shape's distance along a line is a convex function of the
+// position on it, so a golden-section search over g finds the nearest layer
+// in GROUNDED_STEPS steps. That layer's blurred shadow is the coverage. For a
+// lamp the layers also scale, which keeps the search close to exact.
+override GROUNDED: bool = false;
+const GROUNDED_STEPS = 7;
+const GOLDEN = 0.618034;
+
+// The plate shadow of slab s's layer at gap g above the receiver.
+fn layerShadow(s: Slab, l: Light, receiverZ: f32, lp: vec2f, g: f32) -> CastShadow {
+  var layer = s;
+  layer.params.y = receiverZ + g;
+  return castShadow(layer, l, receiverZ, lp);
+}
+
+fn layerDistance(s: Slab, sh: CastShadow, p: vec2f) -> f32 {
+  let local = toLocal(s, p - sh.center);
+  return sdRoundedBox(local, sh.halfSize, cornerRadius(s, local) * sh.scale);
+}
+
+// The gap of the layer of slab s whose shadow is nearest p (see above).
+fn nearestLayer(s: Slab, l: Light, z: f32, lp: vec2f, p: vec2f) -> f32 {
+  var a = 0.0;
+  var b = s.params.y - z;
+  var c = b - GOLDEN * (b - a);
+  var d = a + GOLDEN * (b - a);
+  var fc = layerDistance(s, layerShadow(s, l, z, lp, c), p);
+  var fd = layerDistance(s, layerShadow(s, l, z, lp, d), p);
+  for (var i = 0; i < GROUNDED_STEPS; i++) {
+    if (fc < fd) {
+      b = d;
+      d = c;
+      fd = fc;
+      c = b - GOLDEN * (b - a);
+      fc = layerDistance(s, layerShadow(s, l, z, lp, c), p);
+    } else {
+      a = c;
+      c = d;
+      fc = fd;
+      d = a + GOLDEN * (b - a);
+      fd = layerDistance(s, layerShadow(s, l, z, lp, d), p);
+    }
+  }
+  return 0.5 * (a + b);
+}
+
 fn visibility(p: vec2f, z: f32, tile: u32, l: Light, lp: vec2f, owner: i32) -> vec3f {
   var v = 1.0;               // through opaque slabs
   var filtered = vec3f(1.0); // through glass
@@ -221,7 +283,10 @@ fn visibility(p: vec2f, z: f32, tile: u32, l: Light, lp: vec2f, owner: i32) -> v
     if (s.params.y <= z || i32(index) == owner) {
       continue; // level with or below the receiver (or the light itself)
     }
-    let sh = castShadow(s, l, z, lp);
+    var sh = castShadow(s, l, z, lp);
+    if (GROUNDED && sh.sigma > 0.0 && !(FRAME && s.mask >= 0)) {
+      sh = layerShadow(s, l, z, lp, nearestLayer(s, l, z, lp, p));
+    }
     if (sh.sigma > 0.0) {
       let local = toLocal(s, p - sh.center);
       var cover: f32;
@@ -257,6 +322,36 @@ fn visibility(p: vec2f, z: f32, tile: u32, l: Light, lp: vec2f, owner: i32) -> v
 // pages with a material sharp enough to bloom compile this (BLOOM), and
 // only pixels within 3 radii of a lamp pay for the lookup.
 override BLOOM: bool = false;
+
+// --- Glare: the light itself glows (roadmap 9.3) ----------------------------
+//
+// A lamp in a photo (or to the eye) isn't a point: light scattered in the
+// lens and the eye spreads it into a halo, which is most of what says "a
+// light is on here". The spread is the eye's or lens's point-spread
+// function, which has two parts:
+//  - a bright core about the size of the source: a Gaussian of radius c
+//    (half the lamp's size, at least GLARE_CORE px);
+//  - a long, faint skirt from scattering, falling off with distance as an
+//    inverse power: GLARE_SKIRT / (1 + (r / (GLARE_REACH·c))²)^{3/2}.
+// It's drawn where the light hangs (its footprint; along a tube or panel,
+// its nearest point, so a tube glows along its length), in its colour and
+// intensity, × the light's glare. Only pages with a glaring light compile
+// this (GLARE).
+override GLARE: bool = false;
+const GLARE_CORE = 6.0;
+const GLARE_SKIRT = 0.35;
+const GLARE_REACH = 4.0;
+
+fn glareAt(l: Light, p: vec2f, lp: vec2f) -> f32 {
+  let g = lightGlare(l);
+  if (g <= 0.0) {
+    return 0.0;
+  }
+  let c = max(l.params.z * 0.5, GLARE_CORE);
+  let r2 = dot(p - lp, p - lp) / (c * c);
+  let s = 1.0 + r2 / (GLARE_REACH * GLARE_REACH);
+  return g * (exp(-r2) + GLARE_SKIRT / (s * sqrt(s)));
+}
 const BLOOM_RADIUS = 22.0;
 const BLOOM_GAIN = 0.5;
 
@@ -495,6 +590,81 @@ const TRANSLUCENT_GLOW = 1.0;
 // lamp's diffuse light and sheen on the same top. Rims, glints and the sheen
 // hotspot are narrow and stay as they were.
 const TRANSLUCENT_MAX = 0.15;
+// How far inside an outline the per-slab glow cap starts (roadmap 9.1):
+// past the bevel and edge glows, where a label's padding begins.
+const GLOW_CAP_INSET = 6.0;
+// Highlights at least this sharp (shininess: polished metal, chrome, sharp
+// knobs) are glints: kept out of the cap, as are bloom, caustics and glare.
+const GLINT_SHININESS = 40.0;
+
+// --- Night: a room lit only by its lamps (roadmap 9.2) ----------------------
+//
+// By day the page is lit and lights only take light away (shadows). At night
+// (u.night = 1) the page is dark and lamps *give* light: each point is as
+// bright as the light that reaches it, so the page is a few warm pools in a
+// near-black room, as in a photo of a lamp-lit room.
+//
+// How much of a lamp reaches a point on a surface: a small lamp at height h
+// above the surface, d px away along it, lights it with irradiance
+//   E ∝ cos θ / r² = h / (h² + d²)^{3/2}
+// (inverse square, times the cosine of the angle the light arrives at).
+// Relative to the spot right under the lamp (d = 0, E ∝ 1/h²) that is
+//   E / E₀ = (1 + d²/h²)^{−3/2},
+// which is the classic pool of light: flat right under the lamp, half as
+// bright at d ≈ 0.77 h, then fading as 1/d³. A low lamp makes a small, bright
+// pool; a high one a wide, even one. It is multiplied by the light's reach
+// window (falloff to 0 at its radius) so there's no cut-off ring, and by
+// the light's visibility, so things cast shadows on the pool.
+//
+// The room's brightness is then NIGHT_FLOOR (a dark room never quite reaches
+// black: some light bounces around it) up to 1 in full lamplight, in the
+// lamp's colour. Sky and directional light fill in too (see the light
+// loop). Light E maps to brightness 1 − exp(−NIGHT_GAIN·E), the
+// way film (or the eye) takes exposure: linear for dim light, rolling off
+// softly toward 1 for bright light, so an over-driven lamp's pool has no
+// flat-topped disc.
+const NIGHT_FLOOR = 0.03;
+// A lamp at full strength (E = 1) lights the spot under it to 1 − e^−2 ≈ 86 %.
+const NIGHT_GAIN = 2.0;
+// A sky (ambient) light of strength s fills a night room with s × NIGHT_SKY:
+// strength 0.3 lifts the darkest parts to about half the page's colour,
+// enough for muted body text to keep 3:1.
+const NIGHT_SKY = 1.2;
+
+// Warm falloff (roadmap 9.5): an incandescent lamp dimmed, or the edge of
+// its pool in a photo, is redder than its core: less of the light reaches,
+// and what does is seen as deeper amber (a photo's tone curve saturates
+// the dim parts; a dimmer filament is cooler and so redder). For a light
+// with warmth w, where e (0..1) of its full light arrives, each channel is
+// multiplied by WARM_FADE^(w·(1 − e)): unchanged at the core (e = 1), then
+// green and above all blue drop away toward the edge, leaving orange, then
+// red-brown. Red is never reduced, so the light only warms.
+const WARM_FADE = vec3f(1.0, 0.6, 0.25);
+
+fn warmFade(color: vec3f, warmth: f32, e: f32) -> vec3f {
+  if (warmth <= 0.0) {
+    return color;
+  }
+  return color * pow(WARM_FADE, vec3f(warmth * (1.0 - saturate(e))));
+}
+
+fn nightPool(l: Light, p: vec2f, z: f32, lp: vec2f) -> f32 {
+  let h = max(l.geom.z - z, 1.0);
+  let d = p - lp;
+  let q = 1.0 + dot(d, d) / (h * h);
+  return 1.0 / (q * sqrt(q));
+}
+
+// The room's brightness at night from the lamplight that reaches a point.
+// It multiplies the page's encoded (sRGB) colour directly, which is darker
+// than the same share of linear light: deliberately. The exposure curve
+// acts as a photograph's tone curve, whose toe crushes the dim parts of a
+// lamp-lit room to near-black; converting to linear light (× E^(1/2.2))
+// was tried and turned every night scene a flat, foggy grey.
+fn nightRoom(lamps: vec3f) -> vec3f {
+  let room = NIGHT_FLOOR + (1.0 - NIGHT_FLOOR) * (1.0 - exp(-lamps * NIGHT_GAIN));
+  return mix(vec3f(1.0), room, u.night);
+}
 // Iridescence: colour cycles per unit of sinθ (θ the light's angle from
 // straight down). About a third of a cycle 50 px from a lamp 220 px up.
 const IRIDESCENT_CYCLES = 1.6;
@@ -730,6 +900,8 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   var through = vec3f(0.0); // translucent glow, all lights (MATX; capped below)
   var hueSum = vec3f(0.0); // Σ w·chroma over the coloured lights (see below)
   var hueClear = 1.0;      // Π (1 − w): how little of the page they tint
+  var lamps = vec3f(0.0);  // night: Σ colour × intensity × pool × visibility
+  var glint = vec3f(0.0);  // small, sharp highlights: not held by the text cap
   var look = Look(1.0, 1.0, 1.0, 0.0);
   var m: Material;
   var surf = Surface(vec3f(0.0, 0.0, 1.0), 0.0);
@@ -760,19 +932,46 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     if (reach <= 0.0) {
       continue; // out of this light's range: no shadow, no highlight
     }
+    if (GLARE && lightKind(l) == KIND_POSITIONED) {
+      let g = glareAt(l, p, lp);
+      if (g > 0.0) {
+        // Its skirt warms too (e: the share of the core's brightness).
+        let e = g / max(lightGlare(l) * (1.0 + GLARE_SKIRT), 1e-4);
+        // At most the intensity of a full light: a lamp over-driven to widen
+        // its pool (intensity > 1) doesn't grow a fog ball.
+        glint += warmFade(l.color.rgb, lightWarmth(l), e) * (min(l.color.w, 1.0) * g);
+      }
+    }
     var vc = visibility(p, z, tile, l, lp, lightOwner(li));
     if (BLOOM && lightKind(l) == KIND_POSITIONED) {
       // Bloom: a halo around a sharp highlight under this lamp.
-      glow += l.color.rgb * (l.color.w * reach * bloomAt(p, l, li, lp));
+      glint += l.color.rgb * (l.color.w * reach * bloomAt(p, l, li, lp));
     }
     if (GLASS && lightKind(l) != KIND_AMBIENT) {
       // Caustics: light the glass above focuses here (added, like a glint).
-      glow += l.color.rgb * (l.color.w * reach) * causticAt(p, z, tile, l, lp);
+      glint += l.color.rgb * (l.color.w * reach) * causticAt(p, z, tile, l, lp);
     }
     if (SPOT) {
       // Outside a spotlight's cone the page is in its shadow: the pool of
       // light is everything the cone leaves unshadowed.
       vc *= spotReach(l, li, p, z);
+    }
+    if (u.night > 0.0) {
+      if (lightKind(l) == KIND_POSITIONED) {
+        let e = reach * nightPool(l, p, z, lp);
+        lamps += warmFade(l.color.rgb, lightWarmth(l), e) * (l.color.w * e) * vc;
+      } else if (lightKind(l) == KIND_DIRECTIONAL) {
+        // Moonlight (or a sun at night's edge): even light from one
+        // direction, its colour × intensity, where nothing blocks it.
+        lamps += l.color.rgb * l.color.w * vc;
+      } else {
+        // The sky's fill: light bounced around the room or from the sky,
+        // strength × what reaches past the contact shadows (vc). This is the
+        // developer's control over how much detail the dark keeps.
+        // In its colour: a lamp-lit room's fill is the lamps' own light
+        // bounced around, so it's warm.
+        lamps += l.color.rgb * (l.params.y * NIGHT_SKY) * vc;
+      }
     }
     // This light's share, toward its shadow colour C (alone: k = 1 − s·(1 −
     // v)·(1 − C), a mix from 1 toward C; for black C the plain 1 − s·(1 − v)).
@@ -871,7 +1070,13 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       // Half-saturated: a real film also reflects some white off its top.
       specTint = mix(tint, mix(vec3f(1.0), film, 0.55), m.d.w);
     }
-    glow += c * specTint * (sheen * spec);
+    // A sharp reflection is a small spot that leaves the label around it
+    // readable, so it isn't held by the text cap; a broad sheen is.
+    if (m.a.w >= GLINT_SHININESS) {
+      glint += c * specTint * (sheen * spec);
+    } else {
+      glow += c * specTint * (sheen * spec);
+    }
   }
   if (MATX) {
     // Capped as a whole (TRANSLUCENT_MAX), keeping its hue.
@@ -927,7 +1132,9 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     let top = max(hueSum.r, max(hueSum.g, hueSum.b));
     if (top > 0.0) {
       let mixed = hueSum / top;
-      hueAlpha = (1.0 - hueClear) * (1.0 - min(mixed.r, min(mixed.g, mixed.b)));
+      // At night the lamps' pools carry their colour already (nightRoom):
+      // the tint fades out, or it would light the dark room evenly.
+      hueAlpha = (1.0 - hueClear) * (1.0 - min(mixed.r, min(mixed.g, mixed.b))) * (1.0 - u.night);
       hue = mixed * hueAlpha;
     }
   }
@@ -942,7 +1149,11 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   if (HAZE) {
     glow += hazeAt(p, z); // every hazy light's air light, from fs_haze
   }
-  let k = max((1.0 - lost / (1.0 + weights)) * occlusion * rimK * inner, vec3f(u.shadowFloor));
+  var k = max((1.0 - lost / (1.0 + weights)) * occlusion * rimK * inner, vec3f(u.shadowFloor));
+  // Emitters are light sources: the dark room doesn't dim them.
+  if (u.night > 0.0 && !(index >= 0 && m.b.w > 0.0)) {
+    k *= nightRoom(lamps);
+  }
   // Raised tops only (the page is the reference), not emitters (they are
   // their own light; their opacity is 0 anyway). Shadows on the top take its
   // lift away with them: a card in a taller card's shadow is darker *and*
@@ -953,7 +1164,28 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     let opacity = slab(u32(index)).params.w;
     glow += vec3f(min(lift, 1.0) * liftAt(z) * opacity * max(k.r, max(k.g, k.b)));
   }
-  var c = tinted(saturate(k), rollOff(glow));
+  // Text on this top keeps its contrast (roadmap 9.1): away from the rim
+  // (where labels sit; rims, glints and edge glows stay as they are), the
+  // lightening is held to the slab's glow cap, keeping its hue.
+  // The veil (below) screens more light on top, so it shares the same cap:
+  // light L then veil β lighten by 1 − (1 − L)(1 − β), which stays ≤ cap
+  // while β ≤ (cap − L) / (1 − L).
+  // Glints are added on top: the cap takes away only the broad glow's excess
+  // (rollOff is increasing, so rollOff(glow + glint) ≥ rollOff(glow) and the
+  // result stays ≥ 0).
+  var light = rollOff(glow + glint);
+  var veilCap = 1.0;
+  if (index >= 0 && sd < -GLOW_CAP_INSET) {
+    let cap = slabGlowCap(slab(u32(index)));
+    let broad = rollOff(glow);
+    var peak = max(broad.r, max(broad.g, broad.b));
+    if (peak > cap) {
+      light -= broad * (1.0 - cap / peak);
+      peak = cap;
+    }
+    veilCap = max(cap - peak, 0.0) / max(1.0 - peak, 1e-3);
+  }
+  var c = tinted(saturate(k), light);
   if (HUE && hueAlpha > 0.0 && !(index >= 0 && m.b.w > 0.0)) {
     // Emitters keep their own colour; elsewhere the veil goes over the rest.
     let a = min(hueAlpha, TINT_MAX);
@@ -965,7 +1197,7 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   }
   // Metals mirror nearby glowing elements: more of their light, in the
   // glow's own hue (m.c.y = reflect).
-  return veil(c, p, 1.0 + m.c.y);
+  return veil(c, p, 1.0 + m.c.y, veilCap);
 }
 
 // --- Rims lit by glowing elements (roadmap 8.1) ---------------------------
@@ -1026,13 +1258,13 @@ fn glowRim(p: vec2f, s: Slab, sd: f32) -> vec3f {
 // saturating smoothly next to the emitter.
 // The veil goes over the shadow/highlight colour c, and two "over"s
 // combine into one premultiplied colour: veil + c·(1 − β).
-fn veil(c: vec4f, p: vec2f, boost: f32) -> vec4f {
+fn veil(c: vec4f, p: vec2f, boost: f32, cap: f32) -> vec4f {
   let f = textureSampleLevel(fluence, lightingSampler, (p - u.scroll) * u.bounceScale, 0.0).rgb;
   let peak = max(f.r, max(f.g, f.b));
   if (peak <= 0.0) {
     return c;
   }
-  let beta = 1.0 - exp(-u.bounceGain * boost * dot(f, vec3f(0.2126, 0.7152, 0.0722)));
+  let beta = min(1.0 - exp(-u.bounceGain * boost * dot(f, vec3f(0.2126, 0.7152, 0.0722))), cap);
   return vec4f(f / peak * beta, beta) + c * (1.0 - beta);
 }
 
@@ -1215,7 +1447,7 @@ fn shadeExact(p: vec2f, tile: u32, r: Receiver) -> vec4f {
   var c = shade(p, tile, r.topZ, r.top, r.topSd);
   if (r.cover < 1.0) {
     if (u.bounceGain > 0.0 && r.top >= 0 && materialOf(lookOf(u32(r.top))).b.w > 0.0) {
-      c = veil(c, p, 1.0);
+      c = veil(c, p, 1.0, 1.0);
     }
     c = mix(shade(p, tile, r.belowZ, r.below, r.belowSd), c, r.cover);
   }

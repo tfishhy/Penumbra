@@ -32,7 +32,13 @@ const side = (params.get("side") ?? "left") as "left" | "right" | "top" | "botto
 let theme = (params.get("theme") ?? "dark") as Theme;
 let lamp = { x: innerWidth * 0.36, y: innerHeight * 0.42 };
 
+// ?glare=0..1 (roadmap 9.3): every lamp glows where it hangs.
+const glare = Number(params.get("glare") ?? 0);
 function lights(): LightInput[] {
+  const rig = modeLights();
+  return glare > 0 ? rig.map((l) => ({ ...l, glare })) : rig;
+}
+function modeLights(): LightInput[] {
   const sky: LightInput = { type: "ambient", strength: theme === "dark" ? 0.35 : 0.25 };
   switch (mode) {
     case "lamp":
@@ -173,6 +179,8 @@ const scene = createScene({
   renderer: (params.get("renderer") ?? "auto") as "auto" | "webgpu" | "css",
   // ?bounce=0: no bounce light from the orb (for comparisons).
   ...(params.get("bounce") === "0" ? { bounce: false as const } : {}),
+  // ?night=0..1 (roadmap 9.2): a room lit only by its lamps.
+  ...(params.has("night") ? { night: Number(params.get("night")) } : {}),
 });
 (window as unknown as { penumbra: typeof scene }).penumbra = scene;
 // ?preset=… (roadmap 5.1): a preset's rig instead of the mode's lights.

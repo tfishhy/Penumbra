@@ -1,3 +1,4 @@
+import { glowCap } from "./contrast.ts";
 import { createMaskRegistry, type MaskImage, wantsMask } from "./mask.ts";
 import { type MaterialKnobs, materialId, parseColor } from "./material.ts";
 import type { Slab } from "./slab.ts";
@@ -84,8 +85,17 @@ interface Entry {
   material: number;
   /** Computed background colour (0..1 RGB), or white if it has none. */
   albedo: [number, number, number];
+  /** Its text colour, if it has text of its own (else null). */
+  ink: [number, number, number] | null;
+  /** Its own opaque background colour, or null if transparent. */
+  surface: [number, number, number] | null;
+  /** The glow cap for its text (contrast.ts), worked out once per scan. */
+  glowCap: number;
   /** data-light: the colour it shines (its own value, else albedo), or null. */
   light: [number, number, number] | null;
+  /** data-glare / data-warmth on a light (0..1), else 0. */
+  lightGlare: number;
+  lightWarmth: number;
   /** data-roughness / data-metalness / data-transmission, if any is set. */
   knobs: MaterialKnobs | undefined;
   /**
@@ -105,6 +115,26 @@ interface Lift {
 export const LIFT_TAU = 60;
 
 /** An element's lift target for its state: press, else hover or keyboard focus, else rest. */
+/** A 0..1 attribute value ("" or missing: 0; "" alone means fully on). */
+function unitOf(value: string | undefined): number {
+  if (value === undefined) return 0;
+  if (value.trim() === "") return 1;
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.min(Math.max(n, 0), 1) : 0;
+}
+
+/**
+ * Whether an element shows any text: the first non-blank text node in it,
+ * found without building its whole textContent.
+ */
+function hasText(el: Element): boolean {
+  const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    if (n.textContent?.trim()) return true;
+  }
+  return false;
+}
+
 export function liftTarget(
   rest: number,
   hover: number | undefined,
@@ -227,6 +257,8 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         // (sibling and :has() selectors aside: see refresh()).
         return r.attributeName?.startsWith("data-depth") ||
           r.attributeName === "data-light" ||
+          r.attributeName === "data-glare" ||
+          r.attributeName === "data-warmth" ||
           containsLit(r.target)
           ? { subtree: [r.target] }
           : "reread";
@@ -268,6 +300,8 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       "data-material",
       "data-emission",
       "data-light",
+      "data-glare",
+      "data-warmth",
       "data-roughness",
       "data-metalness",
       "data-transmission",
@@ -479,8 +513,15 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         // An emitter's colour is the light it gives off: data-emission if
         // set, else its background, like any other element's albedo.
         albedo: parseColor(el.dataset.emission) ?? parseColor(style.backgroundColor) ?? [1, 1, 1],
+        // Any text on it: its own colour, which unlit children (a heading,
+        // a paragraph) inherit unless they set their own.
+        ink: hasText(el) ? parseColor(style.color) : null,
+        surface: parseColor(style.backgroundColor),
+        glowCap: -1,
         frame: frameOf(style),
         light: null,
+        lightGlare: 0,
+        lightWarmth: 0,
         knobs: knobsOf(el),
         chain: [],
       });
@@ -488,6 +529,8 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       nextScanned.set(el, { z, entry });
       if (el.dataset.light !== undefined) {
         entry.light = parseColor(el.dataset.light) ?? entry.albedo;
+        entry.lightGlare = unitOf(el.dataset.glare);
+        entry.lightWarmth = unitOf(el.dataset.warmth);
       }
     }
 
@@ -520,6 +563,17 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     entries = next;
     animatedCount = next.filter((e) => e.animated).length;
     pageColor = backgroundOf(document.body) ?? backgroundOf(document.documentElement) ?? [1, 1, 1];
+    // Glow caps for new entries (reused ones keep theirs: a page colour
+    // change restyles the body, whose subtree is then rescanned). A
+    // transparent element's text sits on its nearest lit ancestor's
+    // surface, or the page.
+    const surfaceOf = new Map<Element, [number, number, number]>();
+    for (const e of next) {
+      const parent = e.el.parentElement?.closest(SELECTOR);
+      const surface = e.surface ?? (parent && surfaceOf.get(parent)) ?? pageColor;
+      surfaceOf.set(e.el, surface);
+      if (e.glowCap < 0) e.glowCap = e.ink ? glowCap(surface, e.ink) : 1;
+    }
     needsRescan = false;
     rescanAll = false;
     rescanRoots.clear();
@@ -601,8 +655,13 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       material: e.material,
       albedo: e.albedo,
     };
+    if (e.glowCap < 1) slab.glowCap = e.glowCap;
     if (frame && frame.angle !== 0) slab.rotation = frame.angle;
-    if (e.light) slab.light = e.light;
+    if (e.light) {
+      slab.light = e.light;
+      if (e.lightGlare > 0) slab.lightGlare = e.lightGlare;
+      if (e.lightWarmth > 0) slab.lightWarmth = e.lightWarmth;
+    }
     if (e.knobs) slab.knobs = e.knobs;
     if (e.uneven) {
       const [tl, tr, br, bl] = e.radii.map(px);

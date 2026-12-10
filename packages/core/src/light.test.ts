@@ -22,6 +22,7 @@ import {
   lightPoint,
   MAX_LIGHTS,
   MAX_SHADOW_SCALE,
+  nightPool,
   packLights,
   pointShadow,
   resolveLight,
@@ -33,6 +34,7 @@ import {
   spotReach,
   type TubeLight,
   tubeShape,
+  warmFade,
 } from "./light.ts";
 
 const light = (angle: number, elevation: number) => ({ ...DEFAULT_LIGHT, angle, elevation });
@@ -467,5 +469,46 @@ describe("parallax sun (roadmap 4.7)", () => {
     expect(
       packLights([plain], null, undefined, undefined, { width: 1000, height: 800 }).data[4],
     ).toBe(LIGHT_KIND.directional);
+  });
+});
+
+describe("nightPool", () => {
+  it("is 1 under the lamp and half at about 0.77 × its height", () => {
+    expect(nightPool(0, 120)).toBe(1);
+    expect(nightPool(0.766 * 120, 120)).toBeCloseTo(0.5, 2);
+  });
+  it("falls off as the inverse cube far away (inverse square × cosine)", () => {
+    const ratio = nightPool(2000, 100) / nightPool(4000, 100);
+    expect(ratio).toBeCloseTo(8, 0);
+  });
+  it("makes a lower lamp's pool smaller", () => {
+    expect(nightPool(200, 60)).toBeLessThan(nightPool(200, 240));
+  });
+});
+
+describe("warmFade", () => {
+  it("leaves the core and a light without warmth alone", () => {
+    expect(warmFade([1, 1, 1], 1, 1)).toEqual([1, 1, 1]);
+    expect(warmFade([1, 0.8, 0.6], 0, 0.1)).toEqual([1, 0.8, 0.6]);
+  });
+  it("goes amber toward the edge: blue drops fastest, red stays", () => {
+    const [r, g, b] = warmFade([1, 1, 1], 1, 0);
+    expect(r).toBe(1);
+    expect(g).toBeCloseTo(0.6);
+    expect(b).toBeCloseTo(0.25);
+  });
+});
+
+describe("packLights: glare and warmth", () => {
+  it("pack into a positioned light's geom.w beside its viewport flag", () => {
+    const { data } = packLights([resolveLight({ type: "cursor", glare: 0.5, warmth: 0.25 })], {
+      x: 10,
+      y: 20,
+    });
+    const w = data[3] ?? 0;
+    const code = Math.floor(w / 2);
+    expect(w - 2 * code).toBe(1); // the cursor is in viewport px
+    expect((code % 1001) / 1000).toBe(0.5);
+    expect(Math.floor(code / 1001) / 1000).toBe(0.25);
   });
 });

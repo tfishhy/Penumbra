@@ -7,6 +7,11 @@ import { createScene, type Quality } from "penumbra-light";
 const params = new URLSearchParams(location.search);
 const theme = params.get("theme") === "dark" ? "dark" : "light";
 document.documentElement.dataset.theme = theme;
+// ?ink=muted: text just above AA (4.8:1 light, 5.7:1 dark), which any glow
+// would push below it unless the engine caps glow per label (roadmap 9.1).
+if (params.get("ink") === "muted") {
+  document.documentElement.style.setProperty("--ink", theme === "dark" ? "#94a3b8" : "#6b7280");
+}
 
 const MATERIALS = ["matte", "paper", "translucent", "frosted", "velvet", "gloss", "matte"];
 const main = document.querySelector("#cards");

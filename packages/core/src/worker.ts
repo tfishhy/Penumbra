@@ -134,6 +134,14 @@ addEventListener("message", (event: MessageEvent<ToWorker>) => {
         shadows?.setBounce(message.bounce);
         dirty = true;
         return;
+      case "night":
+        shadows?.setNight(message.night);
+        dirty = true;
+        return;
+      case "grounded":
+        shadows?.setGrounded(message.grounded);
+        dirty = true;
+        return;
       case "destroy":
         shadows?.destroy();
         device?.destroy();

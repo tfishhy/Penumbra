@@ -60,6 +60,10 @@ export interface Renderer {
   setLights(lights: readonly Light[], pointer: { x: number; y: number } | null): void;
   setQuality(quality: Quality): void;
   setBounce(bounce: BounceSettings | null): void;
+  /** How dark the room is away from the lights, 0..1 (SceneOptions.night). */
+  setNight(night: number): void;
+  /** Elements as solid blocks or floating plates (SceneOptions.grounded). */
+  setGrounded(grounded: boolean): void;
   /** Manual mode: replace all slabs. */
   setSlabs(slabs: readonly Slab[]): void;
   stats(): SceneStats;

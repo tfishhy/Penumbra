@@ -39,6 +39,8 @@ export type ToWorker =
   | { type: "lights"; lights: readonly Light[]; pointer: { x: number; y: number } | null }
   | { type: "quality"; quality: Quality }
   | { type: "bounce"; bounce: BounceSettings | null }
+  | { type: "night"; night: number }
+  | { type: "grounded"; grounded: boolean }
   | { type: "destroy" };
 
 export type FromWorker =

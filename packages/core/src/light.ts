@@ -51,6 +51,21 @@ interface LightBase {
    */
   haze?: number;
   /**
+   * Glare, 0..1 (default 0): the light itself glows where it hangs, a soft
+   * halo brightest at its core, as a lamp or bulb does in a photo or to the
+   * eye. Positioned lights only (point, cursor, spot, area, tube). See
+   * `glareAt` in shaders/shadows.wgsl.
+   */
+  glare?: number;
+  /**
+   * Warmth, 0..1 (default 0): as this light fades with distance, its colour
+   * goes deeper amber, as dim incandescent light does (and as a photo of a
+   * lamp-lit room shows it): near-white at the lamp, orange, then red-brown
+   * at the pool's edge. Night rooms and glare only. See `warmFade` in
+   * shaders/shadows.wgsl.
+   */
+  warmth?: number;
+  /**
    * The colour this light's shadows go toward, as a CSS colour: a full
    * shadow multiplies the page by it (×strength). Black gives plain grey
    * shadows. Default: the theme's (a faint cool navy on light pages, since
@@ -523,12 +538,42 @@ export function falloff(distance: number, radius: number): number {
 }
 
 /**
+ * Night (roadmap 9.2): how brightly a small lamp `height` px above a surface
+ * lights a point `distance` px away along it, relative to the point right
+ * under it. Irradiance is cos θ / r² = h / (h² + d²)^{3/2}, so relative to
+ * d = 0 it is (1 + d²/h²)^{−3/2}: half at d ≈ 0.77 h, then fading as 1/d³.
+ * Mirrors nightPool() in shadows.wgsl.
+ */
+export function nightPool(distance: number, height: number): number {
+  const h = Math.max(height, 1);
+  const q = 1 + (distance * distance) / (h * h);
+  return 1 / (q * Math.sqrt(q));
+}
+
+/**
+ * Warm falloff (roadmap 9.5): a light's colour where `e` (0..1) of its full
+ * light arrives, for warmth `warmth`: each channel × (1, 0.6, 0.25)^(w·(1−e)),
+ * so it deepens toward amber as it fades. Mirrors warmFade() in
+ * shadows.wgsl.
+ */
+export function warmFade(
+  color: readonly [number, number, number],
+  warmth: number,
+  e: number,
+): [number, number, number] {
+  const t = warmth * (1 - Math.min(Math.max(e, 0), 1));
+  return [color[0], color[1] * 0.6 ** t, color[2] * 0.25 ** t];
+}
+
+/**
  * GPU layout of one light, mirroring `struct Light` in common.wgsl:
  *
  *   geom    directional: xy = shadowStep, z = sin(elevation) (the shader
  *           rebuilds the unit vector toward the sun from these two).
  *           point/cursor: xy = position, z = height, w = 1 if xy is in
- *           viewport px (cursor; the shader adds scroll) else 0.
+ *           viewport px (cursor; the shader adds scroll) else 0, plus
+ *           2 × (glare + 1001 × warmth), each in thousandths
+ *           (lightViewport, lightGlare and lightWarmth decode it).
  *   params  x = kind (LIGHT_KIND), y = strength,
  *           z = softness (directional), spread (ambient) or size
  *           (positioned), w = radius (0 = unlimited).
@@ -652,6 +697,8 @@ export function elementLight(s: Slab): AreaLight {
     strength: 0.5,
     intensity: 1.2,
     color: `#${hex(r)}${hex(g)}${hex(b)}`,
+    ...(s.lightGlare ? { glare: s.lightGlare } : {}),
+    ...(s.lightWarmth ? { warmth: s.lightWarmth } : {}),
   };
 }
 
@@ -875,6 +922,11 @@ export function packLights(
       // bar's spare w, so that slab doesn't shadow its own light.
       if (element.fixed) out[o + 3] = 1;
       shapes[n * LIGHT_SHAPE_FLOATS + 3] = -(element.slab + 1);
+    }
+    if (light.type !== "directional" && light.type !== "ambient") {
+      const glare = Math.round(Math.min(Math.max(light.glare ?? 0, 0), 1) * 1000);
+      const warmth = Math.round(Math.min(Math.max(light.warmth ?? 0, 0), 1) * 1000);
+      out[o + 3] = (out[o + 3] ?? 0) + 2 * (glare + 1001 * warmth);
     }
     out.set([...(parseColor(light.color) ?? [1, 1, 1]), Math.max(light.intensity, 0)], o + 8);
     out[o + 12] = Math.min(Math.max(light.haze ?? 0, 0), 1);

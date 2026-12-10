@@ -84,6 +84,12 @@ export function DepthProvider({ children, ...options }: DepthProviderProps): Rea
   useEffect(() => {
     if (scene && options.bounce !== undefined) scene.setBounce(options.bounce);
   }, [scene, bounceKey]);
+  useEffect(() => {
+    if (scene && options.night !== undefined) scene.setNight(options.night);
+  }, [scene, options.night]);
+  useEffect(() => {
+    if (scene && options.grounded !== undefined) scene.setGrounded(options.grounded);
+  }, [scene, options.grounded]);
 
   return createElement(SceneContext.Provider, { value: scene }, children);
 }

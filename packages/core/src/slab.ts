@@ -28,6 +28,12 @@ export interface Slab {
    * *viewport* coordinates and it doesn't move when the page scrolls.
    */
   fixed?: boolean;
+  /**
+   * The most the overlay may lighten this slab's top (0..1, default 1: no
+   * limit), so its own text stays readable (contrast.ts, roadmap 9.1). The
+   * DOM sync sets it from the element's text and surface colours.
+   */
+  glowCap?: number;
   /** Index into the material table (see material.ts). Default 0, matte. */
   material?: number;
   /** The element's own colour, 0..1 RGB (tints metal highlights). Default white. */
@@ -56,6 +62,9 @@ export interface Slab {
    * elementLight in light.ts).
    */
   light?: readonly [number, number, number];
+  /** An element light's glare and warmth (`data-glare`, `data-warmth`; see LightBase). */
+  lightGlare?: number;
+  lightWarmth?: number;
   /**
    * Per-element material knobs (data-roughness, data-metalness,
    * data-transmission), overriding the material's own values.
@@ -132,7 +141,9 @@ export const SLAB_FLOATS = 16;
  * Pack slabs into the GPU layout. Per slab, four vec4f:
  *
  *   [0..3]   centre.x, centre.y, halfWidth, halfHeight
- *   [4..7]   radius, z, fixed (0 or 1), opacity
+ *   [4..7]   radius, z, fixed + 2 × glow cap (0 or 1, plus the cap in
+ *            1/255 steps; slabCenter and slabGlowCap in common.wgsl),
+ *            opacity
  *   [8..11]  albedo r, g, b, material slot (table index + 16 × knobs;
  *            packMaterialSlot in material.ts)
  *   [12..15] cos(rotation) + 4·(mask slot + 1), sin(rotation),
@@ -175,7 +186,10 @@ export function packSlabs(
     data[o + 5] = s.z;
     // The shader adds `fixed × scroll` to the centre: fixed slabs follow
     // the viewport, the rest stay put in the document.
-    data[o + 6] = s.fixed ? 1 : 0;
+    // The glow cap rides on the fixed flag: fixed + 2 × (cap in 255ths),
+    // exact in a float. The default, 255 (cap 1), is no limit.
+    const cap = Math.round(Math.min(Math.max(s.glowCap ?? 1, 0), 1) * 255);
+    data[o + 6] = (s.fixed ? 1 : 0) + 2 * cap;
     const material = s.material ?? 0;
     data[o + 7] = opacityOf(s);
     const [r, g, b] = s.albedo ?? [1, 1, 1];
