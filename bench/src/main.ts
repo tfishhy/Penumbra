@@ -26,6 +26,7 @@ const n = Math.max(1, Number(params.get("n") ?? 100));
 const quality = (params.get("quality") ?? "auto") as Quality;
 const duration = Math.max(1, Number(params.get("duration") ?? 5));
 const emissive = Math.max(0, Number(params.get("emissive") ?? 0));
+const haze = Math.min(1, Math.max(0, Number(params.get("haze") ?? 0)));
 const GLOW_COLORS = ["#ff7a1a", "#00b4ff", "#7c5cff", "#2bd96b"];
 const SCROLL_STEP = 6; // px per frame ≈ 360 px/s at 60 Hz
 
@@ -100,6 +101,7 @@ interface Result {
     gpuMs: {
       bin: Summary;
       bounce: Summary | null;
+      haze: Summary | null;
       shade: Summary;
       composite: Summary | null;
       total: Summary;
@@ -180,6 +182,7 @@ async function run(scene: Scene, engineFrames: FrameStats[]): Promise<Result> {
   const info = device?.adapterInfo;
   const composite = gpu.map((g) => g.compositeMs).filter((v): v is number => v !== null);
   const bounce = gpu.map((g) => g.bounceMs).filter((v): v is number => v !== null);
+  const haze = gpu.map((g) => g.hazeMs).filter((v): v is number => v !== null);
   return {
     env: {
       date: new Date().toISOString(),
@@ -214,6 +217,7 @@ async function run(scene: Scene, engineFrames: FrameStats[]): Promise<Result> {
         ? {
             bin: roundSummary(summarize(gpu.map((g) => g.binMs))),
             bounce: bounce.length ? roundSummary(summarize(bounce)) : null,
+            haze: haze.length ? roundSummary(summarize(haze)) : null,
             shade: roundSummary(summarize(gpu.map((g) => g.shadeMs))),
             composite: composite.length ? roundSummary(summarize(composite)) : null,
             total: roundSummary(summarize(gpu.map((g) => g.totalMs))),
@@ -240,6 +244,7 @@ function render(result: Result) {
       ${row("of which layout read", s.layoutReadMs)}
       ${row("GPU bin", s.gpuMs?.bin)}
       ${row("GPU bounce", s.gpuMs?.bounce)}
+      ${row("GPU haze", s.gpuMs?.haze)}
       ${row("GPU shade", s.gpuMs?.shade)}
       ${row("GPU composite", s.gpuMs?.composite)}
       ${row("GPU total", s.gpuMs?.total)}
@@ -254,6 +259,7 @@ const engineFrames: FrameStats[] = [];
 // The benchmark measures the WebGPU renderer only: no CSS fallback.
 const scene = createScene({
   quality,
+  ...(haze > 0 && { light: { haze } }),
   renderer: "webgpu",
   worker: params.has("worker"),
   onFrameStats: (f) => engineFrames.push(f),

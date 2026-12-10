@@ -46,3 +46,33 @@ test("coloured glass casts coloured light; clear glass a neutral shadow", async 
   expect(blue[2] - blue[0]).toBeGreaterThan(15);
   expect(Math.abs(clear[0] - clear[2])).toBeLessThan(8);
 });
+
+test("haze is marched at low resolution but stays smooth, and has its own GPU pass", async ({
+  page,
+}) => {
+  // Haze is marched once per 4×4 CSS px cell (roadmap 1.18) and fetched
+  // with a bilinear filter. Along a line through the lamp's glow (open page,
+  // no slabs) neighbouring pixels must not step at the cell size.
+  const line: [number, number][] = [];
+  for (let x = 20; x < 420; x++) line.push([x, 340]);
+  const off = await sample(page, "/lab.html?light=lamp&haze=0&theme=dark", line);
+  const on = await sample(page, "/lab.html?light=lamp&haze=1&theme=dark", line);
+  const gain = on.map((p, i) => luma(p) - luma(off[i] ?? p));
+  let step = 0;
+  for (let i = 1; i < gain.length; i++)
+    step = Math.max(step, Math.abs((gain[i] ?? 0) - (gain[i - 1] ?? 0)));
+  test.info().annotations.push({
+    type: "haze",
+    description: `gain ${Math.min(...gain).toFixed(1)}..${Math.max(...gain).toFixed(1)}, max step ${step.toFixed(1)}`,
+  });
+  expect(Math.max(...gain)).toBeGreaterThan(8); // the haze is there
+  expect(step).toBeLessThanOrEqual(4); // and smooth: no 4 px blocks
+
+  const haze = await page.evaluate(
+    () =>
+      (
+        window as unknown as { penumbra: { stats(): { gpu: { hazeMs: number | null } | null } } }
+      ).penumbra.stats().gpu?.hazeMs,
+  );
+  expect(haze).toBeGreaterThan(0);
+});

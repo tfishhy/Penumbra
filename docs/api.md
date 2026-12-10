@@ -56,7 +56,7 @@ Returns at once. The renderer starts asynchronously, and every setting made befo
 | `setBounce(false \| { strength?, reach? })` | Change the bounce light. |
 | `setSlabs(slabs)` | Manual mode: replace all slabs. |
 | `refresh()` | Re-scan the DOM next frame, for layout changes no observer can see. |
-| `stats()` | `{ frames, skippedFrames, slabs, quality, level, lightingSize, lastFrame, gpu }`; `level` is the resolution in use (what `"auto"` chose); `gpu` holds pass times in ms where the browser supports timestamp queries. |
+| `stats()` | `{ frames, skippedFrames, slabs, quality, level, lightingSize, lastFrame, gpu }`; `level` is the resolution in use (what `"auto"` chose); `gpu` holds pass times in ms where the browser supports timestamp queries (`binMs`, `bounceMs`, `hazeMs`, `shadeMs`, `compositeMs`, `totalMs`). |
 | `gpu` | `{ device, format, canvas }` with WebGPU on the main thread, else `null` (also with `worker`). |
 | `destroy()` | Remove the canvas or stylesheet and stop all work. Safe to call at any time. |
 

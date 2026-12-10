@@ -34,6 +34,10 @@
 // Bounce light arriving at each point of the viewport (bounce.wgsl), or a
 // 1×1 black texture when there is none (then u.bounceGain = 0).
 @group(0) @binding(9) var fluence: texture_2d<f32>;
+// Haze (light scattered by the air), marched once per HAZE_CELL² CSS px by
+// fs_haze: rgb = the air light, a = the height of the surface it was
+// marched for. A 1×1 black texture while no light has haze.
+@group(0) @binding(10) var hazeLight: texture_2d<f32>;
 
 // --- Vertex stage: one triangle that covers the whole screen ---------------
 //
@@ -544,9 +548,6 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     // Highlights use the brightest channel: a rim lit through red glass is
     // still lit.
     let v = max(vc.r, max(vc.g, vc.b));
-    if (HAZE && l.extra.x > 0.0 && lightKind(l) != KIND_AMBIENT) {
-      glow += airLight(p, z, l, reach, hazeNoise(p));
-    }
 
     if (!highlights || lightKind(l) == KIND_AMBIENT || l.color.w <= 0.0) {
       continue; // highlights: only on slabs, only from lights with a direction
@@ -597,6 +598,9 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   var inner = 1.0; // glass's soft inner shadow
   if (GLASS) {
     inner -= INNER_SHADE * m.b.y * glass.falloff;
+  }
+  if (HAZE) {
+    glow += hazeAt(p, z); // every hazy light's air light, from fs_haze
   }
   let k = max((1.0 - lost / (1.0 + weights)) * occlusion * rimK * inner, vec3f(u.shadowFloor));
   // Raised tops only (the page is the reference), not emitters (they are
@@ -691,11 +695,87 @@ fn tinted(k: vec3f, L: vec3f) -> vec4f {
   return vec4f(u.pageColor * kmax * (t - tmin), beta) + c * (1.0 - beta);
 }
 
-// Per-pixel jitter for the haze march: interleaved gradient noise on the
-// document position (see dither()), so it stays put while scrolling.
-fn hazeNoise(p: vec2f) -> f32 {
-  let q = p * u.pxPerCss;
-  return fract(52.9829189 * fract(dot(q, vec2f(0.06711056, 0.00583715))));
+// --- Haze at low resolution (roadmap 1.18) ---------------------------------
+//
+// Air light varies slowly: a shaft is tens of px wide and its edge is a
+// soft fade. Marching it for every lighting texel (16 samples × the slabs
+// in each sample's tile, per light) made haze cost +40%. So it is marched
+// once per HAZE_CELL × HAZE_CELL CSS px cell instead, into its own small
+// texture (fs_haze), and shading reads that back (hazeAt).
+//
+// What it can't do is blur across a slab's edge: the air light over a
+// card's top and over the page beside it differ (the card blocks the
+// page's samples, not its own). So each texel stores the height it was
+// marched for, and hazeAt interpolates only the texels marched for the
+// same height as the pixel: a bilateral (edge-aware) bilinear filter. If
+// none matches (a slab narrower than a cell), it falls back to plain
+// bilinear.
+const HAZE_CELL = 4.0;
+
+// Per-cell jitter for the march: interleaved gradient noise on the cell's
+// position in the document, so it stays put while scrolling. The bilinear
+// fetch then turns it into a soft grain instead of banding.
+fn hazeNoise(cell: vec2f) -> f32 {
+  return fract(52.9829189 * fract(dot(cell, vec2f(0.06711056, 0.00583715))));
+}
+
+@fragment
+fn fs_haze(@builtin(position) frag: vec4f) -> @location(0) vec4f {
+  // frag.xy is the cell's centre in haze texels; p its document position.
+  let p = frag.xy * HAZE_CELL + u.scroll;
+  let tile = tileAt((p - u.scroll) * u.pxPerCss);
+  let r = receiverAt(p, tile, u.pxPerCss);
+  // The surface most of the cell centre is on.
+  let z = select(r.belowZ, r.topZ, r.cover >= 0.5);
+  let noise = hazeNoise(floor(p / HAZE_CELL));
+  var air = vec3f(0.0);
+  for (var li = 0u; li < u.lightCount; li++) {
+    let l = lights[li];
+    if (l.extra.x <= 0.0 || lightKind(l) == KIND_AMBIENT) {
+      continue;
+    }
+    let reach = lightFalloff(l, p);
+    if (reach > 0.0) {
+      air += airLight(p, z, l, reach, noise);
+    }
+  }
+  return vec4f(air, z);
+}
+
+// The air light at p over a surface at height z: bilinear over the 4
+// nearest cells, counting only those marched for the same height.
+fn hazeAt(p: vec2f, z: f32) -> vec3f {
+  let dims = vec2i(textureDimensions(hazeLight));
+  let f = (p - u.scroll) / HAZE_CELL - 0.5; // in texels, from texel centres
+  // Usual case, away from slab edges: all 4 cells were marched for this
+  // height, so one hardware-filtered sample is the answer (one gather of
+  // the heights to check, as in fs_composite).
+  let uv = (f + 0.5) / vec2f(dims);
+  let z4 = textureGather(3, hazeLight, lightingSampler, uv);
+  if (all(abs(z4 - z) < vec4f(0.5))) {
+    return textureSampleLevel(hazeLight, lightingSampler, uv, 0.0).rgb;
+  }
+  let base = vec2i(floor(f));
+  let t = f - floor(f);
+  var same = vec3f(0.0);
+  var sameW = 0.0;
+  var plain = vec3f(0.0);
+  for (var k = 0; k < 4; k++) {
+    let o = vec2i(k & 1, k >> 1);
+    let texel = textureLoad(hazeLight, clamp(base + o, vec2i(0), dims - 1), 0);
+    let wx = select(1.0 - t.x, t.x, o.x == 1);
+    let wy = select(1.0 - t.y, t.y, o.y == 1);
+    let w = wx * wy;
+    plain += w * texel.rgb;
+    if (abs(texel.a - z) < 0.5) {
+      same += w * texel.rgb;
+      sameW += w;
+    }
+  }
+  if (sameW > 1e-4) {
+    return same / sameW;
+  }
+  return plain;
 }
 
 // Exact shading at p: on the top surface, and on edge pixels blended with

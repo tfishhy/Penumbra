@@ -72,6 +72,8 @@ export interface GpuTimings {
   binMs: number;
   /** Bounce light (radiance cascades); null when no emitter is on the page. */
   bounceMs: number | null;
+  /** Haze (light shafts) at low resolution; null when no light has haze. */
+  hazeMs: number | null;
   /** Shading (direct or low-res). */
   shadeMs: number;
   /** Upsample/composite; null at quality "high" (no composite pass). */
@@ -84,6 +86,14 @@ const PASS_BIN = 0;
 const PASS_SHADE = 1;
 const PASS_COMPOSITE = 2;
 const PASS_BOUNCE = 3;
+const PASS_HAZE = 4;
+
+/**
+ * Haze is marched once per HAZE_CELL × HAZE_CELL CSS px (fs_haze); must
+ * match HAZE_CELL in shadows.wgsl.
+ */
+export const HAZE_CELL = 4;
+const HAZE_FORMAT: GPUTextureFormat = "rgba16float";
 
 /**
  * Uniform block layout, mirroring `struct Uniforms` in common.wgsl. WGSL
@@ -212,6 +222,8 @@ export function createShadowPass(
         { format: SURFACE_FORMAT },
       ]),
       composite: pipeline("penumbra composite", "fs_composite", [{ format, blend: over }]),
+      // Only pages with haze compile the haze pass.
+      haze: haze ? pipeline("penumbra haze", "fs_haze", [{ format: HAZE_FORMAT }]) : null,
     };
   };
   const variants = new Map<string, ReturnType<typeof shadingPipelines>>();
@@ -291,9 +303,10 @@ export function createShadowPass(
     direct: GPUBindGroup;
     lowres: GPUBindGroup;
     composite: GPUBindGroup | null;
+    haze: GPUBindGroup | null;
   } | null = null;
   let currentLightingSize: [number, number] = [0, 0];
-  const timer = createGpuTimer(device, 4);
+  const timer = createGpuTimer(device, 5);
 
   // Quality "auto" (roadmap 1.17): measure each drawn frame's GPU time and
   // let the controller in quality.ts pick the resolution. With
@@ -345,6 +358,11 @@ export function createShadowPass(
   });
   const blankView = blankFluence.createView();
   let boundFluence = blankView;
+  // The haze texture (fs_haze writes it, shading reads it), or the blank
+  // texture while no light has haze.
+  let hazeTexture: GPUTexture | null = null;
+  let boundHaze = blankView;
+  let hazeTextureView: GPUTextureView | null = null;
 
   // Alpha masks (data-depth-shape="alpha"): one atlas of 8 slots, each a
   // 128 px square with its own mip chain, so a wide penumbra can read a
@@ -456,6 +474,7 @@ export function createShadowPass(
       ...shared,
       { binding: 5, resource: lightingSampler },
       { binding: 9, resource: boundFluence },
+      { binding: 10, resource: boundHaze },
       { binding: 20, resource: boundMask },
       { binding: 21, resource: maskSampler },
     ];
@@ -467,6 +486,14 @@ export function createShadowPass(
       direct: group("penumbra shade (direct)", pipelines.direct, shading),
       lowres: group("penumbra shade (low-res)", pipelines.lowres, shading),
       composite: null,
+      // fs_haze reads the slabs, tiles, lights and masks; not the materials.
+      haze: pipelines.haze
+        ? group("penumbra haze", pipelines.haze, [
+            ...entries,
+            { binding: 20, resource: boundMask },
+            { binding: 21, resource: maskSampler },
+          ])
+        : null,
     };
     if (!bindGroups.composite && lightingTexture && surfaceTexture) {
       bindGroups.composite = group("penumbra composite", pipelines.composite, [
@@ -629,6 +656,27 @@ export function createShadowPass(
         boundFluence = fluence;
         bindGroups = null; // the shading groups bind the fluence texture
       }
+      // Haze: one texel per HAZE_CELL² CSS px of the viewport.
+      let hazeView = blankView;
+      if (pipelines.haze) {
+        const hw = Math.max(1, Math.ceil(frame.width / frame.pxPerCss / HAZE_CELL));
+        const hh = Math.max(1, Math.ceil(frame.height / frame.pxPerCss / HAZE_CELL));
+        if (!hazeTexture || hazeTexture.width !== hw || hazeTexture.height !== hh) {
+          hazeTexture?.destroy();
+          hazeTexture = device.createTexture({
+            label: "penumbra haze",
+            size: [hw, hh],
+            format: HAZE_FORMAT,
+            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+          });
+          hazeTextureView = hazeTexture.createView();
+        }
+        hazeView = hazeTextureView ?? blankView;
+      }
+      if (hazeView !== boundHaze) {
+        boundHaze = hazeView;
+        bindGroups = null; // the shading groups bind the haze texture
+      }
       [uniformF32[8], uniformF32[9]] = glow ? glow.uvScale : [0, 0];
       uniformF32[10] = glow ? BOUNCE_GAIN * (bounceSettings?.strength ?? 0) : 0;
       // queue.writeBuffer is ordered before the submit of this encoder, so
@@ -642,6 +690,13 @@ export function createShadowPass(
       cp.dispatchWorkgroups(Math.ceil(tilesX / 8), Math.ceil(tilesY / 8)); // 8×8 tiles per group
       cp.end();
       glow?.encode(encoder, groups.shared, timer?.writes(PASS_BOUNCE).timestampWrites);
+      if (pipelines.haze && groups.haze && hazeTextureView) {
+        fullScreenPass(
+          "penumbra haze",
+          [{ view: hazeTextureView, clearValue: { r: 0, g: 0, b: 0, a: 0 } }],
+          { pipeline: pipelines.haze, group: groups.haze, timing: PASS_HAZE },
+        );
+      }
 
       if (!textures) {
         fullScreenPass("penumbra shade (direct)", [canvas], {
@@ -707,8 +762,9 @@ export function createShadowPass(
       const shadeMs = t[PASS_SHADE] ?? 0;
       const compositeMs = t[PASS_COMPOSITE] ?? null;
       const bounceMs = t[PASS_BOUNCE] ?? null;
-      const totalMs = binMs + shadeMs + (compositeMs ?? 0) + (bounceMs ?? 0);
-      return { binMs, bounceMs, shadeMs, compositeMs, totalMs };
+      const hazeMs = t[PASS_HAZE] ?? null;
+      const totalMs = binMs + shadeMs + (compositeMs ?? 0) + (bounceMs ?? 0) + (hazeMs ?? 0);
+      return { binMs, bounceMs, hazeMs, shadeMs, compositeMs, totalMs };
     },
 
     get lightingSize() {
@@ -730,6 +786,7 @@ export function createShadowPass(
       uniformBuffer.destroy();
       lightsBuffer.destroy();
       blankFluence.destroy();
+      hazeTexture?.destroy();
       blankMask.destroy();
       maskAtlas?.destroy();
       bounce?.destroy();

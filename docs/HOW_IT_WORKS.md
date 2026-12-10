@@ -62,7 +62,7 @@ That is linear for faint light and saturates smoothly near the emitter. The hue 
 
 ## Haze and stained glass (light effects)
 
-**Haze** makes a light visible in the air. For each pixel, march 16 steps toward the light, asking at each step: "is a slab standing here, higher than my surface?" The glow is the light's brightness times the share of clear steps, weighted toward the near ones. Behind a tall card most steps are blocked, so a dark shaft streams away from the light. This is screen-space light scattering (GPU Gems 3, ch. 13), using slabs instead of an occluder image.
+**Haze** makes a light visible in the air. For each pixel, march 16 steps toward the light, asking at each step: "is a slab standing here, higher than my surface?" The glow is the light's brightness times the share of clear steps, weighted toward the near ones. Behind a tall card most steps are blocked, so a dark shaft streams away from the light. This is screen-space light scattering (GPU Gems 3, ch. 13), using slabs instead of an occluder image. Air light changes slowly, so this march runs once per 4×4 CSS px cell in its own small pass, not per pixel; each cell also stores the height it was marched for, and a pixel blends only the cells marched for its own surface, so a card's top doesn't borrow the page's haze.
 
 **Stained glass.** A glass slab lets through `transmission × hue` of the light, per colour channel, so its shadow takes its colour. One canvas has a single alpha, though, so a colour shadow is written as two layers: a grey darken by the brightest channel, plus a colour "over" whose opacity is 1 − min(t), where t is the per-channel filter. On a white page this is exact.
 
