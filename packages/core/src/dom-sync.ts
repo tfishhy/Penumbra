@@ -36,8 +36,12 @@ export interface DomSync {
   readonly animating: boolean;
   /** Force a full rescan next frame (for layout changes no observer sees). */
   refresh(): void;
-  /** Tell the sync the page scrolled (sticky elements need re-reading). */
-  scrolled(): void;
+  /**
+   * Tell the sync something scrolled: the page (sticky elements need
+   * re-reading) or, with `inner`, a scroll container inside it (the
+   * elements inside scroll containers do).
+   */
+  scrolled(inner?: boolean): void;
   /**
    * The page's background colour (0..1 RGB): the body's, else the root's,
    * else white (a canvas's default). Read at each rescan.
@@ -66,6 +70,14 @@ interface Entry {
   fixed: boolean;
   /** Inside position: sticky: its document position changes with scroll. */
   sticky: boolean;
+  /**
+   * Ancestors that clip it (overflow other than visible), nearest first.
+   * Its slab is cut to their visible boxes, and dropped where they hide it
+   * entirely: content scrolled out of a scroll box casts no shadow.
+   */
+  clippers: Element[];
+  /** One of its clippers can scroll: re-read it when a scroll box scrolls. */
+  scrolls: boolean;
   /** data-depth-animated itself or via an ancestor: re-read every frame. */
   animated: boolean;
   /** Material table index, from data-material. */
@@ -146,10 +158,12 @@ function knobsOf(el: HTMLElement): MaterialKnobs | undefined {
  */
 export function createDomSync(root: Element, onDirty: () => void, masks = false): DomSync {
   let entries: Entry[] = [];
-  let slabs: Slab[] = [];
+  // One per entry, parallel to `entries`; null where clippers hide it.
+  let slabs: (Slab | null)[] = [];
   let needsRescan = true;
   let needsRead = true;
   let scrollDirty = false;
+  let innerScrollDirty = false;
   let animatedCount = 0;
   let pageColor: [number, number, number] = [1, 1, 1];
 
@@ -348,6 +362,22 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       return p;
     };
 
+    // An ancestor's overflow, folded to one value: "visible" unless either
+    // axis clips; "auto"/"scroll" if either scrolls. Cached like position.
+    const overflowOf = new Map<Element, string>();
+    const overflow = (el: Element) => {
+      let o = overflowOf.get(el);
+      if (o === undefined) {
+        const st = getComputedStyle(el);
+        const axes = [st.overflowX, st.overflowY];
+        o = axes.every((v) => v === "visible")
+          ? "visible"
+          : (axes.find((v) => v === "auto" || v === "scroll" || v === "overlay") ?? "hidden");
+        overflowOf.set(el, o);
+      }
+      return o;
+    };
+
     const zOf = new Map<Element, number>();
     const next: Entry[] = [];
     for (const el of els) {
@@ -363,7 +393,18 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
 
       let fixed = false;
       let sticky = false;
+      const clippers: Element[] = [];
+      let scrolls = false;
       for (let a: Element | null = el; a && a !== document.documentElement; a = a.parentElement) {
+        // Clipping ancestors above a fixed element don't clip it (it
+        // escapes to the viewport); the body's overflow is the viewport's.
+        if (a !== el && !fixed && a !== document.body) {
+          const o = overflow(a);
+          if (o !== "visible") {
+            clippers.push(a);
+            if (o !== "hidden" && o !== "clip") scrolls = true;
+          }
+        }
         const p = position(a);
         if (p === "fixed") fixed = true;
         if (p === "sticky") sticky = true;
@@ -385,6 +426,8 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         uneven: radii.some((r) => r.value !== r0?.value || r.percent !== r0?.percent),
         fixed,
         sticky,
+        clippers,
+        scrolls,
         animated: el.closest("[data-depth-animated]") !== null,
         material: materialId(el.dataset.material),
         // An emitter's colour is the light it gives off: data-emission if
@@ -438,8 +481,46 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
   // `scrollX`/`scrollY` are read once per read phase and passed in: each
   // window.scrollX access is a call into the browser, and reading them per
   // element cost more than the rects themselves (0.4 ms for 500 elements).
-  const toSlab = (e: Entry, scrollX: number, scrollY: number): Slab => {
-    const r = e.el.getBoundingClientRect();
+  /**
+   * The visible box of a clipping ancestor (its padding box, inside its
+   * borders and scrollbars), in viewport px; cached for one read phase.
+   */
+  type Box = { left: number; top: number; right: number; bottom: number };
+  let clipBoxes = new Map<Element, Box>();
+  const clipBox = (c: Element): Box => {
+    let b = clipBoxes.get(c);
+    if (!b) {
+      const r = c.getBoundingClientRect();
+      const left = r.left + c.clientLeft;
+      const top = r.top + c.clientTop;
+      // clientWidth is 0 for inline elements, which don't clip.
+      b =
+        c.clientWidth > 0 || c.clientHeight > 0
+          ? { left, top, right: left + c.clientWidth, bottom: top + c.clientHeight }
+          : { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+      clipBoxes.set(c, b);
+    }
+    return b;
+  };
+
+  const toSlab = (e: Entry, scrollX: number, scrollY: number): Slab | null => {
+    let r: Box & { width: number; height: number } = e.el.getBoundingClientRect();
+    if (e.clippers.length > 0) {
+      // Cut the box to what its clipping ancestors show. Nothing visible:
+      // no slab. Rotated and shaped elements are kept whole when partly
+      // visible (their shape can't be cut to a box).
+      let { left, top, right, bottom } = r;
+      for (const c of e.clippers) {
+        const b = clipBox(c);
+        left = Math.max(left, b.left);
+        top = Math.max(top, b.top);
+        right = Math.min(right, b.right);
+        bottom = Math.min(bottom, b.bottom);
+      }
+      if (right - left < 0.5 || bottom - top < 0.5) return null;
+      const whole = e.frame !== null || (maskRegistry !== undefined && wantsMask(e.el));
+      if (!whole) r = { left, top, right, bottom, width: right - left, height: bottom - top };
+    }
     // Document space for normal elements (so scrolling changes nothing);
     // viewport space for fixed ones (the shader adds scroll back).
     const sx = e.fixed ? 0 : scrollX;
@@ -488,17 +569,18 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     read() {
       if (needsRescan) rescan();
       const { scrollX, scrollY } = window;
+      clipBoxes = new Map();
 
       const lifted = stepLifts();
       if (needsRead) {
         slabs = entries.map((e) => toSlab(e, scrollX, scrollY));
-      } else if (animatedCount > 0 || scrollDirty || lifted) {
+      } else if (animatedCount > 0 || scrollDirty || innerScrollDirty || lifted) {
         // Partial re-read: only the elements that can have moved. A lift
         // changes only z, so those slabs are copied with the new height.
         let changed = false;
         for (let i = 0; i < entries.length; i++) {
           const e = entries[i] as Entry;
-          if (e.animated || (scrollDirty && e.sticky)) {
+          if (e.animated || (scrollDirty && e.sticky) || (innerScrollDirty && e.scrolls)) {
             slabs[i] = toSlab(e, scrollX, scrollY);
             changed = true;
           } else if (lifted && e.chain.length > 0 && slabs[i]) {
@@ -508,6 +590,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         }
         if (!changed) {
           scrollDirty = false;
+          innerScrollDirty = false;
           return null;
         }
       } else {
@@ -515,7 +598,9 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       }
       needsRead = false;
       scrollDirty = false;
-      return slabs;
+      innerScrollDirty = false;
+      // Entries hidden by their clippers have no slab.
+      return slabs.filter((s): s is Slab => s !== null);
     },
 
     get pageColor() {
@@ -532,8 +617,10 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       return maskRegistry?.takeReady() ?? [];
     },
 
-    scrolled() {
-      if (entries.some((e) => e.sticky)) {
+    scrolled(inner) {
+      if (inner) {
+        if (entries.some((e) => e.scrolls)) innerScrollDirty = true;
+      } else if (entries.some((e) => e.sticky)) {
         scrollDirty = true;
       }
     },

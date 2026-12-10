@@ -89,6 +89,13 @@ Rotated and scaled elements (CSS `transform`, or the `rotate` and `scale` proper
 
 Corners follow `border-radius`, including different radii per corner (`border-radius: 4px 48px`). Elliptical corners (`10px / 20px`) use their first value, and `clip-path` is ignored. In manual mode, a slab takes `radii: [topLeft, topRight, bottomRight, bottomLeft]`.
 
+**Real pages.** What the engine handles, and where it stops (see `/robust.html` on the dev server):
+- `position: fixed` elements and their lit descendants stay put on screen; `position: sticky` ones are re-read as the page scrolls.
+- Elements inside an ancestor with `overflow` other than `visible` (`hidden`, `clip`, `auto`, `scroll`) are cut to what it shows: content scrolled out of a scroll box, or hidden by an `overflow: hidden` parent, casts no shadow. Elements inside scroll boxes are re-read when the box scrolls. A rotated or alpha-shaped element that is only partly hidden keeps its whole shape. The visible part's shadow can reach a little past the clipping box's edge, since the page beyond it is lit too.
+- Many elements: 1200 lit elements each get a shadow. A full rescan (after lit elements are added, removed or restyled) reads about 10 ms of layout at that size; scrolling and idle frames read nothing.
+- `z-index` and stacking contexts don't change lighting: heights come from `data-depth` only. Where an element paints over a taller one, give it the greater depth.
+- Content inside an `<iframe>` isn't lit by the parent page's scene: create a scene inside the frame (the presets gallery does this).
+
 The engine never changes layout, hit-testing, focus order or the accessibility tree. With WebGPU it draws on a `pointer-events: none`, `aria-hidden` canvas over the page. Without WebGPU, the CSS fallback adds zero-specificity `box-shadow`s, so your own `box-shadow` always wins.
 
 ## `createScene(options?): Scene`

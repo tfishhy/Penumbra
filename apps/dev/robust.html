@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Penumbra · real-page cases</title>
+    <link rel="stylesheet" href="/src/robust.css" />
+  </head>
+  <body>
+    <!-- Real-page cases (roadmap 6.2): a fixed header, a scroll box, a
+         clipping box, a sticky note, and ?many=N small chips. -->
+    <header class="top" data-depth="8">
+      <strong>Real-page cases</strong>
+      <output id="status" data-state="starting">starting…</output>
+    </header>
+    <main>
+      <section class="case">
+        <h2>Scroll box</h2>
+        <div id="scroller" class="scroller">
+          <div id="card-a" class="card" data-depth="16">A</div>
+          <div class="spacer"></div>
+          <div id="card-b" class="card" data-depth="16">B</div>
+          <div class="spacer short"></div>
+        </div>
+      </section>
+      <section class="case">
+        <h2>overflow: hidden</h2>
+        <div id="clipper" class="clipper">
+          <div id="card-c" class="card" data-depth="24">C (half hidden)</div>
+        </div>
+      </section>
+      <section class="case">
+        <h2>position: sticky</h2>
+        <div class="sticky-track">
+          <div id="sticky" class="card sticky" data-depth="12">Sticky</div>
+        </div>
+      </section>
+      <section id="many" class="many" aria-label="Many elements"></section>
+    </main>
+    <script type="module" src="/src/robust.ts"></script>
+  </body>
+</html>

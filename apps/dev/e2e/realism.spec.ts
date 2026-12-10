@@ -204,6 +204,8 @@ test('data-depth-shape="alpha" icons cast the shadow of their shape', async ({ p
 });
 
 test("dark pages show height as lift: higher surfaces come out lighter", async ({ page }) => {
+  // Four lab loads and four screenshots: about 30 s on a slow container.
+  test.setTimeout(60_000);
   // The lab's own sun and sky, with the sky's lift left to the theme or
   // switched off; the same empty spot on the Tall (48 px) and Low (14 px)
   // cards each time.

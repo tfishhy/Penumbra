@@ -128,11 +128,14 @@ export async function createWorkerRenderer(
       invalidate();
     },
   );
-  const onScroll = () => {
-    sync?.scrolled();
+  // Captured on the document, so scroll boxes inside the page are seen
+  // too (scroll events don't bubble); the page's own scroll targets the
+  // document itself.
+  const onScroll = (event: Event) => {
+    sync?.scrolled(event.target !== document);
     invalidate();
   };
-  window.addEventListener("scroll", onScroll, { passive: true });
+  document.addEventListener("scroll", onScroll, { capture: true, passive: true });
 
   return {
     setLights(lights, pointer) {
@@ -161,7 +164,7 @@ export async function createWorkerRenderer(
     destroy() {
       if (destroyed) return;
       destroyed = true;
-      window.removeEventListener("scroll", onScroll);
+      document.removeEventListener("scroll", onScroll, { capture: true });
       stopObserving();
       sync?.destroy();
       send({ type: "destroy" });

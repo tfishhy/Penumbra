@@ -106,11 +106,14 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
 
   // Slabs are in document space, so scrolling only re-renders with a new
   // scroll offset (a uniform). Only sticky elements need re-reading.
-  const onScroll = () => {
-    sync?.scrolled();
+  // Captured on the document, so scroll boxes inside the page are seen
+  // too (scroll events don't bubble); the page's own scroll targets the
+  // document itself.
+  const onScroll = (event: Event) => {
+    sync?.scrolled(event.target !== document);
     overlay.invalidate();
   };
-  window.addEventListener("scroll", onScroll, { passive: true });
+  document.addEventListener("scroll", onScroll, { capture: true, passive: true });
 
   return {
     setLights(lights, pointer) {
@@ -147,7 +150,7 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
       sync?.refresh();
     },
     destroy() {
-      window.removeEventListener("scroll", onScroll);
+      document.removeEventListener("scroll", onScroll, { capture: true });
       sync?.destroy();
       overlay.setFrameCallback(null);
       shadows.destroy();

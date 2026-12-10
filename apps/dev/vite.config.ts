@@ -21,6 +21,7 @@ export default defineConfig({
         react: resolve(import.meta.dirname, "react.html"),
         lab: resolve(import.meta.dirname, "lab.html"),
         presets: resolve(import.meta.dirname, "presets.html"),
+        robust: resolve(import.meta.dirname, "robust.html"),
       },
     },
   },
