@@ -48,7 +48,7 @@ test("contact shadows are darkest at the edge and fade within a few px for low e
       expect(red[i] ?? 0).toBeGreaterThanOrEqual((red[i - 1] ?? 0) - 1);
     }
     expect((red.at(-1) ?? 0) - (red[0] ?? 0), JSON.stringify(red)).toBeGreaterThan(15);
-  }).toPass({ timeout: 20_000 }); // slow under a busy software rasteriser;
+  }).toPass({ timeout: 20_000 }); // slow under a busy software rasteriser
 });
 
 test("emitters cast no shadow: their light fills where it would fall", async ({ page }) => {
