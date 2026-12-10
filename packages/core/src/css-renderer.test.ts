@@ -20,6 +20,12 @@ describe("cssShadow", () => {
     expect(cssShadow(8, 1, [sun])).toBe(expected);
   });
 
+  it("uses the light's shadow colour", () => {
+    expect(cssShadow(8, 1, [{ ...sky, shadowColor: "#0a1226" }])).toBe(
+      "0px 0px 16px rgb(10 18 38 / 0.2)",
+    );
+  });
+
   it("adds a centred contact shadow per sky light", () => {
     expect(cssShadow(8, 1, [sky])).toBe("0px 0px 16px rgb(0 0 0 / 0.2)");
     expect(cssShadow(8, 1, [sun, sky]).split(", rgb").length).toBe(1); // one list...

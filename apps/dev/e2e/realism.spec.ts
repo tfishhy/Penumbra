@@ -272,3 +272,29 @@ test("a coloured lamp tints the ground it lights, not its shadows", async ({ pag
   expect(litShift).toBeGreaterThan(20);
   expect(shadowShift).toBeLessThan(litShift / 2);
 });
+
+test("shadows take the theme's cool shadow colour; black gives grey ones", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=sun&theme=light&haze=0");
+  const tall = await box(page, ".tall");
+  // Deep in the Tall card's sun shadow (down and right of it), and open page.
+  const spots: [number, number][] = [
+    [tall.right - 30, tall.bottom + 25],
+    [tall.right + 220, tall.bottom + 300],
+  ];
+  const coolness = async (shadowColor?: string) => {
+    await page.evaluate((shadowColor) => {
+      const own = shadowColor ? { shadowColor } : {};
+      (window as unknown as { penumbra: { setLights(l: unknown[]): void } }).penumbra.setLights([
+        { type: "directional", angle: 135, elevation: 35, softness: 0.3, strength: 0.6, ...own },
+        { type: "ambient", strength: 0.25, ...own },
+      ]);
+    }, shadowColor);
+    await page.waitForTimeout(300);
+    return (await samplePixels(page, spots)).map((c) => c[2] - c[0]); // blue minus red
+  };
+  const grey = await coolness("#000000");
+  const themed = await coolness(); // the light theme's default
+  // Measured in the lab at DPR 1 (blue − red): shadow −7 → +10.
+  expect((themed[0] ?? 0) - (grey[0] ?? 0)).toBeGreaterThan(10);
+  expect(Math.abs((themed[1] ?? 0) - (grey[1] ?? 0))).toBeLessThanOrEqual(1);
+});

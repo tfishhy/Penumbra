@@ -417,7 +417,9 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       continue; // out of this light's range: no shadow, no highlight
     }
     let vc = visibility(p, z, tile, l);
-    k *= 1.0 - l.params.y * reach * (1.0 - vc);
+    // Darken toward the light's shadow colour C: k = mix(1, C, darkness),
+    // i.e. 1 − darkness·(1 − C). For black C this is the plain 1 − darkness.
+    k *= 1.0 - l.params.y * reach * (1.0 - vc) * (1.0 - l.extra.yzw);
     if (lightKind(l) == KIND_AMBIENT) {
       lift += l.geom.w * reach;
     } else if (HUE) {

@@ -16,6 +16,7 @@ import {
   resolveTheme,
   THEME_LIFT,
   THEME_LIGHTS,
+  THEME_SHADOW,
   type Theme,
   type ThemeOption,
   watchPreferences,
@@ -164,10 +165,12 @@ export function createScene(options: SceneOptions = {}): Scene {
       resolveLight({ ...rig.sun, ...sunOverride, type: "directional" }),
       resolveLight({ ...rig.sky, type: "ambient" }),
     ];
-    // Sky lift follows the theme unless a light sets its own.
-    return lights.map((l) =>
-      l.type === "ambient" && l.lift === undefined ? { ...l, lift: THEME_LIFT[theme] } : l,
-    );
+    // Sky lift and shadow colour follow the theme unless a light sets its own.
+    return lights.map((l) => ({
+      ...l,
+      shadowColor: l.shadowColor ?? THEME_SHADOW[theme],
+      ...(l.type === "ambient" && l.lift === undefined ? { lift: THEME_LIFT[theme] } : {}),
+    }));
   };
 
   // Cursor lights follow the pointer, in viewport px. Until the pointer has

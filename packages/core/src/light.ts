@@ -39,6 +39,13 @@ interface LightBase {
    * `airLight` in shaders/shadows.wgsl.
    */
   haze?: number;
+  /**
+   * The colour this light's shadows go toward, as a CSS colour: a full
+   * shadow multiplies the page by it (×strength). Black gives plain grey
+   * shadows. Default: the theme's (a faint cool navy on light pages, since
+   * shade is lit by the blue sky; black on dark ones).
+   */
+  shadowColor?: string;
 }
 
 export interface DirectionalLight extends LightBase {
@@ -266,7 +273,7 @@ export function falloff(distance: number, radius: number): number {
  *           z = softness (directional), spread (ambient) or size
  *           (positioned), w = radius (0 = unlimited).
  *   color   rgb + intensity, for highlights.
- *   extra   x = haze (0..1), yzw unused.
+ *   extra   x = haze (0..1), yzw = shadow colour (0..1 RGB; black if unset).
  */
 export const LIGHT_FLOATS = 16;
 
@@ -319,6 +326,7 @@ export function packLights(
     }
     out.set([...(parseColor(light.color) ?? [1, 1, 1]), Math.max(light.intensity, 0)], o + 8);
     out[o + 12] = Math.min(Math.max(light.haze ?? 0, 0), 1);
+    out.set(parseColor(light.shadowColor) ?? [0, 0, 0], o + 13);
     n++;
   }
   return { data: out, count: n };

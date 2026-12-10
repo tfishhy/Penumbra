@@ -148,6 +148,18 @@ describe("packLights", () => {
     expect(data[3]).toBe(0); // no sky lift unless set (the scene sets it per theme)
   });
 
+  it("packs a light's shadow colour (black if unset)", () => {
+    const at = (shadowColor?: string) =>
+      Array.from(
+        packLights([resolveLight(shadowColor ? { shadowColor } : {})], null).data.slice(13, 16),
+      );
+    expect(at()).toEqual([0, 0, 0]);
+    const [r, g, b] = at("#0a1226");
+    expect(r).toBeCloseTo(10 / 255);
+    expect(g).toBeCloseTo(18 / 255);
+    expect(b).toBeCloseTo(38 / 255);
+  });
+
   it("packs an ambient light's sky lift, clamped to 0..1", () => {
     const lift = (v: number) =>
       packLights([resolveLight({ type: "ambient", lift: v })], null).data[3];

@@ -40,6 +40,15 @@ export const THEME_LIGHTS: Record<
  */
 export const THEME_LIFT: Record<Theme, number> = { light: 0, dark: 1 };
 
+/**
+ * Shadow colour per theme, for lights that don't set `shadowColor`. Outdoors
+ * a shadow isn't grey: it is lit by the sky instead of the sun, so it is
+ * bluer than the sunlit ground. A faint navy keeps that on light pages
+ * (blue darkens about 6% less than red at full strength). On dark pages
+ * there's too little light for hue to show: black.
+ */
+export const THEME_SHADOW: Record<Theme, string> = { light: "#0a1226", dark: "#000000" };
+
 /** The reader's preferences that change how a scene is lit. */
 export interface Preferences {
   /** `prefers-color-scheme: dark` (used by theme "auto"). */

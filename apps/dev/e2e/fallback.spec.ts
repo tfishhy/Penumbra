@@ -26,7 +26,8 @@ test("the fallback replaces the canvas with box-shadows", async ({ page }) => {
   expect(await (await scene(page)).evaluate((s) => s.mode)).toBe("css");
   await expect(page.locator("canvas[data-penumbra-overlay]")).toHaveCount(0);
   // Sun + sky: two shadows on a lit card; none on unlit elements.
-  expect(await shadowOf(page, ".card")).toMatch(/rgba\(0, 0, 0, [\d.]+\).*rgba\(0, 0, 0/);
+  // In the light theme's shadow colour, a faint navy (theme.ts).
+  expect(await shadowOf(page, ".card")).toMatch(/rgba\(10, 18, 38, [\d.]+\).*rgba\(10, 18, 38/);
   expect(await shadowOf(page, "header")).toBe("none");
   // The default sun casts toward the bottom-right: the page there is darker.
   const card = await box(page, ".card");

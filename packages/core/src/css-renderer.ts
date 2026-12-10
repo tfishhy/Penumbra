@@ -1,5 +1,5 @@
 import { type Light, shadowStep } from "./light.ts";
-import { MATERIAL_NAMES, MATERIALS } from "./material.ts";
+import { MATERIAL_NAMES, MATERIALS, parseColor } from "./material.ts";
 import type { Quality } from "./quality.ts";
 import type { Renderer } from "./renderer.ts";
 import type { BounceSettings } from "./shadow-pass.ts";
@@ -46,7 +46,11 @@ export function cssShadow(gap: number, opacity: number, lights: readonly Light[]
     const [sx, sy] = l.type === "directional" ? shadowStep(l) : [0, 0];
     const sigma = gap * (l.type === "directional" ? l.softness : l.spread);
     const blur = Math.max(sigma, 0.5) * BLUR_PER_SIGMA;
-    layers.push(`${round(sx * gap)}px ${round(sy * gap)}px ${round(blur)}px rgb(0 0 0 / ${alpha})`);
+    // Over a white page, CSS's mix toward C equals the engine's multiply by C.
+    const [r, g, b] = (parseColor(l.shadowColor) ?? [0, 0, 0]).map((c) => Math.round(c * 255));
+    layers.push(
+      `${round(sx * gap)}px ${round(sy * gap)}px ${round(blur)}px rgb(${r} ${g} ${b} / ${alpha})`,
+    );
   }
   return layers.length ? layers.join(", ") : NO_SHADOW;
 }

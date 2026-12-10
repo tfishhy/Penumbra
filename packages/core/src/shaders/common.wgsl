@@ -47,6 +47,8 @@ struct Light {
   // rgb + intensity, for highlights (not used for shadows).
   color: vec4f,
   // x = haze (0..1): light scattered by the air (see airLight in shadows.wgsl).
+  // yzw = shadow colour: what a full shadow multiplies the page by, before
+  // strength (black = grey shadows).
   extra: vec4f,
 }
 
