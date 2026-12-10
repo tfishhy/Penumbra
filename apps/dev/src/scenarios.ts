@@ -99,6 +99,7 @@ const SCENARIOS: Record<string, Scenario> = {
         intensity: 0.9,
         strength: 0.55,
         haze: 0.35,
+        dust: 0.7,
       },
       { type: "ambient", strength: 0.3 },
     ],
@@ -311,6 +312,7 @@ const SCENARIOS: Record<string, Scenario> = {
         intensity: 1.3,
         color: "#fff3e0",
         haze: 0.2,
+        dust: 0.6,
       },
     ],
   },
@@ -386,11 +388,15 @@ if (params.has("off") || !scenario) {
     status.dataset.state = "ready";
   }
 } else {
-  // ?pattern=0 drops the lights' patterns (for comparisons).
-  const lights =
-    params.get("pattern") === "0"
-      ? scenario.lights.map(({ pattern: _, ...l }) => l as LightInput)
-      : scenario.lights;
+  // ?pattern=0 drops the lights' patterns, ?dust=0 their dust (for
+  // comparisons).
+  const lights = scenario.lights
+    .map((l) => {
+      if (params.get("pattern") !== "0") return l;
+      const { pattern: _, ...rest } = l;
+      return rest as LightInput;
+    })
+    .map((l) => (params.get("dust") === "0" ? { ...l, dust: 0 } : l));
   const scene = createScene({
     theme,
     quality: (params.get("quality") ?? "auto") as Quality,

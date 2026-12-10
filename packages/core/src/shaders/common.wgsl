@@ -40,6 +40,10 @@ struct Uniforms {
   // How dark the room is away from the lights, 0 (day) .. 1 (night); see
   // nightRoom() in shadows.wgsl.
   night: f32,
+  // Dust in hazy beams (see dustAt in haze.wgsl): how much, 0..1, and how
+  // far the motes have drifted, seconds.
+  dust: f32,
+  dustTime: f32,
 }
 
 // One light; see LIGHT_FLOATS in src/light.ts for the packing.

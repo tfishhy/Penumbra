@@ -58,6 +58,18 @@ interface LightBase {
    */
   haze?: number;
   /**
+   * Dust, 0..1 (default 0), on a hazy light: motes drifting slowly through
+   * its beam, lit only where the beam reaches them (they are the haze's own
+   * light, gathered into specks). Under reduced motion they stay put. One
+   * dust field serves the page: the most of any hazy light's `dust`.
+   */
+  dust?: number;
+  /**
+   * Where the dust has drifted to, seconds: set by the animation (and held
+   * at 0 under reduced motion). Leave it unset.
+   */
+  dustPhase?: number;
+  /**
    * Glare, 0..1 (default 0): the light itself glows where it hangs, a soft
    * halo brightest at its core, as a lamp or bulb does in a photo or to the
    * eye. Positioned lights only (point, cursor, spot, area, tube). See
@@ -863,7 +875,34 @@ export function skyShadow(lights: readonly Light[]): string | null {
 
 /** Whether a light flickers or pulses (then the scene animates it). */
 export function isAnimated(light: Light): boolean {
-  return (light.flicker ?? 0) > 0 || (light.pulse ?? 0) > 0 || (light.pattern?.motion ?? 0) > 0;
+  return (
+    (light.flicker ?? 0) > 0 ||
+    (light.pulse ?? 0) > 0 ||
+    (light.pattern?.motion ?? 0) > 0 ||
+    (hasDust(light) && light.dustPhase === undefined)
+  );
+}
+
+/** Whether a light has dust in its beam (dust needs haze to be seen). */
+function hasDust(light: Light): boolean {
+  return (light.dust ?? 0) > 0 && (light.haze ?? 0) > 0 && light.type !== "ambient";
+}
+
+/**
+ * The page's dust field: the most `dust` of any hazy light (0..1), and how
+ * far it has drifted (that light's `dustPhase`, seconds).
+ */
+export function beamDust(lights: readonly Light[]): { dust: number; time: number } {
+  let dust = 0;
+  let time = 0;
+  for (const l of lights) {
+    const d = Math.min(l.dust ?? 0, 1);
+    if (hasDust(l) && d > dust) {
+      dust = d;
+      time = l.dustPhase ?? 0;
+    }
+  }
+  return { dust, time };
 }
 
 /**
@@ -882,6 +921,9 @@ export function animateLight(light: Light, t: number): Light {
   if (motion > 0 && light.pattern) {
     // The pattern moves (leaves sway, water ripples) at its motion's pace.
     light = { ...light, pattern: { ...light.pattern, phase: t * motion } };
+  }
+  if (hasDust(light) && light.dustPhase === undefined) {
+    light = { ...light, dustPhase: t }; // the motes drift
   }
   if (flicker <= 0 && pulse <= 0) return light;
   // n in [0, 1]: 0 at full brightness, 1 at the deepest dip.

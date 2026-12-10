@@ -1,6 +1,7 @@
 import type { Bounce } from "./bounce.ts";
 import { createGpuTimer } from "./gpu-timer.ts";
 import {
+  beamDust,
   elementLight,
   LIGHT_FLOATS,
   LIGHT_SHAPE_FLOATS,
@@ -145,7 +146,8 @@ const HAZE_FORMAT: GPUTextureFormat = "rgba16float";
  *   byte 32  bounceScale vec2f        byte 40  bounceGain  f32
  *                                     byte 44  (padding)
  *   byte 48  pageColor   vec3f        byte 60  shadowFloor f32
- *   byte 64  night       f32          byte 68  (padding to 80)
+ *   byte 64  night       f32          byte 68  dust        f32
+ *   byte 72  dustTime    f32          byte 76  (padding to 80)
  * (pxPerCss is *lighting* pixels per CSS px.)
  */
 const UNIFORM_BYTES = 80; // struct Uniforms in common.wgsl, padded to 16
@@ -727,6 +729,9 @@ export function createShadowPass(
     lightCount = packed.count;
     device.queue.writeBuffer(lightsBuffer, 0, lightData);
     hazeWanted = lights.some((l) => (l.haze ?? 0) > 0 && l.type !== "ambient");
+    const dust = beamDust(lights);
+    uniformF32[17] = dust.dust;
+    uniformF32[18] = dust.time;
     selectFeatures({
       haze: hazeWanted && (auto?.haze ?? true),
       hue: lights.some((l) => l.type !== "ambient" && saturation(l) > SATURATED),

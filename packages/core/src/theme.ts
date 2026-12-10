@@ -97,6 +97,7 @@ export function adaptLights(
             flicker: 0,
             pulse: 0,
             ...(l.pattern ? { pattern: { ...l.pattern, motion: 0 } } : {}),
+            ...(l.dust ? { dustPhase: 0 } : {}), // the motes hang still
           }
         : l,
     )

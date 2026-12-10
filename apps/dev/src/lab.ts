@@ -34,9 +34,11 @@ let lamp = { x: innerWidth * 0.36, y: innerHeight * 0.42 };
 
 // ?glare=0..1 (roadmap 9.3): every lamp glows where it hangs.
 const glare = Number(params.get("glare") ?? 0);
+// ?dust=0..1 (roadmap 10.3): motes in every hazy beam.
+const dust = Number(params.get("dust") ?? 0);
 function lights(): LightInput[] {
   const rig = modeLights();
-  return glare > 0 ? rig.map((l) => ({ ...l, glare })) : rig;
+  return rig.map((l) => ({ ...l, ...(glare > 0 && { glare }), ...(dust > 0 && { dust }) }));
 }
 function modeLights(): LightInput[] {
   const sky: LightInput = { type: "ambient", strength: theme === "dark" ? 0.35 : 0.25 };

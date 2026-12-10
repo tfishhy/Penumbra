@@ -152,9 +152,69 @@ fn fs_haze_blur(@builtin(position) frag: vec4f) -> @location(0) vec4f {
 // Cells are HAZE_CELL × HAZE_CELL CSS px (shadows.wgsl explains why).
 const HAZE_CELL = 4.0;
 
+// The air light at p over a surface at height z, with the beam's dust.
+fn hazeAt(p: vec2f, z: f32) -> vec3f {
+  let air = hazeCells(p, z);
+  if (u.dust <= 0.0) {
+    return air;
+  }
+  return air * (1.0 + DUST_GAIN * u.dust * dustAt(p, u.dustTime));
+}
+
+// Dust in the beam: motes are specks of the haze's own light, so a mote is
+// only lit where the air is (the beam), and only as brightly: the air light
+// times DUST_GAIN at a mote's centre. Seen out of focus they are soft
+// dots a few px across, not points.
+//
+// The motes come from a grid of DUST_CELL px cells in document space (so
+// they stay with the page while scrolling): each cell holds one mote, or
+// none (DUST_EMPTY of them), at a random spot. Every mote drifts on its
+// own: a slow fall and a wander of DUST_WANDER px along two sines at its
+// own frequencies, so no two move together, and it twinkles as it turns.
+// The wander and radius stay under half a cell, so only the 3×3 cells
+// around p can reach it.
+const DUST_GAIN = 14.0;
+const DUST_CELL = 44.0; // CSS px
+const DUST_EMPTY = 0.45; // share of cells without a mote
+const DUST_WANDER = 10.0; // CSS px
+const DUST_FALL = 3.0; // CSS px per second, downward
+const DUST_RADIUS = 3.5; // CSS px, the largest mote's (the least: 0.5×)
+
+// Three random numbers in [0, 1) for a cell (a small integer hash).
+fn dustHash(cell: vec2i) -> vec3f {
+  var h = vec3u(bitcast<vec2u>(cell), 0u) * vec3u(1597334673u, 3812015801u, 2798796415u);
+  h = (h.x ^ h.y ^ h.z) * vec3u(1597334673u, 3812015801u, 2798796415u);
+  return vec3f(h >> vec3u(8u)) / 16777216.0;
+}
+
+fn dustAt(p: vec2f, t: f32) -> f32 {
+  // The whole field falls slowly; each mote wanders around its spot.
+  let q = p - vec2f(0.0, DUST_FALL * t);
+  let home = vec2i(floor(q / DUST_CELL));
+  var sum = 0.0;
+  for (var dy = -1; dy <= 1; dy++) {
+    for (var dx = -1; dx <= 1; dx++) {
+      let cell = home + vec2i(dx, dy);
+      let h = dustHash(cell);
+      if (h.z < DUST_EMPTY) {
+        continue;
+      }
+      let k = (h.z - DUST_EMPTY) / (1.0 - DUST_EMPTY); // 0..1: size and pace
+      let f = 0.07 + 0.11 * h.xy; // Hz, its own
+      let wander = DUST_WANDER * vec2f(sin(6.2832 * f.x * t + 40.0 * h.y), sin(6.2832 * f.y * t + 40.0 * h.x));
+      let at = (vec2f(cell) + 0.25 + 0.5 * h.xy) * DUST_CELL + wander;
+      let r = DUST_RADIUS * (0.5 + 0.5 * k);
+      let d = length(q - at) / r;
+      let twinkle = 0.55 + 0.45 * sin(6.2832 * (0.2 + 0.3 * k) * t + 20.0 * h.x);
+      sum += exp(-2.0 * d * d) * twinkle;
+    }
+  }
+  return sum;
+}
+
 // The air light at p over a surface at height z: bilinear over the 4
 // nearest cells, counting only those marched for the same height.
-fn hazeAt(p: vec2f, z: f32) -> vec3f {
+fn hazeCells(p: vec2f, z: f32) -> vec3f {
   let dims = vec2i(textureDimensions(hazeLight));
   let f = (p - u.scroll) / HAZE_CELL - 0.5; // in texels, from texel centres
   // Usual case, away from slab edges: all 4 cells were marched for this

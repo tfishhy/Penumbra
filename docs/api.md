@@ -56,6 +56,7 @@ Every light, material and effect, each with a picture rendered by the engine (cl
 | Effect | Turned on by | | Image |
 |---|---|---|---|
 | Haze | `haze` on a light | Visible light and dark shafts behind raised elements. | <a href="images/roadmap/1.19-haze-look.png"><img src="images/roadmap/1.19-haze-look.png" alt="Haze" width="240"></a> |
+| Dust | `dust` on a hazy light | Motes drifting through the beam. | <a href="images/roadmap/10.3-dust.png"><img src="images/roadmap/10.3-dust.png" alt="Dust in a spotlight's beam" width="240"></a> |
 | Stained glass | coloured `glass` | Light through coloured glass takes its hue. | <a href="images/roadmap/4.1-caustics.png"><img src="images/roadmap/4.1-caustics.png" alt="Stained glass" width="240"></a> |
 | Caustics | `glass` under a direct light | A bright ring where glass focuses the light. | <a href="images/roadmap/4.1-caustics.png"><img src="images/roadmap/4.1-caustics.png" alt="Caustics" width="240"></a> |
 | Reflections | `gloss`, `metal`, `chrome` | Glossy surfaces mirror nearby glows. | <a href="images/roadmap/4.2-reflections.png"><img src="images/roadmap/4.2-reflections.png" alt="Reflections" width="240"></a> |
@@ -174,7 +175,7 @@ All lights also take `strength` (how dark the light's full shadow is when it is 
 
 **How lights combine.** Direct lights (sun, lamps, cursor) share the page's light: a shadow from one is partly filled by the others, and where several are blocked the page darkens toward, never to, black (each light weighs `strength / (1 − strength)`; a point keeps `1 − Σ w·(1 − visible) / (1 + Σ w)`). One light alone darkens its full shadow to exactly `1 − strength`. Contact shadows (ambient lights) multiply on top, so elements stay grounded under any sun. Highlights from several lights roll off smoothly toward white instead of clipping.
 
-Directional, point, cursor, overhead, edge, area, spot and tube lights also take `haze` (0–1, default 0): hazy air that makes the light visible, with dark shafts behind raised elements ("god rays"). Costs one extra march per pixel while any light has it; pages without haze pay nothing. See [ADR 0008](decisions/0008-haze-and-tinted-glass.md).
+Directional, point, cursor, overhead, edge, area, spot and tube lights also take `haze` (0–1, default 0): hazy air that makes the light visible, with dark shafts behind raised elements ("god rays"). Costs one extra march per pixel while any light has it; pages without haze pay nothing. See [ADR 0008](decisions/0008-haze-and-tinted-glass.md). A hazy light also takes `dust` (0–1, default 0): motes drifting slowly through its beam, lit only where the beam reaches them and only as brightly as its air, so they show best in a dim room; one dust field serves the page (the most `dust` of any hazy light), and under reduced motion the motes hang still.
 
 Positioned lights (point, cursor, spot, area, tube, overhead, edge) also take:
 - `glare` (0–1, default 0): the light glows where it hangs, a soft halo with a bright core (half its `size` across, at least 6 px) and a long faint skirt, as a lamp does in a photo. In the light's colour × `intensity`. Pages without glare pay nothing.
