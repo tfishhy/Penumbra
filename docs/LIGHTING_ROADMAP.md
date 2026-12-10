@@ -673,14 +673,26 @@ Re-planned 2026-12-10 (twice). The owner shared photos of lamp-lit rooms as an e
   - **Test:** `scenarios.spec`: one test per scenario on its cue (shadow under the hero; warm pool and dark far side; glow rising from the bottom; warm side light; a pattern's luminance range over bare page; candle and fire pools; warm light and cool shade; moonlit page brighter than the bare dark page, with shadows, bluish; magenta left and cyan right; pools under the spots; light at the cursor), plus the picker lists every scenario and Off removes the canvas. Without the dark-page change screen and moon fail (bottom 24 vs top 4; moonlit 21 vs 27 bare). With it: 69 vs 8; 47 lit, 22 in shadow. Image `9.10-scenarios.png` (all sixteen).
   - decision: lights add to dark pages at night, rather than a new option: a dark theme has no daylight to dim, so without it light on a dark page was invisible.
 
-## Phase 10 — A richer fallback, text under glass, and the AI layer
+## Phase 10 — Room to grow, then the scenarios' last asks
 
-Moved from Phase 9 by the 2026-12-10 re-plan.
+Plan: Phase 9 left the core at 29.93 KB of its 30 KB, and each effect since has had to push another one out. 10.1 makes room for good: haze's own passes (the air light march and its blur) move into a separate shader module loaded on first use, like patterns. Then the lighting ideas the scenarios still ask for (docs/LIGHTING_SCENARIOS.md), in order of how much they change what a page can feel like: 10.2 spotlights that follow the cursor (a flashlight, a follow-spot), 10.3 dust drifting in hazy beams, 10.4 night vision (the dark parts of a night page lose colour and shift blue, as the eye does), 10.5 bounce from sunlit surfaces (a bright patch of page lights what's next to it). Then a checkpoint.
 
-- [ ] **10.1 Fallback highlights.** The CSS fallback is flat on top; give each element a faint inset highlight on the edge facing the key light.
-- [ ] **10.2 Text under tinted glass.** Measure text behind coloured glass and frosted panels in both themes; fix any that drops below AA.
-- [ ] **10.3 `llms.txt`.** A plain-text guide to the API for AI tools, generated from `docs/api.md`, with a test that it stays in sync.
-- [ ] **10.4 Claude skill: add depth by role.** A skill in `packages/skill/` that tells an AI how to add `data-depth`, materials and lights to a UI by each element's role (card, button, modal, nav), with worked examples.
+decision: realism first, as the standing brief says; size first of all, because without headroom every new effect means cutting another. The fallback, glass text and AI-layer items move to Phase 11 unchanged.
+
+- [ ] **10.1 Haze on demand.** Haze's passes (airLight, fs_haze, fs_haze_blur) in their own module, compiled only once a page has haze; at least 1 KB freed from the core.
+- [ ] **10.2 Follow-spots.** A spotlight's `target` can be `"cursor"`: it turns to follow the pointer, cone and all, from where it stands (a flashlight from the edge, a follow-spot from above).
+- [ ] **10.3 Dust in beams.** `dust` (0..1) on a hazy light: motes drifting slowly through its beam, lit only where the beam reaches them, still under reduced motion.
+- [ ] **10.4 Night vision.** At night, the darkest parts lose colour and shift slightly blue (the Purkinje shift), as the eye sees a dim room; lit pools keep their colour.
+- [ ] **10.5 Bounce from lit surfaces.** Where a strong light makes a bright patch, it lights its surroundings a little, in the page's colour (a sunlit floor lights the room).
+
+## Phase 11 — A richer fallback, text under glass, and the AI layer
+
+Moved from Phase 9 by the 2026-12-10 re-plan, then from Phase 10.
+
+- [ ] **11.1 Fallback highlights.** The CSS fallback is flat on top; give each element a faint inset highlight on the edge facing the key light.
+- [ ] **11.2 Text under tinted glass.** Measure text behind coloured glass and frosted panels in both themes; fix any that drops below AA.
+- [ ] **11.3 `llms.txt`.** A plain-text guide to the API for AI tools, generated from `docs/api.md`, with a test that it stays in sync.
+- [ ] **11.4 Claude skill: add depth by role.** A skill in `packages/skill/` that tells an AI how to add `data-depth`, materials and lights to a UI by each element's role (card, button, modal, nav), with worked examples.
 
 ## Later (not this run)
 
@@ -800,4 +812,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-10 · 9.8 patterns · bce11ac · `pattern` on any light: window, blinds, leaves, water, projected along the light's rays and blurred with distance; leaves and water move. Blinds stripe a bare column 96 levels (1 without). Pattern shader code is a lazy 0.84 KB chunk with a stub until used (core 29.84 KB). decision: optional effects load their shader code on first use from now on. e2e 127/127, unit 192/192. Bench 377.5 ms (software, medium, n=100).
 - 2026-12-10 · 9.9 temperature · e49064e · `temperature` (kelvin) on any light sets its colour (kelvinColor, exported): 2000 K vs 10 000 K differ by 50 in warmth. Grounded search and glass caustics became lazy shader chunks to stay under budget (core 29.97 KB). Three realism waits lengthened to 45 s: they timed out twice under the full parallel run and pass alone in ~7 s. e2e 125/128 in the full run (those three; pass alone), unit 194/194. Bench 368.2 ms (software, medium, n=100).
 - 2026-12-10 · 9.10 scenarios page · 29dae7c · Sixteen scenarios each tested on their cue; screen glow and moonlight didn't read on dark pages, so at night lights now add light there (NIGHT_ADD 0.25, not the sky's fill): screen bottom 69 vs top 8 (was 24 vs 4). Bloom became a lazy shader chunk (core 29.93 KB). e2e 144/145 full run (pool's threshold was too tight for moving water: 29.2 vs > 30; now > 15, passes), unit 194/194. Bench 362.4 ms (software, medium, n=100).
-- 2026-12-10 · checkpoint: phase 9 · (this commit) · Unit 194/194, e2e 145 (full run at 9.10; scenarios re-run after the pool fix, 17/17), lint and types clean, core 29.93 KB gzip (lazy shader chunks: patterns, grounded, caustics, bloom). HOW_IT_WORKS "Readable text, then lighting for any mood (Phase 9)"; ADR 0022; README (moods paragraph, scenarios contact sheet) and REBRIEF updated; changesets text-aware-glow, cozy-light, sky-shade, light-patterns, light-temperature, dark-night; docs screenshots re-run (small changes from the text-aware glow cap). Owner check added for the scenarios.
+- 2026-12-10 · checkpoint: phase 9 · fcc084c · Unit 194/194, e2e 145 (full run at 9.10; scenarios re-run after the pool fix, 17/17), lint and types clean, core 29.93 KB gzip (lazy shader chunks: patterns, grounded, caustics, bloom). HOW_IT_WORKS "Readable text, then lighting for any mood (Phase 9)"; ADR 0022; README (moods paragraph, scenarios contact sheet) and REBRIEF updated; changesets text-aware-glow, cozy-light, sky-shade, light-patterns, light-temperature, dark-night; docs screenshots re-run (small changes from the text-aware glow cap). Owner check added for the scenarios.
+- 2026-12-10 · phase 10 plan · (this commit) · decision: size headroom first (haze on demand), then the scenarios' remaining asks: follow-spots, dust, night vision, bounce from lit surfaces. The fallback, glass-text and AI-layer items move to Phase 11.
