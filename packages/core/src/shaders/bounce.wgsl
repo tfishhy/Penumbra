@@ -139,9 +139,20 @@ fn march(o: vec2f, dir: vec2f, zr: f32) -> vec4f {
 // window, (1 − t²/reach²)², that is exactly 0 at the reach: the same shape
 // as a point light's falloff (lightFalloff in common.wgsl). t is measured
 // from this cascade's probe, within a probe spacing of the receiver.
+//
+// On top of that, the inverse-square fade of a light that stands above the
+// page: 1 / (1 + (t/t0)²), with t0 = reach × NEAR_SHARE. That is what a
+// point at height t0 sends to the page at horizontal distance t: full
+// strength close in, a quarter by t = t0·√3, then the 1/t² tail. Without it
+// the flat world's slow fade leaves a long, even wash of colour (muddy on
+// dark pages); with it the glow has a bright core and a soft tail, like a
+// lamp's pool of light (roadmap 0.4).
+const NEAR_SHARE = 0.22;
+
 fn reachWindow(t: f32) -> f32 {
   let x = saturate(1.0 - (t * t) / (gi.reach * gi.reach));
-  return x * x;
+  let q = t / (gi.reach * NEAR_SHARE);
+  return x * x / (1.0 + q * q);
 }
 
 fn unpackRay(v: vec2u) -> vec3f {

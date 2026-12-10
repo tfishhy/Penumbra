@@ -157,9 +157,14 @@ Each step gets a before/after image of the lab orb and `/glow.html?theme=dark`, 
     - Chosen over more cascade-0 directions and the bilinear fix because it fixes all three at once and costs ~6 ms on SwiftShader (bounce 37.7 → 43.6 ms, n=100, 4 emitters), a small share on real GPUs.
     - Test: the glow's curvature along a diagonal out from the lab orb is 1.0 with the blur and 2.3 without; the limit is 1.6.
     - Full-res veil sampling: not needed, since the veil is sampled bilinearly per pixel already.
-- [ ] **0.4 Glow falloff.**
+- [x] **0.4 Glow falloff.**
   - It should fade like real light, bright near and soft far, without the visible edge of the reach window.
   - Compare against a radial gradient with inverse-square falloff.
+  - **Done:**
+    - Measured the glow's excess red against distance from the lab orb's edge. Before, normalised: 1, .53 @16 px, .36 @32, .17 @64. That is the slow 1/d of a flat world, a long even wash (muddy on dark pages). The reach window ends well past where the glow is visible, so it showed no edge.
+    - Each ray's emission is now also weighted by 1/(1 + (t/t0)²), with t0 = reach × 0.22 (`NEAR_SHARE` in bounce.wgsl): the inverse-square fade of a light standing above the page. That gives a bright core and a soft tail, still reaching the card beside the emitter.
+    - NEAR_SHARE 0.125 looked tightest, but the near card lost its tint (bounce.spec). 0.22 keeps it.
+    - The cyan colour test's red-drop bound went from 10 to 6: it tests the colour, and the card gets less light by design.
 - [ ] **0.5 Dark-mode tuning.**
   - On a near-black page the glow should read as light in the air and on surfaces, not as a coloured film over text.
   - Text inside the glow must keep contrast (check WCAG-ish contrast of text pixels with the glow on and off).
@@ -323,4 +328,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-10 · roadmap written · — · Phase 0 (glow) first, as the owner asked.
 - 2026-12-10 · 0.1 · 1887744 · Glow diagnosis: white emitter rim, dark ring from the emitter's own shadows, 4-direction "plus" halo, muddy brown "over" veil on dark pages. Hue itself is correct.
 - 2026-12-10 · 0.2 · d79f962 · No highlights on emitters, emitter shadows filled by their glow, edge pixels veiled; fixed overlay at half resolution under emulated DPR. Bench (SwiftShader, n=100, medium): GPU p50 296 ms, 350 ms with 4 emitters (bounce 38 ms).
-- 2026-12-10 · 0.3 · (this commit) · Fluence blur (separable Gaussian): rings, lobes and notch gone; curvature test. Bench (SwiftShader, n=100, medium, 4 emitters): GPU p50 367 ms, bounce 43.6 ms (was 37.7). Core 15.6 KB gzip.
+- 2026-12-10 · 0.3 · 818f714 · Fluence blur (separable Gaussian): rings, lobes and notch gone; curvature test. Bench (SwiftShader, n=100, medium, 4 emitters): GPU p50 367 ms, bounce 43.6 ms (was 37.7). Core 15.6 KB gzip.
+- 2026-12-10 · 0.4 · (this commit) · Inverse-square term in the glow (t0 = reach × 0.22). decision: 0.22 over 0.125 so the card beside an emitter keeps a visible tint. Bench (SwiftShader, n=100, medium, 4 emitters): GPU p50 361 ms, bounce 41.8 ms.

@@ -83,7 +83,9 @@ test("data-emission sets the glow colour", async ({ page }) => {
     const [lit] = await samplePixels(page, [p.nearLeft]);
     const before = plain[0] ?? [0, 0, 0];
     const after = lit ?? [0, 0, 0];
-    expect(before[0] - after[0], "red drops").toBeGreaterThan(10);
+    // (> 6: since roadmap 0.4 the glow fades like a light above the page,
+    // so the card's near side, ~60 px away, gets less of it than before.)
+    expect(before[0] - after[0], "red drops").toBeGreaterThan(6);
     expect(Math.abs(before[2] - after[2]), "blue stays").toBeLessThan(4);
   }).toPass({ timeout: 10_000 });
 });
