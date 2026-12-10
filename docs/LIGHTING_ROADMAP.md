@@ -510,7 +510,11 @@ Plan: presets are plain functions from a name and the viewport to a light list (
   - **Test:** `presets.spec` "preset pages…": on desk-lamp the page 10 px right of the hero reads 127,116,110 against 234,225,210 to its left (the lamp's shadow falls away from it); neon-night sets the dark theme, and the page reads 76,29,74 at its left edge and 26,77,93 at its right. "the preset gallery…": all six frames start WebGPU, and the six lit page colours differ pairwise (the closest pair, studio and overcast, by about 11 in summed RGB). Image `5.2-presets-gallery.png`.
   - decision: the gallery uses iframes rather than six scenes on one page. One scene lights one root's light, so six rigs need six scenes, and frames keep each page's own CSS and viewport-relative lamp placement intact. The cost (six GPU contexts) is fine for a screenshot page.
   - decision: no changeset; only the private dev app changed. Bench 391.2 ms is machine drift (no engine change; 385.4 at 5.1).
-- [ ] **5.3 Docs:** every light, material and effect in `docs/api.md`, with an image.
+- [x] **5.3 Docs:** every light, material and effect in `docs/api.md`, with an image.
+  - **Done:** an "At a glance" section at the top of `docs/api.md`: three tables (14 lights and light features, 15 materials including the knobs, 16 effects with what turns each on), each row with a 240 px thumbnail linking to the full image. Every image was rendered by the engine for an earlier roadmap item or by the docs screenshot run, so the pictures match what the tests check. The detailed sections below are unchanged.
+  - **Test:** unit `docs.test.ts`: every light type (read from the exported `DEFAULT_*_LIGHT` objects), every name in `MATERIAL_NAMES` and every preset has a row or a mention, and every image the page links exists. With the old `api.md` 3 of its 4 tests fail. Image `5.3-docs-at-a-glance.png` (all 45 thumbnails with their row names).
+  - decision: reuse the roadmap's images instead of shooting a new set. They were checked by eye when made and each shows the feature against a plain baseline, and a test now keeps the links alive. A new light or material can't be added without a docs row: the test reads the lists from the code.
+  - decision: bench 425 / 419 ms is this container's drift. 5.3 changes only docs and a unit test, and the same build measured 391 ms at 5.2.
 
 ## Phase 6 — The rest of the brief, for a real-world library
 
@@ -619,4 +623,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-10 · 4.7 · 76bf46e · Parallax: a sun with perspective (viewport-fixed lamp at viewport height ÷ parallax). Bench n=100 medium 381.7 ms (no shader change). e2e 99/99, unit 156/156. Tilt left blocked (needs a device). decision: a finite-height light.
 - 2026-12-10 · checkpoint: phase 4 · 79aafcb · Unit 156/156, e2e 99/99, lint and types clean, core 27.75 KB gzip. HOW_IT_WORKS "Effects (Phase 4)"; ADR 0017 (effects without post-processing passes); README (effects sentence, caustics and emboss images) and REBRIEF updated; changesets for every Phase 4 feature; docs screenshots re-run (showcase glass tiles now show caustics, gloss reflects the emissive glow). Owner check added for effect costs and feel, and tilt.
 - 2026-12-10 · 5.1 presets · 56bced2 · Six rigs, `preset` option and `setPreset`; caustic gain 0.5. Bench 385.4 ms (software, medium, n=100).
-- 2026-12-10 · 5.2 showcase · (this commit) · presets.html per preset plus ?gallery=1; docs gallery screenshot. Bench 391.2 ms (software, medium, n=100; drift, no engine change).
+- 2026-12-10 · 5.2 showcase · 89234af · presets.html per preset plus ?gallery=1; docs gallery screenshot. Bench 391.2 ms (software, medium, n=100; drift, no engine change).
+- 2026-12-10 · 5.3 docs · (this commit) · api.md "At a glance": every light, material and effect with an image; docs.test.ts keeps it complete. Bench 418.6 ms (software, medium, n=100; container drift, no engine change).

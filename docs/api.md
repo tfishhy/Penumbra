@@ -7,6 +7,70 @@ import { createScene } from "penumbra-light";
 const scene = createScene(); // lights every [data-depth] element under <body>
 ```
 
+## At a glance
+
+Every light, material and effect, each with a picture rendered by the engine (click for full size). Details follow in the sections below.
+
+### Lights
+
+| Light | | Image |
+|---|---|---|
+| `directional` | A sun: parallel shadows, all one length per height. | <a href="images/showcase-sun-light.png"><img src="images/showcase-sun-light.png" alt="directional" width="240"></a> |
+| `point` | A lamp: shadows radiate away from it and lengthen with distance. | <a href="images/showcase-lamp-light.png"><img src="images/showcase-lamp-light.png" alt="point" width="240"></a> |
+| `cursor` | A lamp that follows the pointer. | <a href="images/showcase-cursor-dark.png"><img src="images/showcase-cursor-dark.png" alt="cursor" width="240"></a> |
+| `overhead` | A ceiling bar: shadows fall straight down, longer further down the page. | <a href="images/roadmap/2.1-overhead.png"><img src="images/roadmap/2.1-overhead.png" alt="overhead" width="240"></a> |
+| `edge` | A window along one side: long grazing shadows. | <a href="images/roadmap/2.2-edge.png"><img src="images/roadmap/2.2-edge.png" alt="edge" width="240"></a> |
+| `area` | A softbox: contact-hardening shadows. | <a href="images/roadmap/2.3-area.png"><img src="images/roadmap/2.3-area.png" alt="area" width="240"></a> |
+| `spot` | A spotlight: a pool of light, the rest in its shadow. | <a href="images/roadmap/2.4-spot.png"><img src="images/roadmap/2.4-spot.png" alt="spot" width="240"></a> |
+| `tube` | A neon tube: shadows fall away on both sides, its colour on the page. | <a href="images/roadmap/2.5-tube.png"><img src="images/roadmap/2.5-tube.png" alt="tube" width="240"></a> |
+| `ambient` | Sky light: contact shadows; `gradient` brightens the top. | <a href="images/roadmap/2.7-sky-gradient.png"><img src="images/roadmap/2.7-sky-gradient.png" alt="ambient" width="240"></a> |
+| `data-light` | An element that glows as a real light. | <a href="images/roadmap/2.6-element-light.png"><img src="images/roadmap/2.6-element-light.png" alt="data-light" width="240"></a> |
+| `sunAt(time)` | The sun at a time of day. | <a href="images/roadmap/2.8-time-of-day.png"><img src="images/roadmap/2.8-time-of-day.png" alt="sunAt(time)" width="240"></a> |
+| `flicker`, `pulse` | Candle flicker and breathing neon. | <a href="images/roadmap/2.9-flicker.png"><img src="images/roadmap/2.9-flicker.png" alt="flicker, pulse" width="240"></a> |
+| coloured lights | Red, green and blue lamps mix to white and cast cyan, magenta and yellow shadows. | <a href="images/roadmap/2.10-rgb.png"><img src="images/roadmap/2.10-rgb.png" alt="coloured lights" width="240"></a> |
+| `preset` | Six tuned rigs: studio, desk-lamp, sunset, neon-night, overcast, gallery. | <a href="images/presets-gallery.png"><img src="images/presets-gallery.png" alt="preset" width="240"></a> |
+
+### Materials (`data-material`)
+
+| Material | | Image |
+|---|---|---|
+| `matte` | The default: a faint rim, no glint. | <a href="images/showcase-sun-light.png"><img src="images/showcase-sun-light.png" alt="matte" width="240"></a> |
+| `gloss` | A crisp rim and a sheen that follows the light. | <a href="images/closeup-lit.png"><img src="images/closeup-lit.png" alt="gloss" width="240"></a> |
+| `metal` | Highlights in the element's own colour. | <a href="images/roadmap/1.16-metal-brushed.png"><img src="images/roadmap/1.16-metal-brushed.png" alt="metal" width="240"></a> |
+| `brushed` | Glints stretched into streaks along the grain. | <a href="images/roadmap/3.3-brushed.png"><img src="images/roadmap/3.3-brushed.png" alt="brushed" width="240"></a> |
+| `paper` | Matte, with edges that glow where light seeps through. | <a href="images/roadmap/3.1-paper.png"><img src="images/roadmap/3.1-paper.png" alt="paper" width="240"></a> |
+| `plastic` | Satin: a broad, soft highlight. | <a href="images/roadmap/3.2-plastic.png"><img src="images/roadmap/3.2-plastic.png" alt="plastic" width="240"></a> |
+| `chrome` | A mirror: small, sharp reflections of the lights. | <a href="images/roadmap/3.4-chrome.png"><img src="images/roadmap/3.4-chrome.png" alt="chrome" width="240"></a> |
+| `acrylic` | Dyed glass whose cut edges glow in its colour. | <a href="images/roadmap/3.5-acrylic.png"><img src="images/roadmap/3.5-acrylic.png" alt="acrylic" width="240"></a> |
+| `velvet` | Sheen toward the silhouette. | <a href="images/roadmap/3.6-velvet.png"><img src="images/roadmap/3.6-velvet.png" alt="velvet" width="240"></a> |
+| `iridescent` | The highlight's hue shifts with the light's angle. | <a href="images/roadmap/3.7-iridescent.png"><img src="images/roadmap/3.7-iridescent.png" alt="iridescent" width="240"></a> |
+| `translucent` | Wax or jade: a lighter, coloured shadow and a glow from low light. | <a href="images/roadmap/3.8-translucent.png"><img src="images/roadmap/3.8-translucent.png" alt="translucent" width="240"></a> |
+| `glass` | Pale shadows, a bright refracted edge. | <a href="images/roadmap/1.15-before-after.png"><img src="images/roadmap/1.15-before-after.png" alt="glass" width="240"></a> |
+| `frosted` | Glass that scatters: softer edges. | <a href="images/closeup-lit.png"><img src="images/closeup-lit.png" alt="frosted" width="240"></a> |
+| `emissive` | Glows and tints its neighbours (bounce light). | <a href="images/glow-light.png"><img src="images/glow-light.png" alt="emissive" width="240"></a> |
+| `knobs` | `data-roughness`, `data-metalness`, `data-transmission`. | <a href="images/roadmap/3.9-knobs.png"><img src="images/roadmap/3.9-knobs.png" alt="knobs" width="240"></a> |
+
+### Effects
+
+| Effect | Turned on by | | Image |
+|---|---|---|---|
+| Haze | `haze` on a light | Visible light and dark shafts behind raised elements. | <a href="images/roadmap/1.19-haze-look.png"><img src="images/roadmap/1.19-haze-look.png" alt="Haze" width="240"></a> |
+| Stained glass | coloured `glass` | Light through coloured glass takes its hue. | <a href="images/roadmap/4.1-caustics.png"><img src="images/roadmap/4.1-caustics.png" alt="Stained glass" width="240"></a> |
+| Caustics | `glass` under a direct light | A bright ring where glass focuses the light. | <a href="images/roadmap/4.1-caustics.png"><img src="images/roadmap/4.1-caustics.png" alt="Caustics" width="240"></a> |
+| Reflections | `gloss`, `metal`, `chrome` | Glossy surfaces mirror nearby glows. | <a href="images/roadmap/4.2-reflections.png"><img src="images/roadmap/4.2-reflections.png" alt="Reflections" width="240"></a> |
+| Bloom | sharp highlights | A halo around blinding highlights. | <a href="images/roadmap/4.3-bloom.png"><img src="images/roadmap/4.3-bloom.png" alt="Bloom" width="240"></a> |
+| Light leaks | close elements | Thin lines of light through gaps. | <a href="images/roadmap/4.4-light-leak.png"><img src="images/roadmap/4.4-light-leak.png" alt="Light leaks" width="240"></a> |
+| Embossed text | `data-depth-text` | Text highlights and shades that follow the light. | <a href="images/roadmap/4.5-emboss.png"><img src="images/roadmap/4.5-emboss.png" alt="Embossed text" width="240"></a> |
+| Hover and press | `data-depth-hover`, `data-depth-press` | The shadow rises and sinks with interaction. | <a href="images/roadmap/4.6-hover-press.png"><img src="images/roadmap/4.6-hover-press.png" alt="Hover and press" width="240"></a> |
+| Parallax | `parallax` on a sun | Shadows fan out and turn as the page scrolls. | <a href="images/roadmap/4.7-parallax.png"><img src="images/roadmap/4.7-parallax.png" alt="Parallax" width="240"></a> |
+| Bounce light | `emissive`, `bounce` | Glows tint their surroundings, with glow shadows. | <a href="images/glow-dark.png"><img src="images/glow-dark.png" alt="Bounce light" width="240"></a> |
+| Shapes | `data-depth-shape="alpha"` | Icons and images cast the shadow of their shape. | <a href="images/roadmap/1.8-before-after.png"><img src="images/roadmap/1.8-before-after.png" alt="Shapes" width="240"></a> |
+| Transforms | CSS `transform`, `rotate`, `scale` | Rotated elements cast rotated shadows. | <a href="images/roadmap/1.6-rotated.png"><img src="images/roadmap/1.6-rotated.png" alt="Transforms" width="240"></a> |
+| Corners | `border-radius` | Shadows follow uneven corners. | <a href="images/roadmap/1.7-corners.png"><img src="images/roadmap/1.7-corners.png" alt="Corners" width="240"></a> |
+| Dark pages | `theme: "dark"` | Height shows as lift; shadows keep text readable. | <a href="images/roadmap/1.9-before-after.png"><img src="images/roadmap/1.9-before-after.png" alt="Dark pages" width="240"></a> |
+| Coloured ground | a coloured light | A warm lamp warms what it lights, not its shadows. | <a href="images/roadmap/1.10-before-after.png"><img src="images/roadmap/1.10-before-after.png" alt="Coloured ground" width="240"></a> |
+| Stacking | overlapping elements | Shadows never pile up to black. | <a href="images/roadmap/1.5-six-stacked.png"><img src="images/roadmap/1.5-six-stacked.png" alt="Stacking" width="240"></a> |
+
 ## Markup
 
 | Attribute | Meaning |
