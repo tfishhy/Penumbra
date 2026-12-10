@@ -122,8 +122,8 @@ describe("lampShadow", () => {
 
   it("fades with the lamp's reach and a spotlight's cone", () => {
     const far = { ...lamp(300, 300), radius: 260 } as Light;
-    // 220 px out of a 260 px reach: (1 − (220/260)²)² × 0.6 ≈ 0.048.
-    expect(lampShadow(card, [far], null)).toContain("/ 0.048)");
+    // Taken at the element, 200 px out of a 260 px reach: (1 − (200/260)²)² × 0.6 ≈ 0.1.
+    expect(lampShadow(card, [far], null)).toContain("/ 0.1)");
     expect(lampShadow(card, [{ ...far, radius: 100 } as Light], null)).toBe("0 0 #0000");
     const spot = (tx: number) =>
       resolveLight({
@@ -159,6 +159,45 @@ describe("lampShadow", () => {
     expect(lampShadow({ ...card, opacity: 0.5 }, [lamp(300, 300)], null)).toContain("/ 0.3)");
     expect(lampShadow(card, [sun, sky], null)).toBe("0 0 #0000");
     expect(lampShadow({ ...card, z: 0 }, [lamp(300, 300)], null)).toBe("0 0 #0000");
+  });
+});
+
+describe("lampShadow: overhead and edge bars", () => {
+  const view = { scrollX: 0, scrollY: 0, width: 1000, height: 800 };
+  const at = (cx: number, cy: number): LampBox => ({
+    cx,
+    cy,
+    halfW: 50,
+    halfH: 30,
+    z: 20,
+    receiverZ: 0,
+    opacity: 1,
+  });
+  const parse = (shadow: string) => (shadow.match(/-?[\d.]+(?=px)/g) ?? []).map(Number);
+  const overhead = resolveLight({ type: "overhead", height: 300, radius: 0 });
+
+  it("an overhead bar casts straight down, longer further down the page", () => {
+    const [x1, y1] = parse(lampShadow(at(500, 100), [overhead], null, view));
+    const [, y2] = parse(lampShadow(at(500, 600), [overhead], null, view));
+    expect(x1).toBe(0);
+    expect(y1).toBeGreaterThan(0);
+    expect(y2).toBeGreaterThan(y1 ?? 0);
+  });
+
+  it("is fixed to the viewport: scrolled down, the same element is nearer the bar", () => {
+    const still = parse(lampShadow(at(500, 600), [overhead], null, view))[1] ?? 0;
+    const scrolled = parse(
+      lampShadow(at(500, 600), [overhead], null, { ...view, scrollY: 400 }),
+    )[1];
+    expect(scrolled).toBeLessThan(still);
+  });
+
+  it("an edge bar casts away from its side; right and bottom need the viewport", () => {
+    const left = resolveLight({ type: "edge", side: "left", height: 120, radius: 0 });
+    const right = resolveLight({ type: "edge", side: "right", height: 120, radius: 0 });
+    expect(parse(lampShadow(at(300, 400), [left], null, view))[0]).toBeGreaterThan(0);
+    expect(parse(lampShadow(at(300, 400), [right], null, view))[0]).toBeLessThan(0);
+    expect(lampShadow(at(300, 400), [right], null, null)).toBe("0 0 #0000");
   });
 });
 

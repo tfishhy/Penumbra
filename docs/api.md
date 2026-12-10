@@ -175,7 +175,7 @@ Glass and frosted elements with a coloured background cast coloured shadows (sta
 |---|---|---|
 | Sun and sky shadows | ✓ on the real surface below | ✓ relative to the element's own depth |
 | Lamps, cursor, area, spot and tube lights | ✓ | ✓ a shadow per element, pointing away from the lamp, fading with its reach (and a spot's cone); measured on layout changes, so a cursor move costs no layout read |
-| Overhead and edge lights | ✓ | — |
+| Overhead and edge lights | ✓ | ✓ per element, cast from the bar's nearest point; repainted as the page scrolls (the bars are fixed to the viewport) |
 | Rim highlights, sheen, glass edges | ✓ | — |
 | Glass's pale shadows | ✓ | ✓ |
 | Bounce light | ✓ tints neighbours, glow shadows | a coloured glow around the emitter only |

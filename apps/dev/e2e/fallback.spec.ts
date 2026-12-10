@@ -122,6 +122,27 @@ test("lamps throw each element's shadow away from them", async ({ page }) => {
   expect((left?.[0] ?? 0) + 4).toBeLessThan(right?.[0] ?? 0);
 });
 
+const offsetY = (shadow: string) => {
+  const m = shadow.match(/\)\s(-?[\d.]+)px\s(-?[\d.]+)px/);
+  return Number(m?.[2] ?? Number.NaN);
+};
+
+// Roadmap 8.2: overhead and edge bars cast per element too.
+test("an overhead bar casts down, an edge bar away from its side", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=overhead&renderer=css&theme=light");
+  await expect.poll(async () => offsetY(await shadowOf(page, ".pillar"))).toBeGreaterThan(2);
+  expect(Math.abs(offsetX(await shadowOf(page, ".pillar")))).toBeLessThan(1);
+  // Lower on the page, further from the bar: a longer shadow.
+  expect(offsetY(await shadowOf(page, ".glass.blue"))).toBeGreaterThan(
+    offsetY(await shadowOf(page, ".card:not(.tall)")),
+  );
+
+  await waitForScene(page, "/lab.html?light=edge&side=left&renderer=css&theme=light");
+  await expect.poll(async () => offsetX(await shadowOf(page, ".pillar"))).toBeGreaterThan(2);
+  await waitForScene(page, "/lab.html?light=edge&side=right&renderer=css&theme=light");
+  await expect.poll(async () => offsetX(await shadowOf(page, ".pillar"))).toBeLessThan(-2);
+});
+
 test("a cursor light's shadows follow the pointer", async ({ page }) => {
   await waitForScene(page, "/lab.html?light=cursor&renderer=css&theme=light");
   const pillar = await box(page, ".pillar");

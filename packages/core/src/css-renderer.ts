@@ -3,9 +3,12 @@ import {
   areaShape,
   areaSize,
   type CursorLight,
+  type EdgeLight,
+  edgeBar,
   falloff,
   type Light,
   lightPoint,
+  type OverheadLight,
   type PointLight,
   pointShadow,
   type SpotLight,
@@ -36,8 +39,9 @@ import type { BounceSettings } from "./shadow-pass.ts";
  * Lamps (point, spot, area, tube and cursor lights) cast a different shadow
  * on every element, so they can't be one rule per depth: while any is on,
  * each lit element gets its own `--penumbra-lamp` (see lampShadow), from
- * its box measured once per layout change, not per frame. Edge and overhead
- * bars still have no CSS shadow.
+ * its box measured once per layout change, not per frame. Edge
+ * and overhead bars are lamps too (roadmap 8.2): fixed to the viewport, so
+ * their shadows are repainted as the page scrolls.
  *
  * Rules use `:where()` (zero specificity): a page's own `box-shadow` on an
  * element always wins over the fallback's.
@@ -77,13 +81,33 @@ export function cssShadow(gap: number, opacity: number, lights: readonly Light[]
 }
 
 /** Lights the fallback draws per element: lamps at a point on the page. */
-export type Lamp = PointLight | SpotLight | AreaLight | TubeLight | CursorLight;
+export type Lamp =
+  | PointLight
+  | SpotLight
+  | AreaLight
+  | TubeLight
+  | CursorLight
+  | OverheadLight
+  | EdgeLight;
 export const isLamp = (l: Light): l is Lamp =>
   l.type === "point" ||
   l.type === "spot" ||
   l.type === "area" ||
   l.type === "tube" ||
-  l.type === "cursor";
+  l.type === "cursor" ||
+  l.type === "overhead" ||
+  l.type === "edge";
+/** Lamps fixed to the viewport: their shadows change as the page scrolls. */
+const followsViewport = (l: Light) =>
+  l.type === "cursor" || l.type === "overhead" || l.type === "edge";
+
+/** The viewport: its scroll position and size, CSS px. */
+export interface LampView {
+  scrollX: number;
+  scrollY: number;
+  width: number;
+  height: number;
+}
 
 /** An element as the lamps see it: its box (document px) and heights. */
 export interface LampBox {
@@ -105,12 +129,15 @@ export interface LampBox {
  * by the centre's shift and grows by a spread (the smaller of the two
  * sides' growth, since CSS spread is the same on all sides). Its darkness
  * fades with the lamp's falloff, and for a spotlight with its cone, both
- * taken at where the shadow lands. `pointer` is the cursor in document px.
+ * taken at the element. `pointer` is the cursor in document px.
+ * Overhead and edge bars run along a viewport edge (edgeBar), so they need
+ * `view`: each element is lit from the bar's nearest point, as on the GPU.
  */
 export function lampShadow(
   box: LampBox,
   lights: readonly Light[],
   pointer: readonly [number, number] | null,
+  view: LampView | null = null,
 ): string {
   if (!(box.z > box.receiverZ) || box.opacity <= 0) return NO_SHADOW;
   const layers: string[] = [];
@@ -126,7 +153,15 @@ export function lampShadow(
       at = lightPoint(areaShape(l), centre);
       size = areaSize(l);
     } else if (l.type === "tube") at = lightPoint(tubeShape(l), centre);
-    else at = [l.x, l.y];
+    else if (l.type === "overhead" || l.type === "edge") {
+      const bar = view && edgeBar(l.type === "overhead" ? "top" : l.side, l.offset, view);
+      if (!view || !bar) continue;
+      const [x, y] = lightPoint({ ...bar, halfWidth: 0 }, [
+        box.cx - view.scrollX,
+        box.cy - view.scrollY,
+      ]);
+      at = [x + view.scrollX, y + view.scrollY];
+    } else at = [l.x, l.y];
     const cast = pointShadow(
       { lx: at[0], ly: at[1], height: l.height, size },
       { ...box, radius: 0 },
@@ -134,8 +169,12 @@ export function lampShadow(
       box.receiverZ,
     );
     if (!cast) continue;
-    let reach = falloff(Math.hypot(cast.cx - at[0], cast.cy - at[1]), l.radius);
-    if (l.type === "spot") reach *= spotReach(l, cast.cx, cast.cy, box.receiverZ);
+    // The light's reach where the shadow meets the element (on the GPU each
+    // pixel darkens by the reach there, and the part of a shadow that shows
+    // is the part touching its caster; its far end, for a high element
+    // under a low bar, can lie past the light's reach).
+    let reach = falloff(Math.hypot(box.cx - at[0], box.cy - at[1]), l.radius);
+    if (l.type === "spot") reach *= spotReach(l, box.cx, box.cy, box.receiverZ);
     const alpha = round(Math.min(l.strength * box.opacity * reach, 1) * 100) / 100;
     if (alpha <= 0) continue;
     const spread = Math.max(Math.min(cast.halfW - box.halfW, cast.halfH - box.halfH), 0);
@@ -268,9 +307,15 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   };
   const paint = () => {
     frame = 0;
-    const at = pointer ? ([pointer.x + window.scrollX, pointer.y + window.scrollY] as const) : null;
+    const view: LampView = {
+      scrollX: window.scrollX,
+      scrollY: window.scrollY,
+      width: document.documentElement.clientWidth,
+      height: document.documentElement.clientHeight,
+    };
+    const at = pointer ? ([pointer.x + view.scrollX, pointer.y + view.scrollY] as const) : null;
     for (const e of lit) {
-      const shadow = lampsOn && e.box ? lampShadow(e.box, lights, at) : "";
+      const shadow = lampsOn && e.box ? lampShadow(e.box, lights, at, view) : "";
       if (shadow === e.shadow) continue;
       e.shadow = shadow;
       if (shadow) e.el.style.setProperty("--penumbra-lamp", shadow);
@@ -285,9 +330,10 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     measure();
     schedule();
   };
-  // A cursor in viewport px lands elsewhere on the page when it scrolls.
+  // A cursor or a bar is fixed to the viewport: it lands elsewhere on the
+  // page when it scrolls.
   const onScroll = () => {
-    if (pointer && lights.some((l) => l.type === "cursor")) schedule();
+    if (lights.some(followsViewport)) schedule();
   };
   const resizes = new ResizeObserver(relayout);
   resizes.observe(root);
