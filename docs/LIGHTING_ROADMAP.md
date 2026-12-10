@@ -36,7 +36,11 @@ The document an autonomous session follows. Read this first, then `docs/REBRIEF.
    - work on CI or release tooling unless a test is broken;
    - change the public API's existing names (new options are fine; document them in `docs/api.md`).
 8. **Big design choices** get an ADR (`docs/decisions/NNNN-title.md`). The next number is **0008**: write it for haze and tinted glass first.
-9. **What the cloud can't see:** speed and colour on real GPUs. Note anything that needs the owner's eyes under **Owner checks** at the bottom.
+9. **Never stop to ask the owner.**
+   - When a choice is unclear (naming, defaults, which option looks better), pick the option that looks more like real light and keeps the default path fast.
+   - Write it in the Log as `decision: …`, so the owner can overrule it later.
+   - If the roadmap runs out, add new items to Phase 4 from what the audit (1.1) and your screenshots show, and keep going.
+10. **What the cloud can't see:** speed and colour on real GPUs. Note anything that needs the owner's eyes under **Owner checks** at the bottom.
 
 ### Pages to look at
 
