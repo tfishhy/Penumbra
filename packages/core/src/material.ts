@@ -72,6 +72,7 @@ export const MATERIAL_NAMES = [
   "paper",
   "plastic",
   "chrome",
+  "acrylic",
 ] as const;
 export type MaterialName = (typeof MATERIAL_NAMES)[number];
 
@@ -204,6 +205,20 @@ export const MATERIALS: Record<MaterialName, Material> = {
     fresnel: 0.1,
     emission: 0,
     reflect: 1,
+  },
+  // Acrylic: thick, dyed glass. Lets light through like glass, and the light
+  // trapped inside the sheet glows out of its cut edges, all around, in the
+  // sheet's colour (edgeGlow).
+  acrylic: {
+    rim: 0.5,
+    bevel: 2,
+    sheen: 0.25,
+    shininess: 64,
+    metal: 0,
+    transmission: 0.5,
+    fresnel: 0.3,
+    emission: 0,
+    edgeGlow: 1.2,
   },
 };
 

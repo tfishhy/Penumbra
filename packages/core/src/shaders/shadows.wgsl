@@ -350,6 +350,11 @@ override MATX: bool = false;
 // CSS px. Light scattered through the sheet's fibres re-emerges near the
 // edge it entered by, within a few times the fibres' scattering length.
 const SUBSURFACE_PX = 7.0;
+// Acrylic's edge glow: how far in from the outline it fades (1/e), CSS px.
+// Light that enters a thick sheet is trapped by total internal reflection
+// and travels to the cut edges, which glow; seen from above, that is a
+// narrow band just inside the outline.
+const EDGE_GLOW_PX = 2.5;
 
 // How strongly a sky gradient shades a bevel facing straight down the screen
 // (× the sky's strength, × gradient). geom.y holds gradient × SKY_SHIFT
@@ -700,6 +705,14 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       // Paper: light that entered the sheet scatters and comes back out
       // near the edge, in the paper's colour, fading inward.
       glow += direct * albedo * (m.d.x * exp(-inward / SUBSURFACE_PX));
+    }
+    if (m.d.y > 0.0) {
+      // Acrylic: the light trapped in the sheet leaves through its edges,
+      // all around (not only the lit side), coloured by the dye it crossed:
+      // the element's hue at full strength (albedo / its largest channel),
+      // since the path inside the sheet is long.
+      let dye = albedo / max(max(albedo.r, max(albedo.g, albedo.b)), 1e-3);
+      glow += direct * dye * (m.d.y * exp(-inward / EDGE_GLOW_PX));
     }
   }
   // The veil's colour is the lights' summed chroma, and its opacity their

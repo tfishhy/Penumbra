@@ -117,3 +117,37 @@ test("chrome: a lamp shows as a small, sharp reflection; polished metal's is wid
   // ...that is gone a short way off: sharp, not a broad sheen.
   expect(chrome.side).toBeLessThan(chrome.under * 0.4);
 });
+
+test("acrylic: its cut edges glow in its colour all around, even the side away from the sun", async ({
+  page,
+}) => {
+  // Plain glass for comparison: same colour, same transmission. Edge lift is
+  // read 2–6 px inside the top and left edges (the sun is at the top left, so
+  // glass shades them) and the bottom and right ones (the far side).
+  const far = (i: number): [number, number][] => {
+    const x = tileX(i) + TILE.w - 28;
+    const y = TILE.y + TILE.h - 20;
+    return [
+      [x, y],
+      ...[2, 4, 6].map((d): [number, number] => [x, TILE.y + TILE.h - 1 - d]),
+      ...[2, 4, 6].map((d): [number, number] => [tileX(i) + TILE.w - 1 - d, y]),
+    ];
+  };
+  for (const theme of ["light", "dark"]) {
+    const px = await strip(page, `light=sun&theme=${theme}`, [
+      ...edgePoints(7),
+      ...far(7),
+      ...edgePoints(8),
+      ...far(8),
+    ]);
+    const [glassNear, glassFar, acrylicNear, acrylicFar] = [0, 7, 14, 21].map((k) =>
+      edgeLift(px.slice(k, k + 7)),
+    ) as [number, number, number, number];
+    test.info().annotations.push({
+      type: `acrylic ${theme}`,
+      description: `edge lift near/far: glass ${glassNear.toFixed(1)}/${glassFar.toFixed(1)}, acrylic ${acrylicNear.toFixed(1)}/${acrylicFar.toFixed(1)}`,
+    });
+    expect(acrylicNear - glassNear).toBeGreaterThan(6);
+    expect(acrylicFar - glassFar).toBeGreaterThan(6);
+  }
+});
