@@ -280,9 +280,12 @@ Each step gets a before/after image of the lab orb and `/glow.html?theme=dark`, 
 
 ### Highlights and materials
 
-- [ ] **1.13 Highlight quality.**
+- [x] **1.13 Highlight quality.**
   - Make rims and sheen look like light on a real bevel: no hard rim lines, consistent width at every DPR.
   - Check on dark and light elements.
+  - Verified, no change needed. Rims are computed from the signed distance in CSS px, so the bevel is 1.5 CSS px at every DPR. Profiles across the dark gloss tile's lit edge: DPR 1: one px at 80; DPR 2: 76, 77, 57; DPR 3: 27, 68, 76, 74, 61, 49 (a smooth rise and fade, no hard line). The shade side on a light tile fades the same way (DPR 3: 252, 246, 237, 226, 205). `docs/images/roadmap/1.13-rims.png`: dark/light × DPR 1/2.
+  - Test (realism.spec): the rim's brightness integrated per CSS px is 39 / 44 / 42 at DPR 1 / 2 / 3; must stay within 30%.
+  - decision: no minimum bevel in device px: at DPR 1 the 1.5 px bevel is a single pixel, as a real 1.5 px bevel would be.
 - [ ] **1.14 Highlights respect occlusion everywhere.**
   - A rim in another element's shadow gets no highlight, and partly shadowed rims get partial highlights.
 - [ ] **1.15 Glass realism.**
@@ -407,4 +410,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-10 · 1.9 · 8defe3a · Sky lift on dark pages (A4 fixed): raised tops lighter with height; Tall/Low L* 12.1/11.7 → 23.9/18.8. Bench n=100 medium 303.7 ms (light theme, branch skipped; SwiftShader noise). Core 18.34 KB. e2e 62/62, unit 97/97.
 - 2026-12-10 · 1.10 · 5be5260 · Coloured lights veil the ground they light (red − blue 11 → 39 lit, shadows unchanged). HUE override keeps white-lit pages at cost: bench n=100 medium 309.6 ms. e2e 63/63. decision: veil over multiply.
 - 2026-12-10 · 1.11 · 056ca84 · `shadowColor` per light, theme default cool navy on light pages (shadow b − r −7 → +10). Bench n=100 medium 310.5 ms. Core 18.73 KB. e2e 64/64, unit 99/99.
-- 2026-12-10 · 1.12 · (this commit) · Direct lights combine energy-consistently (fill each other, never black); highlights roll off. Bench n=100 medium 318 → 338 ms (SwiftShader). Core 18.91 KB. e2e 65/65, unit 102/102. decision: AO multiplies on top (keeps grounding; default rig unchanged).
+- 2026-12-10 · 1.12 · c7a5047 · Direct lights combine energy-consistently (fill each other, never black); highlights roll off. Bench n=100 medium 318 → 338 ms (SwiftShader). Core 18.91 KB. e2e 65/65, unit 102/102. decision: AO multiplies on top (keeps grounding; default rig unchanged).
+- 2026-12-10 · 1.13 · (this commit) · Rims verified: same width and brightness per CSS px at DPR 1/2/3 (39/44/42), smooth profiles on lit and shade sides. No shader change (bench unchanged, 338 ms). decision: no device-px minimum bevel.

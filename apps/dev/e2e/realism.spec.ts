@@ -331,3 +331,37 @@ test("several lights fill each other's shadows and never compound to black", asy
   expect(filled, `${page0} ${alone} ${filled} ${both}`).toBeGreaterThan(alone + 0.1 * page0);
   expect(both, `${page0} ${alone} ${filled} ${both}`).toBeGreaterThan(page0 * 0.18);
 });
+
+test("rim highlights have the same width and brightness in CSS px at every DPR", async ({
+  browser,
+}) => {
+  // The dark gloss card's lit (left) edge: total extra brightness across
+  // the rim, per CSS px, compared with the card's flat face.
+  const rimAt = async (dpr: number) => {
+    const context = await browser.newContext({ deviceScaleFactor: dpr });
+    const page = await context.newPage();
+    await waitForScene(page, "/showcase.html?theme=dark");
+    const card = await box(page, "#lit .tile[data-material='gloss']");
+    const y = card.y + card.height * 0.6;
+    const step = 1 / dpr; // one device px
+    const points: [number, number][] = [];
+    for (let x = card.x - 1; x < card.x + 5; x += step) points.push([x + step / 2, y]);
+    const face = (await samplePixels(page, [[card.x + 20, y]]))[0] ?? [0, 0, 0];
+    const levels = await samplePixels(page, points);
+    await context.close();
+    const lum = (c: [number, number, number]) => (c[0] + c[1] + c[2]) / 3;
+    // Inside the card only (the page outside is darker than the face).
+    let mass = 0;
+    levels.forEach((c, i) => {
+      const x = (points[i] as [number, number])[0];
+      if (x > card.x) mass += Math.max(lum(c) - lum(face), 0) * step;
+    });
+    return mass;
+  };
+  const masses = [await rimAt(1), await rimAt(2), await rimAt(3)];
+  const [m1 = 0, m2 = 0, m3 = 0] = masses;
+  expect(m1, masses.join(" ")).toBeGreaterThan(20);
+  // Measured 39 / 44 / 42. Within 30% of each other (a 1.5 px bevel is
+  // one pixel at DPR 1).
+  expect(Math.max(m1, m2, m3) / Math.min(m1, m2, m3), masses.join(" ")).toBeLessThan(1.3);
+});
