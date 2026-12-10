@@ -35,7 +35,8 @@ Read the brief fully, then `CLAUDE.md`, then `docs/REBRIEF.md` (what exists), th
    - One item, one commit or a few small ones.
    - Push to `main` after each item, so nothing is lost.
    - Tick the box here and add a line to the **Log** at the bottom: date, item, commit, one sentence.
-6. **Performance:**
+6. **When the roadmap runs out:** run the last phase's checkpoint, then write the next phase here yourself (plan, 3–5 items, a `decision:` line) and keep going. The owner gave full freedom to keep improving the product; only deploying, Cloudflare and npm publishing stay the owner's call.
+7. **Performance:**
    - A new effect costs nothing when it's off: use a WGSL `override` constant and pipeline variants (see `HAZE`/`TINT` in `shadow-pass.ts`).
    - If an item makes the default path more than 5% slower, write down why in the Log.
 7. **Never:**
@@ -615,6 +616,20 @@ Plan: 8.1 lets bounce light catch the rims that face a glowing element, using th
   - **Done:** overhead and edge lights are lamps in the fallback now. `lampShadow` takes the viewport (scroll and size), finds the bar with the engine's `edgeBar`, and casts from its nearest point to each element (`lightPoint`), in document px; the rest is 7.2's point-shadow maths. Bars are fixed to the viewport, like the cursor, so their shadows are repainted (no layout read) as the page scrolls. Also: the lamp's falloff and a spot's cone are now taken at the element rather than at the cast shadow's centre. A high element under a low bar threw its shadow's centre past the light's reach, so the whole shadow faded out, though on the GPU the part touching the element shows.
   - **Test:** unit "lampShadow: overhead and edge bars" (3 tests: straight down and longer further down; fixed to the viewport while scrolling; away from the side, right and bottom need the viewport). `fallback.spec` "an overhead bar casts down, an edge bar away from its side": on the lab with `renderer=css`, the pillar's shadow points down (x ≈ 0) under the overhead bar, the lower blue glass's is longer than the higher card's, and it points right under a left window and left under a right one. It fails without the change. Image `8.2-css-bars.png` (WebGPU overhead bar; the same in CSS; a CSS window edge).
   - decision: falloff at the element (see Done): it matches what is visible on the GPU, where darkness at each pixel is scaled by the reach there.
+
+## Phase 9 — Readable text everywhere, a richer fallback, and the AI layer
+
+Added by decision: the owner asked for continuous work with full freedom.
+
+Plan: 9.1 protects labels by their actual text colour instead of one fixed cap. 9.2 gives the no-WebGPU fallback a lit edge facing the key light. 9.3 checks text under tinted glass. 9.4 and 9.5 start the brief's M7 AI layer as code: `llms.txt` and a Claude skill that adds depth to UI by role. Then a checkpoint.
+
+- decision: mix lighting polish (9.1–9.3) with the first AI-layer pieces (9.4–9.5), since lighting's known gaps are closed and M7 is code that needs no deploying.
+
+- [ ] **9.1 Labels protected by their text colour.** Read each lit element's text colour at scan time and cap glow on its top so its own text keeps 4.5:1 (or its starting contrast, if lower), instead of one fixed cap on translucent only.
+- [ ] **9.2 Fallback highlights.** The CSS fallback is flat on top; give each element a faint inset highlight on the edge facing the key light.
+- [ ] **9.3 Text under tinted glass.** Measure text behind coloured glass and frosted panels in both themes; fix any that drops below AA.
+- [ ] **9.4 `llms.txt`.** A plain-text guide to the API for AI tools, generated from `docs/api.md`, with a test that it stays in sync.
+- [ ] **9.5 Claude skill: add depth by role.** A skill in `packages/skill/` that tells an AI how to add `data-depth`, materials and lights to a UI by each element's role (card, button, modal, nav), with worked examples.
 
 ## Later (not this run)
 
