@@ -88,3 +88,37 @@ test("the glow is smooth: no rings or steps along a line out from the emitter", 
   // Measured: 1.0 with the fluence blur, 2.3 without it (rings, lobes).
   expect(worst, JSON.stringify(red)).toBeLessThan(1.6);
 });
+
+/** WCAG relative luminance of an sRGB colour. */
+function luminance([r, g, b]: Rgb): number {
+  const f = (c: number) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+}
+
+/** Contrast of the text in the near card's paragraph, on its glow-facing side. */
+async function textContrast(page: import("@playwright/test").Page, path: string) {
+  await waitForScene(page, path);
+  await page.waitForTimeout(1500); // the bounce chunk loads after "ready"
+  const b = await box(page, "#near p");
+  const points: [number, number][] = [];
+  for (let y = b.y; y < b.bottom; y += 0.5) {
+    for (let x = b.x; x < b.x + 60; x += 0.5) points.push([x, y]);
+  }
+  const ls = (await samplePixels(page, points)).map(luminance).sort((p, q) => p - q);
+  const bg = ls[Math.floor(ls.length * 0.05)] ?? 0;
+  const text = ls[Math.floor(ls.length * 0.98)] ?? 0;
+  return (text + 0.05) / (bg + 0.05);
+}
+
+for (const theme of ["dark", "light"]) {
+  test(`text in the glow keeps its contrast (${theme})`, async ({ page }) => {
+    const plain = await textContrast(page, `/glow.html?bounce=0&theme=${theme}`);
+    const lit = await textContrast(page, `/glow.html?theme=${theme}`);
+    test.info().annotations.push({ type: "contrast", description: `${plain} -> ${lit}` });
+    expect(lit, `without glow ${plain.toFixed(2)}`).toBeGreaterThan(plain * 0.8);
+    expect(lit).toBeGreaterThan(7); // WCAG AAA for body text
+  });
+}

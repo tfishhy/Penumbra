@@ -165,9 +165,14 @@ Each step gets a before/after image of the lab orb and `/glow.html?theme=dark`, 
     - Each ray's emission is now also weighted by 1/(1 + (t/t0)²), with t0 = reach × 0.22 (`NEAR_SHARE` in bounce.wgsl): the inverse-square fade of a light standing above the page. That gives a bright core and a soft tail, still reaching the card beside the emitter.
     - NEAR_SHARE 0.125 looked tightest, but the near card lost its tint (bounce.spec). 0.22 keeps it.
     - The cyan colour test's red-drop bound went from 10 to 6: it tests the colour, and the card gets less light by design.
-- [ ] **0.5 Dark-mode tuning.**
+- [x] **0.5 Dark-mode tuning.**
   - On a near-black page the glow should read as light in the air and on surfaces, not as a coloured film over text.
   - Text inside the glow must keep contrast (check WCAG-ish contrast of text pixels with the glow on and off).
+  - **Done** (measured; no further change needed after 0.2–0.4):
+    - The brown film came from the long flat-world wash (fixed in 0.4) and the blotchy cascades (fixed in 0.3). The glow now reads as a pool of light.
+    - Near-card text contrast without and with the glow: dark 11.8 → 10.5, light 12.8 → 11.1.
+    - Test: contrast with the glow stays above 0.8× of the contrast without it, and above 7:1, in both themes.
+    - decision: the veil stays an "over" in both themes. An additive (screen) veil would keep white text white, but it needs colour > alpha in the premultiplied canvas, which WebGPU leaves undefined. A second canvas with `mix-blend-mode: plus-lighter` would do it properly; that's noted as an idea for Phase 4 effects (an additive light layer), not needed for contrast.
 - [ ] **0.6 Emissive element itself.**
   - It should look like it's emitting: a slight bloom past its edge, and its colour saturated, not washed out.
 - [ ] **0.7 Glow tests.**
@@ -329,4 +334,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-10 · 0.1 · 1887744 · Glow diagnosis: white emitter rim, dark ring from the emitter's own shadows, 4-direction "plus" halo, muddy brown "over" veil on dark pages. Hue itself is correct.
 - 2026-12-10 · 0.2 · d79f962 · No highlights on emitters, emitter shadows filled by their glow, edge pixels veiled; fixed overlay at half resolution under emulated DPR. Bench (SwiftShader, n=100, medium): GPU p50 296 ms, 350 ms with 4 emitters (bounce 38 ms).
 - 2026-12-10 · 0.3 · 818f714 · Fluence blur (separable Gaussian): rings, lobes and notch gone; curvature test. Bench (SwiftShader, n=100, medium, 4 emitters): GPU p50 367 ms, bounce 43.6 ms (was 37.7). Core 15.6 KB gzip.
-- 2026-12-10 · 0.4 · (this commit) · Inverse-square term in the glow (t0 = reach × 0.22). decision: 0.22 over 0.125 so the card beside an emitter keeps a visible tint. Bench (SwiftShader, n=100, medium, 4 emitters): GPU p50 361 ms, bounce 41.8 ms.
+- 2026-12-10 · 0.4 · e748053 · Inverse-square term in the glow (t0 = reach × 0.22). decision: 0.22 over 0.125 so the card beside an emitter keeps a visible tint. Bench (SwiftShader, n=100, medium, 4 emitters): GPU p50 361 ms, bounce 41.8 ms.
+- 2026-12-10 · 0.5 · (this commit) · Dark mode measured: text contrast in the glow 11.8 → 10.5 (dark), 12.8 → 11.1 (light); contrast tests added. decision: keep the "over" veil (additive needs colour > alpha, undefined in WebGPU).
