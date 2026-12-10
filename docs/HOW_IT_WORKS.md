@@ -244,3 +244,16 @@ A preset is a function from a name and the viewport size to a light list, plus a
 **Temperature.** `temperature` in kelvin is turned into a colour on the CPU by Tanner Helland's black-body fit; nothing downstream knows.
 
 **Shader code on demand.** Patterns, grounded shadows, glass caustics and bloom keep their code in their own WGSL files, loaded with `import()` the first time a page needs them; until then a one-line stub stands in (WGSL needs every called function defined, even behind a false override). When one arrives the shading module and pipelines are rebuilt. The core stays under 30 KB while effects keep being added.
+
+## Room to grow, then the scenarios' last asks (Phase 10)
+
+**More shader code on demand.** Haze's march and read-back, glare, material knobs, glass edges and the rims that catch a glow joined Phase 9's lazy chunks (core 29.93 → 28.72 KB). A stub must keep naming any binding only its file's functions use: pipelines use "auto" layouts, which keep only the bindings the shader uses, and the bind group always has every one.
+
+**Follow-spots.** A spotlight with `target: "cursor"` is re-aimed by the scene at the pointer in document px on every pointer move and scroll; the GPU just sees a spotlight. Its pool stretches as the aim moves away from under the lamp, because the cone meets the page at a slant.
+
+**Dust.** Where shading reads the haze back, the air light is multiplied by 1 + 14 × dust × a mote field. The field is a 44 px grid in document space with a mote in 55% of cells, each a soft Gaussian dot wandering on its own two slow sines, the whole field falling 3 px/s and twinkling; a pixel checks its 3×3 cells. Because it scales the air light, motes only show in beams.
+
+**Night vision.** Where the night room's brightness is low, the shadow multiplier k is pulled toward the one that turns the page's colour P into its own luminance in a faint blue: luma(P·k) × (0.87, 1, 1.33) / P, by up to 0.45 × night. Rods see no colour and favour blue-green (the Purkinje shift); lamp pools, bright enough for the cones, are untouched.
+
+**Bounce from lit surfaces.** At night each lamp's pool (radius R0: its height, or a spotlight's cone where it lands) adds 0.07 × P / (1 + (d/R)²), R = 2.5 R0, to the lamps' light before the exposure curve: the smooth result of light bouncing off the lit floor around the room, in the page's colour × the lamp's. In the pool it is lost under the direct light; around it, it lifts the dark.
+
