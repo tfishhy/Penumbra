@@ -528,6 +528,38 @@ fn nightPool(l: Light, p: vec2f, z: f32, lp: vec2f) -> f32 {
   return 1.0 / (q * sqrt(q));
 }
 
+// Bounce from a lamp's pool (roadmap 10.5). At night the bright patch a
+// lamp throws on the floor is itself a dim light: it lights the walls and
+// ceiling, which light the rest of the room, so the dark corners of a real
+// lamp-lit room are never as dark as the lamp alone would leave them, and
+// they take the floor's colour. Traced, that is a second bounce through the
+// whole room; here it is its smooth result. A pool of radius R0 (a lamp's
+// height, or a spotlight's cone where it lands) gives the room around it
+// BOUNCE_LIT × albedo / (1 + (d / R)²), R = BOUNCE_SPREAD × R0, d the
+// distance from the pool's centre: broad, unshadowed (light from all
+// around), in the page's colour (its albedo: a dark page bounces little)
+// times the lamp's. Added to the lamps' light before the room's exposure,
+// so it lifts only the dark: in the pool itself it is lost under the
+// direct light.
+const BOUNCE_LIT = 0.07;
+const BOUNCE_SPREAD = 2.5;
+fn litBounce(l: Light, index: u32, p: vec2f) -> vec3f {
+  let h = max(l.geom.z, 1.0);
+  var centre = lightPos(l);
+  var r0 = h;
+  let spot = lightShapes[index].spot;
+  if (SPOT && (spot.w != 0.0 || spot.z != 0.0)) {
+    // A spotlight's pool is where its axis meets the page, as wide as its
+    // cone there (h / cos × sin: the outer half-angle's tangent × the slant).
+    let down = max(-spot.z, 0.2);
+    centre += spot.xy * (h / down);
+    r0 = (h / down) * sqrt(max(1.0 - spot.w * spot.w, 0.0)) / max(spot.w, 0.2);
+  }
+  let d = p - centre;
+  let r = BOUNCE_SPREAD * r0;
+  return u.pageColor * (BOUNCE_LIT / (1.0 + dot(d, d) / (r * r)));
+}
+
 // The room's brightness at night from the lamplight that reaches a point.
 // It multiplies the page's encoded (sRGB) colour directly, which is darker
 // than the same share of linear light: deliberately. The exposure curve
@@ -765,6 +797,10 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   for (var li = 0u; li < u.lightCount; li++) {
     let l = lights[li];
     let lp = shinesFrom(l, li, p); // where this light shines on p from
+    if (u.night > 0.0 && lightKind(l) == KIND_POSITIONED) {
+      // Its pool lights the room a little (litBounce), past its own reach.
+      lamps += litBounce(l, li, p) * l.color.rgb * l.color.w;
+    }
     let reach = lightFalloff(l, p, lp);
     if (reach <= 0.0) {
       continue; // out of this light's range: no shadow, no highlight
