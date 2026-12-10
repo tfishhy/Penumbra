@@ -27,6 +27,7 @@ export {
   type TubeLight,
 } from "./light.ts";
 export { MATERIAL_NAMES, MATERIALS, type Material, type MaterialName } from "./material.ts";
+export { PRESET_NAMES, type Preset, type PresetName, presetLights } from "./presets.ts";
 export type { Quality, QualityLevel } from "./quality.ts";
 export type { FrameStats, SceneStats } from "./renderer.ts";
 export {

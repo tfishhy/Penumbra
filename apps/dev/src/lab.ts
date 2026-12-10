@@ -1,4 +1,11 @@
-import { createScene, type LightInput, type Quality, sunAt, type Theme } from "penumbra-light";
+import {
+  createScene,
+  type LightInput,
+  type PresetName,
+  type Quality,
+  sunAt,
+  type Theme,
+} from "penumbra-light";
 
 // Light lab: the newest lighting effects on one page.
 // URL (also &parallax=0..1 with sun, &materials=1, &lift=1): ?light=cursor|lamp|area|spot|tube|element|sky|time|candle|rgb|sun|overhead|edge&side=left|right|top|bottom&haze=0..1&theme=dark|light&gradient=0..1 (sky mode) (the toolbar edits them).
@@ -164,6 +171,9 @@ const scene = createScene({
   quality: (params.get("quality") ?? "auto") as Quality,
 });
 (window as unknown as { penumbra: typeof scene }).penumbra = scene;
+// ?preset=… (roadmap 5.1): a preset's rig instead of the mode's lights.
+const preset = params.get("preset") as PresetName | null;
+if (preset) scene.setPreset(preset);
 
 const status = document.querySelector<HTMLOutputElement>("#status");
 void scene.ready.then((m) => {
@@ -247,6 +257,7 @@ function update() {
   document.documentElement.dataset.theme = theme;
   scene.setTheme(theme);
   scene.setLights(lights());
+  if (preset) scene.setPreset(preset); // studio, desk-lamp, sunset, neon-night, overcast, gallery
   const url = new URL(location.href);
   url.searchParams.set("light", mode);
   url.searchParams.set("haze", String(haze));

@@ -11,6 +11,7 @@ import {
   resolveLight,
 } from "./light.ts";
 import { createOverlay, type OverlayOptions } from "./overlay.ts";
+import { type PresetName, presetLights } from "./presets.ts";
 import type { Quality } from "./quality.ts";
 import type { FrameStats, Renderer, SceneStats } from "./renderer.ts";
 import type { Slab } from "./slab.ts";
@@ -42,6 +43,13 @@ export interface SceneOptions extends OverlayOptions {
    * (cast shadows plus contact shadows; see theme.ts).
    */
   lights?: readonly LightInput[];
+  /**
+   * A tuned lighting rig by name (see presets.ts): "studio", "desk-lamp",
+   * "sunset", "neon-night", "overcast" or "gallery". Placed for the
+   * viewport at creation. Ignored if `lights` is given. A preset may imply
+   * a theme (neon-night is dark) unless `theme` is given.
+   */
+  preset?: PresetName;
   /**
    * Shorthand: override the default sun's fields (merged over the theme's
    * sun; the sky light stays). Ignored if `lights` is given.
@@ -113,6 +121,8 @@ export interface Scene {
   setLight(light: Partial<DirectionalLight>): void;
   /** The first directional light (or the default, if there is none). */
   readonly light: Readonly<DirectionalLight>;
+  /** Switch to a lighting preset (replacing the lights; see SceneOptions.preset). */
+  setPreset(preset: PresetName): void;
   /** Change the theme (see SceneOptions.theme). */
   setTheme(theme: ThemeOption): void;
   /** The theme in effect ("auto" resolved). */
@@ -153,6 +163,19 @@ export function createScene(options: SceneOptions = {}): Scene {
   let explicit: Light[] | null = options.lights ? options.lights.map(resolveLight) : null;
   let sunOverride: Partial<DirectionalLight> = { ...options.light };
   let themeOption: ThemeOption = options.theme ?? "light";
+  // A preset's rig, placed for the current viewport; its theme applies
+  // unless the app chose one.
+  let themeChosen = options.theme !== undefined;
+  const loadPreset = (name: PresetName) => {
+    const view =
+      typeof window === "undefined"
+        ? { width: 1280, height: 800 }
+        : { width: window.innerWidth, height: window.innerHeight };
+    const preset = presetLights(name, view);
+    explicit = preset.lights.map(resolveLight);
+    if (!themeChosen) themeOption = preset.theme ?? "light";
+  };
+  if (options.preset && !options.lights) loadPreset(options.preset);
   let quality: Quality = options.quality ?? "auto";
   let slabs = options.slabs;
   const bounceSettings = (b: false | BounceOptions | undefined) =>
@@ -330,7 +353,12 @@ export function createScene(options: SceneOptions = {}): Scene {
     get theme() {
       return currentTheme();
     },
+    setPreset(next) {
+      loadPreset(next);
+      applyLights();
+    },
     setTheme(next) {
+      themeChosen = true;
       themeOption = next;
       applyLights();
     },

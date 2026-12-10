@@ -302,7 +302,7 @@ fn bloomAt(p: vec2f, l: Light, li: u32, lp: vec2f) -> f32 {
 const CAUSTIC_INSET = 1.5;
 const CAUSTIC_WIDTH = 3.0;
 const CAUSTIC_SHARP = 0.35;
-const CAUSTIC_GAIN = 0.7;
+const CAUSTIC_GAIN = 0.5; // 0.7 at 4.1; several lights drew outline-like rings
 
 fn causticAt(p: vec2f, z: f32, tile: u32, l: Light, lp: vec2f) -> vec3f {
   var sum = vec3f(0.0);

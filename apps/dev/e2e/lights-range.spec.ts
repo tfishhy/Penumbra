@@ -325,3 +325,30 @@ test("red, green and blue lamps: coloured shadows, and white where all three rea
   expect(lacks(noRed, 0)).toBeGreaterThan(40);
   expect(greenOnly[1] - Math.max(greenOnly[0], greenOnly[2])).toBeGreaterThan(40);
 });
+
+test("presets: sunset warms a light page; neon-night lights a dark one magenta and cyan from its sides", async ({
+  page,
+}) => {
+  const open = (x: number, y: number) => [x, y] as [number, number];
+  await waitForScene(page, "/lab.html?theme=light&haze=0&light=sun&preset=sunset");
+  await page.waitForTimeout(800);
+  const [sunset = [0, 0, 0]] = await samplePixels(page, [open(640, 40)]);
+  await waitForScene(page, "/lab.html?theme=light&haze=0&light=sun");
+  await page.waitForTimeout(800);
+  const [plain = [0, 0, 0]] = await samplePixels(page, [open(640, 40)]);
+  await waitForScene(page, "/lab.html?theme=dark&haze=0&light=sun&preset=neon-night");
+  await page.waitForTimeout(800);
+  const [left = [0, 0, 0], right = [0, 0, 0]] = await samplePixels(page, [
+    open(140, 420),
+    open(1140, 420),
+  ]);
+  test.info().annotations.push({
+    type: "presets",
+    description: `sunset ${sunset.join(",")} vs plain sun ${plain.join(",")}; neon left ${left.join(",")}, right ${right.join(",")}`,
+  });
+  const warmth = ([r, , b]: number[]) => (r ?? 0) - (b ?? 0);
+  expect(warmth(sunset) - warmth(plain)).toBeGreaterThan(8);
+  // Magenta (red and blue over green) on the left, cyan (green and blue over red) on the right.
+  expect((left[0] ?? 0) - (left[1] ?? 0)).toBeGreaterThan(6);
+  expect((right[1] ?? 0) - (right[0] ?? 0)).toBeGreaterThan(6);
+});

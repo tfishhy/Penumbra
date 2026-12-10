@@ -35,6 +35,7 @@ Returns at once. The renderer starts asynchronously, and every setting made befo
 |---|---|---|---|
 | `root` | `Element` | `document.body` | Lit elements are the `[data-depth]` descendants of this root. |
 | `lights` | `LightInput[]` | theme's sun + sky | Up to 8 lights (see below). |
+| `preset` | `PresetName` | — | A tuned light rig: `"studio"`, `"desk-lamp"`, `"sunset"`, `"neon-night"`, `"overcast"` or `"gallery"` ([image](images/roadmap/5.1-presets.png)). Used when no `lights` are given; neon-night also picks the dark theme unless `theme` is set. `presetLights(name, view)` returns the rig's lights, and `PRESET_NAMES` lists them. |
 | `light` | `Partial<DirectionalLight>` | — | Shorthand: tweak the theme's sun. Ignored when `lights` is given. |
 | `theme` | `"light" \| "dark" \| "auto"` | `"light"` | Which default light rig to use; `"auto"` follows `prefers-color-scheme`. On `"dark"`, raised surfaces are lifted (lighter with height), since a shadow on a near-black page can barely darken it. |
 | `quality` | `"low" \| "medium" \| "high" \| "auto"` | `"auto"` | Lighting resolution: ¼, ½ or full. `"auto"` starts at ½, then picks the highest resolution whose measured GPU frame time stays under 4 ms (see below). |
@@ -54,6 +55,7 @@ Returns at once. The renderer starts asynchronously, and every setting made befo
 | `mode` | `"starting"`, then `"webgpu"`, `"css"` or `"none"` (`renderer: "webgpu"` without WebGPU, or destroyed). |
 | `ready` | `Promise<SceneMode>`: resolves once the renderer runs. |
 | `setLights(lights)` / `lights` | Replace all lights / the lights in effect. |
+| `setPreset(name)` | Replace the lights with a preset rig (and its theme, unless the app chose one). |
 | `setLight(partial)` / `light` | Update the first directional light / read it. |
 | `setTheme(theme)` / `theme` | Change the theme / the theme in effect (`"auto"` resolved). |
 | `setQuality(quality)` | Change the lighting resolution. |

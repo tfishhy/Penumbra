@@ -36,7 +36,7 @@ export interface DepthProviderProps extends SceneOptions {
 
 /**
  * Lights the `[data-depth]` elements in the page (or `root`) while mounted.
- * `lights`, `light`, `theme`, `quality` and `bounce` can change at any time;
+ * `lights`, `light`, `preset`, `theme`, `quality` and `bounce` can change at any time;
  * the other options are read once, when the scene is created.
  */
 export function DepthProvider({ children, ...options }: DepthProviderProps): ReactNode {
@@ -66,6 +66,14 @@ export function DepthProvider({ children, ...options }: DepthProviderProps): Rea
   useEffect(() => {
     if (scene && options.light) scene.setLight(options.light);
   }, [scene, lightKey]);
+  // A preset applies on change only; at mount createScene has it already.
+  const presetAtMount = useRef(options.preset);
+  useEffect(() => {
+    if (scene && options.preset && options.preset !== presetAtMount.current) {
+      presetAtMount.current = options.preset;
+      scene.setPreset(options.preset);
+    }
+  }, [scene, options.preset]);
   useEffect(() => {
     if (scene && options.theme) scene.setTheme(options.theme);
   }, [scene, options.theme]);
