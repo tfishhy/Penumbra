@@ -24,20 +24,14 @@
           "description": ""
         },
         "devicePixelRatio": 1,
-        "viewport": [
-          1280,
-          720
-        ],
+        "viewport": [1280, 720],
         "elements": 50,
         "emissive": 0,
         "haze": [],
         "effects": false,
         "slabs": 50,
         "quality": "medium",
-        "lightingSize": [
-          640,
-          360
-        ]
+        "lightingSize": [640, 360]
       },
       "idle": {
         "ms": 1000,
@@ -133,20 +127,14 @@
           "description": ""
         },
         "devicePixelRatio": 1,
-        "viewport": [
-          1280,
-          720
-        ],
+        "viewport": [1280, 720],
         "elements": 50,
         "emissive": 0,
         "haze": [],
         "effects": false,
         "slabs": 50,
         "quality": "medium",
-        "lightingSize": [
-          640,
-          360
-        ]
+        "lightingSize": [640, 360]
       },
       "idle": {
         "ms": 1000,
@@ -242,20 +230,14 @@
           "description": ""
         },
         "devicePixelRatio": 1,
-        "viewport": [
-          1280,
-          720
-        ],
+        "viewport": [1280, 720],
         "elements": 100,
         "emissive": 0,
         "haze": [],
         "effects": false,
         "slabs": 100,
         "quality": "medium",
-        "lightingSize": [
-          640,
-          360
-        ]
+        "lightingSize": [640, 360]
       },
       "idle": {
         "ms": 1000,
@@ -351,20 +333,14 @@
           "description": ""
         },
         "devicePixelRatio": 1,
-        "viewport": [
-          1280,
-          720
-        ],
+        "viewport": [1280, 720],
         "elements": 200,
         "emissive": 0,
         "haze": [],
         "effects": false,
         "slabs": 200,
         "quality": "medium",
-        "lightingSize": [
-          640,
-          360
-        ]
+        "lightingSize": [640, 360]
       },
       "idle": {
         "ms": 1000,
@@ -460,20 +436,14 @@
           "description": ""
         },
         "devicePixelRatio": 1,
-        "viewport": [
-          1280,
-          720
-        ],
+        "viewport": [1280, 720],
         "elements": 400,
         "emissive": 0,
         "haze": [],
         "effects": false,
         "slabs": 400,
         "quality": "medium",
-        "lightingSize": [
-          640,
-          360
-        ]
+        "lightingSize": [640, 360]
       },
       "idle": {
         "ms": 1000,
@@ -569,20 +539,14 @@
           "description": ""
         },
         "devicePixelRatio": 1,
-        "viewport": [
-          1280,
-          720
-        ],
+        "viewport": [1280, 720],
         "elements": 800,
         "emissive": 0,
         "haze": [],
         "effects": false,
         "slabs": 800,
         "quality": "medium",
-        "lightingSize": [
-          640,
-          360
-        ]
+        "lightingSize": [640, 360]
       },
       "idle": {
         "ms": 1000,
@@ -678,20 +642,14 @@
           "description": ""
         },
         "devicePixelRatio": 1,
-        "viewport": [
-          1280,
-          720
-        ],
+        "viewport": [1280, 720],
         "elements": 1600,
         "emissive": 0,
         "haze": [],
         "effects": false,
         "slabs": 1600,
         "quality": "medium",
-        "lightingSize": [
-          640,
-          360
-        ]
+        "lightingSize": [640, 360]
       },
       "idle": {
         "ms": 1000,
@@ -787,20 +745,14 @@
           "description": ""
         },
         "devicePixelRatio": 1,
-        "viewport": [
-          1280,
-          720
-        ],
+        "viewport": [1280, 720],
         "elements": 3200,
         "emissive": 0,
         "haze": [],
         "effects": false,
         "slabs": 3200,
         "quality": "medium",
-        "lightingSize": [
-          640,
-          360
-        ]
+        "lightingSize": [640, 360]
       },
       "idle": {
         "ms": 1000,
