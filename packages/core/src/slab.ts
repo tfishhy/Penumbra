@@ -1,4 +1,4 @@
-import { MATERIAL_NAMES, MATERIALS } from "./material.ts";
+import { lightThrough, MATERIAL_NAMES, MATERIALS } from "./material.ts";
 
 /**
  * A slab: a lit element, modelled as a rounded rectangle floating at height z.
@@ -69,14 +69,14 @@ function packRadii(a: number, b: number): number {
 
 /**
  * Share of light each material's shadow blocks, by material index.
- * Glass lets `transmission` through. Emitters cast no shadow: their own
+ * Glass and translucent materials let `lightThrough` through. Emitters cast no shadow: their own
  * light fills the place it would fall. A partial shadow (70% filled was
  * tried) still read as a brown blob under a glowing orb on a light page
  * (roadmap A3). Opacity 0 also keeps them off the glass path in the shader.
  */
 const OPACITY = MATERIAL_NAMES.map((name) => {
   const m = MATERIALS[name];
-  return m.emission > 0 ? 0 : 1 - m.transmission;
+  return m.emission > 0 ? 0 : 1 - lightThrough(m);
 });
 
 /**

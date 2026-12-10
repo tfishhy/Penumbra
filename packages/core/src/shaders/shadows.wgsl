@@ -355,6 +355,9 @@ const SUBSURFACE_PX = 7.0;
 // and travels to the cut edges, which glow; seen from above, that is a
 // narrow band just inside the outline.
 const EDGE_GLOW_PX = 2.5;
+// Translucency: how bright a low light's glow through the body is (× the
+// material's translucency × sinθ).
+const TRANSLUCENT_GLOW = 1.0;
 // Iridescence: colour cycles per unit of sinθ (θ the light's angle from
 // straight down). About a third of a cycle 50 px from a lamp 220 px up.
 const IRIDESCENT_CYCLES = 1.6;
@@ -674,6 +677,15 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     // Highlights fade with the light's reach and vanish in its shadow.
     let c = l.color.rgb * (l.color.w * reach * v);
     let tint = mix(vec3f(1.0), look.rgb, m.b.x); // metal reflects in its colour
+    if (MATX && m.c.z > 0.0) {
+      // Translucent: light entering the body scatters through it and comes
+      // out of the top in the body's colour. Straight from above, the top's
+      // own diffuse light swamps it; the lower the light (the more it comes
+      // from behind, through the body), the more it shows: × sinθ (|ℓ.xy|,
+      // θ from straight down).
+      let dye = look.rgb / max(max(look.r, max(look.g, look.b)), 1e-3);
+      glow += c * dye * (m.c.z * TRANSLUCENT_GLOW * length(ldir.xy));
+    }
     let diffuse = dot(surf.normal, ldir) - ldir.z;
     glow += c * tint * (m.a.x * max(diffuse, 0.0));
     rimK *= 1.0 - RIM_SHADE * m.a.x * reach * v * max(-diffuse, 0.0);

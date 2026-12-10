@@ -216,3 +216,25 @@ test("iridescent: a lamp's highlight changes hue with the light's angle; plastic
   expect(shift(iridescent)).toBeGreaterThan(60);
   expect(Math.min(...iridescent.map((h) => h[2]))).toBeGreaterThan(8);
 });
+
+test("translucent: a lighter shadow, and a glow in its colour from a low light", async ({
+  page,
+}) => {
+  // The sun is at the top left: each tile's shadow falls in the 16 px gap to
+  // its right. The glow is read on the top, clear of the label.
+  const at = (i: number): [number, number][] => [
+    [tileX(i) + TILE.w + 5, tileY(i) + 48],
+    [tileX(i) + 28, tileY(i) + 20],
+  ];
+  for (const theme of ["light", "dark"]) {
+    const px = await strip(page, `light=sun&theme=${theme}`, [...at(0), ...at(11)]);
+    const [mShadow, mTop, tShadow, tTop] = px.map(luma) as [number, number, number, number];
+    test.info().annotations.push({
+      type: `translucent ${theme}`,
+      description: `shadow: matte ${mShadow.toFixed(0)}, translucent ${tShadow.toFixed(0)}; top: matte ${mTop.toFixed(0)}, translucent ${tTop.toFixed(0)}`,
+    });
+    // On a dark page a shadow is near black either way (13 measured for both).
+    if (theme === "light") expect(tShadow - mShadow).toBeGreaterThan(8);
+    expect(tTop - mTop).toBeGreaterThan(4);
+  }
+});

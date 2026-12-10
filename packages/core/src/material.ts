@@ -75,6 +75,7 @@ export const MATERIAL_NAMES = [
   "acrylic",
   "velvet",
   "iridescent",
+  "translucent",
 ] as const;
 export type MaterialName = (typeof MATERIAL_NAMES)[number];
 
@@ -249,7 +250,30 @@ export const MATERIALS: Record<MaterialName, Material> = {
     emission: 0,
     iridescence: 1,
   },
+  // Translucent (wax, jade, a paper lantern): lets light through diffusely,
+  // so its shadow is lighter and takes its colour, and it glows in its own
+  // colour when a light comes from low behind it (translucency). Unlike
+  // glass it has no refraction: the light inside is scattered, not bent.
+  translucent: {
+    rim: 0.3,
+    bevel: 2,
+    sheen: 0.05,
+    shininess: 8,
+    metal: 0,
+    transmission: 0,
+    fresnel: 0,
+    emission: 0,
+    translucency: 0.5,
+  },
 };
+
+/**
+ * Share of the light a material lets through its body: glass's
+ * transmission, or a translucent material's diffuse translucency.
+ */
+export function lightThrough(m: Material): number {
+  return Math.max(m.transmission, m.translucency ?? 0);
+}
 
 /** Whether a material needs the extended shading terms (MATX). */
 export function isExtended(m: Material): boolean {

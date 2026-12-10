@@ -1,5 +1,5 @@
 import { type Light, shadowStep, skyShift } from "./light.ts";
-import { MATERIAL_NAMES, MATERIALS, parseColor } from "./material.ts";
+import { lightThrough, MATERIAL_NAMES, MATERIALS, parseColor } from "./material.ts";
 import type { Quality } from "./quality.ts";
 import type { Renderer } from "./renderer.ts";
 import type { BounceSettings } from "./shadow-pass.ts";
@@ -63,7 +63,7 @@ const depthOf = (el: Element) => {
 };
 
 /** Materials that let light through: their shadows need their own rules. */
-const TRANSMISSIVE = MATERIAL_NAMES.filter((name) => MATERIALS[name].transmission > 0);
+const TRANSMISSIVE = MATERIAL_NAMES.filter((name) => lightThrough(MATERIALS[name]) > 0);
 
 /**
  * The stylesheet for the depth/material pairs present on the page (depths
@@ -95,7 +95,7 @@ export function fallbackStylesheet(
     );
   }
   for (const [depth, material] of special) {
-    const opacity = 1 - MATERIALS[material].transmission;
+    const opacity = 1 - lightThrough(MATERIALS[material]);
     rules.push(
       `:where([data-depth="${depth}"][data-material="${material}"]) { --penumbra-shadow: ${cssShadow(Number(depth), opacity, lights)}; }`,
     );

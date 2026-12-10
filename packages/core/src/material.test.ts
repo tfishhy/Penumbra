@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   isExtended,
+  lightThrough,
   MATERIAL_FLOATS,
   MATERIAL_NAMES,
   MATERIALS,
@@ -44,6 +45,15 @@ describe("packMaterials", () => {
     expect(isExtended(MATERIALS.acrylic)).toBe(true);
     expect(isExtended(MATERIALS.velvet)).toBe(true);
     expect(isExtended(MATERIALS.iridescent)).toBe(true);
+    expect(isExtended(MATERIALS.translucent)).toBe(true);
+  });
+  it("lets light through glass (transmission) and translucent bodies (translucency)", () => {
+    expect(lightThrough(MATERIALS.matte)).toBe(0);
+    expect(lightThrough(MATERIALS.glass)).toBe(MATERIALS.glass.transmission);
+    expect(lightThrough(MATERIALS.translucent)).toBe(MATERIALS.translucent.translucency);
+    const data = packMaterials();
+    const i = MATERIAL_NAMES.indexOf("translucent") * MATERIAL_FLOATS;
+    expect(data[i + 10]).toBeCloseTo(MATERIALS.translucent.translucency ?? 0);
     for (const name of [
       "matte",
       "gloss",
