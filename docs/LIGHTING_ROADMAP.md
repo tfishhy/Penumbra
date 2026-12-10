@@ -42,6 +42,38 @@ The document an autonomous session follows. Read this first, then `docs/REBRIEF.
    - If the roadmap runs out, add new items to Phase 4 from what the audit (1.1) and your screenshots show, and keep going.
 10. **What the cloud can't see:** speed and colour on real GPUs. Note anything that needs the owner's eyes under **Owner checks** at the bottom.
 
+### It's a reusable library: product rules (brief §7, milestones M5–M8)
+
+Penumbra ships as the npm package `penumbra-light`. Every feature is built for other people's apps, not for the lab page. An item isn't done until:
+
+- **API.** It's reachable through the public API:
+  - an option on `createScene`, a light type or field, a material name, or a `data-*` attribute;
+  - exported types with doc comments;
+  - a section in `docs/api.md` with an example.
+  
+  Keep names consistent with the existing ones, and don't break existing names (frozen in M5, ADR 0006).
+- **React.** It works through `penumbra-light/react`: new `data-*` attributes get a `<Depth>` prop, new scene options pass through `<DepthProvider>`.
+- **Worker.** It works with `createScene({ worker: true })`: new options travel in `worker-protocol.ts`. Add a worker parity check to its e2e test.
+- **CSS fallback.** In `css-renderer.ts`, either approximate it (a shadow, a tint, a glow) or ignore it gracefully. Say which in `docs/api.md` ("Renderers compared").
+- **Defaults.** Pages that don't use a feature look and cost the same as before (override constants, lazy chunks).
+- **Size.** The core stays ≤ 30 KB gzip (`pnpm --filter penumbra-light size`). Big new code (a new pass, mask atlas, caustics) goes in a lazy chunk, like `bounce.ts`.
+- **Accessibility.** Animation (flicker, hover, parallax) respects `prefers-reduced-motion`. Effects never reduce text contrast below what the page had without them.
+- **Changeset.** `pnpm changeset` adds a minor entry for a new feature, a patch for a fix, written for users.
+- **Engine invariants (brief §4):**
+  - no layout or hit-testing changes;
+  - no cross-origin isolation needed;
+  - zero frames while idle (the bench checks `idle frames 0`);
+  - ≤ 1 ms main-thread JS per changed frame.
+
+**Milestone checkpoints.** After Phase 0 and after each later phase:
+- Run the full suite and the size budget.
+- Bring `docs/api.md`, `README.md` and `docs/REBRIEF.md` up to date.
+- Write the ADRs the phase needed.
+- Take a docs screenshot refresh (`pnpm --filter @penumbra/dev screenshots`).
+- Log it as `checkpoint: phase N`.
+
+The package should be releasable at every checkpoint, even though publishing is the owner's decision.
+
 ### Pages to look at
 
 - **Dev server** (`pnpm dev`, port 5173): `/lab.html` (new lighting), `/glow.html` (bounce), `/showcase.html` (materials), `/` (basics).
