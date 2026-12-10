@@ -216,9 +216,11 @@ Each step gets a before/after image of the lab orb and `/glow.html?theme=dark`, 
   - A shadow falling from a tall card onto a lower card should stay continuous across the lower card's edge, with no seams at the step.
   - **Done (verified):** around the showcase note (depth 40), whose shadow crosses two tiles (depth 12) and the page, low and medium differ from high by at most 3 levels: the edge-aware upsample leaves no seam at the steps. The shadow shifts at each step, as it should for a different height.
   - Found on the way: the showcase ignored `?quality` and the lab honoured only `high`, so the 1.1 audit's low/medium shots of those pages were both medium. Both now take low/medium/high. Re-checked A6 at real low quality: the glow is wider there, see below.
-- [ ] **1.5 Overlapping shadows.**
+- [x] **1.5 Overlapping shadows.**
   - Many overlapping elements shouldn't produce over-dark or banded areas.
   - The multiply model may need a soft limit.
+  - **Done (verified, no change needed):** for one light, the slabs' *visibilities* multiply, and the darkening is applied once: k = 1 − strength·(1 − v). So a point blocked by many slabs is as dark as one blocked by one. Six stacked cards (depths 20–50, sun + sky) reach a darkest 114 against 132 for one card: a little darker from the height and the extra sky shadow, with no banding (`docs/images/roadmap/1.5-six-stacked.png`). Darkening that piles up across several *lights* is item 1.12.
+  - Test (realism.spec): six stacked cards darker than one by less than 20%.
 - [ ] **1.6 Transforms.**
   - Rotated and scaled elements (CSS `transform`) cast shadows of their real shape and angle, not their bounding box.
   - Add a rotation field to slabs; rotate the SDF in the shader.
@@ -366,4 +368,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-10 · 1.2 · 6000c94 · Half-res verified: medium = high in soft shadows; A1 is 1-level dither (streak RMS 0.02). decision: no change; test added.
 - 2026-12-10 · 1.3 · 094e7c6 · Contact shadows profiled (good); A3 fixed: emitters cast no shadow. decision: none at all rather than 70% filled (still read as a brown blob).
 - 2026-12-10 · 1.4 · ded0b97 · No seams at steps (low/medium vs high ≤ 3 levels). Lab and showcase now honour ?quality.
-- 2026-12-10 · A6 · (this commit) · Fluence blur σ in CSS px (10 px, ≥ 1.5 cells): the same halo at every quality. Bench bounce: low 13, medium 44, high 183 ms (SwiftShader).
+- 2026-12-10 · A6 · 7cfb853 · Fluence blur σ in CSS px (10 px, ≥ 1.5 cells): the same halo at every quality. Bench bounce: low 13, medium 44, high 183 ms (SwiftShader).
+- 2026-12-10 · 1.5 · (this commit) · Overlap verified: per-light visibilities multiply, darkening applied once; six stacked cards 114 vs 132. decision: no soft limit needed.

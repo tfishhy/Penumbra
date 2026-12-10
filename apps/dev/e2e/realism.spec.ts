@@ -64,3 +64,30 @@ test("emitters cast no shadow: their light fills where it would fall", async ({ 
   const sum = (c: [number, number, number] | undefined) => (c ? c[0] + c[1] + c[2] : 0);
   expect(Math.abs(sum(beside) - sum(open)), `${beside} vs ${open}`).toBeLessThanOrEqual(6);
 });
+
+test("overlapping shadows don't pile up: six stacked cards barely darker than one", async ({
+  page,
+}) => {
+  const darkest = async (n: number) => {
+    await waitForScene(page, "/glow.html?bounce=0");
+    await page.evaluate((n) => {
+      for (let i = 0; i < n; i++) {
+        const d = document.createElement("div");
+        d.dataset.depth = String(20 + i * 6);
+        d.style.cssText = `position:absolute;left:${400 + i * 18}px;top:${380 + i * 10}px;width:200px;height:120px;background:#fff;border-radius:12px`;
+        document.body.append(d);
+      }
+    }, n);
+    await page.waitForTimeout(1500);
+    const points: [number, number][] = [];
+    for (let y = 330; y < 700; y += 4) for (let x = 350; x < 870; x += 4) points.push([x, y]);
+    const px = await samplePixels(page, points);
+    return Math.min(...px.map((c) => (c[0] + c[1] + c[2]) / 3));
+  };
+  const one = await darkest(1);
+  const six = await darkest(6);
+  // A point blocked by many slabs is still blocked once per light (their
+  // visibilities multiply, not their darkening). Six cards also stand higher
+  // and add sky shadow, so a little darker, but nowhere near black.
+  expect(six, `one ${one}, six ${six}`).toBeGreaterThan(one * 0.8);
+});
