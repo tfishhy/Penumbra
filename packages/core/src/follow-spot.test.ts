@@ -31,3 +31,14 @@ describe("follow-spots", () => {
     expect(mixed[0]).toBe(point);
   });
 });
+
+describe("follow-spots under reduced motion", () => {
+  it("stop following and point straight down", async () => {
+    const { adaptLights } = await import("./theme.ts");
+    const [still] = adaptLights([spot], { moreContrast: false, reducedMotion: true });
+    expect(still && followsCursor(still)).toBe(false);
+    expect(still && "target" in still).toBe(false);
+    const [moving] = adaptLights([spot], { moreContrast: false, reducedMotion: false });
+    expect(moving && followsCursor(moving)).toBe(true);
+  });
+});

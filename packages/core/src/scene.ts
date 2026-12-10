@@ -297,7 +297,9 @@ export function createScene(options: SceneOptions = {}): Scene {
   // fromPointer: a cursor move, which doesn't re-check the page for
   // embossed text (light, theme and preference changes do).
   function applyLights(fromPointer = false) {
-    const lights = aimAtCursor(adaptLights(configuredLights(), prefs.current), aim);
+    const adapted = adaptLights(configuredLights(), prefs.current);
+    const spots = adapted.some(followsCursor);
+    const lights = aimAtCursor(adapted, aim);
     if (emboss) {
       if (!fromPointer) emboss.rescan();
       emboss.update(lights, pointer, currentTheme() === "dark");
@@ -305,7 +307,6 @@ export function createScene(options: SceneOptions = {}): Scene {
     shown = lights;
     // Both renderers follow a cursor light (the fallback with box-shadows);
     // only WebGPU animates.
-    const spots = configuredLights().some(followsCursor);
     trackPointer(spots || lights.some((l) => l.type === "cursor"));
     trackScroll(spots);
     runAnimation(!destroyed && mode !== "css" && lights.some(isAnimated));

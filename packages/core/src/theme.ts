@@ -13,7 +13,13 @@
  * dark edge nobody can see.
  */
 
-import { type AmbientLight, type DirectionalLight, isAnimated, type Light } from "./light.ts";
+import {
+  type AmbientLight,
+  type DirectionalLight,
+  followsCursor,
+  isAnimated,
+  type Light,
+} from "./light.ts";
 
 /** A resolved theme. */
 export type Theme = "light" | "dark";
@@ -70,7 +76,8 @@ export const CONTRAST_GAIN = 0.5;
  *    get a quieter version (still there, so the layout reads the same);
  *  - reduced motion: cursor lights are switched off. A light that follows
  *    every pointer move animates the whole page; freezing it where it was
- *    would leave a stray lit spot, so it is dropped instead.
+ *    would leave a stray lit spot, so it is dropped instead. A follow-spot
+ *    stops following and points straight down from where it stands.
  */
 export function adaptLights(
   lights: readonly Light[],
@@ -78,6 +85,11 @@ export function adaptLights(
 ): Light[] {
   return lights
     .filter((l) => !(prefs.reducedMotion && l.type === "cursor"))
+    .map((l) => {
+      if (!(prefs.reducedMotion && followsCursor(l))) return l;
+      const { target: _, ...still } = l;
+      return still;
+    })
     .map((l) =>
       prefs.reducedMotion && isAnimated(l)
         ? {
