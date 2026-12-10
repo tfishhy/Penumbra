@@ -881,6 +881,14 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   if (highlights) {
     glow += vec3f(m.b.z * surf.steepness * surf.steepness); // Fresnel rim
   }
+  // Edges facing a glowing element catch its light (emitters don't; an
+  // alpha shape has no outline to light).
+  if (u.bounceGain > 0.0 && index >= 0 && m.b.w <= 0.0 && sd > -GLOW_RIM_BAND) {
+    let s = slab(u32(index));
+    if (!(FRAME && s.mask >= 0)) {
+      glow += glowRim(p, s, sd);
+    }
+  }
   if (MATX && index >= 0) {
     let inward = max(-sd, 0.0); // px inside the outline
     let albedo = look.rgb;
@@ -958,6 +966,53 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   // Metals mirror nearby glowing elements: more of their light, in the
   // glow's own hue (m.c.y = reflect).
   return veil(c, p, 1.0 + m.c.y);
+}
+
+// --- Rims lit by glowing elements (roadmap 8.1) ---------------------------
+//
+// The veil tints everything near a glowing element evenly, but a real light
+// also lights the faces turned toward it more than the rest: a card's edge
+// facing a glowing button catches its colour. The direction the glow comes
+// from is the direction the fluence grows fastest, its gradient, taken by
+// central differences GLOW_RIM_STEP px apart (4 more samples, only within
+// GLOW_RIM_BAND px of an outline, where the fluence is non-zero).
+//
+// Which way the edge faces is the outline's outward normal (the gradient of
+// the slab's signed distance, as for bevels). A glow sits on the page, so
+// its light grazes the top and its rounded edge: the edge catches it as
+// much as it faces it (n̂·ℓ̂ in 2D), fading inward over GLOW_RIM_PX, which
+// stands in for the edge's rounding whatever the material's own bevel. It
+// is as bright as the veil there (β) and in the glow's hue.
+const GLOW_RIM = 1.4;
+const GLOW_RIM_PX = 3.0;
+const GLOW_RIM_BAND = 10.5; // 3.5 × GLOW_RIM_PX: past it the band is < 3 %
+const GLOW_RIM_STEP = 6.0;
+fn glowRim(p: vec2f, s: Slab, sd: f32) -> vec3f {
+  let uv = (p - u.scroll) * u.bounceScale;
+  let luma = vec3f(0.2126, 0.7152, 0.0722);
+  let at = textureSampleLevel(fluence, lightingSampler, uv, 0.0).rgb;
+  let peak = max(at.r, max(at.g, at.b));
+  if (peak <= 0.0) {
+    return vec3f(0.0);
+  }
+  let dx = vec2f(GLOW_RIM_STEP * u.bounceScale.x, 0.0);
+  let dy = vec2f(0.0, GLOW_RIM_STEP * u.bounceScale.y);
+  let g = vec2f(
+    dot(textureSampleLevel(fluence, lightingSampler, uv + dx, 0.0).rgb, luma) -
+      dot(textureSampleLevel(fluence, lightingSampler, uv - dx, 0.0).rgb, luma),
+    dot(textureSampleLevel(fluence, lightingSampler, uv + dy, 0.0).rgb, luma) -
+      dot(textureSampleLevel(fluence, lightingSampler, uv - dy, 0.0).rgb, luma),
+  );
+  let len = length(g);
+  if (len <= 1e-6) {
+    return vec3f(0.0);
+  }
+  let local = toLocal(s, p - slabCenter(s));
+  let outward = toWorld(s, sdgRoundedBox(local, s.rect.zw, cornerRadius(s, local)).yz);
+  let facing = max(dot(outward, g / len), 0.0);
+  let band = exp(-max(-sd, 0.0) / GLOW_RIM_PX);
+  let beta = 1.0 - exp(-u.bounceGain * dot(at, luma));
+  return at / peak * (beta * facing * band * GLOW_RIM);
 }
 
 // --- Bounce light: a coloured veil ----------------------------------------

@@ -133,3 +133,32 @@ for (const theme of ["dark", "light"]) {
     expect(lit).toBeGreaterThan(7); // WCAG AAA for body text
   });
 }
+
+// Roadmap 8.1: a glowing element lights the edges turned toward it. The
+// near card's left edge faces the button (at the button's height); its
+// right edge faces away. "Warmth" is r − b: the glow is orange.
+for (const theme of ["light", "dark"]) {
+  test(`edges facing a glowing element catch its light (${theme})`, async ({ page }) => {
+    await waitForScene(page, `/glow.html?theme=${theme}&quality=medium`);
+    const near = await box(page, "#near");
+    const y = (await box(page, "#glow")).cy;
+    const warmth = (c: Rgb) => c[0] - c[2];
+    let px: Rgb[] = [];
+    await expect(async () => {
+      px = await samplePixels(page, [
+        [near.x + 1, y],
+        [near.x + 16, y],
+        [near.right - 1.5, y],
+        [near.right - 16, y],
+      ]);
+      // Facing the glow: the edge is warmer than the top just inside it.
+      expect(warmth(px[0] ?? [0, 0, 0]) - warmth(px[1] ?? [0, 0, 0])).toBeGreaterThan(15);
+    }).toPass({ timeout: 15_000 });
+    test.info().annotations.push({
+      type: `rim ${theme}`,
+      description: `facing edge ${px[0]?.join(",")} vs inside ${px[1]?.join(",")}; far edge ${px[2]?.join(",")} vs inside ${px[3]?.join(",")}`,
+    });
+    // Facing away: no warmer than its inside.
+    expect(warmth(px[2] ?? [0, 0, 0]) - warmth(px[3] ?? [0, 0, 0])).toBeLessThan(6);
+  });
+}
