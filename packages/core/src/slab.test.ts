@@ -70,5 +70,8 @@ describe("isTintedGlass", () => {
     expect(isTintedGlass({ ...rect, material: glass })).toBe(false);
     // Opaque materials never tint, whatever their colour.
     expect(isTintedGlass({ ...rect, material: 0, albedo: [1, 0, 0] })).toBe(false);
+    // Emitters cast no shadow at all, so they never filter light.
+    const emissive = MATERIAL_NAMES.indexOf("emissive");
+    expect(isTintedGlass({ ...rect, material: emissive, albedo: [1, 0.5, 0.1] })).toBe(false);
   });
 });

@@ -174,7 +174,10 @@ fn toLight(l: Light, p: vec2f, z: f32) -> vec3f {
 // lets through (stained glass): of the light inside the shadow, a share
 // `transmission × filter` gets through, per channel (glassFilter: the
 // glass's hue). So the slab blocks 1 − transmission × filter; for clear
-// glass that is the plain opacity, 1 − transmission.
+// glass that is the plain opacity, 1 − transmission. Emitters have
+// opacity 0 (slab.ts): they light the place their shadow would fall, so
+// they cast none, and must not take the glass path (which would filter
+// the light by their colour).
 //
 // Cost: opaque slabs, the common case, stay on one scalar product; only
 // glass pays for the colour load and the per-channel maths. (On a software
@@ -193,7 +196,7 @@ fn visibility(p: vec2f, z: f32, tile: u32, l: Light) -> vec3f {
     if (sh.sigma > 0.0) {
       let cover = roundedBoxShadow(p - sh.center, sh.halfSize, sh.radius, sh.sigma);
       let opacity = s.params.w;
-      if (TINT && opacity < 1.0) {
+      if (TINT && opacity < 1.0 && opacity > 0.0) {
         filtered *= 1.0 - cover * (1.0 - (1.0 - opacity) * glassFilter(index));
       } else {
         v *= 1.0 - opacity * cover;
@@ -272,7 +275,7 @@ fn occlusionAt(q: vec2f, z: f32) -> vec3f {
     }
     let opacity = s.params.w;
     var block = vec3f(opacity);
-    if (TINT && opacity < 1.0) {
+    if (TINT && opacity < 1.0 && opacity > 0.0) {
       block = 1.0 - (1.0 - opacity) * glassFilter(index);
     }
     clear *= 1.0 - block * (inside * saturate(rise / SHAFT_HEIGHT));

@@ -29,15 +29,14 @@ export interface Slab {
 
 /**
  * Share of light each material's shadow blocks, by material index.
- * Glass lets `transmission` through. An emitter blocks the light too, but
- * its own light fills the shadow it casts next to it, so a full-strength
- * shadow read as a dark ring around the brightest thing on the page
- * (roadmap 0.1). EMITTER_FILL is the share of that shadow its glow fills.
+ * Glass lets `transmission` through. Emitters cast no shadow: their own
+ * light fills the place it would fall. A partial shadow (70% filled was
+ * tried) still read as a brown blob under a glowing orb on a light page
+ * (roadmap A3). Opacity 0 also keeps them off the glass path in the shader.
  */
-const EMITTER_FILL = 0.7;
 const OPACITY = MATERIAL_NAMES.map((name) => {
   const m = MATERIALS[name];
-  return (1 - m.transmission) * (1 - EMITTER_FILL * m.emission);
+  return m.emission > 0 ? 0 : 1 - m.transmission;
 });
 
 /**
@@ -46,7 +45,8 @@ const OPACITY = MATERIAL_NAMES.map((name) => {
  * brightest channel (glassFilter() in common.wgsl), so grey is no tint.
  */
 export function isTintedGlass(s: Slab): boolean {
-  if ((OPACITY[s.material ?? 0] ?? 1) >= 1 || !s.albedo) return false;
+  const opacity = OPACITY[s.material ?? 0] ?? 1;
+  if (opacity >= 1 || opacity <= 0 || !s.albedo) return false; // opaque, or an emitter
   const [r, g, b] = s.albedo;
   const max = Math.max(r, g, b);
   // Below 0.9: a visible hue. Near-greys (#1d1d1f is 0.935) count as grey.

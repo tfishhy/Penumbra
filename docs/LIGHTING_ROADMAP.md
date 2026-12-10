@@ -201,9 +201,17 @@ Each step gets a before/after image of the lab orb and `/glow.html?theme=dark`, 
     - Medium and high are identical in a soft shadow patch (residual RMS 0.333 vs 0.332). The banding seen earlier was the half-resolution, stretched canvas fixed in 0.2.
     - A1 (stripes in the lamp + haze background) is ±1 level of dither: a column-mean streak RMS of 0.02 levels. I tried a white-noise (PCG) haze jitter instead of interleaved gradient noise; it made no measurable difference, so it was reverted.
     - Test: `e2e/realism.spec.ts`, medium vs high in the Tall card's shadow, within the dithers' ±1 per channel.
-- [ ] **1.3 Contact shadows.**
+- [x] **1.3 Contact shadows.**
   - They should be darkest right at the edge and hug the element's shape.
   - Check small and tall elements, and elements on elements.
+  - **Done:**
+    - Profiled with sky light only, every 0.5–64 px below the element. All are darkest at the edge and fade smoothly, over a width that grows with height:
+      - showcase chip (depth 4, on a depth-12 tile): fades over ~6 px;
+      - lab card (depth 14): ~24 px;
+      - lab Tall card (depth 48): ~60 px.
+    - The lab pillar (depth 80, 24 px wide) floats high, so its sky shadow is faint and wide. That is correct for a floating slab.
+    - **A3 fixed:** emitters cast no shadow at all (opacity 0 in slab.ts), since their light fills where it would fall. They are also kept off the glass path, which had filtered light by their colour. The orb is now a clean glow (`docs/images/roadmap/1.3-orb-no-shadow.png`).
+    - Tests (realism.spec): the chip's contact profile; the page beside an emitter is as bright as the open page.
 - [ ] **1.4 Shadows on raised surfaces.**
   - A shadow falling from a tall card onto a lower card should stay continuous across the lower card's edge, with no seams at the step.
 - [ ] **1.5 Overlapping shadows.**
@@ -353,4 +361,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-10 · 0.6 + 0.7 · 4d6c618 · Emitter face and bloom asserted; glow tests complete; docs images refreshed. Phase 0 done.
 - 2026-12-10 · checkpoint: phase 0 · b3ccf71 · Unit 93/93, e2e 54/54, lint and types clean, core 15.6 KB gzip. ADR 0008 (haze, tinted glass) and 0009 (glow look); docs/HOW_IT_WORKS.md created; api.md documents `haze` and coloured glass; changesets light-effects (minor) and glow-quality (patch); docs screenshots re-run.
 - 2026-12-10 · 1.1 · 4dd532a · Audit: 6 artifacts listed (A1 haze banding, A2 blocky shaft edges, A3 brown emitter shadow, A4 faint dark-theme shadows, A5 strong glass light on dark, A6 low-quality glow blotch).
-- 2026-12-10 · 1.2 · (this commit) · Half-res verified: medium = high in soft shadows; A1 is 1-level dither (streak RMS 0.02). decision: no change; test added.
+- 2026-12-10 · 1.2 · 6000c94 · Half-res verified: medium = high in soft shadows; A1 is 1-level dither (streak RMS 0.02). decision: no change; test added.
+- 2026-12-10 · 1.3 · (this commit) · Contact shadows profiled (good); A3 fixed: emitters cast no shadow. decision: none at all rather than 70% filled (still read as a brown blob).

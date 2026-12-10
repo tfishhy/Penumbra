@@ -25,3 +25,42 @@ test("soft shadows at medium quality match high: no half-res banding", async ({ 
   // Summed over 3 channels: the dithers' ±1 per channel, plus a little.
   expect(worst).toBeLessThanOrEqual(9);
 });
+
+test("contact shadows are darkest at the edge and fade within a few px for low elements", async ({
+  page,
+}) => {
+  await waitForScene(page, "/showcase.html?theme=light");
+  await page.evaluate(() =>
+    (window as unknown as { penumbra: { setLights(l: unknown[]): void } }).penumbra.setLights([
+      { type: "ambient" },
+    ]),
+  );
+  const chip = await box(page, ".chip");
+  const ds = [0.5, 1, 2, 3, 4, 6, 12];
+  await expect(async () => {
+    const px = await samplePixels(
+      page,
+      ds.map((d) => [chip.cx, chip.bottom + d] as [number, number]),
+    );
+    const red = px.map((c) => c[0]);
+    // Darkest at the edge, never darker further out, gone by 12 px.
+    for (let i = 1; i < red.length; i++) {
+      expect(red[i] ?? 0).toBeGreaterThanOrEqual((red[i - 1] ?? 0) - 1);
+    }
+    expect((red.at(-1) ?? 0) - (red[0] ?? 0), JSON.stringify(red)).toBeGreaterThan(15);
+  }).toPass({ timeout: 10_000 });
+});
+
+test("emitters cast no shadow: their light fills where it would fall", async ({ page }) => {
+  // Bounce off, so only shadows are left: the page right beside the glowing
+  // button (on its left; a tall wall's sky shadow lies below it) is as
+  // bright as the page further out.
+  await waitForScene(page, "/glow.html?bounce=0");
+  const g = await box(page, "#glow");
+  const [beside, open] = await samplePixels(page, [
+    [g.x - 3, g.cy],
+    [g.x - 60, g.cy],
+  ]);
+  const sum = (c: [number, number, number] | undefined) => (c ? c[0] + c[1] + c[2] : 0);
+  expect(Math.abs(sum(beside) - sum(open)), `${beside} vs ${open}`).toBeLessThanOrEqual(6);
+});
