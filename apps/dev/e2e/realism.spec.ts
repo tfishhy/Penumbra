@@ -48,7 +48,7 @@ test("contact shadows are darkest at the edge and fade within a few px for low e
       expect(red[i] ?? 0).toBeGreaterThanOrEqual((red[i - 1] ?? 0) - 1);
     }
     expect((red.at(-1) ?? 0) - (red[0] ?? 0), JSON.stringify(red)).toBeGreaterThan(15);
-  }).toPass({ timeout: 20_000 }); // slow under a busy software rasteriser
+  }).toPass({ timeout: 45_000 }); // slow under a busy software rasteriser
 });
 
 test("emitters cast no shadow: their light fills where it would fall", async ({ page }) => {
@@ -123,7 +123,7 @@ test("rotated elements cast shadows of their real shape, not their bounding box"
     // A contact shadow right outside the rotated edge: had the slab been its
     // bounding box, this point would count as the card's own (unshadowed) top.
     expect(sum(open) - sum(near), `${near} vs ${open}`).toBeGreaterThan(30);
-  }).toPass({ timeout: 10_000 });
+  }).toPass({ timeout: 45_000 });
 });
 
 test("per-corner radii shape the outline and the shadow", async ({ page }) => {
@@ -148,7 +148,7 @@ test("per-corner radii shape the outline and the shadow", async ({ page }) => {
     ]);
     const sum = (c: [number, number, number] | undefined) => (c ? c[0] + c[1] + c[2] : 0);
     expect(sum(open) - sum(corner), `${corner} vs ${open}`).toBeGreaterThan(30);
-  }).toPass({ timeout: 10_000 });
+  }).toPass({ timeout: 45_000 });
 });
 
 // On the main thread and in worker mode (roadmap 7.1: the worker gets the

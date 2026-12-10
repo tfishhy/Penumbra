@@ -1,0 +1,5 @@
+// Stands in for caustics.wgsl until a page has glass: GLASS is false, so
+// this is never called.
+fn causticAt(p: vec2f, z: f32, tile: u32, l: Light, lp: vec2f) -> vec3f {
+  return vec3f(0.0);
+}

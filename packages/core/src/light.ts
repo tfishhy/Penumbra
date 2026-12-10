@@ -44,6 +44,13 @@ interface LightBase {
   /** Colour of those highlights, as a CSS hex or rgb() string. Default white. */
   color: string;
   /**
+   * Colour temperature in kelvin, as lighting people give it: 1800 a candle,
+   * 2700 a household bulb, 4000 a cool-white tube, 5500 midday sun, 6500
+   * overcast daylight (white), 10000 blue sky. Sets `color` (it wins over
+   * one given too). See kelvinColor.
+   */
+  temperature?: number;
+  /**
    * Haze, 0..1 (default 0): light scattered by the air above the page, so the
    * light itself becomes visible, and elements cut shadow shafts ("god
    * rays") through it. In the light's colour; best on dark pages. See
@@ -433,6 +440,37 @@ export const DEFAULT_AMBIENT_LIGHT: AmbientLight = {
 
 /** Fill in a light's missing fields from its type's defaults. */
 export function resolveLight(input: LightInput): Light {
+  const light = resolveFields(input);
+  if (light.temperature !== undefined) light.color = kelvinColor(light.temperature);
+  return light;
+}
+
+/**
+ * The colour of a black body at `kelvin` (1000–40 000 K), as sRGB hex with
+ * its brightest channel full: Tanner Helland's fit to the CIE 1964 colour
+ * matching data, which is within a few levels per channel of the exact
+ * Planckian locus over the range lights use. 6600 K and above have blue
+ * full and red falling; below, red is full and blue falls to none at
+ * 1900 K.
+ */
+export function kelvinColor(kelvin: number): string {
+  const t = Math.min(Math.max(kelvin, 1000), 40000) / 100;
+  const r = t <= 66 ? 255 : 329.698727446 * (t - 60) ** -0.1332047592;
+  const g =
+    t <= 66
+      ? 99.4708025861 * Math.log(t) - 161.1195681661
+      : 288.1221695283 * (t - 60) ** -0.0755148492;
+  const b = t >= 66 ? 255 : t <= 19 ? 0 : 138.5177312231 * Math.log(t - 10) - 305.0447927307;
+  return `#${[r, g, b]
+    .map((v) =>
+      Math.round(Math.min(Math.max(v, 0), 255))
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
+}
+
+function resolveFields(input: LightInput): Light {
   switch (input.type) {
     case "point":
       return { ...DEFAULT_POINT_LIGHT, ...input };

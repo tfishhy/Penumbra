@@ -17,6 +17,7 @@ export {
   DEFAULT_TUBE_LIGHT,
   type DirectionalLight,
   type EdgeLight,
+  kelvinColor,
   type Light,
   type LightInput,
   type LightPattern,

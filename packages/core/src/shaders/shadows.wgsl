@@ -232,45 +232,14 @@ fn toLight(l: Light, p: vec2f, z: f32, lp: vec2f) -> vec3f {
 // in GROUNDED_STEPS steps. That layer's blurred shadow is the coverage. For a
 // lamp the layers also scale, which keeps the search close to exact.
 override GROUNDED: bool = false;
-const GROUNDED_STEPS = 7;
-const GOLDEN = 0.618034;
+// The search (nearestLayer) is in grounded.wgsl, loaded the first time a
+// page asks for grounded shadows; grounded-stub.wgsl stands in until then.
 
 // The plate shadow of slab s's layer at gap g above the receiver.
 fn layerShadow(s: Slab, l: Light, receiverZ: f32, lp: vec2f, g: f32) -> CastShadow {
   var layer = s;
   layer.params.y = receiverZ + g;
   return castShadow(layer, l, receiverZ, lp);
-}
-
-fn layerDistance(s: Slab, sh: CastShadow, p: vec2f) -> f32 {
-  let local = toLocal(s, p - sh.center);
-  return sdRoundedBox(local, sh.halfSize, cornerRadius(s, local) * sh.scale);
-}
-
-// The gap of the layer of slab s whose shadow is nearest p (see above).
-fn nearestLayer(s: Slab, l: Light, z: f32, lp: vec2f, p: vec2f) -> f32 {
-  var a = 0.0;
-  var b = s.params.y - z;
-  var c = b - GOLDEN * (b - a);
-  var d = a + GOLDEN * (b - a);
-  var fc = layerDistance(s, layerShadow(s, l, z, lp, c), p);
-  var fd = layerDistance(s, layerShadow(s, l, z, lp, d), p);
-  for (var i = 0; i < GROUNDED_STEPS; i++) {
-    if (fc < fd) {
-      b = d;
-      d = c;
-      fd = fc;
-      c = b - GOLDEN * (b - a);
-      fc = layerDistance(s, layerShadow(s, l, z, lp, c), p);
-    } else {
-      a = c;
-      c = d;
-      fc = fd;
-      d = a + GOLDEN * (b - a);
-      fd = layerDistance(s, layerShadow(s, l, z, lp, d), p);
-    }
-  }
-  return 0.5 * (a + b);
 }
 
 fn visibility(p: vec2f, z: f32, tile: u32, l: Light, lp: vec2f, owner: i32) -> vec3f {
@@ -394,41 +363,8 @@ fn bloomAt(p: vec2f, l: Light, li: u32, lp: vec2f) -> f32 {
 // focuses, and it carries the glass's transmission and colour. The returned
 // light is added to the receiver like a highlight. Only glass pages run it
 // (GLASS), and only glass slabs above the receiver pay for the two covers.
-const CAUSTIC_INSET = 1.5;
-const CAUSTIC_WIDTH = 3.0;
-const CAUSTIC_SHARP = 0.35;
-const CAUSTIC_GAIN = 0.5; // 0.7 at 4.1; several lights drew outline-like rings
-
-fn causticAt(p: vec2f, z: f32, tile: u32, l: Light, lp: vec2f) -> vec3f {
-  var sum = vec3f(0.0);
-  let count = tileCounts[tile];
-  for (var i = 0u; i < count; i++) {
-    let index = tileSlabs[tile * MAX_PER_TILE + i];
-    let s = slab(index);
-    let opacity = s.params.w;
-    if (s.params.y <= z || opacity >= 1.0 || opacity <= 0.0 || (FRAME && s.mask >= 0)) {
-      continue; // only glass above this point focuses light onto it
-    }
-    let sh = castShadow(s, l, z, lp);
-    if (sh.sigma <= 0.0) {
-      continue;
-    }
-    let local = toLocal(s, p - sh.center);
-    let sigma = max(sh.sigma * CAUSTIC_SHARP, 0.5);
-    let r = cornerRadius(s, local) * sh.scale;
-    let outer = sh.halfSize - vec2f(CAUSTIC_INSET);
-    let inner = outer - vec2f(CAUSTIC_WIDTH);
-    if (min(inner.x, inner.y) <= 0.0) {
-      continue; // too small to focus a ring
-    }
-    let ring = roundedBoxShadow(local, outer, max(r - CAUSTIC_INSET, 0.0), sigma) -
-      roundedBoxShadow(local, inner, max(r - CAUSTIC_INSET - CAUSTIC_WIDTH, 0.0), sigma);
-    if (ring > 0.0) {
-      sum += glassFilter(index) * (ring * (1.0 - opacity) * CAUSTIC_GAIN);
-    }
-  }
-  return sum;
-}
+// The code (causticAt) is in caustics.wgsl, loaded the first time a page
+// has glass; caustics-stub.wgsl stands in until then.
 
 // --- Haze: light made visible by the air ------------------------------------
 //

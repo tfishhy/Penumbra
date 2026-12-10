@@ -1,0 +1,37 @@
+// Caustics: appended to common.wgsl + shadows.wgsl once a page has glass
+// (shadows.wgsl explains them).
+const CAUSTIC_INSET = 1.5;
+const CAUSTIC_WIDTH = 3.0;
+const CAUSTIC_SHARP = 0.35;
+const CAUSTIC_GAIN = 0.5; // 0.7 at 4.1; several lights drew outline-like rings
+
+fn causticAt(p: vec2f, z: f32, tile: u32, l: Light, lp: vec2f) -> vec3f {
+  var sum = vec3f(0.0);
+  let count = tileCounts[tile];
+  for (var i = 0u; i < count; i++) {
+    let index = tileSlabs[tile * MAX_PER_TILE + i];
+    let s = slab(index);
+    let opacity = s.params.w;
+    if (s.params.y <= z || opacity >= 1.0 || opacity <= 0.0 || (FRAME && s.mask >= 0)) {
+      continue; // only glass above this point focuses light onto it
+    }
+    let sh = castShadow(s, l, z, lp);
+    if (sh.sigma <= 0.0) {
+      continue;
+    }
+    let local = toLocal(s, p - sh.center);
+    let sigma = max(sh.sigma * CAUSTIC_SHARP, 0.5);
+    let r = cornerRadius(s, local) * sh.scale;
+    let outer = sh.halfSize - vec2f(CAUSTIC_INSET);
+    let inner = outer - vec2f(CAUSTIC_WIDTH);
+    if (min(inner.x, inner.y) <= 0.0) {
+      continue; // too small to focus a ring
+    }
+    let ring = roundedBoxShadow(local, outer, max(r - CAUSTIC_INSET, 0.0), sigma) -
+      roundedBoxShadow(local, inner, max(r - CAUSTIC_INSET - CAUSTIC_WIDTH, 0.0), sigma);
+    if (ring > 0.0) {
+      sum += glassFilter(index) * (ring * (1.0 - opacity) * CAUSTIC_GAIN);
+    }
+  }
+  return sum;
+}

@@ -30,8 +30,10 @@ import {
   type QualityLevel,
 } from "./quality.ts";
 import binSource from "./shaders/bin.wgsl?raw";
+import causticsStub from "./shaders/caustics-stub.wgsl?raw";
 import commonSource from "./shaders/common.wgsl?raw";
 import goboStub from "./shaders/gobo-stub.wgsl?raw";
+import groundedStub from "./shaders/grounded-stub.wgsl?raw";
 import shadowSource from "./shaders/shadows.wgsl?raw";
 import {
   changedRange,
@@ -235,13 +237,40 @@ export function createShadowPass(
     label: "penumbra bin",
     code: commonSource + binSource,
   });
-  // Optional effects whose code is loaded only once a page uses them
-  // (patterns: gobo.wgsl); until then a stub stands in. Loading one
-  // rebuilds the module and the pipelines.
-  let goboSource: string | null = null;
-  let goboWanted = false;
-  let goboLoading = false;
-  const shadeCode = () => commonSource + shadowSource + (goboSource ?? goboStub);
+  // Optional effects whose shader code is loaded only once a page uses
+  // them (patterns: gobo.wgsl; grounded shadows: grounded.wgsl; glass
+  // caustics: caustics.wgsl), so they
+  // don't add to every page's download; until then a stub stands in.
+  // Loading one rebuilds the module and the pipelines.
+  const extras = {
+    gobo: {
+      stub: goboStub,
+      load: () => import("./shaders/gobo.wgsl?raw"),
+      code: null as string | null,
+      wanted: false,
+      loading: false,
+    },
+    grounded: {
+      stub: groundedStub,
+      load: () => import("./shaders/grounded.wgsl?raw"),
+      code: null as string | null,
+      wanted: false,
+      loading: false,
+    },
+    glass: {
+      stub: causticsStub,
+      load: () => import("./shaders/caustics.wgsl?raw"),
+      code: null as string | null,
+      wanted: false,
+      loading: false,
+    },
+  };
+  const shadeCode = () =>
+    commonSource +
+    shadowSource +
+    (extras.gobo.code ?? extras.gobo.stub) +
+    (extras.grounded.code ?? extras.grounded.stub) +
+    (extras.glass.code ?? extras.glass.stub);
   let shadeModule = device.createShaderModule({ label: "penumbra shade", code: shadeCode() });
 
   const binPipeline = device.createComputePipeline({
@@ -342,11 +371,14 @@ export function createShadowPass(
   // Switch pipeline variants when a feature turns on or off. "auto"
   // layouts tie bind groups to their pipeline, so those are rebuilt too.
   const selectFeatures = (change: Partial<Features>) => {
-    if (change.gobo !== undefined) {
-      goboWanted = change.gobo;
-      if (goboWanted && !goboSource) {
-        loadGobo();
-        change = { ...change, gobo: false }; // until its code is here
+    for (const name of ["gobo", "grounded", "glass"] as const) {
+      const extra = extras[name];
+      const on = change[name];
+      if (on === undefined) continue;
+      extra.wanted = on;
+      if (on && !extra.code) {
+        loadExtra(name);
+        change = { ...change, [name]: false }; // until its code is here
       }
     }
     Object.assign(features, change);
@@ -362,21 +394,22 @@ export function createShadowPass(
     }
   };
 
-  const loadGobo = () => {
-    if (goboLoading) return;
-    goboLoading = true;
-    import("./shaders/gobo.wgsl?raw").then(
+  const loadExtra = (name: keyof typeof extras) => {
+    const extra = extras[name];
+    if (extra.loading) return;
+    extra.loading = true;
+    extra.load().then(
       (m) => {
         if (destroyed) return;
-        goboSource = m.default;
+        extra.code = m.default;
         shadeModule = device.createShaderModule({ label: "penumbra shade", code: shadeCode() });
         variants.clear();
-        selectFeatures({ gobo: goboWanted });
+        selectFeatures({ [name]: extra.wanted });
         onChange?.();
       },
       (error: unknown) => {
-        // Offline, or the chunk is missing: the page just has no patterns.
-        console.warn("penumbra: light patterns failed to load", error);
+        // Offline, or the chunk is missing: the page just goes without it.
+        console.warn(`penumbra: ${name} shader failed to load`, error);
       },
     );
   };

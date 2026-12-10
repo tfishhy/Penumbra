@@ -16,6 +16,7 @@ import {
   FLICKER_JITTER,
   falloff,
   isAnimated,
+  kelvinColor,
   LIGHT_FLOATS,
   LIGHT_KIND,
   LIGHT_SHAPE_FLOATS,
@@ -563,3 +564,22 @@ describe("patterns (gobos)", () => {
   });
 });
 
+describe("colour temperature", () => {
+  const rgb = (k: number) => parseColor(kelvinColor(k)) ?? [];
+  it("runs from candle orange through white to sky blue", () => {
+    const [cr = 0, cg = 0, cb = 0] = rgb(1800);
+    expect(cr).toBe(1);
+    expect(cg).toBeLessThan(0.6);
+    expect(cb).toBeLessThan(0.15);
+    for (const c of rgb(6500)) expect(c).toBeGreaterThan(0.95);
+    const [sr = 0, , sb = 0] = rgb(10000);
+    expect(sb).toBe(1);
+    expect(sr).toBeLessThan(0.85);
+  });
+  it("sets a light's colour, over one given", () => {
+    expect(resolveLight({ type: "point", temperature: 2700, color: "#00ff00" }).color).toBe(
+      kelvinColor(2700),
+    );
+    expect(resolveLight({ type: "point" }).color).toBe("#ffffff");
+  });
+});
