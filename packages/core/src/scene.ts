@@ -8,6 +8,7 @@ import {
   type Light,
   type LightInput,
   resolveLight,
+  skyShadow,
 } from "./light.ts";
 import { createOverlay, type OverlayOptions } from "./overlay.ts";
 import { type PresetName, presetLights } from "./presets.ts";
@@ -213,10 +214,12 @@ export function createScene(options: SceneOptions = {}): Scene {
       resolveLight({ ...rig.sun, ...sunOverride, type: "directional" }),
       resolveLight({ ...rig.sky, type: "ambient" }),
     ];
-    // Sky lift and shadow colour follow the theme unless a light sets its own.
+    // Sky lift and shadow colour follow the theme unless a light sets its
+    // own; under a coloured sky, shadows take the sky's colour (skyShadow).
+    const shade = skyShadow(lights) ?? THEME_SHADOW[theme];
     return lights.map((l) => ({
       ...l,
-      shadowColor: l.shadowColor ?? THEME_SHADOW[theme],
+      shadowColor: l.shadowColor ?? shade,
       ...(l.type === "ambient" && l.lift === undefined ? { lift: THEME_LIFT[theme] } : {}),
     }));
   };

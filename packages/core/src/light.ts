@@ -715,6 +715,43 @@ export function skyShift(light: AmbientLight): number {
   return SKY_SHIFT * Math.min(Math.max(light.gradient ?? 0, 0), 1);
 }
 
+/** How strongly a coloured sky tints the shadows it fills (see skyShadow). */
+export const SKY_SHADE = 0.8;
+
+/**
+ * The colour shadows take from a coloured sky, or null when the sky is
+ * white (or there is none). Outdoors a shadow is lit by the sky alone, so
+ * it takes the sky's colour while the sunlit ground takes the sun's: warm
+ * light, cool shade. The sky lights' colours are averaged by strength; the
+ * shadow colour is that average's chroma above its weakest channel
+ * (×SKY_SHADE), so a pale sky tints faintly and a deep one strongly, and
+ * the shadow darkens least in the sky's own hue. A light's own
+ * `shadowColor` still wins.
+ */
+export function skyShadow(lights: readonly Light[]): string | null {
+  const sum = [0, 0, 0];
+  let total = 0;
+  for (const l of lights) {
+    if (l.type !== "ambient" || l.strength <= 0) continue;
+    const c = parseColor(l.color) ?? [1, 1, 1];
+    const peak = Math.max(c[0] ?? 0, c[1] ?? 0, c[2] ?? 0, 1e-4);
+    for (let i = 0; i < 3; i++) sum[i] = (sum[i] ?? 0) + ((c[i] ?? 0) / peak) * l.strength;
+    total += l.strength;
+  }
+  if (total <= 0) return null;
+  const avg = sum.map((v) => v / total);
+  const low = Math.min(...avg);
+  if (1 - low < 0.02) return null;
+  const hex = avg
+    .map((v) =>
+      Math.round(SKY_SHADE * (v - low) * 255)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("");
+  return `#${hex}`;
+}
+
 /** Whether a light flickers or pulses (then the scene animates it). */
 export function isAnimated(light: Light): boolean {
   return (light.flicker ?? 0) > 0 || (light.pulse ?? 0) > 0;

@@ -29,6 +29,7 @@ import {
   SKY_SHIFT,
   type SpotLight,
   shadowStep,
+  skyShadow,
   skyShift,
   spotCone,
   spotReach,
@@ -36,6 +37,7 @@ import {
   tubeShape,
   warmFade,
 } from "./light.ts";
+import { parseColor } from "./material.ts";
 
 const light = (angle: number, elevation: number) => ({ ...DEFAULT_LIGHT, angle, elevation });
 
@@ -510,5 +512,25 @@ describe("packLights: glare and warmth", () => {
     expect(w - 2 * code).toBe(1); // the cursor is in viewport px
     expect((code % 1001) / 1000).toBe(0.5);
     expect(Math.floor(code / 1001) / 1000).toBe(0.25);
+  });
+});
+
+describe("skyShadow", () => {
+  it("is null under a white sky or none", () => {
+    expect(skyShadow([resolveLight({ type: "ambient" })])).toBeNull();
+    expect(skyShadow([resolveLight({ type: "directional", color: "#ffb36b" })])).toBeNull();
+  });
+  it("takes a coloured sky's hue, darkening least in it", () => {
+    const c = parseColor(skyShadow([resolveLight({ type: "ambient", color: "#8fa8ff" })]));
+    expect(c?.[0]).toBe(0);
+    expect(c?.[2] ?? 0).toBeGreaterThan(0.3);
+    expect(c?.[2] ?? 0).toBeGreaterThan(c?.[1] ?? 0);
+  });
+  it("is diluted by white sky lights, by strength", () => {
+    const blue = resolveLight({ type: "ambient", color: "#8fa8ff", strength: 0.2 });
+    const white = resolveLight({ type: "ambient", strength: 0.6 });
+    const alone = parseColor(skyShadow([blue]))?.[2] ?? 0;
+    const mixed = parseColor(skyShadow([blue, white]))?.[2] ?? 0;
+    expect(mixed).toBeCloseTo(alone / 4, 1);
   });
 });

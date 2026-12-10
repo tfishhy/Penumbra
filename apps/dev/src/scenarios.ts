@@ -154,10 +154,10 @@ const SCENARIOS: Record<string, Scenario> = {
         strength: 0.5,
         color: "#ffb36b",
         intensity: 0.9,
-        shadowColor: "#2a3a7a",
         haze: 0.25,
       },
-      { type: "ambient", strength: 0.25 },
+      // A blue evening sky: it fills the shadows, so they come out cool.
+      { type: "ambient", strength: 0.25, color: "#8fa8ff" },
     ],
   },
   moon: {
