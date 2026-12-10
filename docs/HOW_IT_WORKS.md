@@ -136,3 +136,33 @@ A flickering lamp also sways by up to 3 px, so its shadows dance. The scene re-s
 - where one is blocked, the other two tint the ground their mix.
 
 Give each light its complement as `shadowColor`, and every shadow loses only its own light's colour: the classic cyan, magenta and yellow shadows.
+
+## Materials (Phase 3)
+
+Phase 3 widened the range of materials. Each one is a row in the material table (`src/material.ts`), uploaded once as a uniform array of up to 16 entries. Each entry has four vec4s:
+- `a`: rim, bevel, sheen, shininess;
+- `b`: metal, transmission, fresnel, emission;
+- `c`: anisotropy, reflect, translucency;
+- `d`: subsurface, edgeGlow, velvet, iridescence.
+
+**Rows only.** Some materials are just new numbers for the existing terms:
+- `plastic`: a broad, low sheen (exponent 6). A lamp's reflection spreads over most of the top.
+- `chrome`: sheen 1 at exponent 1500, a lobe about 1/√1500 rad wide, so each light shows as a small, sharp, neutral reflection under it.
+- `brushed` (from 1.16): an anisotropic lobe over brushing lines.
+
+**Extended terms (the `MATX` override).** The rest need light the old terms didn't have: how much direct light reaches the point, whatever its direction. The light loop now sums it (colour × intensity × reach × visibility over the lights with a direction). Each term is a cheap function of that sum and the surface:
+- `paper` (subsurface): light scattered inside the sheet re-emerges near its edges: + direct × albedo × s·e^(−inward/7 px), where `inward` is the distance in from the outline.
+- `acrylic` (edgeGlow): light trapped in a thick sheet by total internal reflection leaves through its cut edges: + direct × hue × g·e^(−inward/2.5 px). It glows all around, in the dye's colour (albedo over its largest channel; the path inside is long).
+- `velvet`: looking along standing fibres where the surface turns away shows their lit sides: + direct × the colour paled toward white × v·steepness², on every side of the bevel.
+- `iridescent`: a thin film's interference colours. In the loop, the specular tint becomes `0.5 + 0.5·cos(2π(1.6·sinθ + 0.15 + (0, ⅓, ⅔)))` half-mixed with white, with θ the light's angle from straight down. Under a lamp: soft rings of colour; along a rim: a rainbow.
+- `translucent`: light passes through the body. `lightThrough()` (the larger of transmission and translucency) sets the shadow's opacity, so the shadow is lighter and takes the element's colour. In the loop, low light glows out of the top in the body's colour (× translucency × sinθ).
+
+A page without these materials compiles none of it.
+
+**Per-element knobs.** `data-roughness`, `data-metalness` and `data-transmission` override a row for one element. The slab record has no spare fields, so they ride on its material float: table index + 16 × three 6-bit codes (0 = unset), still an exact integer. `materialOf` reads the index as the low 4 bits. Under the `KNOBS` override, `withKnobs` applies the codes:
+- roughness r sets the exponent by the Beckmann match (α = r², n = 2/α² − 2) and lowers the sheen;
+- metalness sets `metal` and `reflect`;
+- transmission sets `transmission`, and the shadow's opacity on the CPU (`opacityOf`).
+
+**The lab strip.** `lab.html?materials=1` lays one tile per material along the bottom, all in one kraft colour, nine to a row (`?light=lamp` to click a lamp over them). Every test compares a tile with matte (or glass, or gloss) on equal terms.
+

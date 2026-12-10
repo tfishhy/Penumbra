@@ -62,6 +62,12 @@ Hand this file to any AI or person to explain what the product is and where it s
   - **`flicker`, `pulse`:** candle and neon animation, CPU-side, still under reduced motion.
   - **Coloured lights mix additively:** red, green and blue lamps light the page white; with complementary shadow colours they cast cyan, magenta and yellow shadows.
   - Each light type is optional and compiled in only when used (`SHAPED`, `SPOT` and `SKY` overrides); the default bench is unchanged (366–390 ms on this machine, which drifts).
+- **Materials** (roadmap Phase 3, ADR 0016, `docs/HOW_IT_WORKS.md` "Materials"):
+  - **Table rows:** `plastic` (broad satin sheen), `chrome` (small, sharp, neutral reflections), and `brushed` (from Phase 1).
+  - **Extended terms** (compiled in only when used, the `MATX` override): `paper` (subsurface edge glow), `acrylic` (cut edges glowing in its colour), `velvet` (silhouette sheen), `iridescent` (thin-film hue shifting with the light angle) and `translucent` (lighter, coloured shadow plus a glow from low light).
+  - **Per-element knobs:** `data-roughness`, `data-metalness`, `data-transmission`, packed into the slab's material float (`KNOBS` override).
+  - **Lab:** `lab.html?materials=1` shows one tile per material (add `&light=lamp` and click to move the lamp).
+  - Default bench unchanged within drift (362–389 ms on this machine).
 - **Progress tracker:** `docs/LIGHTING_ROADMAP.md`. Its checkboxes and Log are the live state of the lighting work.
 - **Site draft** (`apps/site`, Astro):
   - a landing page lit by the engine, with a lights on/off switch;
@@ -81,7 +87,7 @@ Pages on the dev server (`pnpm dev`):
   - Pick Cursor, Lamp (click to move it), Sun, Overhead bar, Window, Softbox, Spotlight (click to aim), Neon tube, Element as a light, Sky only, Time of day (`?time=17.5`), Candle (flickers) or Red, green and blue lamps.
   - Drag the Haze slider.
   - See the red and blue glass cast coloured light.
-  - URL parameters: `?light=lamp&haze=1&theme=dark`.
+  - URL parameters: `?light=lamp&haze=1&theme=dark`; `&materials=1` adds the material strip.
 - `/showcase.html`: materials next to plain CSS shadows.
 - `/glow.html`: bounce light.
 - `/`: the dev page.
@@ -93,7 +99,8 @@ The site draft runs with `pnpm --filter @penumbra/site dev`. Use Chrome or Edge,
 - **Real-hardware numbers.** Run `pnpm --filter @penumbra/bench bench` (headed) on a real GPU. The budget is ≤ 4 ms GPU at "medium" on integrated graphics.
 - **New lighting work in progress:**
   - **emitter rim light:** glowing elements catch the rims of nearby elements, using the gradient of the bounce fluence;
-  - next in the roadmap: Phase 3 (looks); more ideas: caustics at glass edges.
+  - next in the roadmap: Phase 4 (effects: caustics, reflections, bloom, light leaks, embossed text, hover and press, parallax);
+  - glows covering a whole top (plastic, iridescent, translucent) lower the contrast of a dark label on it: a text-aware highlight belongs with Phase 4's text work.
 - **M6 (site):** the draft exists; deploying is the owner's decision.
 - **M7 (AI layer):**
   - a Claude skill that adds depth to UI components by their role;

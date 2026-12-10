@@ -510,6 +510,7 @@ Items from `PROJECT_BRIEF.md` not covered above. Interleave them when a phase ch
 - After Phase 1: on a real GPU, check which level `quality: "auto"` settles at (`scene.stats().level`) on the dev page and the lab with haze. Then check whether the 4 ms / 1 ms thresholds feel right: no visible switching, and high on a desktop GPU.
 - After Phase 1: look at `/lab.html?light=lamp&haze=0.6&theme=dark` and `?light=sun&haze=1&theme=dark` and say whether the shafts read well (soft edges, no grain, no grey wash).
 - After Phase 2: on a real GPU, open the lab's Spotlight, Softbox, Neon tube, Element as a light, Candle and Red, green and blue lamps modes (`/lab.html?light=spot`, `area`, `tube`, `element`, `candle`, `rgb`; try `&theme=dark&haze=0.6` too). Say whether each reads as that light, whether the candle's flicker looks like a flame rather than a strobe, and what `scene.stats().level` settles at while it animates.
+- After Phase 3: on a real GPU, open `/lab.html?materials=1&light=lamp` (light and `&theme=dark`), click the lamp over each tile, and say whether each reads as its material: paper, plastic, chrome, acrylic, velvet, iridescent and translucent above all. Say too whether any glow washes out a label more than you'd accept.
 
 ## Log
 
@@ -563,4 +564,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-10 · 3.6 · 3d89316 · Velvet (silhouette sheen, MATX); strip wraps upward. Bench n=100 medium 373.1 ms (drift; default path unchanged, no MATX). e2e 90/90, unit 139/139.
 - 2026-12-10 · 3.7 · 9bbca29 · Iridescent (thin-film hue from the light angle, MATX). Bench n=100 medium A/B 388.7 → 375.6 ms (drift; default path unchanged). e2e 91/91, unit 139/139. decision: half-saturated film.
 - 2026-12-10 · 3.8 · a5d363a · Translucent (lightThrough sets opacity; glow from low lights, MATX). Bench n=100 medium 379.6 ms (drift, as at 3.7). e2e 92/92, unit 140/140. decision: one knob for shadow and glow.
-- 2026-12-10 · 3.9 · (this commit) · Material knobs (data-roughness/metalness/transmission; packed in the material float; KNOBS override). Bench n=100 medium 373.4 ms. e2e 93/93, unit 144/144. Core 25.73 KB gzip total. decision: pack, don't grow the slab record.
+- 2026-12-10 · 3.9 · cff758b · Material knobs (data-roughness/metalness/transmission; packed in the material float; KNOBS override). Bench n=100 medium 373.4 ms. e2e 93/93, unit 144/144. Core 25.73 KB gzip total. decision: pack, don't grow the slab record.
+- 2026-12-10 · checkpoint: phase 3 · (this commit) · Unit 144/144, e2e 93/93, lint and types clean, core 25.73 KB gzip. HOW_IT_WORKS "Materials (Phase 3)"; ADR 0016 (extended terms from one direct-light sum; knobs packed in the material float); README (materials sentence, chrome and iridescent images) and REBRIEF updated; changesets for every Phase 3 feature; docs screenshots re-run (unchanged). Owner check added for the material strip.
