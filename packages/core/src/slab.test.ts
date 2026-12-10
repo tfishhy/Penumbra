@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MATERIAL_NAMES } from "./material.ts";
-import { changedRange, isTintedGlass, packSlabs, SLAB_FLOATS } from "./slab.ts";
+import { changedRange, isTintedGlass, needsFrame, packSlabs, SLAB_FLOATS } from "./slab.ts";
 
 describe("packSlabs", () => {
   it("converts top-left rects to centre + half-size", () => {
@@ -44,6 +44,14 @@ describe("packSlabs", () => {
     ]);
     expect(data[12]).toBeCloseTo(Math.sqrt(3) / 2);
     expect(data[13]).toBeCloseTo(0.5);
+  });
+
+  it("packs an alpha mask's slot with the rotation's cosine", () => {
+    const data = packSlabs([{ x: 0, y: 0, width: 10, height: 10, radius: 0, z: 1, mask: 2 }]);
+    // cos 0 = 1, plus 4 × (slot + 1): the shader rounds f/4 to find the slot.
+    expect(data[12]).toBeCloseTo(1 + 4 * 3);
+    expect(data[13]).toBeCloseTo(0);
+    expect(needsFrame({ x: 0, y: 0, width: 1, height: 1, radius: 0, z: 1, mask: 0 })).toBe(true);
   });
 
   it("packs albedo and material index, and the material's opacity with the geometry", () => {

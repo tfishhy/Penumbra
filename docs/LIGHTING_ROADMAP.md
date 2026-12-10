@@ -240,10 +240,13 @@ Each step gets a before/after image of the lab orb and `/glow.html?theme=dark`, 
     - The DOM sync reads all four `border-*-radius` values.
     - Test (realism.spec): inside the box, outside a big rounded corner, the page shows the contact shadow.
     - decision: no `clip-path` and no elliptical corners (`10px / 20px`). Both need a different SDF per slab, a branch in the hottest loop, and they're rare on lit UI surfaces. Elliptical corners use their first value; noted in docs/api.md.
-- [ ] **1.8 Shadows of text and icons (alpha shapes).**
+- [x] **1.8 Shadows of text and icons (alpha shapes).**
   - Opt-in `data-depth-shape="alpha"`: the element's rendered alpha becomes its shadow shape, via a small mask atlas texture.
   - Research how to get the mask without breaking the "never touch the DOM" rule: SVG for icons, a canvas text measure for text.
   - Write an ADR.
+  - Done (ADR 0011): `<img>` and inline `<svg>` rasterise their own source into an 8-slot mip-mapped atlas; the shadow samples the mip whose texel matches its blur; the icon is a surface only where its alpha is. Before/after: `docs/images/roadmap/1.8-before-after.png` (left: box shadow, right: shape).
+  - Test (realism.spec): beside a circle icon's box corner the page is lighter than with the box shadow; just outside the circle it is in contact shadow.
+  - decision: text deferred to 4.5 (embossed text), which needs the same per-line glyph layout on a canvas. Worker mode keeps box shadows for now.
 - [ ] **1.9 Dark-theme shadows.**
   - Depth must read clearly on dark pages: shadows plus a faint top-edge light (dark UIs show depth with lighter surfaces).
   - Tune the dark theme rig.
@@ -384,4 +387,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-10 · A6 · 7cfb853 · Fluence blur σ in CSS px (10 px, ≥ 1.5 cells): the same halo at every quality. Bench bounce: low 13, medium 44, high 183 ms (SwiftShader).
 - 2026-12-10 · 1.5 · 42dd5ab · Overlap verified: per-light visibilities multiply, darkening applied once; six stacked cards 114 vs 132. decision: no soft limit needed.
 - 2026-12-10 · 1.6 · ca9892a · Rotated slabs (ADR 0010). Bench n=100/500 medium: 299/303 ms. Core 16.35 KB gzip. e2e 59/59, unit 94/94.
-- 2026-12-10 · 1.7 · (this commit) · Per-corner radii (FRAME override). Bench n=100 medium 293 ms; glow 354 ms. Core 16.78 KB gzip. e2e 60/60, unit 95/95. decision: no clip-path / elliptical corners.
+- 2026-12-10 · 1.7 · 144672f · Per-corner radii (FRAME override). Bench n=100 medium 293 ms; glow 354 ms. Core 16.78 KB gzip. e2e 60/60, unit 95/95. decision: no clip-path / elliptical corners.
+- 2026-12-10 · 1.8 · (this commit) · Alpha-shaped shadows for `<img>`/`<svg>` (ADR 0011). Bench n=100 medium 294.7 ms (was 293). Core 18.0 KB gzip. e2e 61/61, unit 96/96. decision: mask edge biased ½ device px inward (removes a light seam); text deferred to 4.5.

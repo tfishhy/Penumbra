@@ -80,7 +80,24 @@ fn receiverAt(p: vec2f, tile: u32, pxPerCss: f32) -> Receiver {
     let index = tileSlabs[tile * MAX_PER_TILE + i];
     let s = slab(index);
     let local = toLocal(s, p - slabCenter(s));
-    let sdCss = sdRoundedBox(local, s.rect.zw, cornerRadius(s, local));
+    var sdCss = sdRoundedBox(local, s.rect.zw, cornerRadius(s, local));
+    if (FRAME && s.mask >= 0) {
+      // An alpha-shaped slab (an icon) is a surface only where its shape
+      // is. Sharp mask texels (lod 0) blend over about one texel, so
+      // (0.5 − alpha) × width is a signed distance good to a texel: enough
+      // for coverage and the edge-aware composite. The width is at least
+      // 2 device px so a fully covered texel reads as fully inside
+      // (coverage = 0.5 − sd·pxPerCss reaches 1).
+      // The mask's edge is softer than the element's own, so the blend band
+      // is moved inward (by at most ½ device px, keeping the inside fully
+      // covered): the page's shading, often a shadow, then reaches right up
+      // to the icon's edge. Outward, the band would show the unshaded page
+      // between the icon and its shadow: a light seam.
+      let texelCss = 2.0 * max(s.rect.z, s.rect.w) / 128.0;
+      let width = max(texelCss, 2.0 / pxPerCss);
+      let inward = min(0.35 * texelCss, 0.5 / pxPerCss);
+      sdCss = (0.5 - maskCover(s.mask, local, s.rect.zw, 0.0)) * width + inward;
+    }
     let sd = sdCss * pxPerCss;
     r.edgeDist = min(r.edgeDist, abs(sd));
     let c = clamp(0.5 - sd, 0.0, 1.0);
@@ -146,7 +163,8 @@ struct Surface {
 fn surfaceAt(p: vec2f, s: Slab, m: Material, sd: f32) -> Surface {
   let bevel = m.a.y;
   let t = -sd; // inward distance from the outline
-  if (bevel <= 0.0 || t >= bevel) {
+  // Alpha-shaped slabs have no rounded-box outline to bevel: flat tops.
+  if (bevel <= 0.0 || t >= bevel || (FRAME && s.mask >= 0)) {
     return Surface(vec3f(0.0, 0.0, 1.0), 0.0);
   }
   let local = toLocal(s, p - slabCenter(s));
@@ -197,7 +215,12 @@ fn visibility(p: vec2f, z: f32, tile: u32, l: Light) -> vec3f {
     let sh = castShadow(s, l, z);
     if (sh.sigma > 0.0) {
       let local = toLocal(s, p - sh.center);
-      let cover = roundedBoxShadow(local, sh.halfSize, cornerRadius(s, local) * sh.scale, sh.sigma);
+      var cover: f32;
+      if (FRAME && s.mask >= 0) {
+        cover = maskCover(s.mask, local, sh.halfSize, sh.sigma);
+      } else {
+        cover = roundedBoxShadow(local, sh.halfSize, cornerRadius(s, local) * sh.scale, sh.sigma);
+      }
       let opacity = s.params.w;
       if (TINT && opacity < 1.0 && opacity > 0.0) {
         filtered *= 1.0 - cover * (1.0 - (1.0 - opacity) * glassFilter(index));
@@ -285,7 +308,10 @@ fn occlusionAt(q: vec2f, z: f32) -> vec3f {
     }
     // Soft outline (a few px), so shafts have soft edges.
     let local = toLocal(s, q - slabCenter(s));
-    let inside = saturate(0.5 - sdRoundedBox(local, s.rect.zw, cornerRadius(s, local)) / 4.0);
+    var inside = saturate(0.5 - sdRoundedBox(local, s.rect.zw, cornerRadius(s, local)) / 4.0);
+    if (FRAME && s.mask >= 0) {
+      inside = maskCover(s.mask, local, s.rect.zw, 2.0); // same few-px softness
+    }
     if (inside <= 0.0) {
       continue;
     }

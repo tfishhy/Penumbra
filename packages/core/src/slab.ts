@@ -37,6 +37,12 @@ export interface Slab {
    * `radius` at every corner.
    */
   radii?: readonly [number, number, number, number];
+  /**
+   * Alpha-shaped shadow: the slot of the slab's shape in the mask atlas
+   * (mask.ts). The slab then casts the shadow of that shape and is not a
+   * surface itself. Set by the DOM sync for `data-depth-shape="alpha"`.
+   */
+  mask?: number;
 }
 
 /**
@@ -44,7 +50,7 @@ export interface Slab {
  * it is rotated, or its corners differ.
  */
 export function needsFrame(s: Slab): boolean {
-  if ((s.rotation ?? 0) !== 0) return true;
+  if ((s.rotation ?? 0) !== 0 || s.mask !== undefined) return true;
   const r = s.radii;
   return r !== undefined && (r[0] !== r[1] || r[1] !== r[2] || r[2] !== r[3]);
 }
@@ -90,7 +96,11 @@ export const SLAB_FLOATS = 16;
  *   [0..3]   centre.x, centre.y, halfWidth, halfHeight
  *   [4..7]   radius, z, fixed (0 or 1), opacity
  *   [8..11]  albedo r, g, b, material index
- *   [12..15] cos(rotation), sin(rotation), radii TL+TR, radii BR+BL
+ *   [12..15] cos(rotation) + 4·(mask slot + 1), sin(rotation),
+ *            radii TL+TR, radii BR+BL
+ *
+ * The mask slot rides on the cosine (|cos| ≤ 1, so 4·k is recoverable by
+ * rounding; slabFrameAt in common.wgsl), 0 when there is no mask.
  *
  * The last vec4 (the "frame") is read by the shading loops only on pages
  * with a rotated slab or uneven corners (the FRAME override in
@@ -135,7 +145,7 @@ export function packSlabs(
     data[o + 10] = b;
     data[o + 11] = material;
     const angle = s.rotation ?? 0;
-    data[o + 12] = Math.cos(angle);
+    data[o + 12] = Math.cos(angle) + (s.mask === undefined ? 0 : 4 * (s.mask + 1));
     data[o + 13] = Math.sin(angle);
     const [tl, tr, br, bl] = (s.radii ?? [radius, radius, radius, radius]).map(clampRadius);
     data[o + 14] = packRadii(tl ?? 0, tr ?? 0);

@@ -40,7 +40,7 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
     shadows.setSlabs(options.slabs);
     slabCount = options.slabs.length;
   } else {
-    sync = createDomSync(options.root, () => overlay.invalidate());
+    sync = createDomSync(options.root, () => overlay.invalidate(), true);
   }
 
   overlay.setFrameCallback((encoder, frame) => {
@@ -51,6 +51,12 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
     if (sync) {
       const slabs = sync.read();
       readMs = performance.now() - start;
+      // Shapes rasterised since last frame go up before the slabs that
+      // point at them are drawn.
+      for (const mask of sync.takeMasks()) {
+        shadows.setMask(mask);
+        sceneDirty = true;
+      }
       if (slabs) {
         uploaded = shadows.setSlabs(slabs);
         // Removing the last slab changes the count without uploading anything.

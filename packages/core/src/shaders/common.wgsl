@@ -67,6 +67,8 @@ struct Slab {
   // order), each already clamped. All equal to params.x unless the element
   // has uneven corners (border-radius: 10px 30px).
   corners: vec4f,
+  // Its slot in the mask atlas (alpha-shaped shadow), or −1 for a box.
+  mask: i32,
 }
 
 // How the slab's own surface looks, read only for the receiving surface.
@@ -102,13 +104,17 @@ const MAX_MATERIALS = 8u;
 // (see slab() in shadows.wgsl). (1, 0) is no rotation.
 fn slabAt(i: u32) -> Slab {
   let params = slabs[i].params;
-  return Slab(slabs[i].rect, params, vec2f(1.0, 0.0), vec4f(params.x));
+  return Slab(slabs[i].rect, params, vec2f(1.0, 0.0), vec4f(params.x), -1);
 }
 
 // With its rotation and corner radii (one more 16-byte load).
+// frame.x is cos θ + 4·(mask slot + 1): |cos θ| ≤ 1, so rounding x/4
+// recovers the slot part exactly.
 fn slabFrameAt(i: u32) -> Slab {
   let f = slabs[i].frame;
-  return Slab(slabs[i].rect, slabs[i].params, f.xy, vec4f(unpackRadii(f.z), unpackRadii(f.w)));
+  let m = round(f.x / 4.0);
+  let rot = vec2f(f.x - 4.0 * m, f.y);
+  return Slab(slabs[i].rect, slabs[i].params, rot, vec4f(unpackRadii(f.z), unpackRadii(f.w)), i32(m) - 1);
 }
 
 // Two radii in one float, as packed by packSlabs: a + 4096·b, with a and b
@@ -283,6 +289,34 @@ fn lightFalloff(l: Light, p: vec2f) -> f32 {
 
 // A cast shadow: a rounded rect (centre, half size, corner radius) blurred
 // by sigma. sigma < 0 means "no shadow".
+// --- Alpha-shaped shadows (mask atlas, see src/mask.ts) ---------------------
+//
+// The atlas holds MASK_SLOTS shapes in 128 px slots, 4 × 2, each with the
+// element's box drawn over its middle 128 px (the rest is room for blur),
+// and a mip chain. A shadow blurred by σ looks like the shape filtered by a
+// kernel about 2σ wide, so we sample the mip level whose texel is 2σ:
+// level L averages 2^L texels. Trilinear filtering blends between levels.
+// Coarse for wide blurs (box filter, not Gaussian), but icons' shadows are
+// soft and small.
+
+@group(0) @binding(20) var maskAtlas: texture_2d<f32>;
+@group(0) @binding(21) var maskSampler: sampler; // trilinear, clamp
+
+// How much of the shadow of mask `slot` covers `local` (relative to the
+// shadow's centre, in the slab's frame), for a shadow of half size `half`.
+fn maskCover(slot: i32, local: vec2f, half: vec2f, sigma: f32) -> f32 {
+  let t = local / (2.0 * half); // the element's box spans −½ … ½
+  if (any(abs(t) >= vec2f(1.0))) {
+    return 0.0; // past the slot's padding
+  }
+  let inSlot = 0.5 + 0.5 * t; // the box covers the middle half of the slot
+  let cell = vec2f(f32(slot % 4), f32(slot / 4));
+  let uv = (cell + inSlot) * vec2f(0.25, 0.5);
+  let texelCss = 2.0 * max(half.x, half.y) / 128.0; // CSS px per level-0 texel
+  let lod = clamp(log2(max(2.0 * sigma / texelCss, 1.0)), 0.0, 6.0);
+  return textureSampleLevel(maskAtlas, maskSampler, uv, lod).a;
+}
+
 struct CastShadow {
   center: vec2f,
   halfSize: vec2f,

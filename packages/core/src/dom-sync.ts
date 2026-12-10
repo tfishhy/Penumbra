@@ -1,3 +1,4 @@
+import { createMaskRegistry, type MaskImage, wantsMask } from "./mask.ts";
 import { materialId, parseColor } from "./material.ts";
 import type { Slab } from "./slab.ts";
 
@@ -37,6 +38,8 @@ export interface DomSync {
   refresh(): void;
   /** Tell the sync the page scrolled (sticky elements need re-reading). */
   scrolled(): void;
+  /** Alpha masks rasterised since the last call, to upload (see mask.ts). */
+  takeMasks(): MaskImage[];
   destroy(): void;
 }
 
@@ -68,7 +71,11 @@ interface Entry {
 
 const SELECTOR = "[data-depth]";
 
-export function createDomSync(root: Element, onDirty: () => void): DomSync {
+/**
+ * `masks`: rasterise `data-depth-shape="alpha"` shapes (needs a renderer that
+ * uploads them; the worker path doesn't yet, so it casts box shadows).
+ */
+export function createDomSync(root: Element, onDirty: () => void, masks = false): DomSync {
   let entries: Entry[] = [];
   let slabs: Slab[] = [];
   let needsRescan = true;
@@ -84,6 +91,8 @@ export function createDomSync(root: Element, onDirty: () => void): DomSync {
     needsRescan = true;
     markDirty();
   };
+  // A shape that finishes rasterising changes its slab (box → mask).
+  const maskRegistry = masks ? createMaskRegistry(markDirty) : null;
 
   // --- Triggers: each only marks dirty --------------------------------------
 
@@ -242,6 +251,7 @@ export function createDomSync(root: Element, onDirty: () => void): DomSync {
     const after = new Set(next.map((e) => e.el));
     for (const el of before) if (!after.has(el)) resizes.unobserve(el);
     for (const el of after) if (!before.has(el)) resizes.observe(el);
+    maskRegistry?.retain(after);
 
     entries = next;
     animatedCount = next.filter((e) => e.animated).length;
@@ -290,6 +300,10 @@ export function createDomSync(root: Element, onDirty: () => void): DomSync {
       const [tl, tr, br, bl] = e.radii.map(px);
       slab.radii = [tl ?? 0, tr ?? 0, br ?? 0, bl ?? 0];
     }
+    if (maskRegistry && wantsMask(e.el)) {
+      const slot = maskRegistry.slotFor(e.el);
+      if (slot !== undefined) slab.mask = slot;
+    }
     return slab;
   };
 
@@ -327,6 +341,10 @@ export function createDomSync(root: Element, onDirty: () => void): DomSync {
     },
 
     refresh: markRescan,
+
+    takeMasks() {
+      return maskRegistry?.takeReady() ?? [];
+    },
 
     scrolled() {
       if (entries.some((e) => e.sticky)) {

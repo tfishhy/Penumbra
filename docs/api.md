@@ -14,6 +14,7 @@ const scene = createScene(); // lights every [data-depth] element under <body>
 | `data-depth="8"` | Height in CSS px above the nearest lit ancestor (or the page). `0` casts nothing. |
 | `data-material="gloss"` | `matte` (default), `gloss`, `metal`, `glass`, `frosted` or `emissive`. |
 | `data-emission="#7c5cff"` | Glow colour of an emissive element. Default: its background colour. |
+| `data-depth-shape="alpha"` | On an `<img>` or inline `<svg>`: cast the shadow of its shape (its alpha) instead of its box. Up to 8 shapes per page; a cross-origin image without CORS keeps its box shadow. Not in worker mode yet. |
 | `data-depth-animated` | Re-read this element (and its lit descendants) every frame, for CSS animations and transitions that move it. |
 
 Rotated and scaled elements (CSS `transform`, or the `rotate` and `scale` properties) cast shadows of their real shape and angle. Only the element's own transform counts: children of a rotated container are lit as unrotated boxes. Skew and 3D transforms are approximated by their 2D rotation and scale. In manual mode, a slab takes `rotation` (radians, clockwise).

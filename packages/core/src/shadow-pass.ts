@@ -1,6 +1,7 @@
 import type { Bounce } from "./bounce.ts";
 import { createGpuTimer } from "./gpu-timer.ts";
 import { LIGHT_FLOATS, type Light, MAX_LIGHTS, packLights } from "./light.ts";
+import { MASK_COLUMNS, MASK_MIPS, MASK_ROWS, MASK_SLOT_PX, type MaskImage } from "./mask.ts";
 import { EMISSIVE, packMaterials } from "./material.ts";
 import type { FrameInfo } from "./overlay.ts";
 import { lightingScale, lightingSize, type Quality } from "./quality.ts";
@@ -31,6 +32,8 @@ export interface ShadowPass {
   setBounce(bounce: BounceSettings | null): void;
   /** Upload slabs; only the changed range is written. Returns slabs uploaded. */
   setSlabs(slabs: readonly Slab[]): number;
+  /** Upload one alpha mask (all its mip levels) into its atlas slot. */
+  setMask(mask: MaskImage): void;
   /**
    * Set the lights. Cursor lights sit at `pointer` (viewport CSS px); with
    * no pointer position yet they're left out.
@@ -260,6 +263,27 @@ export function createShadowPass(
   });
   const blankView = blankFluence.createView();
   let boundFluence = blankView;
+
+  // Alpha masks (data-depth-shape="alpha"): one atlas of 8 slots, each a
+  // 128 px square with its own mip chain, so a wide penumbra can read a
+  // pre-blurred level instead of many texels. Until the first mask arrives
+  // shading binds a 1×1 stand-in (the shaders always declare the binding).
+  const blankMask = device.createTexture({
+    label: "penumbra masks (none)",
+    size: [1, 1],
+    format: "rgba8unorm",
+    usage: GPUTextureUsage.TEXTURE_BINDING,
+  });
+  let maskAtlas: GPUTexture | null = null;
+  let boundMask = blankMask.createView();
+  const maskSampler = device.createSampler({
+    label: "penumbra masks",
+    magFilter: "linear",
+    minFilter: "linear",
+    mipmapFilter: "linear",
+    addressModeU: "clamp-to-edge",
+    addressModeV: "clamp-to-edge",
+  });
   const loadBounce = () => {
     if (bounce || bounceLoading || !bounceSettings || !hasEmitters) return;
     bounceLoading = true;
@@ -350,6 +374,8 @@ export function createShadowPass(
       ...shared,
       { binding: 5, resource: lightingSampler },
       { binding: 9, resource: boundFluence },
+      { binding: 20, resource: boundMask },
+      { binding: 21, resource: maskSampler },
     ];
     const group = (label: string, pipeline: GPUPipelineBase, list: GPUBindGroupEntry[]) =>
       device.createBindGroup({ label, layout: pipeline.getBindGroupLayout(0), entries: list });
@@ -402,6 +428,33 @@ export function createShadowPass(
       hasEmitters = slabs.some((s) => s.material === EMISSIVE);
       loadBounce();
       return range ? range[1] - range[0] : 0;
+    },
+
+    setMask(mask) {
+      if (!maskAtlas) {
+        maskAtlas = device.createTexture({
+          label: "penumbra masks",
+          size: [MASK_SLOT_PX * MASK_COLUMNS, MASK_SLOT_PX * MASK_ROWS],
+          format: "rgba8unorm",
+          mipLevelCount: MASK_MIPS,
+          usage:
+            GPUTextureUsage.TEXTURE_BINDING |
+            GPUTextureUsage.COPY_DST |
+            GPUTextureUsage.RENDER_ATTACHMENT,
+        });
+        boundMask = maskAtlas.createView();
+        bindGroups = null;
+      }
+      const column = mask.slot % MASK_COLUMNS;
+      const row = Math.floor(mask.slot / MASK_COLUMNS);
+      mask.levels.forEach((level, mipLevel) => {
+        const size = MASK_SLOT_PX >> mipLevel;
+        device.queue.copyExternalImageToTexture(
+          { source: level },
+          { texture: maskAtlas as GPUTexture, mipLevel, origin: [column * size, row * size] },
+          [size, size],
+        );
+      });
     },
 
     setLights(lights, pointer) {
@@ -561,6 +614,8 @@ export function createShadowPass(
       uniformBuffer.destroy();
       lightsBuffer.destroy();
       blankFluence.destroy();
+      blankMask.destroy();
+      maskAtlas?.destroy();
       bounce?.destroy();
       destroyed = true;
     },
