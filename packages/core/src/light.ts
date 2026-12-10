@@ -171,8 +171,29 @@ export interface AreaLight extends PositionedLight {
   angle: number;
 }
 
+/**
+ * A spotlight: a lamp at (x, y), `height` px up, aimed at a point on the
+ * page, lighting only a cone around that aim. Outside the cone the page is
+ * in its shadow, so it throws a pool of light; the pool's edge softens over
+ * the outer `feather` share of the cone's angle. A small `size` (the
+ * default) keeps shadows inside the pool hard.
+ */
+export interface SpotLight extends PositionedLight {
+  type: "spot";
+  /** Lamp position, document CSS px. */
+  x: number;
+  y: number;
+  /** Where on the page it points, document CSS px. Default: straight below the lamp. */
+  target?: { x: number; y: number };
+  /** The cone's half-angle, degrees (1–89). */
+  cone: number;
+  /** Share of the cone's angle over which its edge fades, 0..1. */
+  feather: number;
+}
+
 export type Light =
   | AreaLight
+  | SpotLight
   | DirectionalLight
   | PointLight
   | CursorLight
@@ -188,6 +209,7 @@ export type LightInput =
   | (Partial<OverheadLight> & { type: "overhead" })
   | (Partial<EdgeLight> & { type: "edge" })
   | (Partial<AreaLight> & { type: "area" })
+  | (Partial<SpotLight> & { type: "spot" })
   | (Partial<AmbientLight> & { type: "ambient" });
 
 export const DEFAULT_LIGHT: DirectionalLight = {
@@ -260,6 +282,20 @@ export const DEFAULT_AREA_LIGHT: AreaLight = {
   color: "#ffffff",
 };
 
+export const DEFAULT_SPOT_LIGHT: SpotLight = {
+  type: "spot",
+  x: 0,
+  y: 0,
+  height: 400,
+  size: 6,
+  radius: 0,
+  cone: 25,
+  feather: 0.3,
+  strength: 0.5,
+  intensity: 1,
+  color: "#ffffff",
+};
+
 export const DEFAULT_AMBIENT_LIGHT: AmbientLight = {
   type: "ambient",
   spread: 1,
@@ -281,6 +317,8 @@ export function resolveLight(input: LightInput): Light {
       return { ...DEFAULT_EDGE_LIGHT, ...input };
     case "area":
       return { ...DEFAULT_AREA_LIGHT, ...input };
+    case "spot":
+      return { ...DEFAULT_SPOT_LIGHT, ...input };
     case "ambient":
       return { ...DEFAULT_AMBIENT_LIGHT, ...input };
     default:
@@ -432,11 +470,14 @@ export function falloff(distance: number, radius: number): number {
  *   extra   x = haze (0..1), yzw = shadow colour (0..1 RGB; black if unset).
  *
  * Positioned lights' shapes go in a second array (`lightShapes` in
- * common.wgsl), LIGHT_SHAPE_FLOATS per light: xy = direction × half length,
- * z = half width (all 0 for a point light; see lightPoint).
+ * common.wgsl), LIGHT_SHAPE_FLOATS per light, two vec4s:
+ *   bar     xy = direction × half length, z = half width (all 0 for a
+ *           point light; see lightPoint), w = a spotlight's cos(inner).
+ *   spot    xyz = a spotlight's unit axis, w = cos(outer half-angle); all
+ *           0 for other lights (no cone).
  */
 export const LIGHT_FLOATS = 16;
-export const LIGHT_SHAPE_FLOATS = 4;
+export const LIGHT_SHAPE_FLOATS = 8;
 
 /** Light kinds on the GPU (params.x). Must match KIND_* in common.wgsl. */
 export const LIGHT_KIND = { directional: 0, positioned: 1, ambient: 2 } as const;
@@ -462,6 +503,44 @@ export function areaShape(light: AreaLight): LightShape {
  */
 export function areaSize(light: AreaLight): number {
   return light.size > 0 ? light.size : (Math.max(light.width, 0) + Math.max(light.depth, 0)) / 4;
+}
+
+/**
+ * A spotlight's cone on the GPU: `axis`, the unit vector from the lamp to
+ * its target (z is height, so it points down), and the cosines of the
+ * cone's outer half-angle and of where its feather starts.
+ */
+export function spotCone(light: SpotLight): {
+  axis: [number, number, number];
+  cosOuter: number;
+  cosInner: number;
+} {
+  const t = light.target ?? { x: light.x, y: light.y };
+  const h = Math.max(light.height, 1);
+  const d = [t.x - light.x, t.y - light.y, -h];
+  const len = Math.hypot(d[0] ?? 0, d[1] ?? 0, h);
+  const cone = (Math.min(Math.max(light.cone, 1), 89) * Math.PI) / 180;
+  const feather = Math.min(Math.max(light.feather, 0), 1);
+  return {
+    axis: [(d[0] ?? 0) / len, (d[1] ?? 0) / len, -h / len],
+    cosOuter: Math.cos(cone),
+    // A tiny feather even at 0, so the pool's edge is anti-aliased.
+    cosInner: Math.cos(cone * Math.max(1 - feather, 0) * 0.999),
+  };
+}
+
+/**
+ * How much of a spotlight reaches point (x, y) at height z: 1 inside the
+ * cone, 0 outside, smoothstep across the feather. CPU reference for
+ * spotCone() in shaders/shadows.wgsl.
+ */
+export function spotReach(light: SpotLight, x: number, y: number, z = 0): number {
+  const { axis, cosOuter, cosInner } = spotCone(light);
+  const d = [x - light.x, y - light.y, z - Math.max(light.height, 1)];
+  const len = Math.hypot(d[0] ?? 0, d[1] ?? 0, d[2] ?? 0) || 1;
+  const c = ((d[0] ?? 0) * axis[0] + (d[1] ?? 0) * axis[1] + (d[2] ?? 0) * axis[2]) / len;
+  const t = Math.min(Math.max((c - cosOuter) / (cosInner - cosOuter), 0), 1);
+  return t * t * (3 - 2 * t);
 }
 
 /** Whether packing this light needs the viewport's size (right or bottom edge). */
@@ -558,6 +637,24 @@ export function packLights(
         o,
       );
       shapes.set([shape.along[0], shape.along[1], shape.halfWidth, 0], n * LIGHT_SHAPE_FLOATS);
+    } else if (light.type === "spot") {
+      const { axis, cosOuter, cosInner } = spotCone(light);
+      out.set(
+        [
+          light.x,
+          light.y,
+          Math.max(light.height, 1),
+          0,
+          LIGHT_KIND.positioned,
+          strength,
+          Math.max(light.size, 0),
+          Math.max(light.radius, 0),
+        ],
+        o,
+      );
+      const so = n * LIGHT_SHAPE_FLOATS;
+      shapes[so + 3] = cosInner;
+      shapes.set([...axis, cosOuter], so + 4);
     } else {
       const pos = light.type === "point" ? { x: light.x, y: light.y } : pointer;
       if (!pos) continue;

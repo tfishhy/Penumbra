@@ -148,6 +148,8 @@ interface Features {
   shaped: boolean;
   /** Some slab is glass: refraction hint and inner shadow (see glassEdgeAt). */
   glass: boolean;
+  /** Some light is a spotlight: its cone is evaluated (see spotReach). */
+  spot: boolean;
 }
 
 /**
@@ -208,7 +210,7 @@ export function createShadowPass(
   // override constants (HAZE, TINT, FRAME, HUE)
   // are fixed per pipeline, so a variant without a feature carries none of
   // its code (see shadows.wgsl).
-  const shadingPipelines = ({ haze, tint, frame, hue, glass, shaped }: Features) => {
+  const shadingPipelines = ({ haze, tint, frame, hue, glass, shaped, spot }: Features) => {
     const constants = {
       HAZE: haze ? 1 : 0,
       TINT: tint ? 1 : 0,
@@ -216,6 +218,7 @@ export function createShadowPass(
       HUE: hue ? 1 : 0,
       GLASS: glass ? 1 : 0,
       SHAPED: shaped ? 1 : 0,
+      SPOT: spot ? 1 : 0,
     };
     const pipeline = (label: string, entryPoint: string, targets: GPUColorTargetState[]) =>
       device.createRenderPipeline({
@@ -248,9 +251,10 @@ export function createShadowPass(
     hue: false,
     glass: false,
     shaped: false,
+    spot: false,
   };
   const featureKey = () =>
-    `${features.haze},${features.tint},${features.frame},${features.hue},${features.glass},${features.shaped}`;
+    `${features.haze},${features.tint},${features.frame},${features.hue},${features.glass},${features.shaped},${features.spot}`;
   let pipelines = shadingPipelines(features);
   variants.set(featureKey(), pipelines);
   // Switch pipeline variants when a feature turns on or off. "auto"
@@ -564,7 +568,10 @@ export function createShadowPass(
     selectFeatures({
       haze: lights.some((l) => (l.haze ?? 0) > 0 && l.type !== "ambient"),
       hue: lights.some((l) => l.type !== "ambient" && saturation(l) > SATURATED),
-      shaped: packed.shapes.some((v) => v !== 0),
+      // A bar or panel (a shape's first three floats); a spot's cone lives
+      // in the rest.
+      shaped: packed.shapes.some((v, i) => v !== 0 && i % LIGHT_SHAPE_FLOATS < 3),
+      spot: lights.some((l) => l.type === "spot"),
     });
   };
 

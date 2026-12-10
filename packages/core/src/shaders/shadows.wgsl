@@ -333,6 +333,23 @@ override SHAPED: bool = false;
 // hint, inner shadow) compiled in. Having it in the light loop, never run,
 // cost ~12% of shading on a software rasteriser.
 override GLASS: bool = false;
+// True while some light is a spotlight: only then is the cone (spotReach)
+// evaluated in the light loops.
+override SPOT: bool = false;
+
+// How much of spotlight `index` reaches point (p, z): 1 inside its cone, 0
+// outside, smoothstep across the cone's feathered edge (between the cosines
+// of its outer and inner half-angles). 1 for any other light (spot = 0).
+// The direction is from the lamp's own position, not lightPoint's: a spot
+// is a point lamp. See spotReach() in src/light.ts.
+fn spotReach(l: Light, index: u32, p: vec2f, z: f32) -> f32 {
+  let spot = lightShapes[index].spot;
+  if (spot.w == 0.0 && spot.z == 0.0) {
+    return 1.0; // not a spotlight
+  }
+  let d = normalize(vec3f(p - lightPos(l), z - l.geom.z));
+  return smoothstep(spot.w, lightShapes[index].bar.w, dot(d, spot.xyz));
+}
 
 // Where positioned light `index` shines on p from: its nearest point when
 // some light has extent (SHAPED), else its own position. Unused for other
@@ -555,7 +572,12 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     if (reach <= 0.0) {
       continue; // out of this light's range: no shadow, no highlight
     }
-    let vc = visibility(p, z, tile, l, lp);
+    var vc = visibility(p, z, tile, l, lp);
+    if (SPOT) {
+      // Outside a spotlight's cone the page is in its shadow: the pool of
+      // light is everything the cone leaves unshadowed.
+      vc *= spotReach(l, li, p, z);
+    }
     // This light's share, toward its shadow colour C (alone: k = 1 − s·(1 −
     // v)·(1 − C), a mix from 1 toward C; for black C the plain 1 − s·(1 − v)).
     if (lightKind(l) == KIND_AMBIENT) {
@@ -769,7 +791,13 @@ fn fs_haze(@builtin(position) frag: vec4f) -> @location(0) vec4f {
       continue;
     }
     let lp = shinesFrom(l, li, p);
-    let reach = lightFalloff(l, p, lp);
+    var reach = lightFalloff(l, p, lp);
+    if (SPOT) {
+      // The cone through the air, taken where it meets this surface: a
+      // visible cone of light over the pool (the air above, a few hundred px
+      // up, would widen toward the lamp; this keeps one evaluation a cell).
+      reach *= spotReach(l, li, p, z);
+    }
     if (reach > 0.0) {
       air += airLight(p, z, l, lp, reach, noise);
     }

@@ -1,9 +1,9 @@
 import { createScene, type LightInput, type Quality, type Theme } from "penumbra-light";
 
 // Light lab: the newest lighting effects on one page.
-// URL: ?light=cursor|lamp|area|sun|overhead|edge&side=left|right|top|bottom&haze=0..1&theme=dark|light (the toolbar edits them).
+// URL: ?light=cursor|lamp|area|spot|sun|overhead|edge&side=left|right|top|bottom&haze=0..1&theme=dark|light (the toolbar edits them).
 
-type Mode = "cursor" | "lamp" | "area" | "sun" | "overhead" | "edge";
+type Mode = "cursor" | "lamp" | "area" | "spot" | "sun" | "overhead" | "edge";
 
 const params = new URLSearchParams(location.search);
 let mode = (params.get("light") ?? "cursor") as Mode;
@@ -24,6 +24,22 @@ function lights(): LightInput[] {
       // A softbox over the same spot as the lamp (click to move it too).
       return [
         { type: "area", ...lamp, width: 360, depth: 140, height: 240, strength: 0.7, haze },
+        sky,
+      ];
+    case "spot":
+      // A spotlight hung above the top middle, aimed at the lamp position
+      // (click to aim it): a pool of light with hard shadows inside.
+      return [
+        {
+          type: "spot",
+          x: innerWidth * 0.5,
+          y: innerHeight * 0.08,
+          height: 420,
+          target: lamp,
+          cone: 20,
+          strength: 0.75,
+          haze,
+        },
         sky,
       ];
     case "edge":
@@ -86,7 +102,11 @@ if (form) {
 }
 
 addEventListener("click", (e) => {
-  if ((mode !== "lamp" && mode !== "area") || (e.target as Element).closest("form")) return;
+  if (
+    (mode !== "lamp" && mode !== "area" && mode !== "spot") ||
+    (e.target as Element).closest("form")
+  )
+    return;
   lamp = { x: e.pageX, y: e.pageY };
   update();
 });

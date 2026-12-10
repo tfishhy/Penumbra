@@ -6,17 +6,22 @@ import {
   BAR_HALF_LENGTH,
   DEFAULT_AREA_LIGHT,
   DEFAULT_LIGHT,
+  DEFAULT_SPOT_LIGHT,
   edgeBar,
   falloff,
   LIGHT_FLOATS,
   LIGHT_KIND,
+  LIGHT_SHAPE_FLOATS,
   lightPoint,
   MAX_LIGHTS,
   MAX_SHADOW_SCALE,
   packLights,
   pointShadow,
   resolveLight,
+  type SpotLight,
   shadowStep,
+  spotCone,
+  spotReach,
 } from "./light.ts";
 
 const light = (angle: number, elevation: number) => ({ ...DEFAULT_LIGHT, angle, elevation });
@@ -273,5 +278,42 @@ describe("area light", () => {
       35,
     ]);
     expect([...shapes.slice(0, 3)]).toEqual([50, 0, 20]);
+  });
+});
+
+describe("spot lights", () => {
+  const spot = (fields: Partial<SpotLight>): SpotLight => ({ ...DEFAULT_SPOT_LIGHT, ...fields });
+
+  it("points straight down by default, at its target when given", () => {
+    expect(spotCone(spot({})).axis).toEqual([0, 0, -1]);
+    const aimed = spotCone(spot({ x: 0, y: 0, height: 300, target: { x: 400, y: 0 } }));
+    expect(aimed.axis[0]).toBeCloseTo(0.8);
+    expect(aimed.axis[2]).toBeCloseTo(-0.6);
+    expect(aimed.cosInner).toBeGreaterThan(aimed.cosOuter);
+  });
+
+  it("lights its cone, not past it, with a smooth edge", () => {
+    // 400 px up, a 25° cone: the pool's radius on the page is 400·tan 25° ≈ 187 px.
+    const s = spot({ x: 0, y: 0, height: 400, cone: 25, feather: 0.3 });
+    expect(spotReach(s, 0, 0)).toBe(1);
+    expect(spotReach(s, 100, 0)).toBe(1);
+    expect(spotReach(s, 200, 0)).toBe(0);
+    const edge = spotReach(s, 170, 0);
+    expect(edge).toBeGreaterThan(0);
+    expect(edge).toBeLessThan(1);
+    // Higher surfaces are nearer the lamp: the cone is narrower there.
+    expect(spotReach(s, 160, 0, 120)).toBeLessThan(spotReach(s, 160, 0, 0));
+  });
+
+  it("packs its cone into the second shape vec4, and no bar", () => {
+    const { data, shapes, count } = packLights([spot({ x: 10, y: 20, cone: 30 })], null);
+    expect(count).toBe(1);
+    expect([...data.slice(0, 5)]).toEqual([10, 20, 400, 0, LIGHT_KIND.positioned]);
+    expect([...shapes.slice(0, 3)]).toEqual([0, 0, 0]); // a point: no bar
+    expect(shapes[4]).toBeCloseTo(0);
+    expect(shapes[6]).toBeCloseTo(-1);
+    expect(shapes[7]).toBeCloseTo(Math.cos(Math.PI / 6));
+    expect(shapes[3]).toBeGreaterThan(shapes[7] ?? 1); // cos(inner) > cos(outer)
+    expect(LIGHT_SHAPE_FLOATS).toBe(8);
   });
 });

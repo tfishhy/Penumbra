@@ -113,7 +113,14 @@ const MAX_MATERIALS = 8u;
 // out of `Light`, so the record every light loop copies stays four vec4s
 // and only lights with extent read this (the SHAPED override in
 // shadows.wgsl).
-@group(0) @binding(12) var<uniform> lightShapes: array<vec4f, MAX_LIGHTS>;
+// bar: xy = direction × half length, z = half width, w = a spotlight's
+// cos(inner angle). spot: xyz = a spotlight's unit axis, w = cos(outer
+// half-angle); all 0 for other lights. See packLights() in src/light.ts.
+struct LightShape {
+  bar: vec4f,
+  spot: vec4f,
+}
+@group(0) @binding(12) var<uniform> lightShapes: array<LightShape, MAX_LIGHTS>;
 @group(0) @binding(7) var<uniform> materials: array<Material, MAX_MATERIALS>;
 
 // Load only the geometry of slab i. Reading `slabs[i]` whole would also
@@ -303,7 +310,7 @@ fn lightPos(l: Light) -> vec2f {
 // distance from the bar. See lightPoint() in src/light.ts.
 fn lightPoint(l: Light, index: u32, p: vec2f) -> vec2f {
   let c = lightPos(l);
-  let shape = lightShapes[index];
+  let shape = lightShapes[index].bar;
   let along = shape.xy;
   let len2 = dot(along, along);
   if (len2 <= 0.0) {
@@ -420,7 +427,7 @@ fn influenceBox(s: Slab) -> vec4f {
   for (var i = 0u; i < u.lightCount; i++) {
     let l = lights[i];
     var corners = 1u;
-    if (lightKind(l) == KIND_POSITIONED && dot(lightShapes[i].xy, lightShapes[i].xy) > 0.0) {
+    if (lightKind(l) == KIND_POSITIONED && dot(lightShapes[i].bar.xy, lightShapes[i].bar.xy) > 0.0) {
       corners = 5u;
     }
     for (var k = 0u; k < corners; k++) {

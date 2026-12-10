@@ -72,6 +72,7 @@ Every field is optional; the defaults are `DEFAULT_LIGHT`, `DEFAULT_POINT_LIGHT`
 | `overhead` (a ceiling bar) | a bar of light as wide as the screen, `offset` 0 px above the viewport's top edge and fixed to it: `height` 500, `size` 120, `radius` 1400 (how far down the page it reaches). Shadows fall straight down and lengthen further down the page. |
 | `edge` (a window) | a bar of light along one edge of the viewport, fixed to it: `side` `"left"` (or `"right"`, `"top"`, `"bottom"`), `offset` 0, `height` 160 (low, so light grazes the page), `size` 120, `radius` 1600. Shadows stretch far away from that edge and soften as they go. |
 | `area` (a softbox) | a rectangle of light in the document: `x`, `y` (its centre), `width` 320, `depth` 160, `angle` 0 (degrees), `height` 300, `size` 0 (auto: (width + depth) / 4), `strength` 0.45. Shadows are crisp where an element is low and soften with its height (contact-hardening). With `haze`, its shafts are soft-edged. |
+| `spot` (a spotlight) | a lamp at `x`, `y` (document px), `height` 400, aimed at `target` (`{ x, y }` on the page; default straight below): it lights a cone of half-angle `cone` 25° and leaves the rest of the page in its shadow, a pool of light. The pool's edge fades over the outer `feather` 0.3 of the cone; `size` 6 keeps shadows inside it hard. `strength` 0.5 is how dark the page outside the pool goes. |
 | `ambient` (sky) | `spread` 1: contact shadows whose blur grows with height. `lift` (0..1): how much lighter raised surfaces come out, more the higher they are; default from the theme (dark 1, light 0), also for your own `lights` |
 
 All lights also take `strength` (how dark the light's full shadow is when it is the only light, 0–1), `intensity` (highlight brightness) and `color` (CSS hex or `rgb()`). A coloured light tints its highlights and the ground it lights (warm under a warm lamp, more where it is brighter; its shadows stay neutral). The tint grows with `intensity` and the colour's saturation; white lights add none. `shadowColor` is the colour the light's shadows go toward (a full shadow multiplies the page by it, ×`strength`); default from the theme: a faint navy `#0a1226` on light pages, black on dark ones. Under `prefers-contrast: more`, shadows and highlights are halved.
@@ -80,7 +81,7 @@ All lights also take `strength` (how dark the light's full shadow is when it is 
 
 **How lights combine.** Direct lights (sun, lamps, cursor) share the page's light: a shadow from one is partly filled by the others, and where several are blocked the page darkens toward, never to, black (each light weighs `strength / (1 − strength)`; a point keeps `1 − Σ w·(1 − visible) / (1 + Σ w)`). One light alone darkens its full shadow to exactly `1 − strength`. Contact shadows (ambient lights) multiply on top, so elements stay grounded under any sun. Highlights from several lights roll off smoothly toward white instead of clipping.
 
-Directional, point, cursor, overhead, edge and area lights also take `haze` (0–1, default 0): hazy air that makes the light visible, with dark shafts behind raised elements ("god rays"). Costs one extra march per pixel while any light has it; pages without haze pay nothing. See [ADR 0008](decisions/0008-haze-and-tinted-glass.md).
+Directional, point, cursor, overhead, edge, area and spot lights also take `haze` (0–1, default 0): hazy air that makes the light visible, with dark shafts behind raised elements ("god rays"). Costs one extra march per pixel while any light has it; pages without haze pay nothing. See [ADR 0008](decisions/0008-haze-and-tinted-glass.md).
 
 Glass and frosted elements with a coloured background cast coloured shadows (stained glass): the light through them takes their hue. Grey or near-grey glass stays neutral.
 
@@ -89,7 +90,7 @@ Glass and frosted elements with a coloured background cast coloured shadows (sta
 | | WebGPU | CSS fallback |
 |---|---|---|
 | Sun and sky shadows | ✓ on the real surface below | ✓ relative to the element's own depth |
-| Lamps, cursor, overhead, edge and area lights | ✓ | — |
+| Lamps, cursor, overhead, edge, area and spot lights | ✓ | — |
 | Rim highlights, sheen, glass edges | ✓ | — |
 | Glass's pale shadows | ✓ | ✓ |
 | Bounce light | ✓ tints neighbours, glow shadows | a coloured glow around the emitter only |

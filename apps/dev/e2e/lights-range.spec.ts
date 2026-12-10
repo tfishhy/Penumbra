@@ -18,6 +18,16 @@ async function sample(
   return (await samplePixels(page, points)).map(luma);
 }
 
+// Width of an edge in a profile that rises from dark to light: px from 20%
+// to 80% of the way from its darkest to its brightest.
+function edgeWidth(profile: number[]) {
+  const lo = Math.min(...profile);
+  const hi = Math.max(...profile);
+  const from = profile.findIndex((v) => v >= lo + 0.2 * (hi - lo));
+  const to = profile.findIndex((v) => v >= lo + 0.8 * (hi - lo));
+  return to - from;
+}
+
 test("overhead bar: shadows fall straight down, and the light fades down the page", async ({
   page,
 }) => {
@@ -91,13 +101,6 @@ test("area (softbox) light: low elements keep crisp shadows, high ones soft (con
     ...lowLine,
     ...tallLine,
   ]);
-  const edgeWidth = (profile: number[]) => {
-    const lo = Math.min(...profile);
-    const hi = Math.max(...profile);
-    const from = profile.findIndex((v) => v >= lo + 0.2 * (hi - lo));
-    const to = profile.findIndex((v) => v >= lo + 0.8 * (hi - lo));
-    return to - from;
-  };
   const low = edgeWidth(all.slice(0, lowLine.length));
   const tall = edgeWidth(all.slice(lowLine.length));
   test
@@ -105,4 +108,28 @@ test("area (softbox) light: low elements keep crisp shadows, high ones soft (con
     .annotations.push({ type: "area", description: `edge width: low ${low} px, tall ${tall} px` });
   expect(low).toBeGreaterThan(2); // soft, not a hard cut
   expect(tall).toBeGreaterThan(low * 2.5); // much softer for the higher element
+});
+
+test("spotlight: a pool of light with a soft edge, hard shadows inside it", async ({ page }) => {
+  // The lab's spot hangs above the top middle, aimed at (461, 336).
+  const pool: [number, number][] = [];
+  for (let x = 740; x > 600; x--) pool.push([x, 360]); // out of the pool, inward
+  const shadow: [number, number][] = [];
+  for (let y = 330; y < 352; y++) shadow.push([300, y]); // out of Tall's shadow, down
+  const all = await sample(page, "/lab.html?light=spot&haze=0&theme=light", [
+    [461, 336],
+    [1180, 700],
+    ...pool,
+    ...shadow,
+  ]);
+  const [aim = 0, far = 0] = all;
+  const poolEdge = edgeWidth(all.slice(2, 2 + pool.length));
+  const shadowEdge = edgeWidth(all.slice(2 + pool.length));
+  test.info().annotations.push({
+    type: "spot",
+    description: `aim ${aim.toFixed(0)}, far ${far.toFixed(0)}; edges: pool ${poolEdge} px, shadow ${shadowEdge} px`,
+  });
+  expect(aim - far).toBeGreaterThan(80); // a lit pool on a page in the spot's shadow
+  expect(poolEdge).toBeGreaterThan(12); // the pool's edge is feathered
+  expect(shadowEdge).toBeLessThan(8); // a small lamp: crisp shadows inside it
 });
