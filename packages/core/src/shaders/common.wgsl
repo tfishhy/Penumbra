@@ -31,6 +31,12 @@ struct Uniforms {
   // the fluence texture; bounceGain = veil strength, 0 when off.
   bounceScale: vec2f,
   bounceGain: f32,
+  // The page's background colour (0..1 RGB; white if unknown): coloured
+  // shadows are made exact for it (see tinted() in shadows.wgsl).
+  pageColor: vec3f,
+  // The least a shadow may keep of the page's colour (0 on light pages; up
+  // to SHADOW_FLOOR on near-black ones; see shadowFloor() in shadow-pass.ts).
+  shadowFloor: f32,
 }
 
 // One light; see LIGHT_FLOATS in src/light.ts for the packing.

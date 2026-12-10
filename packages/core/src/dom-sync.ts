@@ -38,6 +38,11 @@ export interface DomSync {
   refresh(): void;
   /** Tell the sync the page scrolled (sticky elements need re-reading). */
   scrolled(): void;
+  /**
+   * The page's background colour (0..1 RGB): the body's, else the root's,
+   * else white (a canvas's default). Read at each rescan.
+   */
+  readonly pageColor: readonly [number, number, number];
   /** Alpha masks rasterised since the last call, to upload (see mask.ts). */
   takeMasks(): MaskImage[];
   destroy(): void;
@@ -82,6 +87,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
   let needsRead = true;
   let scrollDirty = false;
   let animatedCount = 0;
+  let pageColor: [number, number, number] = [1, 1, 1];
 
   const markDirty = () => {
     needsRead = true;
@@ -255,6 +261,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
 
     entries = next;
     animatedCount = next.filter((e) => e.animated).length;
+    pageColor = backgroundOf(document.body) ?? backgroundOf(document.documentElement) ?? [1, 1, 1];
     needsRescan = false;
   };
 
@@ -334,6 +341,10 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       needsRead = false;
       scrollDirty = false;
       return slabs;
+    },
+
+    get pageColor() {
+      return pageColor;
     },
 
     get animating() {
@@ -420,4 +431,14 @@ interface CornerRadius {
 function parseRadius(css: string): CornerRadius {
   const r = css.split(" ")[0] ?? "0";
   return { value: Number.parseFloat(r) || 0, percent: r.endsWith("%") };
+}
+
+/** An element's opaque background colour, or null if it has none (or is see-through). */
+function backgroundOf(el: Element | null): [number, number, number] | null {
+  if (!el) return null;
+  const css = getComputedStyle(el).backgroundColor;
+  // Transparent (or mostly): the page shows what's behind it.
+  const alpha = /rgba?\([^)]*,\s*([\d.]+)\)/.exec(css)?.[1];
+  if (css === "transparent" || (alpha !== undefined && Number(alpha) < 0.5)) return null;
+  return parseColor(css);
 }

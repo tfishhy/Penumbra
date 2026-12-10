@@ -415,3 +415,84 @@ test("rims lose their highlight in another element's shadow, partly in its penum
   expect(soft).toBeGreaterThan(hard);
   expect(soft).toBeLessThan(lit);
 });
+
+test("glass: the edge away from the light glows (refraction), the inside edge is shaded", async ({
+  page,
+}) => {
+  await waitForScene(page, "/glow.html?bounce=0");
+  await page.evaluate(() => {
+    const d = document.createElement("div");
+    d.id = "pane";
+    d.dataset.depth = "20";
+    d.dataset.material = "glass";
+    d.style.cssText =
+      "position:absolute;left:500px;top:300px;width:240px;height:180px;border-radius:12px;background:#202024";
+    document.body.append(d);
+  });
+  const set = (lights: unknown[]) =>
+    page.evaluate((lights) => {
+      (window as unknown as { penumbra: { setLights(l: unknown[]): void } }).penumbra.setLights(
+        lights,
+      );
+    }, lights);
+  const sum = (c: [number, number, number] | undefined) => (c ? c[0] + c[1] + c[2] : 0);
+  // 4 px inside the right edge (past the 2 px bevel: no rim light there).
+  const inside: [number, number] = [736, 390];
+  const sun = (angle: number) => ({ type: "directional", angle, elevation: 35, intensity: 1 });
+  await set([sun(135)]); // light from the upper left: the right edge faces away
+  await page.waitForTimeout(400);
+  const away = sum((await samplePixels(page, [inside]))[0]);
+  await set([sun(315)]); // light from the lower right: the right edge faces it
+  await page.waitForTimeout(400);
+  const toward = sum((await samplePixels(page, [inside]))[0]);
+  // Inner shade: on a light pane under sky light only, 3 px inside vs the middle.
+  await page.evaluate(() => {
+    const d = document.getElementById("pane");
+    if (d) d.style.background = "#ffffff";
+  });
+  await set([{ type: "ambient", strength: 0 }]);
+  await page.waitForTimeout(400);
+  const [edge, middle] = await samplePixels(page, [
+    [503, 390],
+    [620, 390],
+  ]);
+  // Measured: away 129 vs toward 97; inner edge 741 vs middle 765.
+  expect(away - toward).toBeGreaterThan(12);
+  expect(sum(middle) - sum(edge)).toBeGreaterThan(12);
+});
+
+test("text in a coloured glass shadow keeps its contrast, on dark pages too", async ({ page }) => {
+  const contrastIn = async (theme: string) => {
+    await waitForScene(page, `/lab.html?light=sun&theme=${theme}&haze=0`);
+    const g = await box(page, ".glass.red");
+    const color = theme === "dark" ? "#e8e8ee" : "#1a1a22";
+    await page.evaluate(
+      ([x, y, color]) => {
+        const t = document.createElement("p");
+        t.textContent = "■■■■";
+        t.style.cssText = `position:absolute;left:${x}px;top:${y}px;margin:0;font:40px/1 system-ui;color:${color}`;
+        document.body.append(t);
+      },
+      [g.right - 30, g.bottom + 6, color] as const,
+    );
+    await page.waitForTimeout(500);
+    // A solid glyph (the text's own colour) and the pool beside it.
+    const [ink, pool] = await samplePixels(page, [
+      [g.right - 8, g.bottom + 26],
+      [g.right - 40, g.bottom + 26],
+    ]);
+    const lin = (v: number) => {
+      const c = v / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    };
+    const lum = (c: [number, number, number] | undefined) =>
+      c ? 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]) : 0;
+    const [lo, hi] = [lum(ink), lum(pool)].sort((a, b) => a - b) as [number, number];
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  const dark = await contrastIn("dark");
+  const light = await contrastIn("light");
+  // Measured: dark 7.6 (4.8 before 1.15), light 5.75.
+  expect(dark).toBeGreaterThan(7);
+  expect(light).toBeGreaterThan(4.5);
+});

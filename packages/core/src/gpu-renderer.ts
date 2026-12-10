@@ -58,6 +58,7 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
         sceneDirty = true;
       }
       if (slabs) {
+        shadows.setPageColor(sync.pageColor);
         uploaded = shadows.setSlabs(slabs);
         // Removing the last slab changes the count without uploading anything.
         if (uploaded > 0 || slabs.length !== slabCount) sceneDirty = true;

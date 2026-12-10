@@ -78,6 +78,11 @@ const OPACITY = MATERIAL_NAMES.map((name) => {
  * (stained glass). The tint is the colour's hue: the colour divided by its
  * brightest channel (glassFilter() in common.wgsl), so grey is no tint.
  */
+export function isGlass(s: Slab): boolean {
+  const opacity = OPACITY[s.material ?? 0] ?? 1;
+  return opacity < 1 && opacity > 0; // lets light through (emitters are 0)
+}
+
 export function isTintedGlass(s: Slab): boolean {
   const opacity = OPACITY[s.material ?? 0] ?? 1;
   if (opacity >= 1 || opacity <= 0 || !s.albedo) return false; // opaque, or an emitter

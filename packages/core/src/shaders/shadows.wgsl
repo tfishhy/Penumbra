@@ -265,6 +265,39 @@ fn visibility(p: vec2f, z: f32, tile: u32, l: Light) -> vec3f {
 // h² / (h² + d²) (h the lamp's height, d the horizontal distance), times
 // the lamp's reach window. A sun lights all the air evenly, so its haze is
 // one even veil; SUN_HAZE scales it down so the same setting reads alike.
+// --- Glass: what a thick, clear slab does to light ---------------------------
+//
+// Two effects inside the outline of a transmissive slab, both within
+// GLASS_EDGE CSS px of it (t = inward distance, g = the outline's outward
+// direction):
+//   - a refraction hint: light entering the lit side bends through the slab
+//     and exits at the opposite inner edge, so the edge turned *away* from a
+//     light glows softly: REFRACT · transmission · light · max(−g·ℓ, 0) ·
+//     (1 − t/GLASS_EDGE)², ℓ the light's horizontal direction;
+//   - a soft inner shadow: the slab's sides are thicker glass seen at a
+//     slant, so less light comes through near the outline:
+//     k × (1 − INNER_SHADE · transmission · (1 − t/GLASS_EDGE)²).
+// Only glass pixels near an edge pay for the outline's gradient.
+const GLASS_EDGE = 8.0;
+const REFRACT = 0.35;
+const INNER_SHADE = 0.14;
+
+struct GlassEdge {
+  dir: vec2f,   // the outline's outward direction (world space)
+  falloff: f32, // (1 − t/GLASS_EDGE)², 0 beyond GLASS_EDGE
+}
+
+fn glassEdgeAt(p: vec2f, s: Slab, sd: f32) -> GlassEdge {
+  let t = -sd;
+  if (t >= GLASS_EDGE || t < 0.0) {
+    return GlassEdge(vec2f(0.0), 0.0);
+  }
+  let local = toLocal(s, p - slabCenter(s));
+  let g = toWorld(s, sdgRoundedBox(local, s.rect.zw, cornerRadius(s, local)).yz);
+  let f = 1.0 - t / GLASS_EDGE;
+  return GlassEdge(g, f * f);
+}
+
 // Pipelines are compiled with HAZE = false unless a light uses haze (see
 // shadow-pass.ts). The constant is fixed at pipeline creation, so the
 // compiler drops the haze code entirely when it is off: just having it in
@@ -283,6 +316,10 @@ override FRAME: bool = false;
 // the coloured-light veil's per-light maths, which cost ~9% of shading on a
 // software rasteriser even when its branch was never taken.
 override HUE: bool = false;
+// True while some slab is glass: only then is the glass edge code (refraction
+// hint, inner shadow) compiled in. Having it in the light loop, never run,
+// cost ~12% of shading on a software rasteriser.
+override GLASS: bool = false;
 
 fn slab(i: u32) -> Slab {
   if (FRAME) {
@@ -450,6 +487,14 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     m = materialOf(look);
     surf = surfaceAt(p, slab(u32(index)), m, sd);
   }
+  // Glass and frosted glass (m.b.y = transmission), not alpha-shaped slabs.
+  var glass = GlassEdge(vec2f(0.0), 0.0);
+  if (GLASS && index >= 0 && m.b.y > 0.0 && m.b.w <= 0.0) {
+    let s = slab(u32(index));
+    if (!(FRAME && s.mask >= 0)) {
+      glass = glassEdgeAt(p, s, sd);
+    }
+  }
   // On a flat top n = up, so n·ℓ − ℓ.z = 0: no rim light or shade, and the
   // only highlight left is the sheen. Most pixels of a matte page (all of
   // them but the bevels) therefore skip the highlight maths entirely.
@@ -498,6 +543,11 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       continue; // a lamp below this surface can't light its top
     }
     let ldir = toLight(l, p, z);
+    if (GLASS && glass.falloff > 0.0) {
+      // Refraction hint: the edge facing away from the light glows.
+      let away = max(-dot(glass.dir, normalize(ldir.xy + vec2f(1e-5, 0.0))), 0.0);
+      glow += l.color.rgb * (l.color.w * reach * v * REFRACT * m.b.y * away * glass.falloff);
+    }
     // Highlights fade with the light's reach and vanish in its shadow.
     let c = l.color.rgb * (l.color.w * reach * v);
     let tint = mix(vec3f(1.0), look.rgb, m.b.x); // metal reflects in its colour
@@ -517,7 +567,15 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   if (highlights) {
     glow += vec3f(m.b.z * surf.steepness * surf.steepness); // Fresnel rim
   }
-  let k = (1.0 - lost / (1.0 + weights)) * occlusion * rimK;
+  // On dark pages a shadow has almost nothing to darken (the page is L* ~5),
+  // but light text in it loses most of its contrast. So there shadows keep
+  // at least u.shadowFloor of the colour beneath: depth on dark pages comes
+  // from the sky lift instead (liftAt).
+  var inner = 1.0; // glass's soft inner shadow
+  if (GLASS) {
+    inner -= INNER_SHADE * m.b.y * glass.falloff;
+  }
+  let k = max((1.0 - lost / (1.0 + weights)) * occlusion * rimK * inner, vec3f(u.shadowFloor));
   // Raised tops only (the page is the reference), not emitters (they are
   // their own light; their opacity is 0 anyway). Shadows on the top take its
   // lift away with them: a card in a taller card's shadow is darker *and*
@@ -598,7 +656,14 @@ fn tinted(k: vec3f, L: vec3f) -> vec4f {
     return c;
   }
   let beta = 1.0 - tmin;
-  return vec4f(kmax * (t - tmin), beta) + c * (1.0 - beta);
+  // Scaled by the page colour P, the colour layer is exact on the page's
+  // background rather than only on white: there the result is
+  //   P·kmax·(t − tmin) + P·kmax·tmin = P·k.
+  // Unscaled, on a dark page it *added* coloured light (a red pool under red
+  // glass, brighter than the page, which cost text in it most of its
+  // contrast). Text keeps kmin of its own colour plus a tint no brighter
+  // than the page's.
+  return vec4f(u.pageColor * kmax * (t - tmin), beta) + c * (1.0 - beta);
 }
 
 // Per-pixel jitter for the haze march: interleaved gradient noise on the

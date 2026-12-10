@@ -34,7 +34,9 @@ test("haze makes the lamp's light visible, with a shaft behind a tall card", asy
 test("coloured glass casts coloured light; clear glass a neutral shadow", async ({ page }) => {
   // Under a sun from the top-left, each glass panel's shadow lies just past
   // its bottom-right corner.
-  const [red, blue, clear] = await sample(page, "/lab.html?light=sun&haze=0", [
+  // On the light theme: on a near-black page coloured shadows deliberately
+  // carry no colour (they'd add coloured light; see tinted() and 1.15).
+  const [red, blue, clear] = await sample(page, "/lab.html?light=sun&haze=0&theme=light", [
     [600, 545],
     [830, 590],
     [1112, 540],

@@ -79,7 +79,7 @@ export const MATERIALS: Record<MaterialName, Material> = {
     shininess: 64,
     metal: 0,
     transmission: 0.65,
-    fresnel: 0.35,
+    fresnel: 0.5, // 1.15: brighter grazing edges (was 0.35)
     emission: 0,
   },
   // Frosted glass: like glass, but scatters: softer rim and glint.

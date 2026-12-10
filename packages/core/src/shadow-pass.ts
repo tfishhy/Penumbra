@@ -10,6 +10,7 @@ import commonSource from "./shaders/common.wgsl?raw";
 import shadowSource from "./shaders/shadows.wgsl?raw";
 import {
   changedRange,
+  isGlass,
   isTintedGlass,
   needsFrame,
   packSlabs,
@@ -32,6 +33,8 @@ export interface ShadowPass {
   setBounce(bounce: BounceSettings | null): void;
   /** Upload slabs; only the changed range is written. Returns slabs uploaded. */
   setSlabs(slabs: readonly Slab[]): number;
+  /** The page's background colour (0..1 RGB), for coloured shadows. Default white. */
+  setPageColor(rgb: readonly [number, number, number]): void;
   /** Upload one alpha mask (all its mip levels) into its atlas slot. */
   setMask(mask: MaskImage): void;
   /**
@@ -85,7 +88,7 @@ const PASS_BOUNCE = 3;
  *                                     byte 44  (padding)
  * (pxPerCss is *lighting* pixels per CSS px.)
  */
-const UNIFORM_BYTES = 48;
+const UNIFORM_BYTES = 64; // struct Uniforms in common.wgsl, padded to 16
 /**
  * Veil gain per unit of strength: opacity = 1 − exp(−gain × luminance of
  * the fluence). Tuned so a white button's light tints the card beside it
@@ -114,6 +117,23 @@ interface Features {
   frame: boolean;
   /** Some light is coloured: it tints the ground it lights. */
   hue: boolean;
+  /** Some slab is glass: refraction hint and inner shadow (see glassEdgeAt). */
+  glass: boolean;
+}
+
+/**
+ * How much of the colour beneath a shadow must keep on a page of this
+ * background colour: SHADOW_FLOOR on near-black pages, easing to 0 by
+ * relative luminance 0.25 (about L* 57). On a dark page a shadow can only
+ * darken by a few L*, while light text in it loses most of its contrast:
+ * measured in the lab, text in red glass's shadow fell from 15:1 to 4.8:1.
+ */
+export const SHADOW_FLOOR = 0.7;
+export function shadowFloor([r, g, b]: readonly [number, number, number]): number {
+  const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const y = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+  const t = Math.min(Math.max(y / 0.25, 0), 1);
+  return SHADOW_FLOOR * (1 - t * t * (3 - 2 * t)); // 1 − smoothstep
 }
 
 /** Saturation of a light's colour, 1 − min/max, as the shader computes it. */
@@ -159,12 +179,13 @@ export function createShadowPass(
   // override constants (HAZE, TINT, FRAME, HUE)
   // are fixed per pipeline, so a variant without a feature carries none of
   // its code (see shadows.wgsl).
-  const shadingPipelines = ({ haze, tint, frame, hue }: Features) => {
+  const shadingPipelines = ({ haze, tint, frame, hue, glass }: Features) => {
     const constants = {
       HAZE: haze ? 1 : 0,
       TINT: tint ? 1 : 0,
       FRAME: frame ? 1 : 0,
       HUE: hue ? 1 : 0,
+      GLASS: glass ? 1 : 0,
     };
     const pipeline = (label: string, entryPoint: string, targets: GPUColorTargetState[]) =>
       device.createRenderPipeline({
@@ -185,8 +206,9 @@ export function createShadowPass(
     };
   };
   const variants = new Map<string, ReturnType<typeof shadingPipelines>>();
-  const features: Features = { haze: false, tint: false, frame: false, hue: false };
-  const featureKey = () => `${features.haze},${features.tint},${features.frame},${features.hue}`;
+  const features: Features = { haze: false, tint: false, frame: false, hue: false, glass: false };
+  const featureKey = () =>
+    `${features.haze},${features.tint},${features.frame},${features.hue},${features.glass}`;
   let pipelines = shadingPipelines(features);
   variants.set(featureKey(), pipelines);
   // Switch pipeline variants when a feature turns on or off. "auto"
@@ -208,6 +230,7 @@ export function createShadowPass(
   const uniformData = new ArrayBuffer(UNIFORM_BYTES);
   const uniformF32 = new Float32Array(uniformData);
   const uniformU32 = new Uint32Array(uniformData);
+  uniformF32.set([1, 1, 1], 12); // pageColor: white until the page says otherwise
   const uniformBuffer = device.createBuffer({
     label: "penumbra uniforms",
     size: UNIFORM_BYTES,
@@ -422,6 +445,7 @@ export function createShadowPass(
       scratch = packSlabs(slabs, scratch);
       selectFeatures({
         tint: slabs.some(isTintedGlass),
+        glass: slabs.some(isGlass),
         frame: slabs.some(needsFrame),
       });
       // A re-created buffer is empty: everything must be uploaded.
@@ -445,6 +469,11 @@ export function createShadowPass(
       hasEmitters = slabs.some((s) => s.material === EMISSIVE);
       loadBounce();
       return range ? range[1] - range[0] : 0;
+    },
+
+    setPageColor(rgb) {
+      uniformF32.set(rgb, 12);
+      uniformF32[15] = shadowFloor(rgb);
     },
 
     setMask(mask) {
