@@ -194,9 +194,13 @@ Each step gets a before/after image of the lab orb and `/glow.html?theme=dark`, 
   - **A5 → 1.15:** on dark pages, coloured glass "shadows" read as saturated coloured light (a red pool under red glass). That's plausible, but strong; check contrast of text inside one.
   - **A6 → 1.17:** at low quality (8 px grid), the showcase emissive tile's glow is a pinkish blotch on the tile.
   - Not artifacts: under the lab's low lamp (220 px), low cards' shadows sit far from them, which is correct for that height.
-- [ ] **1.2 Half-resolution artifacts.**
+- [x] **1.2 Half-resolution artifacts.**
   - Remove the blocky vertical banding in soft gradients at "medium" (seen in the lab).
   - Check the edge-aware upsample, the dither and the texture format.
+  - **Done (measured; nothing left to fix):**
+    - Medium and high are identical in a soft shadow patch (residual RMS 0.333 vs 0.332). The banding seen earlier was the half-resolution, stretched canvas fixed in 0.2.
+    - A1 (stripes in the lamp + haze background) is ±1 level of dither: a column-mean streak RMS of 0.02 levels. I tried a white-noise (PCG) haze jitter instead of interleaved gradient noise; it made no measurable difference, so it was reverted.
+    - Test: `e2e/realism.spec.ts`, medium vs high in the Tall card's shadow, within the dithers' ±1 per channel.
 - [ ] **1.3 Contact shadows.**
   - They should be darkest right at the edge and hug the element's shape.
   - Check small and tall elements, and elements on elements.
@@ -348,4 +352,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-10 · 0.5 · 349e621 · Dark mode measured: text contrast in the glow 11.8 → 10.5 (dark), 12.8 → 11.1 (light); contrast tests added. decision: keep the "over" veil (additive needs colour > alpha, undefined in WebGPU).
 - 2026-12-10 · 0.6 + 0.7 · 4d6c618 · Emitter face and bloom asserted; glow tests complete; docs images refreshed. Phase 0 done.
 - 2026-12-10 · checkpoint: phase 0 · b3ccf71 · Unit 93/93, e2e 54/54, lint and types clean, core 15.6 KB gzip. ADR 0008 (haze, tinted glass) and 0009 (glow look); docs/HOW_IT_WORKS.md created; api.md documents `haze` and coloured glass; changesets light-effects (minor) and glow-quality (patch); docs screenshots re-run.
-- 2026-12-10 · 1.1 · (this commit) · Audit: 6 artifacts listed (A1 haze banding, A2 blocky shaft edges, A3 brown emitter shadow, A4 faint dark-theme shadows, A5 strong glass light on dark, A6 low-quality glow blotch).
+- 2026-12-10 · 1.1 · 4dd532a · Audit: 6 artifacts listed (A1 haze banding, A2 blocky shaft edges, A3 brown emitter shadow, A4 faint dark-theme shadows, A5 strong glass light on dark, A6 low-quality glow blotch).
+- 2026-12-10 · 1.2 · (this commit) · Half-res verified: medium = high in soft shadows; A1 is 1-level dither (streak RMS 0.02). decision: no change; test added.
