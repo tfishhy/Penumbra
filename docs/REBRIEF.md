@@ -108,6 +108,15 @@ Pages on the dev server (`pnpm dev`):
 
 The site draft runs with `pnpm --filter @penumbra/site dev`. Use Chrome or Edge, which have WebGPU.
 
+## Numbers (resume metrics)
+
+Measured in this cloud container with SwiftShader (software WebGPU), 1280 × 720, quality medium. GPU times on a software renderer only compare features with each other; real-GPU numbers are an owner check. Files: `bench/results/2026-12-10T14-54-17-878Z-software.json` (per pass) and `…14-46-53-067Z-software-capacity.json` (capacity). Re-run with `pnpm --filter @penumbra/bench bench --capacity` (add `--software` here, nothing on a real machine).
+
+- **Main thread, the budget software measures faithfully:** while scrolling, the engine costs 0.2–0.3 ms per frame (p50) at every size tried, from 50 to 3,200 lit elements: more than 3,200 elements fit the 1 ms budget (the search stops at 4,000). Idle pages draw 0 frames, and a ticking clock that moves nothing lit draws 0 frames.
+- **GPU per pass at 100 elements (p50, ms):** baseline 373 (bin 8, shade 97, composite 268); haze 0.6 adds 29 (its own pass) plus 11 in shade; 4 glowing elements add 45 (bounce). The effects scene, with every Phase 3–4 material and viewport-fixed lamps and bars, costs 970 (bin 21, shade 367, composite 583): extended materials, caustics and bloom roughly quadruple shading. Binning grows linearly with element count (8 ms at 100, 200 at 3,200).
+- **Most lit elements at 60 fps:** 0 under SwiftShader, which takes ~370 ms for any frame; on real hardware this is the number to collect.
+- **Bundle:** core 28.9 KB gzip (budget 30), plus lazy chunks for bounce light and the worker.
+
 ## Open items
 
 - **Real-hardware numbers.** Run `pnpm --filter @penumbra/bench bench` (headed) on a real GPU. The budget is ≤ 4 ms GPU at "medium" on integrated graphics.

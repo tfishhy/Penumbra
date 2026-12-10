@@ -2,6 +2,7 @@ import {
   createScene,
   type FrameStats,
   type GpuTimings,
+  type LightInput,
   type Quality,
   type Scene,
 } from "penumbra-light";
@@ -9,7 +10,10 @@ import { droppedFrames, estimateRefreshMs, round, type Summary, summarize } from
 
 /**
  * Benchmark page. Generates `n` lit elements (cards, every third with a
- * badge; `emissive` of the cards glow, spread evenly, for bounce light), then:
+ * badge; `emissive` of the cards glow, spread evenly, for bounce light;
+ * `effects=1` cycles the cards through the Phase 3–4 materials, coloured
+ * glass (caustics) and chrome (bloom) among them, under a lamp, a spot and
+ * a neon tube), then:
  *   1. warm-up: 1 s, so start-up work doesn't pollute the numbers;
  *   2. idle: 1 s with nothing changing (expect 0 engine frames);
  *   3. ticker: 1 s of a clock element changing its text 10×/s, as dashboards
@@ -27,6 +31,21 @@ const quality = (params.get("quality") ?? "auto") as Quality;
 const duration = Math.max(1, Number(params.get("duration") ?? 5));
 const emissive = Math.max(0, Number(params.get("emissive") ?? 0));
 const haze = Math.min(1, Math.max(0, Number(params.get("haze") ?? 0)));
+const effects = params.get("effects") === "1";
+// The materials the effects scene cycles through, with a background each
+// (glass and acrylic tinted, so they cast coloured light and caustics).
+const EFFECT_MATERIALS: [string, string][] = [
+  ["matte", ""],
+  ["gloss", ""],
+  ["glass", "rgb(255 80 80 / 0.45)"],
+  ["chrome", "#c8ccd4"],
+  ["paper", ""],
+  ["velvet", "#6b2f4a"],
+  ["iridescent", ""],
+  ["acrylic", "rgb(80 160 255 / 0.5)"],
+  ["translucent", "#e8c98a"],
+  ["brushed", "#b8bcc4"],
+];
 const GLOW_COLORS = ["#ff7a1a", "#00b4ff", "#7c5cff", "#2bd96b"];
 const SCROLL_STEP = 6; // px per frame ≈ 360 px/s at 60 Hz
 
@@ -73,6 +92,13 @@ function buildPage(count: number, glowing: number) {
   }
   // Every k-th card glows, so emitters are spread down the page.
   const cards = grid.querySelectorAll<HTMLElement>(".card");
+  if (effects) {
+    for (const [k, card] of cards.entries()) {
+      const [material, background] = EFFECT_MATERIALS[k % EFFECT_MATERIALS.length] ?? ["matte", ""];
+      card.dataset.material = material;
+      if (background) card.style.background = background;
+    }
+  }
   const every = glowing > 0 ? Math.max(1, Math.floor(cards.length / glowing)) : 0;
   for (let g = 0; g < glowing && g * every < cards.length; g++) {
     const card = cards[g * every];
@@ -182,7 +208,7 @@ async function run(scene: Scene, engineFrames: FrameStats[]): Promise<Result> {
   const info = device?.adapterInfo;
   const composite = gpu.map((g) => g.compositeMs).filter((v): v is number => v !== null);
   const bounce = gpu.map((g) => g.bounceMs).filter((v): v is number => v !== null);
-  const haze = gpu.map((g) => g.hazeMs).filter((v): v is number => v !== null);
+  const hazeMs = gpu.map((g) => g.hazeMs).filter((v): v is number => v !== null);
   return {
     env: {
       date: new Date().toISOString(),
@@ -194,6 +220,8 @@ async function run(scene: Scene, engineFrames: FrameStats[]): Promise<Result> {
       viewport: [innerWidth, innerHeight],
       elements: n,
       emissive,
+      haze,
+      effects,
       slabs: stats.slabs,
       quality,
       lightingSize: stats.lightingSize,
@@ -217,7 +245,7 @@ async function run(scene: Scene, engineFrames: FrameStats[]): Promise<Result> {
         ? {
             bin: roundSummary(summarize(gpu.map((g) => g.binMs))),
             bounce: bounce.length ? roundSummary(summarize(bounce)) : null,
-            haze: haze.length ? roundSummary(summarize(haze)) : null,
+            haze: hazeMs.length ? roundSummary(summarize(hazeMs)) : null,
             shade: roundSummary(summarize(gpu.map((g) => g.shadeMs))),
             composite: composite.length ? roundSummary(summarize(composite)) : null,
             total: roundSummary(summarize(gpu.map((g) => g.totalMs))),
@@ -257,9 +285,19 @@ function render(result: Result) {
 buildPage(n, emissive);
 const engineFrames: FrameStats[] = [];
 // The benchmark measures the WebGPU renderer only: no CSS fallback.
+// The effects scene's rig: lights fixed to the viewport, so they stay over
+// the page as it scrolls (positioned lamps would be left behind): a sun with
+// perspective (packed as a lamp: bloom), a window along the left edge and an
+// overhead bar (lights with extent), and a sky brighter from above.
+const effectLights = (): LightInput[] => [
+  { type: "directional", angle: 135, elevation: 45, parallax: 0.6, haze },
+  { type: "edge", side: "left", strength: 0.25 },
+  { type: "overhead", strength: 0.2 },
+  { type: "ambient", strength: 0.3, gradient: 0.3 },
+];
 const scene = createScene({
   quality,
-  ...(haze > 0 && { light: { haze } }),
+  ...(effects ? { lights: effectLights() } : haze > 0 && { light: { haze } }),
   renderer: "webgpu",
   worker: params.has("worker"),
   onFrameStats: (f) => engineFrames.push(f),

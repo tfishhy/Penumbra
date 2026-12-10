@@ -60,3 +60,32 @@ export function round(value: number, digits = 2): number {
   const f = 10 ** digits;
   return Math.round(value * f) / f;
 }
+
+/**
+ * The most elements for which `ok` holds: double from `start` while it
+ * holds (up to `max`), then bisect the last gap to within 10 % (or 10
+ * elements). `max` is 0 when even `start` fails; `bounded` is false when
+ * it still held at the largest count tried. Each probe is a bench run.
+ */
+export async function searchCapacity(
+  ok: (n: number) => Promise<boolean>,
+  start = 50,
+  max = 4000,
+): Promise<{ max: number; bounded: boolean }> {
+  let good = 0;
+  let bad = 0;
+  for (let n = start; n <= max; n *= 2) {
+    if (await ok(n)) good = n;
+    else {
+      bad = n;
+      break;
+    }
+  }
+  if (good === 0 || bad === 0) return { max: good, bounded: bad !== 0 };
+  while (bad - good > Math.max(10, good * 0.1)) {
+    const mid = Math.round((good + bad) / 2);
+    if (await ok(mid)) good = mid;
+    else bad = mid;
+  }
+  return { max: good, bounded: true };
+}

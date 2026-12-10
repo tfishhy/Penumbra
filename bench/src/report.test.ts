@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { droppedFrames, estimateRefreshMs, percentile, round, summarize } from "./report.ts";
+import {
+  droppedFrames,
+  estimateRefreshMs,
+  percentile,
+  round,
+  searchCapacity,
+  summarize,
+} from "./report.ts";
 
 describe("percentile", () => {
   it("interpolates between ranks", () => {
@@ -35,5 +42,31 @@ describe("round", () => {
   it("rounds to the given digits", () => {
     expect(round(1.23456)).toBe(1.23);
     expect(round(1.23456, 3)).toBe(1.235);
+  });
+});
+
+describe("searchCapacity", () => {
+  const upTo = (limit: number) => {
+    const probes: number[] = [];
+    const ok = async (n: number) => {
+      probes.push(n);
+      return n <= limit;
+    };
+    return { ok, probes };
+  };
+
+  it("doubles, then bisects to within 10 %", async () => {
+    const { ok, probes } = upTo(1234);
+    const r = await searchCapacity(ok, 50, 4000);
+    expect(r.bounded).toBe(true);
+    expect(r.max).toBeLessThanOrEqual(1234);
+    expect(r.max).toBeGreaterThan(1234 * 0.9);
+    expect(probes.slice(0, 6)).toEqual([50, 100, 200, 400, 800, 1600]);
+    expect(probes.length).toBeLessThan(12);
+  });
+
+  it("reports 0 when the smallest count fails, and unbounded at the top", async () => {
+    expect(await searchCapacity(upTo(10).ok, 50, 4000)).toEqual({ max: 0, bounded: true });
+    expect(await searchCapacity(upTo(1e9).ok, 50, 4000)).toEqual({ max: 3200, bounded: false });
   });
 });
