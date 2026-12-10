@@ -1,0 +1,211 @@
+# Lighting roadmap — the working plan
+
+The document an autonomous session follows. Read this first, then `docs/REBRIEF.md` (what exists) and `PROJECT_BRIEF.md` (the vision).
+
+**Goal.** Make Penumbra the most convincing light on the web. Two stages:
+1. **Realism first.** Every effect that exists today must look right, with no artifacts, and hold up in both themes.
+2. **Then range.** Many lights, materials, angles and effects, so a card or a page can be lit in many different ways.
+
+---
+
+## Rules for the session
+
+1. **Pick the work.**
+   - Take the **first unchecked item** in the current phase. Don't skip ahead a phase unless an item is blocked; if it is, mark it `[blocked: reason]` and move on.
+   - If an item is too big for one session, split it in this file first.
+2. **Before an item:**
+   - Take a screenshot of the relevant lab page (current state).
+   - Write one line in the item about what's wrong and how you'll check it's fixed.
+3. **While working:**
+   - Explain the maths in shader comments (CLAUDE.md).
+   - Write a CPU reference with unit tests where the maths can be tested.
+4. **"Done" means all of these:**
+   - Screenshots before and after, in light and dark themes, saved under `docs/images/roadmap/` when they show something new.
+   - A Playwright pixel test that fails without the fix.
+   - `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm test:e2e` pass.
+   - A bench run (software): `pnpm --filter @penumbra/bench bench --software --n=100 --quality=medium --duration=3`. Put the GPU p50 in the commit message.
+5. **Commits:**
+   - One item, one commit or a few small ones.
+   - Push to `main` after each item, so nothing is lost.
+   - Tick the box here and add a line to the **Log** at the bottom: date, item, commit, one sentence.
+6. **Performance:**
+   - A new effect costs nothing when it's off: use a WGSL `override` constant and pipeline variants (see `HAZE`/`TINT` in `shadow-pass.ts`).
+   - If an item makes the default path more than 5% slower, write down why in the Log.
+7. **Never:**
+   - deploy, publish to npm, or set up Cloudflare;
+   - work on CI or release tooling unless a test is broken;
+   - change the public API's existing names (new options are fine; document them in `docs/api.md`).
+8. **Big design choices** get an ADR (`docs/decisions/NNNN-title.md`). The next number is **0008**: write it for haze and tinted glass first.
+9. **What the cloud can't see:** speed and colour on real GPUs. Note anything that needs the owner's eyes under **Owner checks** at the bottom.
+
+### Pages to look at
+
+- **Dev server** (`pnpm dev`, port 5173): `/lab.html` (new lighting), `/glow.html` (bounce), `/showcase.html` (materials), `/` (basics).
+- **Lab URL parameters:** `?light=cursor|lamp|sun&haze=0..1&theme=dark|light&quality=high`.
+- **Screenshots:** headless Chromium with software WebGPU. Use the flags in `apps/dev/playwright.config.ts`, and set `CHROMIUM_WEBGL_RENDERER=swiftshader-llvm-fast` when running locally.
+- **New lights and materials:** add each one to the lab page, or to a new section of it, with a toolbar control.
+
+---
+
+## Phase 0 — Fix the glow (owner's top complaint)
+
+> "In dark mode the glow is super low quality. I see white in the orange glow."
+
+- [ ] **0.1 Diagnose the white.**
+  - Screenshot `/glow.html?theme=dark` at quality high and medium, zoomed 4×.
+  - Suspects:
+    - **a.** Emissive elements still get highlights (sheen, Fresnel, rim) in white.
+    - **b.** `veil()` normalises the fluence by its peak channel; where the cascades overshoot, the colour clips toward white.
+    - **c.** The veil (an "over" in the glow colour) stacks on the screen-blended highlights.
+    - **d.** Dithering or 8-bit steps.
+    - **e.** The light theme's white sun rim on top of the glow.
+  - Write what each suspect contributes in the Log before changing code.
+- [ ] **0.2 Fix the colour.**
+  - A glow must keep its hue from the emitter outward, with no white core except on the emitter itself, if that's intended.
+  - Check the hue angle of pixels along a line out from the emitter: within ±10° of the emitter's hue.
+- [ ] **0.3 Fix the low-quality look.**
+  - Blockiness comes from the probe grid (2/4/8 px), the bilinear `upper()` merge and the half-resolution veil.
+  - Options:
+    - smoother interpolation between cascades (the "bilinear fix" from the radiance-cascades literature);
+    - more directions in cascade 0;
+    - a small blur on the fluence texture;
+    - shading the veil at full resolution.
+  - Measure the cost of each.
+- [ ] **0.4 Glow falloff.**
+  - It should fade like real light, bright near and soft far, without the visible edge of the reach window.
+  - Compare against a radial gradient with inverse-square falloff.
+- [ ] **0.5 Dark-mode tuning.**
+  - On a near-black page the glow should read as light in the air and on surfaces, not as a coloured film over text.
+  - Text inside the glow must keep contrast (check WCAG-ish contrast of text pixels with the glow on and off).
+- [ ] **0.6 Emissive element itself.**
+  - It should look like it's emitting: a slight bloom past its edge, and its colour saturated, not washed out.
+- [ ] **0.7 Glow tests.**
+  - Pixel tests for hue, smoothness (no steps above N levels between neighbouring pixels in the glow), and text contrast.
+  - Refresh the docs images.
+
+## Phase 1 — Realism of what exists (full rendering)
+
+### Shadows
+
+- [ ] **1.1 Audit pass.** Screenshot every lab, showcase and glow combination in both themes and every quality. List each artifact here as a sub-item before fixing any.
+- [ ] **1.2 Half-resolution artifacts.**
+  - Remove the blocky vertical banding in soft gradients at "medium" (seen in the lab).
+  - Check the edge-aware upsample, the dither and the texture format.
+- [ ] **1.3 Contact shadows.**
+  - They should be darkest right at the edge and hug the element's shape.
+  - Check small and tall elements, and elements on elements.
+- [ ] **1.4 Shadows on raised surfaces.**
+  - A shadow falling from a tall card onto a lower card should stay continuous across the lower card's edge, with no seams at the step.
+- [ ] **1.5 Overlapping shadows.**
+  - Many overlapping elements shouldn't produce over-dark or banded areas.
+  - The multiply model may need a soft limit.
+- [ ] **1.6 Transforms.**
+  - Rotated and scaled elements (CSS `transform`) cast shadows of their real shape and angle, not their bounding box.
+  - Add a rotation field to slabs; rotate the SDF in the shader.
+- [ ] **1.7 Element shapes.**
+  - Circles, pills and per-corner radii (`border-radius: 10px 30px`); there are currently only uniform radii.
+  - `clip-path: circle()` and `ellipse()` if cheap.
+- [ ] **1.8 Shadows of text and icons (alpha shapes).**
+  - Opt-in `data-depth-shape="alpha"`: the element's rendered alpha becomes its shadow shape, via a small mask atlas texture.
+  - Research how to get the mask without breaking the "never touch the DOM" rule: SVG for icons, a canvas text measure for text.
+  - Write an ADR.
+- [ ] **1.9 Dark-theme shadows.**
+  - Depth must read clearly on dark pages: shadows plus a faint top-edge light (dark UIs show depth with lighter surfaces).
+  - Tune the dark theme rig.
+
+### Light colour and energy
+
+- [ ] **1.10 Coloured light lights the page.**
+  - A lamp's colour should warm or cool the surfaces it reaches, not just tint highlights. Use the veil technique (as for bounce).
+  - Off by default for white lights: zero cost.
+- [ ] **1.11 Shadow colour.**
+  - Shadows take a tint (`shadowColor`, default from the theme: a cool tint under a warm sun, as in nature).
+  - Reuse `tinted()`.
+- [ ] **1.12 Energy consistency.**
+  - Several lights shouldn't blow out or over-darken the page.
+  - Define how strengths combine and document it.
+
+### Highlights and materials
+
+- [ ] **1.13 Highlight quality.**
+  - Make rims and sheen look like light on a real bevel: no hard rim lines, consistent width at every DPR.
+  - Check on dark and light elements.
+- [ ] **1.14 Highlights respect occlusion everywhere.**
+  - A rim in another element's shadow gets no highlight, and partly shadowed rims get partial highlights.
+- [ ] **1.15 Glass realism.**
+  - Brighter Fresnel edges, a refraction hint (a slight offset of the light behind it), and a soft inner shadow.
+  - Text under coloured shadows must keep contrast.
+- [ ] **1.16 Metal realism.** Anisotropic or brushed look as an option; highlights in the element's colour; reflections of nearby lights.
+
+### Quality and speed
+
+- [ ] **1.17 Quality "auto".** Choose the resolution from measured frame time (it's currently fixed to medium).
+- [ ] **1.18 Haze cost.** Cut the shaft cost: fewer samples plus a blur, a lower-resolution haze texture, or skipping samples for tiles with no occluders. Target ≤ +15% instead of +40%.
+- [ ] **1.19 Haze look.**
+  - Card tops shouldn't glow oddly.
+  - A sun with haze shouldn't wash out the page.
+  - Shafts should have soft, natural edges.
+
+## Phase 2 — Types of light (range)
+
+Each light gets: a type in `light.ts` with defaults and doc comments, a GPU path, a lab control, a pixel test and a docs entry.
+
+- [ ] **2.1 Overhead light** ("from the top of the page"): a long light bar above the page's top edge. Shadows fall downward and spread with distance; the light fades down the page.
+- [ ] **2.2 Side and edge lights:** light from the left, right or bottom edge of the viewport (a window beside the desk). A grazing angle gives long, soft shadows.
+- [ ] **2.3 Area (rectangle) light:** a softbox or window of a given size and position. Shadows are sharp near contact and soft far away (contact-hardening). This is the physically best "studio" light.
+- [ ] **2.4 Spotlight:** a lamp with a direction and a cone angle, with a soft edge to the pool of light and a hard shadow inside.
+- [ ] **2.5 Line or tube light (neon):** a light along a segment, coloured. Good for neon signs and LED strips.
+- [ ] **2.6 Element as a light:** any element can emit as a *real* light (shadows from it), not only bounce glow: `data-light="#ff8a1f"`. Think of a glowing button casting shadows of nearby elements.
+- [ ] **2.7 Sky gradient:** ambient light brighter from the top than the bottom. Undersides get darker, as in a room.
+- [ ] **2.8 Time of day:** a helper that sets the sun's angle, elevation and colour from a time (dawn: warm and low; noon: white and high; dusk: orange).
+- [ ] **2.9 Flicker and animation:** candle flicker and pulsing neon, as optional parameters. Respect reduced motion.
+- [ ] **2.10 Multiple coloured lights:** three coloured lights giving coloured overlapping shadows (red, green and blue lights giving coloured shadows) as a showcase.
+
+## Phase 3 — Materials (range)
+
+Each material is a row in `material.ts` with a lab tile, and gets a test where it differs visibly from matte.
+
+- [ ] **3.1 Paper:** matte, with a soft subsurface brightening at edges.
+- [ ] **3.2 Plastic:** a broad, soft highlight.
+- [ ] **3.3 Brushed metal:** anisotropic highlight streaks.
+- [ ] **3.4 Chrome or mirror:** sharp reflections of the lights.
+- [ ] **3.5 Acrylic:** thick glass with a coloured edge glow, where light travels inside the sheet.
+- [ ] **3.6 Velvet or fabric:** a rim brighter at grazing angles (sheen at the silhouette).
+- [ ] **3.7 Iridescent or holographic:** hue shifting with the light angle.
+- [ ] **3.8 Translucent:** light passing through, with a glow behind the element when the light is behind it.
+- [ ] **3.9 Custom material API:** `data-material` plus CSS-like knobs (`data-roughness`, `data-metalness`, `data-transmission`) for fine control.
+
+## Phase 4 — Effects
+
+- [ ] **4.1 Caustics:** bright, focused light patterns under glass edges.
+- [ ] **4.2 Reflections on glossy surfaces:** a soft reflection of nearby lights, and of emitters, on gloss elements.
+- [ ] **4.3 Bloom:** bright emitters and highlights bleed light softly past their edges.
+- [ ] **4.4 Light leaks and gaps:** light through gaps between close elements makes thin bright lines on the surface below.
+- [ ] **4.5 Embossed text:** text on raised surfaces gets tiny highlights and shadows (from 1.8's masks).
+- [ ] **4.6 Hover and press:** a lighting response to interaction (raise on hover, press down on click) via `data-depth-hover`. The shadow animates.
+- [ ] **4.7 Parallax depth:** shadows shift slightly with scroll or tilt (device orientation), for a 3D feel. Optional.
+
+## Phase 5 — Presets and showcase
+
+- [ ] **5.1 Lighting presets:** `createScene({ preset: "studio" | "desk-lamp" | "sunset" | "neon-night" | "overcast" | "gallery" })`, each a tuned rig.
+- [ ] **5.2 Showcase page:** one beautiful page per preset, plus a gallery for screenshots and a future demo video.
+- [ ] **5.3 Docs:** every light, material and effect in `docs/api.md`, with an image.
+
+## Later (not this run)
+
+- **M6 site:** finish the docs and benchmarks pages. Don't deploy.
+- **M7 AI layer:** Claude skill, `llms.txt`, MCP before/after screenshots.
+- **M8 launch:** the owner decides.
+
+---
+
+## Owner checks (needs real hardware or eyes)
+
+- Run `pnpm --filter @penumbra/bench bench` on a real GPU and paste the JSON. The budget is ≤ 4 ms GPU at medium on integrated graphics.
+- After Phase 0: look at `/glow.html?theme=dark` and say whether it looks right.
+
+## Log
+
+Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
+
+- 2026-12-10 · roadmap written · — · Phase 0 (glow) first, as the owner asked.
