@@ -1,4 +1,10 @@
-import { createScene, type LightInput, type Quality, THEME_LIGHTS, type Theme } from "penumbra-light";
+import {
+  createScene,
+  type LightInput,
+  type Quality,
+  THEME_LIGHTS,
+  type Theme,
+} from "penumbra-light";
 
 // Material showcase: the lit column next to a CSS-only copy of it.
 // URL: ?light=sun|lamp|cursor&theme=light|dark (the toolbar edits both).
