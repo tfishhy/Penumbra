@@ -18,7 +18,7 @@ The hue itself was correct.
 ## Options and decisions
 
 - **Rim.** Emitters take no rim, sheen or Fresnel highlights. A light source outshines what it reflects.
-- **Ring.** An emitter's shadow is 70% filled by its own light (`EMITTER_FILL`, slab.ts). Its anti-aliased edge pixels take the veil too.
+- **Ring.** Emitters cast no shadow (opacity 0 in slab.ts; first 70% filled, which still read as a brown blob, roadmap A3). Their anti-aliased edge pixels take the veil too.
 - **Canvas size.** Chromium under an emulated DPR reports `devicePixelContentBoxSize` in CSS px. The device size is trusted only when it agrees with CSS size × DPR.
 - **Rings and lobes.** Options were:
   - more cascade-0 directions;

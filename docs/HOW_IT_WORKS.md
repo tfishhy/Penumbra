@@ -49,7 +49,7 @@ That is linear for faint light and saturates smoothly near the emitter. The hue 
 
 **The emitter itself.**
 - It shows its own CSS colour: no highlights, and no veil on its face.
-- Its shadow is 70% filled by its own light, since the brightest thing on the page shouldn't have a dark ring.
+- It casts no shadow: its own light fills where the shadow would fall.
 - Its anti-aliased edge pixels take the veil, so that one-pixel ring isn't darker either.
 
 **How we know it looks right** (`apps/dev/e2e/glow.spec.ts`):

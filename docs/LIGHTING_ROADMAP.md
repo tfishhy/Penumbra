@@ -192,7 +192,7 @@ Each step gets a before/after image of the lab orb and `/glow.html?theme=dark`, 
   - **A3 → 1.3:** an emitter's own cast shadow (the lab orb under sun or lamp) reads as a brown blob in the light theme. It is tinted by the TINT path and only 70% filled. A glowing thing shouldn't look dirty.
   - **A4 → 1.9:** dark theme cast shadows are nearly invisible (lab, sun): depth reads only from rims.
   - **A5 → 1.15:** on dark pages, coloured glass "shadows" read as saturated coloured light (a red pool under red glass). That's plausible, but strong; check contrast of text inside one.
-  - **A6 → 1.17:** at low quality (8 px grid), the showcase emissive tile's glow is a pinkish blotch on the tile.
+  - **A6 → 1.17:** at low quality (8 px grid), the showcase emissive tile's glow is a pinkish blotch on the tile. (Confirmed at real low quality in 1.4: the fluence blur's σ is in grid cells, so the halo is 4× wider at low than at high.)
   - Not artifacts: under the lab's low lamp (220 px), low cards' shadows sit far from them, which is correct for that height.
 - [x] **1.2 Half-resolution artifacts.**
   - Remove the blocky vertical banding in soft gradients at "medium" (seen in the lab).
@@ -212,8 +212,10 @@ Each step gets a before/after image of the lab orb and `/glow.html?theme=dark`, 
     - The lab pillar (depth 80, 24 px wide) floats high, so its sky shadow is faint and wide. That is correct for a floating slab.
     - **A3 fixed:** emitters cast no shadow at all (opacity 0 in slab.ts), since their light fills where it would fall. They are also kept off the glass path, which had filtered light by their colour. The orb is now a clean glow (`docs/images/roadmap/1.3-orb-no-shadow.png`).
     - Tests (realism.spec): the chip's contact profile; the page beside an emitter is as bright as the open page.
-- [ ] **1.4 Shadows on raised surfaces.**
+- [x] **1.4 Shadows on raised surfaces.**
   - A shadow falling from a tall card onto a lower card should stay continuous across the lower card's edge, with no seams at the step.
+  - **Done (verified):** around the showcase note (depth 40), whose shadow crosses two tiles (depth 12) and the page, low and medium differ from high by at most 3 levels: the edge-aware upsample leaves no seam at the steps. The shadow shifts at each step, as it should for a different height.
+  - Found on the way: the showcase ignored `?quality` and the lab honoured only `high`, so the 1.1 audit's low/medium shots of those pages were both medium. Both now take low/medium/high. Re-checked A6 at real low quality: the glow is wider there, see below.
 - [ ] **1.5 Overlapping shadows.**
   - Many overlapping elements shouldn't produce over-dark or banded areas.
   - The multiply model may need a soft limit.
@@ -362,4 +364,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-10 · checkpoint: phase 0 · b3ccf71 · Unit 93/93, e2e 54/54, lint and types clean, core 15.6 KB gzip. ADR 0008 (haze, tinted glass) and 0009 (glow look); docs/HOW_IT_WORKS.md created; api.md documents `haze` and coloured glass; changesets light-effects (minor) and glow-quality (patch); docs screenshots re-run.
 - 2026-12-10 · 1.1 · 4dd532a · Audit: 6 artifacts listed (A1 haze banding, A2 blocky shaft edges, A3 brown emitter shadow, A4 faint dark-theme shadows, A5 strong glass light on dark, A6 low-quality glow blotch).
 - 2026-12-10 · 1.2 · 6000c94 · Half-res verified: medium = high in soft shadows; A1 is 1-level dither (streak RMS 0.02). decision: no change; test added.
-- 2026-12-10 · 1.3 · (this commit) · Contact shadows profiled (good); A3 fixed: emitters cast no shadow. decision: none at all rather than 70% filled (still read as a brown blob).
+- 2026-12-10 · 1.3 · 094e7c6 · Contact shadows profiled (good); A3 fixed: emitters cast no shadow. decision: none at all rather than 70% filled (still read as a brown blob).
+- 2026-12-10 · 1.4 · (this commit) · No seams at steps (low/medium vs high ≤ 3 levels). Lab and showcase now honour ?quality.

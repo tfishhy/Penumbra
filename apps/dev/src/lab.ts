@@ -1,4 +1,4 @@
-import { createScene, type LightInput, type Theme } from "penumbra-light";
+import { createScene, type LightInput, type Quality, type Theme } from "penumbra-light";
 
 // Light lab: the newest lighting effects on one page.
 // URL: ?light=cursor|lamp|sun&haze=0..1&theme=dark|light (the toolbar edits them).
@@ -37,7 +37,7 @@ document.documentElement.dataset.theme = theme;
 const scene = createScene({
   lights: lights(),
   theme,
-  quality: params.get("quality") === "high" ? "high" : "auto",
+  quality: (params.get("quality") ?? "auto") as Quality,
 });
 (window as unknown as { penumbra: typeof scene }).penumbra = scene;
 
