@@ -452,9 +452,20 @@ fn hazeNoise(p: vec2f) -> f32 {
 // Exact shading at p: on the top surface, and on edge pixels blended with
 // the surface below by coverage (only edge pixels pay twice). Premultiplied
 // colours blend linearly, so mixing them is correct.
+//
+// An emitter's edge pixel is part emitter, part page. One overlay pixel
+// can't veil only the page part: the page's veil, at (1 − cover) of its
+// strength, would also go over the emitter part and darken it, a dark ring
+// around the brightest thing on the page (roadmap 0.1). So there the
+// emitter part takes the veil too. The veil's colour is the glow's hue,
+// which next to an emitter is the emitter's own hue: veiling it changes it
+// little, and only on that one ring of pixels.
 fn shadeExact(p: vec2f, tile: u32, r: Receiver) -> vec4f {
   var c = shade(p, tile, r.topZ, r.top, r.topSd);
   if (r.cover < 1.0) {
+    if (u.bounceGain > 0.0 && r.top >= 0 && materialOf(lookOf(u32(r.top))).b.w > 0.0) {
+      c = veil(c, p);
+    }
     c = mix(shade(p, tile, r.belowZ, r.below, r.belowSd), c, r.cover);
   }
   return c;

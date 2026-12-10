@@ -93,16 +93,17 @@ export const MATERIALS: Record<MaterialName, Material> = {
     fresnel: 0.18,
     emission: 0,
   },
-  // A glowing surface: emits its colour onto its neighbours (bounce light),
-  // with a gloss finish of its own.
+  // A glowing surface: emits its colour onto its neighbours (bounce light).
+  // No highlights of its own: a light source outshines what it reflects, and
+  // a white rim or sheen on it read as a washed-out outline (roadmap 0.1).
   emissive: {
-    rim: 0.6,
+    rim: 0,
     bevel: 1.5,
-    sheen: 0.15,
+    sheen: 0,
     shininess: 48,
     metal: 0,
     transmission: 0,
-    fresnel: 0.04,
+    fresnel: 0,
     emission: 1,
   },
 };

@@ -81,7 +81,11 @@ test("matte rims: lit edge facing the light, shaded edge away from it", async ({
   const matte = await rimsFor(page, "matte");
   const values = JSON.stringify(matte); // printed if an assertion fails
   expect(matte.top, values).toBeGreaterThan(4);
-  expect(matte.bottom, values).toBeLessThan(-3);
+  // The far rim darkens the face by RIM_SHADE × rim × the tilt away, a few
+  // percent: on this near-black button (red ≈ 29) that is about 2 levels.
+  // (An older bound of −3 held only while the overlay rendered at half
+  // resolution under emulated DPR, and the button's shadow bled in.)
+  expect(matte.bottom, values).toBeLessThan(-1);
   test.info().annotations.push({ type: "matte rims", description: JSON.stringify(matte) });
 });
 

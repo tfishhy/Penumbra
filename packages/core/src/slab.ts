@@ -27,8 +27,18 @@ export interface Slab {
   albedo?: readonly [number, number, number];
 }
 
-/** Share of light each material blocks, by material index. */
-const OPACITY = MATERIAL_NAMES.map((name) => 1 - MATERIALS[name].transmission);
+/**
+ * Share of light each material's shadow blocks, by material index.
+ * Glass lets `transmission` through. An emitter blocks the light too, but
+ * its own light fills the shadow it casts next to it, so a full-strength
+ * shadow read as a dark ring around the brightest thing on the page
+ * (roadmap 0.1). EMITTER_FILL is the share of that shadow its glow fills.
+ */
+const EMITTER_FILL = 0.7;
+const OPACITY = MATERIAL_NAMES.map((name) => {
+  const m = MATERIALS[name];
+  return (1 - m.transmission) * (1 - EMITTER_FILL * m.emission);
+});
 
 /**
  * Whether a slab is glass with a colour, which tints the light through it

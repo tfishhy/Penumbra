@@ -280,10 +280,17 @@ export function observeCanvasSize(
     if (!entry) return;
     const dpr = window.devicePixelRatio || 1;
     const scale = Math.min(dpr, maxDpr) / dpr;
-    const deviceSize = entry.devicePixelContentBoxSize?.[0];
     const cssSize = entry.contentBoxSize[0];
-    const width = deviceSize ? deviceSize.inlineSize : (cssSize?.inlineSize ?? 0) * dpr;
-    const height = deviceSize ? deviceSize.blockSize : (cssSize?.blockSize ?? 0) * dpr;
+    const cssW = (cssSize?.inlineSize ?? 0) * dpr;
+    const cssH = (cssSize?.blockSize ?? 0) * dpr;
+    // Trust the device size only when it agrees with CSS size × DPR to
+    // within rounding. Chromium with an emulated DPR (devtools, headless
+    // test runs) reports it in CSS px; the canvas then rendered at half
+    // resolution and the browser stretched it, blurring every edge.
+    let deviceSize = entry.devicePixelContentBoxSize?.[0];
+    if (deviceSize && Math.abs(deviceSize.inlineSize - cssW) > dpr + 1) deviceSize = undefined;
+    const width = deviceSize ? deviceSize.inlineSize : cssW;
+    const height = deviceSize ? deviceSize.blockSize : cssH;
     const w = clamp(Math.round(width * scale), 1, maxDim);
     const h = clamp(Math.round(height * scale), 1, maxDim);
     const cssWidth = cssSize?.inlineSize || width / dpr;
