@@ -2,15 +2,18 @@ import { expect, test } from "@playwright/test";
 import { type Rgb, samplePixels, waitForScene } from "./pixels.ts";
 
 // Roadmap Phase 3: materials, on the light lab's material strip
-// (lab.html?materials=1, 1280×800). Tiles are 110×64 at y 712, 16 px apart
-// from x 24, in the order of MATERIAL_TILES in src/lab.ts.
+// (lab.html?materials=1, 1280×800). Tiles are 110×64, 16 px apart, in the
+// order of MATERIAL_TILES in src/lab.ts: nine to a row from x 24, the first
+// row at y 712 and each further row 80 px above it.
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
 const luma = ([r, g, b]: Rgb) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
-const TILE = { w: 110, h: 64, y: 712, gap: 16, x0: 24 };
+const TILE = { w: 110, h: 64, y: 712, gap: 16, x0: 24, perRow: 9 };
 /** Left edge of the i-th tile. */
-const tileX = (i: number) => TILE.x0 + i * (TILE.w + TILE.gap);
+const tileX = (i: number) => TILE.x0 + (i % TILE.perRow) * (TILE.w + TILE.gap);
+/** Top edge of the i-th tile. */
+const tileY = (i: number) => TILE.y - Math.floor(i / TILE.perRow) * (TILE.h + TILE.gap);
 
 async function strip(
   page: import("@playwright/test").Page,
@@ -30,12 +33,22 @@ function edgeLift(px: Rgb[]) {
   const [inside = [0, 0, 0], ...edge] = px;
   return edge.reduce((sum, c) => sum + luma(c), 0) / edge.length - luma(inside);
 }
-const edgePoints = (i: number): [number, number][] => {
-  const x = tileX(i) + 28;
-  const y = TILE.y + 20;
+/** Like edgePoints, for the bottom and right edges (the far side from the sun). */
+const farPoints = (i: number): [number, number][] => {
+  const x = tileX(i) + TILE.w - 28;
+  const y = tileY(i) + TILE.h - 20;
   return [
     [x, y],
-    ...[2, 4, 6].map((d): [number, number] => [x, TILE.y + d]),
+    ...[2, 4, 6].map((d): [number, number] => [x, tileY(i) + TILE.h - 1 - d]),
+    ...[2, 4, 6].map((d): [number, number] => [tileX(i) + TILE.w - 1 - d, y]),
+  ];
+};
+const edgePoints = (i: number): [number, number][] => {
+  const x = tileX(i) + 28;
+  const y = tileY(i) + 20;
+  return [
+    [x, y],
+    ...[2, 4, 6].map((d): [number, number] => [x, tileY(i) + d]),
     ...[2, 4, 6].map((d): [number, number] => [tileX(i) + d, y]),
   ];
 };
@@ -124,21 +137,12 @@ test("acrylic: its cut edges glow in its colour all around, even the side away f
   // Plain glass for comparison: same colour, same transmission. Edge lift is
   // read 2–6 px inside the top and left edges (the sun is at the top left, so
   // glass shades them) and the bottom and right ones (the far side).
-  const far = (i: number): [number, number][] => {
-    const x = tileX(i) + TILE.w - 28;
-    const y = TILE.y + TILE.h - 20;
-    return [
-      [x, y],
-      ...[2, 4, 6].map((d): [number, number] => [x, TILE.y + TILE.h - 1 - d]),
-      ...[2, 4, 6].map((d): [number, number] => [tileX(i) + TILE.w - 1 - d, y]),
-    ];
-  };
   for (const theme of ["light", "dark"]) {
     const px = await strip(page, `light=sun&theme=${theme}`, [
       ...edgePoints(7),
-      ...far(7),
+      ...farPoints(7),
       ...edgePoints(8),
-      ...far(8),
+      ...farPoints(8),
     ]);
     const [glassNear, glassFar, acrylicNear, acrylicFar] = [0, 7, 14, 21].map((k) =>
       edgeLift(px.slice(k, k + 7)),
@@ -149,5 +153,25 @@ test("acrylic: its cut edges glow in its colour all around, even the side away f
     });
     expect(acrylicNear - glassNear).toBeGreaterThan(6);
     expect(acrylicFar - glassFar).toBeGreaterThan(6);
+  }
+});
+
+test("velvet: a sheen toward the silhouette on every side, lit or not", async ({ page }) => {
+  for (const theme of ["light", "dark"]) {
+    const px = await strip(page, `light=sun&theme=${theme}`, [
+      ...edgePoints(0),
+      ...farPoints(0),
+      ...edgePoints(9),
+      ...farPoints(9),
+    ]);
+    const [matteNear, matteFar, velvetNear, velvetFar] = [0, 7, 14, 21].map((k) =>
+      edgeLift(px.slice(k, k + 7)),
+    ) as [number, number, number, number];
+    test.info().annotations.push({
+      type: `velvet ${theme}`,
+      description: `edge lift near/far: matte ${matteNear.toFixed(1)}/${matteFar.toFixed(1)}, velvet ${velvetNear.toFixed(1)}/${velvetFar.toFixed(1)}`,
+    });
+    expect(velvetNear - matteNear).toBeGreaterThan(4);
+    expect(velvetFar - matteFar).toBeGreaterThan(6);
   }
 });

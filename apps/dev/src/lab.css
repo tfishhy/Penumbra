@@ -120,7 +120,8 @@ body {
   background: var(--card);
 }
 
-/* ?materials=1: one tile per material along the bottom. */
+/* ?materials=1: one tile per material along the bottom; nine to a row, and
+   further rows stack upward (wrap-reverse), so the first row never moves. */
 .material-strip {
   position: fixed;
   left: 24px;
@@ -128,10 +129,11 @@ body {
   bottom: 24px;
   display: flex;
   gap: 16px;
-  flex-wrap: wrap;
+  flex-wrap: wrap-reverse;
 }
 
 .material-tile {
+  flex: none;
   width: 110px;
   height: 64px;
   border-radius: 10px;

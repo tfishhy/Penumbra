@@ -714,6 +714,16 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       let dye = albedo / max(max(albedo.r, max(albedo.g, albedo.b)), 1e-3);
       glow += direct * dye * (m.d.y * exp(-inward / EDGE_GLOW_PX));
     }
+    if (m.d.z > 0.0) {
+      // Velvet: the pile's fibres stand up from the cloth, so where the
+      // surface turns away from the viewer (the bevel, toward the
+      // silhouette) we look along them and see their lit sides: a sheen
+      // that grows with steepness² whichever side the light is on (fibres
+      // scatter forward as well as back). Its colour is the cloth's, paled
+      // by the fibres' own sheen.
+      let fuzz = mix(albedo, vec3f(1.0), 0.35);
+      glow += direct * fuzz * (m.d.z * surf.steepness * surf.steepness);
+    }
   }
   // The veil's colour is the lights' summed chroma, and its opacity their
   // combined weight × that sum's saturation. One light gives β = w ×

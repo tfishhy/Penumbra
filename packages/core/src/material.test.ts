@@ -42,6 +42,7 @@ describe("packMaterials", () => {
   it("marks only materials with extended terms as extended (MATX)", () => {
     expect(isExtended(MATERIALS.paper)).toBe(true);
     expect(isExtended(MATERIALS.acrylic)).toBe(true);
+    expect(isExtended(MATERIALS.velvet)).toBe(true);
     for (const name of [
       "matte",
       "gloss",

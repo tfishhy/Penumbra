@@ -73,6 +73,7 @@ export const MATERIAL_NAMES = [
   "plastic",
   "chrome",
   "acrylic",
+  "velvet",
 ] as const;
 export type MaterialName = (typeof MATERIAL_NAMES)[number];
 
@@ -219,6 +220,20 @@ export const MATERIALS: Record<MaterialName, Material> = {
     fresnel: 0.3,
     emission: 0,
     edgeGlow: 1.2,
+  },
+  // Velvet or fabric: no glint at all, a weak directional rim, and a wide
+  // bevel whose sheen brightens toward the silhouette on every side (the
+  // pile seen along its fibres).
+  velvet: {
+    rim: 0.15,
+    bevel: 8,
+    sheen: 0,
+    shininess: 1,
+    metal: 0,
+    transmission: 0,
+    fresnel: 0,
+    emission: 0,
+    velvet: 1.6,
   },
 };
 
