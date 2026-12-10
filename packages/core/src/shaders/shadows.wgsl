@@ -499,11 +499,13 @@ fn liftAt(z: f32) -> f32 {
 // only tint its highlights. The overlay can't multiply the page by a colour
 // that is brighter in one channel than the page itself (and on dark pages a
 // multiply shows nothing), so, like bounce light, it is an "over": a veil
-// of the light's hue whose opacity is
+// of the light's hue whose opacity is, for one light,
 //   β = TINT_GAIN · intensity · reach · visibility · saturation,
 // saturation = 1 − min/max of the light's colour. White light (saturation 0)
 // adds nothing and skips this; in a shadow the colour goes with the light,
-// so lit ground is warm and shadows stay neutral, as outdoors.
+// so lit ground is warm and shadows stay neutral, as outdoors. Several
+// coloured lights add (their chromas sum, so red + green + blue tint
+// nothing): see the end of shade().
 const TINT_GAIN = 0.22;
 const TINT_MAX = 0.3; // caps the veil, so text under it keeps its contrast
 
@@ -567,8 +569,8 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   var rimK = vec3f(1.0); // rims turned away from lights (a surface property)
   var glow = vec3f(0.0); // highlight colour added on top
   var lift = 0.0;        // sky lift (white), before this point's shadows
-  var hue = vec3f(0.0);  // coloured-light veil, premultiplied
-  var hueAlpha = 0.0;    //   and its opacity
+  var hueSum = vec3f(0.0); // Σ w·chroma over the coloured lights (see below)
+  var hueClear = 1.0;      // Π (1 − w): how little of the page they tint
   var look = Look(1.0, 1.0, 1.0, 0.0);
   var m: Material;
   var surf = Surface(vec3f(0.0, 0.0, 1.0), 0.0);
@@ -624,11 +626,11 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       let saturation = 1.0 - min(l.color.r, min(l.color.g, l.color.b)) / max(peak, 1e-4);
       if (saturation > 0.01) {
         let lit = max(vc.r, max(vc.g, vc.b));
-        let beta = TINT_GAIN * l.color.w * reach * lit * saturation;
-        // Stack veils as successive "over"s: earlier ones are seen through
-        // this one.
-        hue = l.color.rgb / peak * beta + hue * (1.0 - beta);
-        hueAlpha = beta + hueAlpha * (1.0 - beta);
+        let w = saturate(TINT_GAIN * l.color.w * reach * lit);
+        // Coloured lights add: sum their chromas (colour over its brightest
+        // channel), each weighted by how strongly it tints here.
+        hueSum += l.color.rgb / peak * w;
+        hueClear *= 1.0 - w;
       }
     }
     // Highlights use the brightest channel: a rim lit through red glass is
@@ -676,6 +678,21 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   }
   if (highlights) {
     glow += vec3f(m.b.z * surf.steepness * surf.steepness); // Fresnel rim
+  }
+  // The veil's colour is the lights' summed chroma, and its opacity their
+  // combined weight × that sum's saturation. One light gives β = w ×
+  // saturation in its own colour; red, green and blue together sum to white
+  // and tint nothing, as white light wouldn't, while where one of them is
+  // blocked the other two tint the ground their mix (cyan, say).
+  var hue = vec3f(0.0);  // coloured-light veil, premultiplied
+  var hueAlpha = 0.0;    //   and its opacity
+  if (HUE) {
+    let top = max(hueSum.r, max(hueSum.g, hueSum.b));
+    if (top > 0.0) {
+      let mixed = hueSum / top;
+      hueAlpha = (1.0 - hueClear) * (1.0 - min(mixed.r, min(mixed.g, mixed.b)));
+      hue = mixed * hueAlpha;
+    }
   }
   // On dark pages a shadow has almost nothing to darken (the page is L* ~5),
   // but light text in it loses most of its contrast. So there shadows keep

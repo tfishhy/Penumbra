@@ -254,6 +254,9 @@ test("time of day: shadows sweep from right to down to left, and dusk is warm", 
 test("flicker: a candle's light and shadows waver, and hold still under reduced motion", async ({
   page,
 }) => {
+  // Up to 12 screenshots: slower than the default 30 s allows under a busy
+  // software rasteriser.
+  test.setTimeout(90_000);
   // A warm lamp at (461, 336), 160 px up, flicker 0.6. Points in and around
   // Tall's shadow and on the lit page near the lamp.
   const points: [number, number][] = [
@@ -292,4 +295,33 @@ test("flicker: a candle's light and shadows waver, and hold still under reduced 
     .annotations.push({ type: "flicker", description: `moving ${moving}, still ${still}` });
   expect(moving).toBeGreaterThan(6);
   expect(still).toBeLessThanOrEqual(1);
+});
+
+test("red, green and blue lamps: coloured shadows, and white where all three reach", async ({
+  page,
+}) => {
+  // Red lamp bottom-left, green top-middle, blue bottom-right, each with
+  // its complement as shadow colour (a red shadow lacks red: cyan).
+  await waitForScene(page, "/lab.html?light=rgb&haze=0&theme=light");
+  await page.waitForTimeout(800);
+  const [open, noGreen, noBlue, noRed, greenOnly] = (await samplePixels(page, [
+    [1200, 750], // all three lights
+    [200, 340], // below Tall: green blocked → magenta
+    [30, 150], // blue blocked → yellow
+    [350, 100], // red blocked → cyan
+    [200, 100], // red and blue blocked → green
+  ])) as [Rgb, Rgb, Rgb, Rgb, Rgb];
+  test.info().annotations.push({
+    type: "rgb",
+    description: JSON.stringify({ open, noGreen, noBlue, noRed, greenOnly }),
+  });
+  // Red + green + blue is white light: the page keeps its own colour (the
+  // stacked hue veils used to grey it to ~205).
+  expect(luma(open)).toBeGreaterThan(230);
+  expect(Math.max(...open) - Math.min(...open)).toBeLessThan(20);
+  const lacks = (c: Rgb, i: number) => Math.min(...c.filter((_, j) => j !== i)) - (c[i] ?? 0);
+  expect(lacks(noGreen, 1)).toBeGreaterThan(40);
+  expect(lacks(noBlue, 2)).toBeGreaterThan(40);
+  expect(lacks(noRed, 0)).toBeGreaterThan(40);
+  expect(greenOnly[1] - Math.max(greenOnly[0], greenOnly[2])).toBeGreaterThan(40);
 });

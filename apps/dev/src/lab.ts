@@ -1,7 +1,7 @@
 import { createScene, type LightInput, type Quality, sunAt, type Theme } from "penumbra-light";
 
 // Light lab: the newest lighting effects on one page.
-// URL: ?light=cursor|lamp|area|spot|tube|element|sky|time|candle|sun|overhead|edge&side=left|right|top|bottom&haze=0..1&theme=dark|light&gradient=0..1 (sky mode) (the toolbar edits them).
+// URL: ?light=cursor|lamp|area|spot|tube|element|sky|time|candle|rgb|sun|overhead|edge&side=left|right|top|bottom&haze=0..1&theme=dark|light&gradient=0..1 (sky mode) (the toolbar edits them).
 
 type Mode =
   | "cursor"
@@ -13,6 +13,7 @@ type Mode =
   | "sky"
   | "time"
   | "candle"
+  | "rgb"
   | "sun"
   | "overhead"
   | "edge";
@@ -106,6 +107,29 @@ function lights(): LightInput[] {
         },
         sky,
       ];
+    case "rgb": {
+      // Red, green and blue lamps around the middle. Each one's shadow takes
+      // its light's colour away, so it goes toward the complement (cyan,
+      // magenta, yellow): where one light is blocked the other two show.
+      const lamp3 = (x: number, y: number, color: string, shadowColor: string): LightInput => ({
+        type: "point",
+        x: innerWidth * x,
+        y: innerHeight * y,
+        height: 260,
+        size: 16,
+        radius: 0,
+        strength: 0.9,
+        intensity: 0.6,
+        color,
+        shadowColor,
+        haze,
+      });
+      return [
+        lamp3(0.3, 0.85, "#ff2a2a", "#00ffff"),
+        lamp3(0.5, 0.05, "#2aff2a", "#ff00ff"),
+        lamp3(0.72, 0.85, "#2a5cff", "#ffff00"),
+      ];
+    }
     case "edge":
       return [{ type: "edge", side, height: 140, size: 90, strength: 0.6, haze }, sky];
     case "overhead":
