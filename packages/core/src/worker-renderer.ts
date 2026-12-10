@@ -115,7 +115,10 @@ export async function createWorkerRenderer(
     const message: Extract<ToWorker, { type: "frame" }> = { type: "frame", slabs, view };
     if (slabs && sync) message.pageColor = sync.pageColor;
     if (masks.length) message.masks = masks;
-    send(message, masks.flatMap((m) => m.levels as ImageBitmap[]));
+    send(
+      message,
+      masks.flatMap((m) => m.levels as ImageBitmap[]),
+    );
     posted++;
     lastFrame = {
       frame: posted,
