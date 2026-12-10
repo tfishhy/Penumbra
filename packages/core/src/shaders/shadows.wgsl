@@ -705,6 +705,27 @@ fn lightOwner(index: u32) -> i32 {
   return -1;
 }
 
+// --- Projected patterns (gobos, roadmap 9.8) ------------------------------
+//
+// Light through a window, blinds or leaves reaches the page in a pattern:
+// the bright panes crossed by the frame's shadow, slats of light, dappled
+// spots, the moving net of light off water. A light's pattern is a sheet
+// hanging `distance` px above the page between it and the page; the page
+// sees it along the ray toward the light:
+//   sun:  q = p − step·(D − z)  (step = the shadow's travel per px of height)
+//   lamp: q = p + (L − p)·(D − z)/(H − z)  (L at height H; the pattern is
+//         magnified, more for a lamp just above it)
+// and its edges blur like any shadow's penumbra, by how far the sheet is
+// from the surface: the sun's softness × (D − z), or for a lamp of size s
+// the similar triangles s·(D − z)/(H − z), measured in the sheet's own px.
+// The pattern's transmission (1 = open) scales the light's visibility, so
+// its dark parts are this light's shadow (filled by the others, in its
+// shadow colour), and at night only its open parts light the room.
+// GOBO is an override: pages without patterns skip all of it. The code
+// itself (goboAt) is in gobo.wgsl, loaded the first time a page uses a
+// pattern; until then gobo-stub.wgsl stands in (see shadow-pass.ts).
+override GOBO: bool = false;
+
 fn shinesFrom(l: Light, index: u32, p: vec2f) -> vec2f {
   if (SHAPED) {
     return lightPoint(l, index, p);
@@ -955,6 +976,9 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       // Outside a spotlight's cone the page is in its shadow: the pool of
       // light is everything the cone leaves unshadowed.
       vc *= spotReach(l, li, p, z);
+    }
+    if (GOBO && lightKind(l) != KIND_AMBIENT) {
+      vc *= goboAt(l, li, p, z, lp);
     }
     if (u.night > 0.0) {
       if (lightKind(l) == KIND_POSITIONED) {

@@ -103,6 +103,71 @@ const SCENARIOS: Record<string, Scenario> = {
       { type: "ambient", strength: 0.3 },
     ],
   },
+  panes: {
+    label: "Sun through a window",
+    lights: [
+      {
+        type: "directional",
+        angle: 120,
+        elevation: 40,
+        softness: 0.02,
+        strength: 0.6,
+        color: "#ffe6bf",
+        intensity: 0.9,
+        haze: 0.2,
+        pattern: { shape: "window", size: 220, distance: 500, angle: 8 },
+      },
+      { type: "ambient", strength: 0.3, color: "#c4d2ff" },
+    ],
+  },
+  blinds: {
+    label: "Afternoon blinds",
+    lights: [
+      {
+        type: "directional",
+        angle: 150,
+        elevation: 30,
+        softness: 0.015,
+        strength: 0.45,
+        color: "#ffd59a",
+        intensity: 0.9,
+        pattern: { shape: "blinds", size: 34, distance: 400, angle: -12 },
+      },
+      { type: "ambient", strength: 0.3 },
+    ],
+  },
+  leaves: {
+    label: "Under a tree",
+    lights: [
+      {
+        type: "directional",
+        angle: 160,
+        elevation: 55,
+        softness: 0.03,
+        strength: 0.55,
+        color: "#fff1c9",
+        intensity: 0.8,
+        pattern: { shape: "leaves", size: 80, distance: 600, motion: 0.4 },
+      },
+      { type: "ambient", strength: 0.3, color: "#d4ead8" },
+    ],
+  },
+  pool: {
+    label: "By the pool",
+    lights: [
+      {
+        type: "directional",
+        angle: 180,
+        elevation: 60,
+        softness: 0.01,
+        strength: 0.45,
+        color: "#e8fbff",
+        intensity: 0.8,
+        pattern: { shape: "water", size: 110, distance: 300, motion: 0.6 },
+      },
+      { type: "ambient", strength: 0.3, color: "#a8dcff" },
+    ],
+  },
   candle: {
     label: "Candlelight",
     grounded: true,
@@ -298,6 +363,11 @@ if (params.has("off") || !scenario) {
     status.dataset.state = "ready";
   }
 } else {
+  // ?pattern=0 drops the lights' patterns (for comparisons).
+  const lights =
+    params.get("pattern") === "0"
+      ? scenario.lights.map(({ pattern: _, ...l }) => l as LightInput)
+      : scenario.lights;
   const scene = createScene({
     theme,
     quality: (params.get("quality") ?? "auto") as Quality,
@@ -308,10 +378,10 @@ if (params.has("off") || !scenario) {
       : (scenario.grounded ?? false),
     lights: scenario.fill
       ? [
-          ...scenario.lights,
+          ...lights,
           { type: "ambient", strength: scenario.fill, color: scenario.fillColor ?? "#ffffff" },
         ]
-      : scenario.lights,
+      : lights,
   });
   (window as unknown as { penumbra: typeof scene }).penumbra = scene;
   void scene.ready.then((m) => {

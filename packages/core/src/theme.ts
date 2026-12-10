@@ -78,7 +78,16 @@ export function adaptLights(
 ): Light[] {
   return lights
     .filter((l) => !(prefs.reducedMotion && l.type === "cursor"))
-    .map((l) => (prefs.reducedMotion && isAnimated(l) ? { ...l, flicker: 0, pulse: 0 } : l))
+    .map((l) =>
+      prefs.reducedMotion && isAnimated(l)
+        ? {
+            ...l,
+            flicker: 0,
+            pulse: 0,
+            ...(l.pattern ? { pattern: { ...l.pattern, motion: 0 } } : {}),
+          }
+        : l,
+    )
     .map((l) =>
       prefs.moreContrast
         ? { ...l, strength: l.strength * CONTRAST_GAIN, intensity: l.intensity * CONTRAST_GAIN }

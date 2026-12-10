@@ -87,6 +87,54 @@ interface LightBase {
   pulse?: number;
   /** The pulse's period, seconds (default 2). */
   pulsePeriod?: number;
+  /**
+   * A pattern the light casts through (a gobo): window panes, blinds,
+   * leaves or water. Not for sky (ambient) lights. WebGPU only. See
+   * LightPattern.
+   */
+  pattern?: LightPattern;
+}
+
+/**
+ * What a light shines through on its way to the page (roadmap 9.8). The
+ * pattern hangs `distance` px above the page, between the light and the
+ * page, so it lands where its rays do: a sun throws it along the shadows, a
+ * lamp magnifies it, and like any shadow it blurs with distance (by the
+ * sun's softness or the lamp's size). Its dark parts are the light's shadow.
+ */
+export interface LightPattern {
+  /**
+   * window: panes crossed by the frame's bars. blinds: slats of light.
+   * leaves: dappled light through a canopy. water: the moving net of light
+   * reflected off water.
+   */
+  shape: "window" | "blinds" | "leaves" | "water";
+  /** One cell, in px on the pattern's sheet: a pane, a slat, a leaf gap, a ripple. Default: window 160, blinds 28, leaves 70, water 90. */
+  size?: number;
+  /** How far above the page the pattern hangs, px (default 300). Farther: larger offset, softer edges. */
+  distance?: number;
+  /** Turns the pattern, degrees (default 0). */
+  angle?: number;
+  /** 0..1 (default 0): leaves sway, water ripples. Still under prefers-reduced-motion. */
+  motion?: number;
+  /** Where the motion is, seconds × motion; set by animateLight. */
+  phase?: number;
+}
+
+/** Pattern shapes on the GPU (gobo.x). Must match GOBO_* in shadows.wgsl. */
+export const PATTERN_SHAPE = { window: 1, blinds: 2, leaves: 3, water: 4 } as const;
+/** Default cell size per pattern, px. */
+export const PATTERN_SIZE = { window: 160, blinds: 28, leaves: 70, water: 90 } as const;
+
+/** A light's pattern as the shader's gobo vec4 (see LightShape in common.wgsl). */
+export function packPattern(pattern: LightPattern): [number, number, number, number] {
+  const turn = ((((pattern.angle ?? 0) / 360) % 1) + 1) % 1;
+  return [
+    PATTERN_SHAPE[pattern.shape] + Math.min(turn, 0.999),
+    Math.max(pattern.size ?? PATTERN_SIZE[pattern.shape], 2),
+    Math.max(pattern.distance ?? 300, 0),
+    pattern.phase ?? 0,
+  ];
 }
 
 export interface DirectionalLight extends LightBase {
@@ -581,15 +629,16 @@ export function warmFade(
  *   extra   x = haze (0..1), yzw = shadow colour (0..1 RGB; black if unset).
  *
  * Positioned lights' shapes go in a second array (`lightShapes` in
- * common.wgsl), LIGHT_SHAPE_FLOATS per light, two vec4s:
+ * common.wgsl), LIGHT_SHAPE_FLOATS per light, three vec4s:
  *   bar     xy = direction × half length, z = half width (all 0 for a
  *           point light; see lightPoint), w = a spotlight's cos(inner), or
  *           for an element light −(its slab index + 1).
  *   spot    xyz = a spotlight's unit axis, w = cos(outer half-angle); all
  *           0 for other lights (no cone).
+ *   gobo    the light's pattern (packPattern); all 0 for none.
  */
 export const LIGHT_FLOATS = 16;
-export const LIGHT_SHAPE_FLOATS = 8;
+export const LIGHT_SHAPE_FLOATS = 12;
 
 /** Light kinds on the GPU (params.x). Must match KIND_* in common.wgsl. */
 export const LIGHT_KIND = { directional: 0, positioned: 1, ambient: 2 } as const;
@@ -754,7 +803,7 @@ export function skyShadow(lights: readonly Light[]): string | null {
 
 /** Whether a light flickers or pulses (then the scene animates it). */
 export function isAnimated(light: Light): boolean {
-  return (light.flicker ?? 0) > 0 || (light.pulse ?? 0) > 0;
+  return (light.flicker ?? 0) > 0 || (light.pulse ?? 0) > 0 || (light.pattern?.motion ?? 0) > 0;
 }
 
 /**
@@ -769,6 +818,11 @@ export function isAnimated(light: Light): boolean {
 export function animateLight(light: Light, t: number): Light {
   const flicker = Math.min(Math.max(light.flicker ?? 0, 0), 1);
   const pulse = Math.min(Math.max(light.pulse ?? 0, 0), 1);
+  const motion = Math.min(Math.max(light.pattern?.motion ?? 0, 0), 1);
+  if (motion > 0 && light.pattern) {
+    // The pattern moves (leaves sway, water ripples) at its motion's pace.
+    light = { ...light, pattern: { ...light.pattern, phase: t * motion } };
+  }
   if (flicker <= 0 && pulse <= 0) return light;
   // n in [0, 1]: 0 at full brightness, 1 at the deepest dip.
   const n =
@@ -967,6 +1021,9 @@ export function packLights(
     }
     out.set([...(parseColor(light.color) ?? [1, 1, 1]), Math.max(light.intensity, 0)], o + 8);
     out[o + 12] = Math.min(Math.max(light.haze ?? 0, 0), 1);
+    if (light.pattern && light.type !== "ambient") {
+      shapes.set(packPattern(light.pattern), n * LIGHT_SHAPE_FLOATS + 8);
+    }
     out.set(parseColor(light.shadowColor) ?? [0, 0, 0], o + 13);
     n++;
   }

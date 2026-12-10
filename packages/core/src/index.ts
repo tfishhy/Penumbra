@@ -19,6 +19,7 @@ export {
   type EdgeLight,
   type Light,
   type LightInput,
+  type LightPattern,
   MAX_LIGHTS,
   type OverheadLight,
   type PointLight,

@@ -24,6 +24,7 @@ import {
   MAX_SHADOW_SCALE,
   nightPool,
   packLights,
+  packPattern,
   pointShadow,
   resolveLight,
   SKY_SHIFT,
@@ -329,7 +330,7 @@ describe("spot lights", () => {
     expect(shapes[6]).toBeCloseTo(-1);
     expect(shapes[7]).toBeCloseTo(Math.cos(Math.PI / 6));
     expect(shapes[3]).toBeGreaterThan(shapes[7] ?? 1); // cos(inner) > cos(outer)
-    expect(LIGHT_SHAPE_FLOATS).toBe(8);
+    expect(LIGHT_SHAPE_FLOATS).toBe(12); // bar, spot, gobo;
   });
 });
 
@@ -534,3 +535,31 @@ describe("skyShadow", () => {
     expect(mixed).toBeCloseTo(alone / 4, 1);
   });
 });
+
+describe("patterns (gobos)", () => {
+  it("pack as shape + turn, size, distance, phase", () => {
+    const [x, size, distance, phase] = packPattern({ shape: "blinds", angle: 90 });
+    expect(Math.floor(x)).toBe(2);
+    expect(x - 2).toBeCloseTo(0.25);
+    expect(size).toBe(28);
+    expect(distance).toBe(300);
+    expect(phase).toBe(0);
+    expect(packPattern({ shape: "window", angle: -90 })[0] - 1).toBeCloseTo(0.75);
+  });
+  it("go in the light's shape slot, and only for lights that cast", () => {
+    const sun = resolveLight({ type: "directional", pattern: { shape: "leaves", size: 50 } });
+    const sky = resolveLight({ type: "ambient", pattern: { shape: "leaves" } });
+    const { shapes } = packLights([sun, sky], null);
+    expect(shapes[8]).toBe(3);
+    expect(shapes[9]).toBe(50);
+    expect(shapes[LIGHT_SHAPE_FLOATS + 8]).toBe(0);
+  });
+  it("move with motion, and only then animate", () => {
+    const still = resolveLight({ type: "point", pattern: { shape: "water" } });
+    const moving = resolveLight({ type: "point", pattern: { shape: "water", motion: 0.5 } });
+    expect(isAnimated(still)).toBe(false);
+    expect(isAnimated(moving)).toBe(true);
+    expect(animateLight(moving, 4).pattern?.phase).toBe(2);
+  });
+});
+

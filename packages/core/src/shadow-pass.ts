@@ -31,6 +31,7 @@ import {
 } from "./quality.ts";
 import binSource from "./shaders/bin.wgsl?raw";
 import commonSource from "./shaders/common.wgsl?raw";
+import goboStub from "./shaders/gobo-stub.wgsl?raw";
 import shadowSource from "./shaders/shadows.wgsl?raw";
 import {
   changedRange,
@@ -187,6 +188,8 @@ interface Features {
   glare: boolean;
   /** Elements are solid blocks: shadows attached to their base (see nearestLayer). */
   grounded: boolean;
+  /** Some light casts a pattern: window, blinds, leaves, water (see goboAt). */
+  gobo: boolean;
 }
 
 /**
@@ -232,10 +235,14 @@ export function createShadowPass(
     label: "penumbra bin",
     code: commonSource + binSource,
   });
-  const shadeModule = device.createShaderModule({
-    label: "penumbra shade",
-    code: commonSource + shadowSource,
-  });
+  // Optional effects whose code is loaded only once a page uses them
+  // (patterns: gobo.wgsl); until then a stub stands in. Loading one
+  // rebuilds the module and the pipelines.
+  let goboSource: string | null = null;
+  let goboWanted = false;
+  let goboLoading = false;
+  const shadeCode = () => commonSource + shadowSource + (goboSource ?? goboStub);
+  let shadeModule = device.createShaderModule({ label: "penumbra shade", code: shadeCode() });
 
   const binPipeline = device.createComputePipeline({
     label: "penumbra bin",
@@ -270,6 +277,7 @@ export function createShadowPass(
     bloom,
     glare,
     grounded,
+    gobo,
   }: Features) => {
     const constants = {
       HAZE: haze ? 1 : 0,
@@ -285,6 +293,7 @@ export function createShadowPass(
       BLOOM: bloom ? 1 : 0,
       GLARE: glare ? 1 : 0,
       GROUNDED: grounded ? 1 : 0,
+      GOBO: gobo ? 1 : 0,
     };
     const pipeline = (label: string, entryPoint: string, targets: GPUColorTargetState[]) =>
       device.createRenderPipeline({
@@ -324,14 +333,22 @@ export function createShadowPass(
     bloom: false,
     glare: false,
     grounded: false,
+    gobo: false,
   };
   const featureKey = () =>
-    `${features.haze},${features.tint},${features.frame},${features.hue},${features.glass},${features.shaped},${features.spot},${features.sky},${features.matx},${features.knobs},${features.bloom},${features.glare},${features.grounded}`;
+    `${features.haze},${features.tint},${features.frame},${features.hue},${features.glass},${features.shaped},${features.spot},${features.sky},${features.matx},${features.knobs},${features.bloom},${features.glare},${features.grounded},${features.gobo}`;
   let pipelines = shadingPipelines(features);
   variants.set(featureKey(), pipelines);
   // Switch pipeline variants when a feature turns on or off. "auto"
   // layouts tie bind groups to their pipeline, so those are rebuilt too.
   const selectFeatures = (change: Partial<Features>) => {
+    if (change.gobo !== undefined) {
+      goboWanted = change.gobo;
+      if (goboWanted && !goboSource) {
+        loadGobo();
+        change = { ...change, gobo: false }; // until its code is here
+      }
+    }
     Object.assign(features, change);
     const key = featureKey();
     let next = variants.get(key);
@@ -343,6 +360,25 @@ export function createShadowPass(
       pipelines = next;
       bindGroups = null;
     }
+  };
+
+  const loadGobo = () => {
+    if (goboLoading) return;
+    goboLoading = true;
+    import("./shaders/gobo.wgsl?raw").then(
+      (m) => {
+        if (destroyed) return;
+        goboSource = m.default;
+        shadeModule = device.createShaderModule({ label: "penumbra shade", code: shadeCode() });
+        variants.clear();
+        selectFeatures({ gobo: goboWanted });
+        onChange?.();
+      },
+      (error: unknown) => {
+        // Offline, or the chunk is missing: the page just has no patterns.
+        console.warn("penumbra: light patterns failed to load", error);
+      },
+    );
   };
 
   const uniformData = new ArrayBuffer(UNIFORM_BYTES);
@@ -666,6 +702,7 @@ export function createShadowPass(
       glare: lights.some(
         (l) => (l.glare ?? 0) > 0 && l.type !== "ambient" && l.type !== "directional",
       ),
+      gobo: lights.some((l) => l.pattern && l.type !== "ambient"),
     });
   };
 

@@ -124,6 +124,10 @@ const MAX_MATERIALS = 16u;
 struct LightShape {
   bar: vec4f,
   spot: vec4f,
+  // A projected pattern (gobo, see goboAt in shadows.wgsl): x = shape
+  // (GOBO_*) + the pattern's turn as a fraction, y = cell size, z = how far
+  // above the page it hangs (px), w = its motion phase. All 0: none.
+  gobo: vec4f,
 }
 @group(0) @binding(12) var<uniform> lightShapes: array<LightShape, MAX_LIGHTS>;
 @group(0) @binding(7) var<uniform> materials: array<Material, MAX_MATERIALS>;
