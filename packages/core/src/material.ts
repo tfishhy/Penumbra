@@ -320,6 +320,19 @@ export function hasKnobs(knobs: MaterialKnobs | undefined): boolean {
 }
 
 /**
+ * How strongly a material's highlight blooms (roadmap 4.3): its sheen ×
+ * how concentrated the highlight is, log2(shininess / 16) over six octaves,
+ * clamped to 0..1. Gloss 0.04, metal 0.03, chrome 1. Mirrors bloomOf() in
+ * shadows.wgsl.
+ */
+export function bloomOf(m: Material): number {
+  return m.sheen * Math.min(Math.max(Math.log2(Math.max(m.shininess, 1) / 16) / 6, 0), 1);
+}
+
+/** Bloom below this is invisible: pages with only such materials skip it. */
+export const BLOOM_MIN = 0.02;
+
+/**
  * Share of the light a material lets through its body: glass's
  * transmission, or a translucent material's diffuse translucency.
  */

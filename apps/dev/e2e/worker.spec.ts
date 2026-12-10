@@ -25,9 +25,12 @@ test("the worker renders the same shadows as the main thread", async ({ page }) 
     await page.evaluate(() => (window as unknown as { penumbra: { mode: string } }).penumbra.mode),
   ).toBe("webgpu");
   await expect(page.locator("canvas[data-penumbra-overlay]")).toHaveCount(1);
-  const worker = await grid(page, ".card");
-  // Dithering is per pixel and identical; allow 2 for rounding.
-  expect(maxDiff(main, worker)).toBeLessThanOrEqual(2);
+  // Dithering is per pixel and identical; allow 2 for rounding. The worker
+  // draws asynchronously, and under a full parallel run its first frame can
+  // take longer than grid()'s 500 ms: retry until it has drawn.
+  await expect(async () => {
+    expect(maxDiff(main, await grid(page, ".card"))).toBeLessThanOrEqual(2);
+  }).toPass({ timeout: 20_000 });
 });
 
 test("bounce light works in the worker (its chunk loads there)", async ({ page }) => {

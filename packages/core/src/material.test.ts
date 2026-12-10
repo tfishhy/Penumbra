@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  bloomOf,
   hasKnobs,
   isExtended,
   lightThrough,
@@ -87,6 +88,13 @@ describe("packMaterials", () => {
     expect(hasKnobs(undefined)).toBe(false);
     expect(hasKnobs({})).toBe(false);
     expect(hasKnobs({ roughness: 0.3 })).toBe(true);
+  });
+  it("blooms sharp highlights (chrome), barely soft ones, and not matte", () => {
+    expect(bloomOf(MATERIALS.chrome)).toBeCloseTo(1);
+    expect(bloomOf(MATERIALS.gloss)).toBeGreaterThan(0.02);
+    expect(bloomOf(MATERIALS.gloss)).toBeLessThan(0.1);
+    expect(bloomOf(MATERIALS.matte)).toBe(0);
+    expect(bloomOf(MATERIALS.plastic)).toBe(0);
   });
   it("only the emissive material emits", () => {
     for (const name of MATERIAL_NAMES) {

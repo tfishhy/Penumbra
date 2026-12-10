@@ -11,6 +11,8 @@ import {
 } from "./light.ts";
 import { MASK_COLUMNS, MASK_MIPS, MASK_ROWS, MASK_SLOT_PX, type MaskImage } from "./mask.ts";
 import {
+  BLOOM_MIN,
+  bloomOf,
   EMISSIVE,
   isExtended,
   MATERIAL_NAMES,
@@ -169,6 +171,8 @@ interface Features {
   matx: boolean;
   /** Some slab has per-element material knobs (data-roughness…). */
   knobs: boolean;
+  /** Some slab's material has a sharp enough highlight to bloom. */
+  bloom: boolean;
 }
 
 /**
@@ -189,6 +193,10 @@ export function shadowFloor([r, g, b]: readonly [number, number, number]): numbe
 /** Saturation of a light's colour, 1 − min/max, as the shader computes it. */
 const SATURATED = 0.01;
 
+/** Table indices of the materials whose highlights bloom (the BLOOM feature). */
+const BLOOMING = new Set(
+  MATERIAL_NAMES.flatMap((name, i) => (bloomOf(MATERIALS[name]) > BLOOM_MIN ? [i] : [])),
+);
 /** Table indices of the extended materials (the MATX feature). */
 const EXTENDED_MATERIALS = new Set(
   MATERIAL_NAMES.flatMap((name, i) => (isExtended(MATERIALS[name]) ? [i] : [])),
@@ -245,6 +253,7 @@ export function createShadowPass(
     sky,
     matx,
     knobs,
+    bloom,
   }: Features) => {
     const constants = {
       HAZE: haze ? 1 : 0,
@@ -257,6 +266,7 @@ export function createShadowPass(
       SKY: sky ? 1 : 0,
       MATX: matx ? 1 : 0,
       KNOBS: knobs ? 1 : 0,
+      BLOOM: bloom ? 1 : 0,
     };
     const pipeline = (label: string, entryPoint: string, targets: GPUColorTargetState[]) =>
       device.createRenderPipeline({
@@ -293,9 +303,10 @@ export function createShadowPass(
     sky: false,
     matx: false,
     knobs: false,
+    bloom: false,
   };
   const featureKey = () =>
-    `${features.haze},${features.tint},${features.frame},${features.hue},${features.glass},${features.shaped},${features.spot},${features.sky},${features.matx},${features.knobs}`;
+    `${features.haze},${features.tint},${features.frame},${features.hue},${features.glass},${features.shaped},${features.spot},${features.sky},${features.matx},${features.knobs},${features.bloom}`;
   let pipelines = shadingPipelines(features);
   variants.set(featureKey(), pipelines);
   // Switch pipeline variants when a feature turns on or off. "auto"
@@ -659,6 +670,7 @@ export function createShadowPass(
         glass: slabs.some(isGlass),
         matx: slabs.some((s) => EXTENDED_MATERIALS.has(s.material ?? 0)),
         knobs: slabs.some(hasSlabKnobs),
+        bloom: slabs.some((s) => BLOOMING.has(s.material ?? 0) || s.knobs?.roughness !== undefined),
         frame: slabs.some(needsFrame),
       });
       // A re-created buffer is empty: everything must be uploaded.

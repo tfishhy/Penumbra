@@ -316,3 +316,29 @@ test("caustics: glass focuses a lamp's light into a bright band just inside its 
   });
   expect(bump).toBeGreaterThan(4);
 });
+
+test("bloom: a lamp's reflection in chrome bleeds a halo onto the page beside it", async ({
+  page,
+}) => {
+  // The lamp hangs just inside a tile's right edge; the page is read in the
+  // gap 6 px past that edge, and above the tile. Matte has no highlight to
+  // bloom, chrome a blinding one.
+  const halo = async (i: number) => {
+    await waitForScene(page, "/lab.html?materials=1&haze=0&light=lamp&theme=dark");
+    const y = tileY(i) + 32;
+    await page.mouse.click(tileX(i) + TILE.w - 8, y);
+    await page.waitForTimeout(800);
+    const px = await samplePixels(page, [
+      [tileX(i) + TILE.w + 6, y],
+      [tileX(i) + TILE.w - 8, tileY(i) - 8],
+    ]);
+    return px.reduce((sum, c) => sum + luma(c), 0) / px.length;
+  };
+  const matte = await halo(0);
+  const chrome = await halo(6);
+  test.info().annotations.push({
+    type: "bloom",
+    description: `page beside the tile: matte ${matte.toFixed(1)}, chrome ${chrome.toFixed(1)}`,
+  });
+  expect(chrome - matte).toBeGreaterThan(8);
+});
