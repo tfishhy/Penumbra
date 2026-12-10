@@ -533,7 +533,7 @@ test("brushed metal stretches a lamp's glint along the brushing", async ({ page 
   expect(brushed.alongX - brushed.alongY).toBeGreaterThan(0.05);
 });
 
-test("metal mirrors a nearby glow more strongly than matte", async ({ page }) => {
+test("metal mirrors a nearby glow more strongly than matte, gloss in between", async ({ page }) => {
   await waitForScene(page, "/glow.html");
   const near = await box(page, "#near");
   const glow = await box(page, "#glow");
@@ -554,7 +554,15 @@ test("metal mirrors a nearby glow more strongly than matte", async ({ page }) =>
     return c[0] - c[2]; // the orange glow: red minus blue
   };
   const matte = await warmth("matte");
+  const gloss = await warmth("gloss");
   const metal = await warmth("metal");
+  test.info().annotations.push({
+    type: "reflection",
+    description: `red − blue: matte ${matte}, gloss ${gloss}, metal ${metal}`,
+  });
   // Measured (red − blue): matte 33, metal 56.
   expect(metal).toBeGreaterThan(matte * 1.3);
+  // Roadmap 4.2: gloss reflects the glow too, between matte and metal.
+  expect(gloss).toBeGreaterThan(matte * 1.12);
+  expect(gloss).toBeLessThan(metal);
 });

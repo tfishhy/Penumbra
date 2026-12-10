@@ -91,7 +91,9 @@ export const MATERIALS: Record<MaterialName, Material> = {
     fresnel: 0,
     emission: 0,
   },
-  // Polished plastic or lacquer: a crisp white rim and a sharp glint.
+  // Polished plastic or lacquer: a crisp white rim and a sharp glint (a
+  // lamp's soft reflection), and it mirrors nearby glowing elements, less
+  // than metal does (reflect).
   gloss: {
     rim: 0.6,
     bevel: 1.5,
@@ -101,6 +103,7 @@ export const MATERIALS: Record<MaterialName, Material> = {
     transmission: 0,
     fresnel: 0.04,
     emission: 0,
+    reflect: 0.5,
   },
   // Polished metal: strong highlights in the element's own colour, and it
   // mirrors nearby glowing elements (reflect).
