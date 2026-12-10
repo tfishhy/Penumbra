@@ -32,7 +32,7 @@ Returns at once. The renderer starts asynchronously, and every setting made befo
 | `root` | `Element` | `document.body` | Lit elements are the `[data-depth]` descendants of this root. |
 | `lights` | `LightInput[]` | theme's sun + sky | Up to 8 lights (see below). |
 | `light` | `Partial<DirectionalLight>` | — | Shorthand: tweak the theme's sun. Ignored when `lights` is given. |
-| `theme` | `"light" \| "dark" \| "auto"` | `"light"` | Which default light rig to use; `"auto"` follows `prefers-color-scheme`. |
+| `theme` | `"light" \| "dark" \| "auto"` | `"light"` | Which default light rig to use; `"auto"` follows `prefers-color-scheme`. On `"dark"`, raised surfaces are lifted (lighter with height), since a shadow on a near-black page can barely darken it. |
 | `quality` | `"low" \| "medium" \| "high" \| "auto"` | `"auto"` | Lighting resolution: ¼, ½ or full. `"auto"` is currently medium. |
 | `bounce` | `false \| { strength?, reach? }` | `{ strength: 1, reach: 512 }` | Bounce light from emissive elements. |
 | `renderer` | `"auto" \| "webgpu" \| "css"` | `"auto"` | `"auto"`: WebGPU, else the CSS fallback. |
@@ -69,7 +69,7 @@ Every field is optional; the defaults are `DEFAULT_LIGHT`, `DEFAULT_POINT_LIGHT`
 | `directional` (a sun) | `angle` 135 (CSS degrees shadows fall toward, 0 = up), `elevation` 40, `softness` 0.6 |
 | `point` (a lamp) | `x`, `y` (document px), `height` 400, `size` 160 (bigger = softer), `radius` 0 (reach; 0 = unlimited) |
 | `cursor` | a point light at the pointer: `height` 300, `size` 100, `radius` 500. Off under `prefers-reduced-motion`. |
-| `ambient` (sky) | `spread` 1: contact shadows whose blur grows with height |
+| `ambient` (sky) | `spread` 1: contact shadows whose blur grows with height. `lift` (0..1): how much lighter raised surfaces come out, more the higher they are; default from the theme (dark 1, light 0), also for your own `lights` |
 
 All lights also take `strength` (shadow darkness, 0–1), `intensity` (highlight brightness) and `color` (highlight colour, CSS hex or `rgb()`). Under `prefers-contrast: more`, shadows and highlights are halved.
 

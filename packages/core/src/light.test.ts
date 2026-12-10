@@ -145,6 +145,15 @@ describe("packLights", () => {
     expect(data[4]).toBe(LIGHT_KIND.ambient);
     expect(data[5]).toBeCloseTo(0.3);
     expect(data[6]).toBeCloseTo(0.8);
+    expect(data[3]).toBe(0); // no sky lift unless set (the scene sets it per theme)
+  });
+
+  it("packs an ambient light's sky lift, clamped to 0..1", () => {
+    const lift = (v: number) =>
+      packLights([resolveLight({ type: "ambient", lift: v })], null).data[3];
+    expect(lift(0.5)).toBeCloseTo(0.5);
+    expect(lift(3)).toBe(1);
+    expect(lift(-1)).toBe(0);
   });
 
   it("leaves out a cursor light until the pointer has a position, and caps the count", () => {

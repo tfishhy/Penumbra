@@ -202,3 +202,42 @@ test('data-depth-shape="alpha" icons cast the shadow of their shape', async ({ p
     expect(sum(open) - sum(rim), `${rim} vs open ${open}`).toBeGreaterThan(30);
   }).toPass({ timeout: 10_000 });
 });
+
+test("dark pages show height as lift: higher surfaces come out lighter", async ({ page }) => {
+  // The lab's own sun and sky, with the sky's lift left to the theme or
+  // switched off; the same empty spot on the Tall (48 px) and Low (14 px)
+  // cards each time.
+  const lifts = async (theme: string) => {
+    await waitForScene(page, `/lab.html?light=sun&theme=${theme}&haze=0`);
+    const tall = await box(page, ".tall");
+    const low = await box(page, ".card:not(.tall)");
+    const spots: [number, number][] = [
+      [tall.right - 24, tall.bottom - 14],
+      [low.right - 24, low.bottom - 12],
+    ];
+    const set = (lift: number | undefined) =>
+      page.evaluate((lift) => {
+        (window as unknown as { penumbra: { setLights(l: unknown[]): void } }).penumbra.setLights([
+          { type: "directional", angle: 135, elevation: 35, softness: 0.3, strength: 0.6 },
+          { type: "ambient", strength: 0.35, ...(lift === undefined ? {} : { lift }) },
+        ]);
+      }, lift);
+    const sum = (c: [number, number, number] | undefined) => (c ? c[0] + c[1] + c[2] : 0);
+    const read = async () => (await samplePixels(page, spots)).map(sum);
+    await set(0);
+    await page.waitForTimeout(300);
+    const flat = await read();
+    await set(undefined);
+    await page.waitForTimeout(300);
+    const lifted = await read();
+    return [0, 1].map((i) => (lifted[i] ?? 0) - (flat[i] ?? 0));
+  };
+  const [darkTall = 0, darkLow = 0] = await lifts("dark");
+  // Measured at DPR 2 (summed RGB): Tall +76, Low +47.
+  expect(darkLow).toBeGreaterThan(15);
+  expect(darkTall).toBeGreaterThan(darkLow + 6);
+  // Light pages keep their colours: no lift by default.
+  const [lightTall = 0, lightLow = 0] = await lifts("light");
+  expect(Math.abs(lightTall)).toBeLessThanOrEqual(3);
+  expect(Math.abs(lightLow)).toBeLessThanOrEqual(3);
+});

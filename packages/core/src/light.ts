@@ -97,6 +97,13 @@ export interface AmbientLight extends LightBase {
   type: "ambient";
   /** Blur per px of height gap (1 ≈ physical sky occlusion). */
   spread: number;
+  /**
+   * How much the sky brightens raised surfaces, 0..1: higher elements see
+   * more of it, so they come out lighter (the way dark UIs show depth, where
+   * a shadow on a near-black page has nothing left to darken). Default: the
+   * theme's (1 on dark, 0 on light).
+   */
+  lift?: number;
 }
 
 export type Light = DirectionalLight | PointLight | CursorLight | AmbientLight;
@@ -290,7 +297,8 @@ export function packLights(
         o,
       );
     } else if (light.type === "ambient") {
-      out.set([0, 0, 0, 0, LIGHT_KIND.ambient, strength, Math.max(light.spread, 0), 0], o);
+      const lift = Math.min(Math.max(light.lift ?? 0, 0), 1);
+      out.set([0, 0, 0, lift, LIGHT_KIND.ambient, strength, Math.max(light.spread, 0), 0], o);
     } else {
       const pos = light.type === "point" ? { x: light.x, y: light.y } : pointer;
       if (!pos) continue;

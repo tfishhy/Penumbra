@@ -363,9 +363,23 @@ fn airLight(p: vec2f, z: f32, l: Light, reach: f32, noise: f32) -> vec3f {
 // lights darken what the others left, so the lit fractions multiply. That
 // keeps each light's knob independent and the result within 0..1.
 // `sd` is the signed distance to that slab's outline (from receiverAt).
+// Sky lift: how much lighter a surface at height z (CSS px) comes out under
+// an ambient light with lift 1. A raised top sees more open sky than the
+// page around it, and on dark pages that, not its shadow, is what shows its
+// height (a shadow on a near-black page has almost nothing to darken).
+// Rises quickly for the first few px and levels off, like the elevation
+// overlays of dark UI systems (≈ 5% white at 8 px, 9% at 24, 11% at 48):
+//   lift(z) = LIFT_MAX · (1 − exp(−z / LIFT_HEIGHT)).
+const LIFT_MAX = 0.12;
+const LIFT_HEIGHT = 16.0;
+fn liftAt(z: f32) -> f32 {
+  return LIFT_MAX * (1.0 - exp(-z / LIFT_HEIGHT));
+}
+
 fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   var k = vec3f(1.0);    // fraction of the page's own colour kept, per channel
   var glow = vec3f(0.0); // highlight colour added on top
+  var lift = 0.0;        // sky lift (white), before this point's shadows
   var look = Look(1.0, 1.0, 1.0, 0.0);
   var m: Material;
   var surf = Surface(vec3f(0.0, 0.0, 1.0), 0.0);
@@ -386,6 +400,9 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     }
     let vc = visibility(p, z, tile, l);
     k *= 1.0 - l.params.y * reach * (1.0 - vc);
+    if (lightKind(l) == KIND_AMBIENT) {
+      lift += l.geom.w * reach;
+    }
     // Highlights use the brightest channel: a rim lit through red glass is
     // still lit.
     let v = max(vc.r, max(vc.g, vc.b));
@@ -418,6 +435,16 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   }
   if (highlights) {
     glow += vec3f(m.b.z * surf.steepness * surf.steepness); // Fresnel rim
+  }
+  // Raised tops only (the page is the reference), not emitters (they are
+  // their own light; their opacity is 0 anyway). Shadows on the top take its lift away with them: a
+  // card in a taller card's shadow is darker *and* unlifted, so the shadow
+  // stays visible where the page's colour alone would hide it.
+  // Glass reflects only its opaque share (its colour comes from what's
+  // behind it, and a white lift would wash it out).
+  if (lift > 0.0 && index >= 0 && z > 0.0 && m.b.w <= 0.0) {
+    let opacity = slab(u32(index)).params.w;
+    glow += vec3f(min(lift, 1.0) * liftAt(z) * opacity * max(k.r, max(k.g, k.b)));
   }
   let c = tinted(saturate(k), min(glow, vec3f(1.0)));
   // Emitters are the source of the glow: they aren't veiled by it.

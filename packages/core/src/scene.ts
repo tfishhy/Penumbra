@@ -14,6 +14,7 @@ import type { Slab } from "./slab.ts";
 import {
   adaptLights,
   resolveTheme,
+  THEME_LIFT,
   THEME_LIGHTS,
   type Theme,
   type ThemeOption,
@@ -157,12 +158,16 @@ export function createScene(options: SceneOptions = {}): Scene {
   const prefs = watchPreferences(() => applyLights());
   const currentTheme = () => resolveTheme(themeOption, prefs.current);
   const configuredLights = (): Light[] => {
-    if (explicit) return explicit;
-    const rig = THEME_LIGHTS[currentTheme()];
-    return [
+    const theme = currentTheme();
+    const rig = THEME_LIGHTS[theme];
+    const lights = explicit ?? [
       resolveLight({ ...rig.sun, ...sunOverride, type: "directional" }),
       resolveLight({ ...rig.sky, type: "ambient" }),
     ];
+    // Sky lift follows the theme unless a light sets its own.
+    return lights.map((l) =>
+      l.type === "ambient" && l.lift === undefined ? { ...l, lift: THEME_LIFT[theme] } : l,
+    );
   };
 
   // Cursor lights follow the pointer, in viewport px. Until the pointer has

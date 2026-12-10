@@ -32,6 +32,14 @@ export const THEME_LIGHTS: Record<
   },
 };
 
+/**
+ * Sky lift per theme, for ambient lights that don't set `lift` (the app's
+ * own lights included: it depends on the page, not the rig). On a dark page
+ * a shadow can darken the page by a few L* at most (#121218 is L* 5), so
+ * height reads from raised surfaces being lighter instead.
+ */
+export const THEME_LIFT: Record<Theme, number> = { light: 0, dark: 1 };
+
 /** The reader's preferences that change how a scene is lit. */
 export interface Preferences {
   /** `prefers-color-scheme: dark` (used by theme "auto"). */

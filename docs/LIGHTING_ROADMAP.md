@@ -247,9 +247,13 @@ Each step gets a before/after image of the lab orb and `/glow.html?theme=dark`, 
   - Done (ADR 0011): `<img>` and inline `<svg>` rasterise their own source into an 8-slot mip-mapped atlas; the shadow samples the mip whose texel matches its blur; the icon is a surface only where its alpha is. Before/after: `docs/images/roadmap/1.8-before-after.png` (left: box shadow, right: shape).
   - Test (realism.spec): beside a circle icon's box corner the page is lighter than with the box shadow; just outside the circle it is in contact shadow.
   - decision: text deferred to 4.5 (embossed text), which needs the same per-line glyph layout on a canvas. Worker mode keeps box shadows for now.
-- [ ] **1.9 Dark-theme shadows.**
+- [x] **1.9 Dark-theme shadows.**
   - Depth must read clearly on dark pages: shadows plus a faint top-edge light (dark UIs show depth with lighter surfaces).
   - Tune the dark theme rig.
+  - Measured first (lab, sun, dark): the page is L* 5.3, so a shadow can darken it by 5 L* at most; it measured 3 (light theme: 52). The Tall (48 px) and Low (14 px) cards differed by 0.4 L*: height didn't read at all (A4).
+  - Done: sky lift. An ambient light's new `lift` (0..1) whitens raised tops by 12%·(1 − e^(−z/16)) (≈ 5% at 8 px, 11% at 48 px, like dark UI elevation overlays), scaled by the top's opacity (glass keeps its colour) and by its own shadowing (a shadowed card loses its lift, so shadows on cards show). Default from the theme, dark 1 / light 0, also for an app's own lights. After: Tall L* 12.1 → 23.9, Low 11.7 → 18.8 (5 L* apart). `docs/images/roadmap/1.9-before-after.png` (top: before).
+  - Test (realism.spec): on dark, Tall lifts more than Low, both clearly; on light, nothing changes.
+  - decision: no extra top-edge light: the dark rig's sun (intensity 1.4) already draws the lit rim, and the lift carries the height. decision: the lift is theme-driven, not rig-driven, because it depends on the page's darkness, which the app's own lights don't describe.
 
 ### Light colour and energy
 
@@ -388,4 +392,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-10 · 1.5 · 42dd5ab · Overlap verified: per-light visibilities multiply, darkening applied once; six stacked cards 114 vs 132. decision: no soft limit needed.
 - 2026-12-10 · 1.6 · ca9892a · Rotated slabs (ADR 0010). Bench n=100/500 medium: 299/303 ms. Core 16.35 KB gzip. e2e 59/59, unit 94/94.
 - 2026-12-10 · 1.7 · 144672f · Per-corner radii (FRAME override). Bench n=100 medium 293 ms; glow 354 ms. Core 16.78 KB gzip. e2e 60/60, unit 95/95. decision: no clip-path / elliptical corners.
-- 2026-12-10 · 1.8 · (this commit) · Alpha-shaped shadows for `<img>`/`<svg>` (ADR 0011). Bench n=100 medium 294.7 ms (was 293). Core 18.0 KB gzip. e2e 61/61, unit 96/96. decision: mask edge biased ½ device px inward (removes a light seam); text deferred to 4.5.
+- 2026-12-10 · 1.8 · 286a682 · Alpha-shaped shadows for `<img>`/`<svg>` (ADR 0011). Bench n=100 medium 294.7 ms (was 293). Core 18.0 KB gzip. e2e 61/61, unit 96/96. decision: mask edge biased ½ device px inward (removes a light seam); text deferred to 4.5.
+- 2026-12-10 · 1.9 · (this commit) · Sky lift on dark pages (A4 fixed): raised tops lighter with height; Tall/Low L* 12.1/11.7 → 23.9/18.8. Bench n=100 medium 303.7 ms (light theme, branch skipped; SwiftShader noise). Core 18.34 KB. e2e 62/62, unit 97/97.
