@@ -174,11 +174,13 @@ Glass and frosted elements with a coloured background cast coloured shadows (sta
 | | WebGPU | CSS fallback |
 |---|---|---|
 | Sun and sky shadows | ✓ on the real surface below | ✓ relative to the element's own depth |
-| Lamps, cursor, overhead, edge, area, spot and tube lights | ✓ | — |
+| Lamps, cursor, area, spot and tube lights | ✓ | ✓ a shadow per element, pointing away from the lamp, fading with its reach (and a spot's cone); measured on layout changes, so a cursor move costs no layout read |
+| Overhead and edge lights | ✓ | — |
 | Rim highlights, sheen, glass edges | ✓ | — |
 | Glass's pale shadows | ✓ | ✓ |
 | Bounce light | ✓ tints neighbours, glow shadows | a coloured glow around the emitter only |
-| Main-thread cost | ~0.3 ms per changed frame, 0 when idle | 0 per frame; a rescan on DOM changes |
+| Main-thread cost | ~0.3 ms per changed frame, 0 when idle | 0 per frame; a rescan on DOM changes; with lamps, one box read per element on layout changes, and a string per element per cursor frame |
+| Download | in the core bundle | a separate 2.7 KB chunk, fetched only without WebGPU |
 
 ## React: `penumbra-light/react`
 

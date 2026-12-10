@@ -98,3 +98,35 @@ test.describe("without WebGPU", () => {
     await expect(page.locator("canvas[data-penumbra-overlay]")).toHaveCount(0);
   });
 });
+
+// Roadmap 7.2: lamps cast away from themselves in the fallback too, each
+// element's shadow from its own position (--penumbra-lamp).
+const offsetX = (shadow: string) => {
+  // The lamp layer comes first: "rgb(…) Xpx Ypx blur spread".
+  const m = shadow.match(/\)\s(-?[\d.]+)px\s(-?[\d.]+)px/);
+  return Number(m?.[1] ?? Number.NaN);
+};
+
+test("lamps throw each element's shadow away from them", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=lamp&renderer=css&theme=light");
+  // The lamp is at 36% across: the tall card (12%) is left of it, the
+  // other card (62%) right of it.
+  await expect.poll(async () => offsetX(await shadowOf(page, ".card.tall"))).toBeLessThan(-2);
+  expect(offsetX(await shadowOf(page, ".card:not(.tall)"))).toBeGreaterThan(2);
+  // On the page: darker beside the tall card's left edge than its right.
+  const card = await box(page, ".card.tall");
+  const [left, right] = await samplePixels(page, [
+    [card.x - 6, card.cy],
+    [card.right + 6, card.cy],
+  ]);
+  expect((left?.[0] ?? 0) + 4).toBeLessThan(right?.[0] ?? 0);
+});
+
+test("a cursor light's shadows follow the pointer", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=cursor&renderer=css&theme=light");
+  const pillar = await box(page, ".pillar");
+  await page.mouse.move(pillar.right + 200, pillar.cy);
+  await expect.poll(async () => offsetX(await shadowOf(page, ".pillar"))).toBeLessThan(-2);
+  await page.mouse.move(pillar.x - 200, pillar.cy);
+  await expect.poll(async () => offsetX(await shadowOf(page, ".pillar"))).toBeGreaterThan(2);
+});

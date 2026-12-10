@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cssShadow, fallbackStylesheet } from "./css-renderer.ts";
+import { cssShadow, fallbackStylesheet, type LampBox, lampShadow } from "./css-renderer.ts";
 import { type Light, resolveLight, shadowStep } from "./light.ts";
 import { MATERIALS } from "./material.ts";
 
@@ -42,7 +42,7 @@ describe("cssShadow", () => {
   it("is transparent (not 'none') when nothing casts, so it can start a list", () => {
     expect(cssShadow(0, 1, [sun])).toBe("0 0 #0000");
     expect(cssShadow(8, 0, [sun])).toBe("0 0 #0000");
-    // Lamps and cursor lights have no CSS equivalent.
+    // Lamps and cursor lights cast per element instead (lampShadow).
     expect(
       cssShadow(8, 1, [resolveLight({ type: "point" }), resolveLight({ type: "cursor" })]),
     ).toBe("0 0 #0000");
@@ -94,5 +94,82 @@ describe("fallbackStylesheet", () => {
     const css = fallbackStylesheet([["4", "emissive"]], [sun], 1);
     expect(css.lastIndexOf("emissive")).toBeGreaterThan(css.indexOf(':where([data-depth="4"])'));
     expect(css).toContain("var(--penumbra-glow");
+  });
+});
+
+describe("lampShadow", () => {
+  // A 100 × 60 card 20 px above the page, centred at (500, 300).
+  const card: LampBox = { cx: 500, cy: 300, halfW: 50, halfH: 30, z: 20, receiverZ: 0, opacity: 1 };
+  const lamp = (x: number, y: number) =>
+    resolveLight({ type: "point", x, y, height: 220, size: 40, radius: 0, strength: 0.6 });
+  const parse = (shadow: string) => (shadow.match(/-?[\d.]+(?=px)/g) ?? []).map(Number);
+
+  it("throws the shadow away from the lamp, scaled as the engine does", () => {
+    // Lamp 200 px left of the centre: s = 220 / 200 = 1.1, so the centre
+    // moves 20 px right, the box grows 3 px (the short side) and the
+    // penumbra is σ = 40 × 20 / 200 = 4 (blur 8).
+    expect(lampShadow(card, [lamp(300, 300)], null)).toBe("20px 0px 8px 3px rgb(0 0 0 / 0.6)");
+    const [x, y] = parse(lampShadow(card, [lamp(700, 100)], null));
+    expect(x).toBeLessThan(0);
+    expect(y).toBeGreaterThan(0);
+  });
+
+  it("follows the cursor, and casts nothing before it arrives", () => {
+    const cursor = resolveLight({ type: "cursor", height: 220, size: 40, radius: 0 });
+    expect(lampShadow(card, [cursor], null)).toBe("0 0 #0000");
+    expect(parse(lampShadow(card, [cursor], [500, 500]))[1]).toBeLessThan(0);
+  });
+
+  it("fades with the lamp's reach and a spotlight's cone", () => {
+    const far = { ...lamp(300, 300), radius: 260 } as Light;
+    // 220 px out of a 260 px reach: (1 − (220/260)²)² × 0.6 ≈ 0.048.
+    expect(lampShadow(card, [far], null)).toContain("/ 0.048)");
+    expect(lampShadow(card, [{ ...far, radius: 100 } as Light], null)).toBe("0 0 #0000");
+    const spot = (tx: number) =>
+      resolveLight({
+        type: "spot",
+        x: 300,
+        y: 300,
+        height: 400,
+        target: { x: tx, y: 300 },
+        cone: 10,
+      });
+    expect(lampShadow(card, [spot(520)], null)).not.toBe("0 0 #0000");
+    expect(lampShadow(card, [spot(-600)], null)).toBe("0 0 #0000");
+  });
+
+  it("lights area and tube lamps from their nearest point", () => {
+    // A long horizontal tube straight above the card: the shadow falls straight down.
+    const tube = resolveLight({ type: "tube", x1: 0, y1: 100, x2: 1000, y2: 100, height: 220 });
+    const [x, y] = parse(lampShadow(card, [tube], null));
+    expect(x).toBe(0);
+    expect(y).toBeGreaterThan(0);
+    const area = resolveLight({
+      type: "area",
+      x: 500,
+      y: 600,
+      width: 400,
+      depth: 100,
+      height: 240,
+    });
+    expect(parse(lampShadow(card, [area], null))[1]).toBeLessThan(0);
+  });
+
+  it("scales by the material and ignores directional and ambient lights", () => {
+    expect(lampShadow({ ...card, opacity: 0.5 }, [lamp(300, 300)], null)).toContain("/ 0.3)");
+    expect(lampShadow(card, [sun, sky], null)).toBe("0 0 #0000");
+    expect(lampShadow({ ...card, z: 0 }, [lamp(300, 300)], null)).toBe("0 0 #0000");
+  });
+});
+
+describe("fallbackStylesheet with lamps", () => {
+  it("puts each element's lamp shadow first, only while a lamp is on", () => {
+    const pairs = [["8", ""] as const];
+    expect(fallbackStylesheet(pairs, [sun], 1)).not.toContain("var(--penumbra-lamp");
+    const css = fallbackStylesheet(pairs, [sun, resolveLight({ type: "point" })], 1);
+    expect(css).toContain(
+      ":where([data-depth]) { box-shadow: var(--penumbra-lamp, 0 0 #0000), var(--penumbra-shadow",
+    );
+    expect(css).toMatch(/emissive"\]\) \{ box-shadow: var\(--penumbra-lamp/);
   });
 });

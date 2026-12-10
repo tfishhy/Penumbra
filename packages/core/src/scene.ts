@@ -1,4 +1,3 @@
-import { createCssRenderer } from "./css-renderer.ts";
 import { createEmboss } from "./emboss.ts";
 import { createGpuRenderer } from "./gpu-renderer.ts";
 import {
@@ -257,8 +256,9 @@ export function createScene(options: SceneOptions = {}): Scene {
       emboss.update(lights, pointer, currentTheme() === "dark");
     }
     shown = lights;
-    // Only the WebGPU renderer can draw a cursor light, or animate.
-    trackPointer(mode !== "css" && lights.some((l) => l.type === "cursor"));
+    // Both renderers follow a cursor light (the fallback with box-shadows);
+    // only WebGPU animates.
+    trackPointer(lights.some((l) => l.type === "cursor"));
     runAnimation(!destroyed && mode !== "css" && lights.some(isAnimated));
     renderer?.setLights(lights, pointer);
   }
@@ -296,6 +296,9 @@ export function createScene(options: SceneOptions = {}): Scene {
       }
     }
     if (!next && want !== "webgpu" && !destroyed) {
+      // Loaded only where it's used: pages with WebGPU never fetch it.
+      const { createCssRenderer } = await import("./css-renderer.ts");
+      if (destroyed) return "none";
       next = createCssRenderer({ root, quality });
       nextMode = "css";
     }

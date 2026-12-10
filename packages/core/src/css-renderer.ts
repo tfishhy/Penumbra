@@ -1,4 +1,20 @@
-import { type Light, shadowStep, skyShift } from "./light.ts";
+import {
+  type AreaLight,
+  areaShape,
+  areaSize,
+  type CursorLight,
+  falloff,
+  type Light,
+  lightPoint,
+  type PointLight,
+  pointShadow,
+  type SpotLight,
+  shadowStep,
+  skyShift,
+  spotReach,
+  type TubeLight,
+  tubeShape,
+} from "./light.ts";
 import { lightThrough, MATERIAL_NAMES, MATERIALS, parseColor } from "./material.ts";
 import type { Quality } from "./quality.ts";
 import type { Renderer } from "./renderer.ts";
@@ -14,9 +30,14 @@ import type { BounceSettings } from "./shadow-pass.ts";
  * A CSS box-shadow is exactly that shape. With rgba(0, 0, 0, strength) it
  * darkens the same way. What CSS can't know is *what* the shadow falls on:
  * it always uses the gap to the element's lit parent (its own data-depth),
- * never the actual surface below. Lamps, cursor lights, highlights and
- * bounce light have no CSS equivalent; emissive elements get a coloured
- * glow shadow instead.
+ * never the actual surface below. Highlights and bounce light have no CSS
+ * equivalent; emissive elements get a coloured glow shadow instead.
+ *
+ * Lamps (point, spot, area, tube and cursor lights) cast a different shadow
+ * on every element, so they can't be one rule per depth: while any is on,
+ * each lit element gets its own `--penumbra-lamp` (see lampShadow), from
+ * its box measured once per layout change, not per frame. Edge and overhead
+ * bars still have no CSS shadow.
  *
  * Rules use `:where()` (zero specificity): a page's own `box-shadow` on an
  * element always wins over the fallback's.
@@ -55,6 +76,77 @@ export function cssShadow(gap: number, opacity: number, lights: readonly Light[]
   return layers.length ? layers.join(", ") : NO_SHADOW;
 }
 
+/** Lights the fallback draws per element: lamps at a point on the page. */
+export type Lamp = PointLight | SpotLight | AreaLight | TubeLight | CursorLight;
+export const isLamp = (l: Light): l is Lamp =>
+  l.type === "point" ||
+  l.type === "spot" ||
+  l.type === "area" ||
+  l.type === "tube" ||
+  l.type === "cursor";
+
+/** An element as the lamps see it: its box (document px) and heights. */
+export interface LampBox {
+  cx: number;
+  cy: number;
+  halfW: number;
+  halfH: number;
+  /** Its top's height above the page, and the height of what it rests on. */
+  z: number;
+  receiverZ: number;
+  /** How much light its material blocks, 0..1. */
+  opacity: number;
+}
+
+/**
+ * The box-shadow list one element casts under the lamps: the engine's
+ * point-light shadow (pointShadow) turned into CSS. The shadow is the
+ * element scaled by s about the lamp's footprint, so in CSS terms it moves
+ * by the centre's shift and grows by a spread (the smaller of the two
+ * sides' growth, since CSS spread is the same on all sides). Its darkness
+ * fades with the lamp's falloff, and for a spotlight with its cone, both
+ * taken at where the shadow lands. `pointer` is the cursor in document px.
+ */
+export function lampShadow(
+  box: LampBox,
+  lights: readonly Light[],
+  pointer: readonly [number, number] | null,
+): string {
+  if (!(box.z > box.receiverZ) || box.opacity <= 0) return NO_SHADOW;
+  const layers: string[] = [];
+  const centre = [box.cx, box.cy] as const;
+  for (const l of lights) {
+    if (!isLamp(l)) continue;
+    let at: readonly [number, number];
+    let size = l.size;
+    if (l.type === "cursor") {
+      if (!pointer) continue;
+      at = pointer;
+    } else if (l.type === "area") {
+      at = lightPoint(areaShape(l), centre);
+      size = areaSize(l);
+    } else if (l.type === "tube") at = lightPoint(tubeShape(l), centre);
+    else at = [l.x, l.y];
+    const cast = pointShadow(
+      { lx: at[0], ly: at[1], height: l.height, size },
+      { ...box, radius: 0 },
+      box.z,
+      box.receiverZ,
+    );
+    if (!cast) continue;
+    let reach = falloff(Math.hypot(cast.cx - at[0], cast.cy - at[1]), l.radius);
+    if (l.type === "spot") reach *= spotReach(l, cast.cx, cast.cy, box.receiverZ);
+    const alpha = round(Math.min(l.strength * box.opacity * reach, 1) * 100) / 100;
+    if (alpha <= 0) continue;
+    const spread = Math.max(Math.min(cast.halfW - box.halfW, cast.halfH - box.halfH), 0);
+    const [r, g, b] = (parseColor(l.shadowColor) ?? [0, 0, 0]).map((c) => Math.round(c * 255));
+    layers.push(
+      `${round(cast.cx - box.cx)}px ${round(cast.cy - box.cy)}px ${round(cast.sigma * BLUR_PER_SIGMA)}px ${round(spread)}px rgb(${r} ${g} ${b} / ${alpha})`,
+    );
+  }
+  return layers.length ? layers.join(", ") : NO_SHADOW;
+}
+
 /** A depth value as written in the attribute, if it is a plain number. */
 const NUMBER = /^-?(\d+\.?\d*|\.\d+)$/;
 const depthOf = (el: Element) => {
@@ -76,10 +168,13 @@ export function fallbackStylesheet(
   lights: readonly Light[],
   glow: number,
 ): string {
+  // With lamps on, each element's own lamp shadow goes first in its list.
+  const lamp = lights.some(isLamp) ? `var(--penumbra-lamp, ${NO_SHADOW}), ` : "";
   const rules = [
     // Not inherited: a lit element's shadow must not leak to its children.
     '@property --penumbra-shadow { syntax: "*"; inherits: false; }',
-    `:where([data-depth]) { box-shadow: var(--penumbra-shadow, ${NO_SHADOW}); }`,
+    '@property --penumbra-lamp { syntax: "*"; inherits: false; }',
+    `:where([data-depth]) { box-shadow: ${lamp}var(--penumbra-shadow, ${NO_SHADOW}); }`,
   ];
   const depths = new Set<string>();
   const special: [string, (typeof TRANSMISSIVE)[number]][] = [];
@@ -105,7 +200,7 @@ export function fallbackStylesheet(
     // shadow and add the glow (its colour is set per element).
     const size = round(GLOW_PX * glow);
     rules.push(
-      `:where([data-depth][data-material="emissive"]) { box-shadow: var(--penumbra-shadow, ${NO_SHADOW}), 0 0 ${size}px ${round(size / 6)}px var(--penumbra-glow, transparent); }`,
+      `:where([data-depth][data-material="emissive"]) { box-shadow: ${lamp}var(--penumbra-shadow, ${NO_SHADOW}), 0 0 ${size}px ${round(size / 6)}px var(--penumbra-glow, transparent); }`,
     );
   }
   return rules.join("\n");
@@ -121,6 +216,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   const { root } = options;
   let quality = options.quality;
   let lights: readonly Light[] = [];
+  let pointer: { x: number; y: number } | null = null;
   let glow = 1;
   let count = 0;
   let pairs = new Map<string, readonly [string, string]>();
@@ -130,9 +226,73 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   style.dataset.penumbraFallback = "";
   document.head.append(style);
 
+  // Only a changed stylesheet is written (a cursor move re-sends equal lights).
   const write = () => {
-    style.textContent = fallbackStylesheet(pairs.values(), lights, glow);
+    const text = fallbackStylesheet(pairs.values(), lights, glow);
+    if (style.textContent !== text) style.textContent = text;
   };
+
+  // Lamps. Each lit element's heights and material (from the scan), its box
+  // (measured on scans and layout changes, only while a lamp is on) and the
+  // shadow last written for it. Painting reads no layout, so following the
+  // cursor costs one string per element per frame.
+  interface Lit {
+    el: HTMLElement;
+    z: number;
+    receiverZ: number;
+    opacity: number;
+    box: LampBox | null;
+    shadow: string;
+  }
+  let lit: Lit[] = [];
+  let lampsOn = false;
+  let frame = 0;
+  const measure = () => {
+    const x = window.scrollX;
+    const y = window.scrollY;
+    const rects = lit.map((e) => e.el.getBoundingClientRect()); // reads, then no writes
+    lit.forEach((e, i) => {
+      const r = rects[i];
+      e.box = r
+        ? {
+            cx: r.left + r.width / 2 + x,
+            cy: r.top + r.height / 2 + y,
+            halfW: r.width / 2,
+            halfH: r.height / 2,
+            z: e.z,
+            receiverZ: e.receiverZ,
+            opacity: e.opacity,
+          }
+        : null;
+    });
+  };
+  const paint = () => {
+    frame = 0;
+    const at = pointer ? ([pointer.x + window.scrollX, pointer.y + window.scrollY] as const) : null;
+    for (const e of lit) {
+      const shadow = lampsOn && e.box ? lampShadow(e.box, lights, at) : "";
+      if (shadow === e.shadow) continue;
+      e.shadow = shadow;
+      if (shadow) e.el.style.setProperty("--penumbra-lamp", shadow);
+      else e.el.style.removeProperty("--penumbra-lamp");
+    }
+  };
+  const schedule = () => {
+    if (!frame) frame = requestAnimationFrame(paint);
+  };
+  const relayout = () => {
+    if (!lampsOn) return;
+    measure();
+    schedule();
+  };
+  // A cursor in viewport px lands elsewhere on the page when it scrolls.
+  const onScroll = () => {
+    if (pointer && lights.some((l) => l.type === "cursor")) schedule();
+  };
+  const resizes = new ResizeObserver(relayout);
+  resizes.observe(root);
+  window.addEventListener("resize", relayout, { passive: true });
+  window.addEventListener("scroll", onScroll, { passive: true });
 
   // Which depth/material pairs exist, and the glow colour of each emissive
   // element (its data-emission, or else its background colour: a style
@@ -145,24 +305,43 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     count = elements.length;
     const next = new Map<string, readonly [string, string]>();
     const nowGlowing = new Set<HTMLElement>();
+    const heights = new Map<Element, number>();
+    const before = new Map(lit.map((e) => [e.el, e]));
+    lit = [];
     for (const el of elements) {
       const depth = depthOf(el);
       if (depth === null) continue;
       const material = el.getAttribute("data-material") ?? "";
       next.set(`${depth}|${material}`, [depth, material]);
-      if (material === "emissive" && el instanceof HTMLElement) {
+      if (!(el instanceof HTMLElement)) continue;
+      // Document order: a lit ancestor's height is known before its children's.
+      const parent = el.parentElement?.closest("[data-depth]");
+      const receiverZ = (parent && heights.get(parent)) || 0;
+      const z = receiverZ + Number(depth);
+      heights.set(el, z);
+      const known = Object.hasOwn(MATERIALS, material)
+        ? MATERIALS[material as keyof typeof MATERIALS]
+        : null;
+      // An emitter is a light source itself: like the engine, no lamp shadow.
+      const opacity = material === "emissive" ? 0 : known ? 1 - lightThrough(known) : 1;
+      const old = before.get(el);
+      before.delete(el);
+      lit.push({ el, z, receiverZ, opacity, box: null, shadow: old?.shadow ?? "" });
+      if (material === "emissive") {
         nowGlowing.add(el);
         const color = el.dataset.emission || getComputedStyle(el).backgroundColor;
         if (el.style.getPropertyValue("--penumbra-glow") !== color)
           el.style.setProperty("--penumbra-glow", color);
       }
     }
+    for (const old of before.values()) old.el.style.removeProperty("--penumbra-lamp");
     for (const el of glowing) if (!nowGlowing.has(el)) el.style.removeProperty("--penumbra-glow");
     glowing.clear();
     for (const el of nowGlowing) glowing.add(el);
     const changed = next.size !== pairs.size || [...next.keys()].some((key) => !pairs.has(key));
     pairs = next;
     if (changed) write();
+    relayout();
   };
 
   const observer = new MutationObserver(scan);
@@ -176,9 +355,14 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   write();
 
   return {
-    setLights(next) {
+    setLights(next, nextPointer) {
+      const hadLamps = lampsOn;
       lights = next;
+      pointer = nextPointer;
+      lampsOn = lights.some(isLamp);
       write();
+      if (lampsOn && !hadLamps) measure();
+      if (lampsOn || hadLamps) schedule();
     },
     setQuality(next) {
       quality = next; // nothing to scale: the browser draws the shadows
@@ -207,9 +391,15 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     refresh: scan,
     destroy() {
       observer.disconnect();
+      resizes.disconnect();
+      window.removeEventListener("resize", relayout);
+      window.removeEventListener("scroll", onScroll);
+      if (frame) cancelAnimationFrame(frame);
       style.remove();
       for (const el of glowing) el.style.removeProperty("--penumbra-glow");
       glowing.clear();
+      for (const e of lit) e.el.style.removeProperty("--penumbra-lamp");
+      lit = [];
     },
   };
 }

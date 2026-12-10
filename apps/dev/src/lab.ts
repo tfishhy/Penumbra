@@ -169,6 +169,8 @@ const scene = createScene({
   lights: lights(),
   theme,
   quality: (params.get("quality") ?? "auto") as Quality,
+  // ?renderer=css: the CSS fallback (roadmap 7.2: it follows lamps too).
+  renderer: (params.get("renderer") ?? "auto") as "auto" | "webgpu" | "css",
   // ?bounce=0: no bounce light from the orb (for comparisons).
   ...(params.get("bounce") === "0" ? { bounce: false as const } : {}),
 });
