@@ -1,0 +1,1858 @@
+[
+  {
+    "env": {
+      "date": "2026-12-10T14:51:04.932Z",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.88 Safari/537.36",
+      "gpu": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "description": ""
+      },
+      "devicePixelRatio": 1,
+      "viewport": [
+        1280,
+        720
+      ],
+      "elements": 100,
+      "emissive": 0,
+      "haze": 0,
+      "effects": false,
+      "slabs": 100,
+      "quality": "medium",
+      "lightingSize": [
+        640,
+        360
+      ]
+    },
+    "idle": {
+      "ms": 1000,
+      "engineFrames": 0
+    },
+    "ticker": {
+      "ticks": 10,
+      "drawn": 0,
+      "skipped": 10,
+      "cpuMs": {
+        "count": 10,
+        "avg": 0.4,
+        "p50": 0.35,
+        "p95": 0.665,
+        "p99": 0.773,
+        "max": 0.8
+      }
+    },
+    "scroll": {
+      "frames": 18,
+      "refreshMs": 366.6,
+      "fps": 2.9,
+      "dropped": 0,
+      "frameMs": {
+        "count": 18,
+        "avg": 344.433,
+        "p50": 383.3,
+        "p95": 405.095,
+        "p99": 427.739,
+        "max": 433.4
+      },
+      "engineCpuMs": {
+        "count": 18,
+        "avg": 0.656,
+        "p50": 0.2,
+        "p95": 2.445,
+        "p99": 5.369,
+        "max": 6.1
+      },
+      "layoutReadMs": {
+        "count": 18,
+        "avg": 0.006,
+        "p50": 0,
+        "p95": 0.015,
+        "p99": 0.083,
+        "max": 0.1
+      },
+      "gpuMs": {
+        "bin": {
+          "count": 18,
+          "avg": 8.859,
+          "p50": 8.313,
+          "p95": 11.274,
+          "p99": 11.338,
+          "max": 11.354
+        },
+        "bounce": null,
+        "haze": null,
+        "shade": {
+          "count": 18,
+          "avg": 101.857,
+          "p50": 96.825,
+          "p95": 118.367,
+          "p99": 124.433,
+          "max": 125.95
+        },
+        "composite": {
+          "count": 18,
+          "avg": 272.28,
+          "p50": 267.578,
+          "p95": 290.876,
+          "p99": 292.618,
+          "max": 293.054
+        },
+        "total": {
+          "count": 18,
+          "avg": 382.995,
+          "p50": 379.261,
+          "p95": 410.908,
+          "p99": 418.504,
+          "max": 420.402
+        }
+      }
+    }
+  },
+  {
+    "env": {
+      "date": "2026-12-10T14:51:18.728Z",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.88 Safari/537.36",
+      "gpu": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "description": ""
+      },
+      "devicePixelRatio": 1,
+      "viewport": [
+        1280,
+        720
+      ],
+      "elements": 100,
+      "emissive": 0,
+      "haze": 0,
+      "effects": true,
+      "slabs": 100,
+      "quality": "medium",
+      "lightingSize": [
+        640,
+        360
+      ]
+    },
+    "idle": {
+      "ms": 1000,
+      "engineFrames": 0
+    },
+    "ticker": {
+      "ticks": 10,
+      "drawn": 0,
+      "skipped": 10,
+      "cpuMs": {
+        "count": 10,
+        "avg": 0.39,
+        "p50": 0.3,
+        "p95": 0.71,
+        "p99": 0.782,
+        "max": 0.8
+      }
+    },
+    "scroll": {
+      "frames": 9,
+      "refreshMs": 950,
+      "fps": 1.3,
+      "dropped": 0,
+      "frameMs": {
+        "count": 9,
+        "avg": 766.622,
+        "p50": 983.3,
+        "p95": 1000,
+        "p99": 1000,
+        "max": 1000
+      },
+      "engineCpuMs": {
+        "count": 9,
+        "avg": 0.322,
+        "p50": 0.3,
+        "p95": 0.64,
+        "p99": 0.768,
+        "max": 0.8
+      },
+      "layoutReadMs": {
+        "count": 9,
+        "avg": 0.033,
+        "p50": 0,
+        "p95": 0.18,
+        "p99": 0.276,
+        "max": 0.3
+      },
+      "gpuMs": {
+        "bin": {
+          "count": 9,
+          "avg": 20.003,
+          "p50": 20.67,
+          "p95": 23.473,
+          "p99": 24.678,
+          "max": 24.979
+        },
+        "bounce": null,
+        "haze": null,
+        "shade": {
+          "count": 9,
+          "avg": 374.408,
+          "p50": 367.003,
+          "p95": 391.781,
+          "p99": 392.593,
+          "max": 392.796
+        },
+        "composite": {
+          "count": 9,
+          "avg": 588.826,
+          "p50": 582.76,
+          "p95": 610.119,
+          "p99": 617.048,
+          "max": 618.78
+        },
+        "total": {
+          "count": 9,
+          "avg": 983.238,
+          "p50": 980.012,
+          "p95": 1008.707,
+          "p99": 1011.634,
+          "max": 1012.365
+        }
+      }
+    }
+  },
+  {
+    "env": {
+      "date": "2026-12-10T14:51:30.190Z",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.88 Safari/537.36",
+      "gpu": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "description": ""
+      },
+      "devicePixelRatio": 1,
+      "viewport": [
+        1280,
+        720
+      ],
+      "elements": 100,
+      "emissive": 0,
+      "haze": 0.6,
+      "effects": false,
+      "slabs": 100,
+      "quality": "medium",
+      "lightingSize": [
+        640,
+        360
+      ]
+    },
+    "idle": {
+      "ms": 1000,
+      "engineFrames": 0
+    },
+    "ticker": {
+      "ticks": 10,
+      "drawn": 0,
+      "skipped": 10,
+      "cpuMs": {
+        "count": 10,
+        "avg": 0.36,
+        "p50": 0.3,
+        "p95": 0.71,
+        "p99": 0.782,
+        "max": 0.8
+      }
+    },
+    "scroll": {
+      "frames": 16,
+      "refreshMs": 416.6,
+      "fps": 2.6,
+      "dropped": 0,
+      "frameMs": {
+        "count": 16,
+        "avg": 388.525,
+        "p50": 433.35,
+        "p95": 470.9,
+        "p99": 480.74,
+        "max": 483.2
+      },
+      "engineCpuMs": {
+        "count": 16,
+        "avg": 0.669,
+        "p50": 0.2,
+        "p95": 3.25,
+        "p99": 4.33,
+        "max": 4.6
+      },
+      "layoutReadMs": {
+        "count": 16,
+        "avg": 0.006,
+        "p50": 0,
+        "p95": 0.025,
+        "p99": 0.085,
+        "max": 0.1
+      },
+      "gpuMs": {
+        "bin": {
+          "count": 16,
+          "avg": 9.201,
+          "p50": 8.416,
+          "p95": 13.72,
+          "p99": 13.921,
+          "max": 13.972
+        },
+        "bounce": null,
+        "haze": {
+          "count": 16,
+          "avg": 29.902,
+          "p50": 28.896,
+          "p95": 37.513,
+          "p99": 44.05,
+          "max": 45.684
+        },
+        "shade": {
+          "count": 16,
+          "avg": 112.494,
+          "p50": 107.603,
+          "p95": 127.481,
+          "p99": 127.481,
+          "max": 127.481
+        },
+        "composite": {
+          "count": 16,
+          "avg": 286.865,
+          "p50": 282.008,
+          "p95": 309.851,
+          "p99": 315.229,
+          "max": 316.574
+        },
+        "total": {
+          "count": 16,
+          "avg": 438.462,
+          "p50": 435.024,
+          "p95": 469.894,
+          "p99": 474.366,
+          "max": 475.484
+        }
+      }
+    }
+  },
+  {
+    "env": {
+      "date": "2026-12-10T14:51:43.324Z",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.88 Safari/537.36",
+      "gpu": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "description": ""
+      },
+      "devicePixelRatio": 1,
+      "viewport": [
+        1280,
+        720
+      ],
+      "elements": 100,
+      "emissive": 0,
+      "haze": 0.6,
+      "effects": true,
+      "slabs": 100,
+      "quality": "medium",
+      "lightingSize": [
+        640,
+        360
+      ]
+    },
+    "idle": {
+      "ms": 1000,
+      "engineFrames": 0
+    },
+    "ticker": {
+      "ticks": 10,
+      "drawn": 0,
+      "skipped": 10,
+      "cpuMs": {
+        "count": 10,
+        "avg": 0.53,
+        "p50": 0.4,
+        "p95": 0.965,
+        "p99": 1.073,
+        "max": 1.1
+      }
+    },
+    "scroll": {
+      "frames": 7,
+      "refreshMs": 1033.3,
+      "fps": 1.1,
+      "dropped": 0,
+      "frameMs": {
+        "count": 7,
+        "avg": 904.715,
+        "p50": 1033.4,
+        "p95": 1083.34,
+        "p99": 1083.388,
+        "max": 1083.4
+      },
+      "engineCpuMs": {
+        "count": 7,
+        "avg": 0.657,
+        "p50": 0.5,
+        "p95": 1.25,
+        "p99": 1.37,
+        "max": 1.4
+      },
+      "layoutReadMs": {
+        "count": 7,
+        "avg": 0.043,
+        "p50": 0,
+        "p95": 0.17,
+        "p99": 0.194,
+        "max": 0.2
+      },
+      "gpuMs": {
+        "bin": {
+          "count": 7,
+          "avg": 19.709,
+          "p50": 18.885,
+          "p95": 24.685,
+          "p99": 26.197,
+          "max": 26.575
+        },
+        "bounce": null,
+        "haze": {
+          "count": 7,
+          "avg": 38.405,
+          "p50": 36.759,
+          "p95": 46.873,
+          "p99": 49.004,
+          "max": 49.537
+        },
+        "shade": {
+          "count": 7,
+          "avg": 383.626,
+          "p50": 381.568,
+          "p95": 393.272,
+          "p99": 393.275,
+          "max": 393.276
+        },
+        "composite": {
+          "count": 7,
+          "avg": 603.599,
+          "p50": 598.323,
+          "p95": 629.888,
+          "p99": 630.79,
+          "max": 631.016
+        },
+        "total": {
+          "count": 7,
+          "avg": 1045.339,
+          "p50": 1026.793,
+          "p95": 1092.543,
+          "p99": 1098.832,
+          "max": 1100.404
+        }
+      }
+    }
+  },
+  {
+    "env": {
+      "date": "2026-12-10T14:51:54.310Z",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.88 Safari/537.36",
+      "gpu": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "description": ""
+      },
+      "devicePixelRatio": 1,
+      "viewport": [
+        1280,
+        720
+      ],
+      "elements": 100,
+      "emissive": 4,
+      "haze": 0,
+      "effects": false,
+      "slabs": 100,
+      "quality": "medium",
+      "lightingSize": [
+        640,
+        360
+      ]
+    },
+    "idle": {
+      "ms": 1000,
+      "engineFrames": 0
+    },
+    "ticker": {
+      "ticks": 10,
+      "drawn": 0,
+      "skipped": 10,
+      "cpuMs": {
+        "count": 10,
+        "avg": 0.34,
+        "p50": 0.3,
+        "p95": 0.71,
+        "p99": 0.782,
+        "max": 0.8
+      }
+    },
+    "scroll": {
+      "frames": 16,
+      "refreshMs": 416.6,
+      "fps": 2.6,
+      "dropped": 0,
+      "frameMs": {
+        "count": 16,
+        "avg": 382.275,
+        "p50": 424.95,
+        "p95": 474.925,
+        "p99": 494.905,
+        "max": 499.9
+      },
+      "engineCpuMs": {
+        "count": 16,
+        "avg": 0.85,
+        "p50": 0.3,
+        "p95": 4.25,
+        "p99": 5.33,
+        "max": 5.6
+      },
+      "layoutReadMs": {
+        "count": 16,
+        "avg": 0.006,
+        "p50": 0,
+        "p95": 0.025,
+        "p99": 0.085,
+        "max": 0.1
+      },
+      "gpuMs": {
+        "bin": {
+          "count": 16,
+          "avg": 8.978,
+          "p50": 8.653,
+          "p95": 12.599,
+          "p99": 14.541,
+          "max": 15.027
+        },
+        "bounce": {
+          "count": 16,
+          "avg": 48.567,
+          "p50": 45.504,
+          "p95": 66.899,
+          "p99": 69.637,
+          "max": 70.322
+        },
+        "haze": null,
+        "shade": {
+          "count": 16,
+          "avg": 105.72,
+          "p50": 99.789,
+          "p95": 123.945,
+          "p99": 135.307,
+          "max": 138.148
+        },
+        "composite": {
+          "count": 16,
+          "avg": 268.543,
+          "p50": 265.922,
+          "p95": 281.951,
+          "p99": 282.982,
+          "max": 283.239
+        },
+        "total": {
+          "count": 16,
+          "avg": 431.809,
+          "p50": 423.024,
+          "p95": 466.569,
+          "p99": 490.167,
+          "max": 496.067
+        }
+      }
+    }
+  },
+  {
+    "env": {
+      "date": "2026-12-10T14:52:08.338Z",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.88 Safari/537.36",
+      "gpu": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "description": ""
+      },
+      "devicePixelRatio": 1,
+      "viewport": [
+        1280,
+        720
+      ],
+      "elements": 100,
+      "emissive": 4,
+      "haze": 0,
+      "effects": true,
+      "slabs": 100,
+      "quality": "medium",
+      "lightingSize": [
+        640,
+        360
+      ]
+    },
+    "idle": {
+      "ms": 1000,
+      "engineFrames": 0
+    },
+    "ticker": {
+      "ticks": 10,
+      "drawn": 0,
+      "skipped": 10,
+      "cpuMs": {
+        "count": 10,
+        "avg": 0.41,
+        "p50": 0.3,
+        "p95": 0.8,
+        "p99": 0.8,
+        "max": 0.8
+      }
+    },
+    "scroll": {
+      "frames": 8,
+      "refreshMs": 508.3,
+      "fps": 1.3,
+      "dropped": 6,
+      "frameMs": {
+        "count": 8,
+        "avg": 793.7,
+        "p50": 1041.65,
+        "p95": 1099.1,
+        "p99": 1113.1,
+        "max": 1116.6
+      },
+      "engineCpuMs": {
+        "count": 8,
+        "avg": 1.725,
+        "p50": 0.35,
+        "p95": 6.02,
+        "p99": 6.244,
+        "max": 6.3
+      },
+      "layoutReadMs": {
+        "count": 8,
+        "avg": 0.037,
+        "p50": 0,
+        "p95": 0.165,
+        "p99": 0.193,
+        "max": 0.2
+      },
+      "gpuMs": {
+        "bin": {
+          "count": 8,
+          "avg": 21.437,
+          "p50": 21.416,
+          "p95": 25.937,
+          "p99": 27.613,
+          "max": 28.032
+        },
+        "bounce": {
+          "count": 8,
+          "avg": 50.857,
+          "p50": 50.978,
+          "p95": 59.131,
+          "p99": 59.19,
+          "max": 59.205
+        },
+        "haze": null,
+        "shade": {
+          "count": 8,
+          "avg": 378.079,
+          "p50": 382.127,
+          "p95": 391.669,
+          "p99": 393.767,
+          "max": 394.292
+        },
+        "composite": {
+          "count": 8,
+          "avg": 601.336,
+          "p50": 597.188,
+          "p95": 635.933,
+          "p99": 641.6,
+          "max": 643.016
+        },
+        "total": {
+          "count": 8,
+          "avg": 1051.709,
+          "p50": 1059.47,
+          "p95": 1090.624,
+          "p99": 1100.273,
+          "max": 1102.686
+        }
+      }
+    }
+  },
+  {
+    "env": {
+      "date": "2026-12-10T14:52:20.345Z",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.88 Safari/537.36",
+      "gpu": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "description": ""
+      },
+      "devicePixelRatio": 1,
+      "viewport": [
+        1280,
+        720
+      ],
+      "elements": 100,
+      "emissive": 4,
+      "haze": 0.6,
+      "effects": false,
+      "slabs": 100,
+      "quality": "medium",
+      "lightingSize": [
+        640,
+        360
+      ]
+    },
+    "idle": {
+      "ms": 1000,
+      "engineFrames": 0
+    },
+    "ticker": {
+      "ticks": 10,
+      "drawn": 0,
+      "skipped": 10,
+      "cpuMs": {
+        "count": 10,
+        "avg": 0.46,
+        "p50": 0.4,
+        "p95": 0.665,
+        "p99": 0.773,
+        "max": 0.8
+      }
+    },
+    "scroll": {
+      "frames": 15,
+      "refreshMs": 466.6,
+      "fps": 2.4,
+      "dropped": 0,
+      "frameMs": {
+        "count": 15,
+        "avg": 419.98,
+        "p50": 466.7,
+        "p95": 519.98,
+        "p99": 557.276,
+        "max": 566.6
+      },
+      "engineCpuMs": {
+        "count": 15,
+        "avg": 0.28,
+        "p50": 0.3,
+        "p95": 0.49,
+        "p99": 0.658,
+        "max": 0.7
+      },
+      "layoutReadMs": {
+        "count": 15,
+        "avg": 0.007,
+        "p50": 0,
+        "p95": 0.03,
+        "p99": 0.086,
+        "max": 0.1
+      },
+      "gpuMs": {
+        "bin": {
+          "count": 15,
+          "avg": 8.516,
+          "p50": 8.134,
+          "p95": 11.088,
+          "p99": 13.667,
+          "max": 14.312
+        },
+        "bounce": {
+          "count": 15,
+          "avg": 45.767,
+          "p50": 44.608,
+          "p95": 55.597,
+          "p99": 64.999,
+          "max": 67.35
+        },
+        "haze": {
+          "count": 15,
+          "avg": 26.095,
+          "p50": 25.184,
+          "p95": 30.939,
+          "p99": 35.046,
+          "max": 36.072
+        },
+        "shade": {
+          "count": 15,
+          "avg": 110.036,
+          "p50": 108.503,
+          "p95": 123.333,
+          "p99": 138.613,
+          "max": 142.433
+        },
+        "composite": {
+          "count": 15,
+          "avg": 290.157,
+          "p50": 282.552,
+          "p95": 316.895,
+          "p99": 316.895,
+          "max": 316.895
+        },
+        "total": {
+          "count": 15,
+          "avg": 480.571,
+          "p50": 472.078,
+          "p95": 518.752,
+          "p99": 562.735,
+          "max": 573.73
+        }
+      }
+    }
+  },
+  {
+    "env": {
+      "date": "2026-12-10T14:52:34.047Z",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.88 Safari/537.36",
+      "gpu": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "description": ""
+      },
+      "devicePixelRatio": 1,
+      "viewport": [
+        1280,
+        720
+      ],
+      "elements": 100,
+      "emissive": 4,
+      "haze": 0.6,
+      "effects": true,
+      "slabs": 100,
+      "quality": "medium",
+      "lightingSize": [
+        640,
+        360
+      ]
+    },
+    "idle": {
+      "ms": 1000,
+      "engineFrames": 0
+    },
+    "ticker": {
+      "ticks": 10,
+      "drawn": 0,
+      "skipped": 10,
+      "cpuMs": {
+        "count": 10,
+        "avg": 0.43,
+        "p50": 0.4,
+        "p95": 0.91,
+        "p99": 0.982,
+        "max": 1
+      }
+    },
+    "scroll": {
+      "frames": 8,
+      "refreshMs": 541.65,
+      "fps": 1.2,
+      "dropped": 6,
+      "frameMs": {
+        "count": 8,
+        "avg": 820.8,
+        "p50": 1066.65,
+        "p95": 1121.645,
+        "p99": 1130.969,
+        "max": 1133.3
+      },
+      "engineCpuMs": {
+        "count": 8,
+        "avg": 1.225,
+        "p50": 0.4,
+        "p95": 4.825,
+        "p99": 6.645,
+        "max": 7.1
+      },
+      "layoutReadMs": {
+        "count": 8,
+        "avg": 0.037,
+        "p50": 0,
+        "p95": 0.165,
+        "p99": 0.193,
+        "max": 0.2
+      },
+      "gpuMs": {
+        "bin": {
+          "count": 8,
+          "avg": 24.307,
+          "p50": 24.66,
+          "p95": 27.538,
+          "p99": 27.538,
+          "max": 27.538
+        },
+        "bounce": {
+          "count": 8,
+          "avg": 46.345,
+          "p50": 46.49,
+          "p95": 52.191,
+          "p99": 52.475,
+          "max": 52.546
+        },
+        "haze": {
+          "count": 8,
+          "avg": 36.945,
+          "p50": 37.465,
+          "p95": 40.605,
+          "p99": 41.165,
+          "max": 41.305
+        },
+        "shade": {
+          "count": 8,
+          "avg": 386.588,
+          "p50": 384.302,
+          "p95": 403.656,
+          "p99": 407.297,
+          "max": 408.207
+        },
+        "composite": {
+          "count": 8,
+          "avg": 592.743,
+          "p50": 586.18,
+          "p95": 616.351,
+          "p99": 620.296,
+          "max": 621.282
+        },
+        "total": {
+          "count": 8,
+          "avg": 1086.928,
+          "p50": 1082.195,
+          "p95": 1116.03,
+          "p99": 1122.524,
+          "max": 1124.147
+        }
+      }
+    }
+  },
+  {
+    "env": {
+      "date": "2026-12-10T14:52:44.903Z",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.88 Safari/537.36",
+      "gpu": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "description": ""
+      },
+      "devicePixelRatio": 1,
+      "viewport": [
+        1280,
+        720
+      ],
+      "elements": 500,
+      "emissive": 0,
+      "haze": 0,
+      "effects": false,
+      "slabs": 500,
+      "quality": "medium",
+      "lightingSize": [
+        640,
+        360
+      ]
+    },
+    "idle": {
+      "ms": 1000,
+      "engineFrames": 0
+    },
+    "ticker": {
+      "ticks": 10,
+      "drawn": 0,
+      "skipped": 10,
+      "cpuMs": {
+        "count": 10,
+        "avg": 0.95,
+        "p50": 0.9,
+        "p95": 1.41,
+        "p99": 1.482,
+        "max": 1.5
+      }
+    },
+    "scroll": {
+      "frames": 17,
+      "refreshMs": 383.4,
+      "fps": 2.8,
+      "dropped": 0,
+      "frameMs": {
+        "count": 17,
+        "avg": 359.789,
+        "p50": 400,
+        "p95": 436.72,
+        "p99": 447.344,
+        "max": 450
+      },
+      "engineCpuMs": {
+        "count": 17,
+        "avg": 0.712,
+        "p50": 0.2,
+        "p95": 3.84,
+        "p99": 3.968,
+        "max": 4
+      },
+      "layoutReadMs": {
+        "count": 17,
+        "avg": 0.047,
+        "p50": 0,
+        "p95": 0.18,
+        "p99": 0.436,
+        "max": 0.5
+      },
+      "gpuMs": {
+        "bin": {
+          "count": 17,
+          "avg": 35.592,
+          "p50": 34.922,
+          "p95": 44.122,
+          "p99": 44.15,
+          "max": 44.157
+        },
+        "bounce": null,
+        "haze": null,
+        "shade": {
+          "count": 17,
+          "avg": 98.492,
+          "p50": 97.961,
+          "p95": 112.33,
+          "p99": 114.559,
+          "max": 115.116
+        },
+        "composite": {
+          "count": 17,
+          "avg": 273.033,
+          "p50": 268.07,
+          "p95": 309.418,
+          "p99": 313.651,
+          "max": 314.709
+        },
+        "total": {
+          "count": 17,
+          "avg": 407.118,
+          "p50": 399.634,
+          "p95": 452.93,
+          "p99": 469.772,
+          "max": 473.982
+        }
+      }
+    }
+  },
+  {
+    "env": {
+      "date": "2026-12-10T14:52:58.125Z",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.88 Safari/537.36",
+      "gpu": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "description": ""
+      },
+      "devicePixelRatio": 1,
+      "viewport": [
+        1280,
+        720
+      ],
+      "elements": 500,
+      "emissive": 0,
+      "haze": 0,
+      "effects": true,
+      "slabs": 500,
+      "quality": "medium",
+      "lightingSize": [
+        640,
+        360
+      ]
+    },
+    "idle": {
+      "ms": 1000,
+      "engineFrames": 0
+    },
+    "ticker": {
+      "ticks": 10,
+      "drawn": 0,
+      "skipped": 10,
+      "cpuMs": {
+        "count": 10,
+        "avg": 1,
+        "p50": 0.85,
+        "p95": 1.61,
+        "p99": 1.682,
+        "max": 1.7
+      }
+    },
+    "scroll": {
+      "frames": 8,
+      "refreshMs": 516.6,
+      "fps": 1.3,
+      "dropped": 6,
+      "frameMs": {
+        "count": 8,
+        "avg": 795.801,
+        "p50": 1025,
+        "p95": 1094.19,
+        "p99": 1098.838,
+        "max": 1100
+      },
+      "engineCpuMs": {
+        "count": 8,
+        "avg": 0.8,
+        "p50": 0.3,
+        "p95": 2.735,
+        "p99": 3.267,
+        "max": 3.4
+      },
+      "layoutReadMs": {
+        "count": 8,
+        "avg": 0.112,
+        "p50": 0,
+        "p95": 0.585,
+        "p99": 0.837,
+        "max": 0.9
+      },
+      "gpuMs": {
+        "bin": {
+          "count": 8,
+          "avg": 93.889,
+          "p50": 92.252,
+          "p95": 109.333,
+          "p99": 112.765,
+          "max": 113.623
+        },
+        "bounce": null,
+        "haze": null,
+        "shade": {
+          "count": 8,
+          "avg": 384.363,
+          "p50": 376.629,
+          "p95": 424.191,
+          "p99": 424.191,
+          "max": 424.191
+        },
+        "composite": {
+          "count": 8,
+          "avg": 590.673,
+          "p50": 590.025,
+          "p95": 612.973,
+          "p99": 615.08,
+          "max": 615.607
+        },
+        "total": {
+          "count": 8,
+          "avg": 1068.925,
+          "p50": 1086.622,
+          "p95": 1115.581,
+          "p99": 1115.581,
+          "max": 1115.581
+        }
+      }
+    }
+  },
+  {
+    "env": {
+      "date": "2026-12-10T14:53:09.410Z",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.88 Safari/537.36",
+      "gpu": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "description": ""
+      },
+      "devicePixelRatio": 1,
+      "viewport": [
+        1280,
+        720
+      ],
+      "elements": 500,
+      "emissive": 0,
+      "haze": 0.6,
+      "effects": false,
+      "slabs": 500,
+      "quality": "medium",
+      "lightingSize": [
+        640,
+        360
+      ]
+    },
+    "idle": {
+      "ms": 1000,
+      "engineFrames": 0
+    },
+    "ticker": {
+      "ticks": 10,
+      "drawn": 0,
+      "skipped": 10,
+      "cpuMs": {
+        "count": 10,
+        "avg": 1.11,
+        "p50": 1.05,
+        "p95": 1.6,
+        "p99": 1.6,
+        "max": 1.6
+      }
+    },
+    "scroll": {
+      "frames": 15,
+      "refreshMs": 433.3,
+      "fps": 2.5,
+      "dropped": 0,
+      "frameMs": {
+        "count": 15,
+        "avg": 401.087,
+        "p50": 450,
+        "p95": 509.92,
+        "p99": 528.624,
+        "max": 533.3
+      },
+      "engineCpuMs": {
+        "count": 15,
+        "avg": 0.307,
+        "p50": 0.2,
+        "p95": 0.68,
+        "p99": 1.016,
+        "max": 1.1
+      },
+      "layoutReadMs": {
+        "count": 15,
+        "avg": 0.04,
+        "p50": 0,
+        "p95": 0.18,
+        "p99": 0.516,
+        "max": 0.6
+      },
+      "gpuMs": {
+        "bin": {
+          "count": 15,
+          "avg": 34.651,
+          "p50": 33.35,
+          "p95": 43.276,
+          "p99": 43.389,
+          "max": 43.418
+        },
+        "bounce": null,
+        "haze": {
+          "count": 15,
+          "avg": 27.227,
+          "p50": 26.349,
+          "p95": 32.58,
+          "p99": 35.042,
+          "max": 35.657
+        },
+        "shade": {
+          "count": 15,
+          "avg": 109.348,
+          "p50": 106.358,
+          "p95": 127.999,
+          "p99": 134.39,
+          "max": 135.987
+        },
+        "composite": {
+          "count": 15,
+          "avg": 284.714,
+          "p50": 276.081,
+          "p95": 307.166,
+          "p99": 313.094,
+          "max": 314.576
+        },
+        "total": {
+          "count": 15,
+          "avg": 455.939,
+          "p50": 445.662,
+          "p95": 500.144,
+          "p99": 523.739,
+          "max": 529.638
+        }
+      }
+    }
+  },
+  {
+    "env": {
+      "date": "2026-12-10T14:53:23.333Z",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.88 Safari/537.36",
+      "gpu": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "description": ""
+      },
+      "devicePixelRatio": 1,
+      "viewport": [
+        1280,
+        720
+      ],
+      "elements": 500,
+      "emissive": 0,
+      "haze": 0.6,
+      "effects": true,
+      "slabs": 500,
+      "quality": "medium",
+      "lightingSize": [
+        640,
+        360
+      ]
+    },
+    "idle": {
+      "ms": 1000,
+      "engineFrames": 0
+    },
+    "ticker": {
+      "ticks": 10,
+      "drawn": 0,
+      "skipped": 10,
+      "cpuMs": {
+        "count": 10,
+        "avg": 0.87,
+        "p50": 0.9,
+        "p95": 1.1,
+        "p99": 1.1,
+        "max": 1.1
+      }
+    },
+    "scroll": {
+      "frames": 8,
+      "refreshMs": 541.55,
+      "fps": 1.2,
+      "dropped": 6,
+      "frameMs": {
+        "count": 8,
+        "avg": 833.288,
+        "p50": 1099.95,
+        "p95": 1138.375,
+        "p99": 1147.755,
+        "max": 1150.1
+      },
+      "engineCpuMs": {
+        "count": 8,
+        "avg": 0.375,
+        "p50": 0.3,
+        "p95": 0.725,
+        "p99": 0.865,
+        "max": 0.9
+      },
+      "layoutReadMs": {
+        "count": 8,
+        "avg": 0.075,
+        "p50": 0,
+        "p95": 0.36,
+        "p99": 0.472,
+        "max": 0.5
+      },
+      "gpuMs": {
+        "bin": {
+          "count": 8,
+          "avg": 89.184,
+          "p50": 84.676,
+          "p95": 103.564,
+          "p99": 107.761,
+          "max": 108.811
+        },
+        "bounce": null,
+        "haze": {
+          "count": 8,
+          "avg": 34.135,
+          "p50": 33.474,
+          "p95": 37.06,
+          "p99": 38.226,
+          "max": 38.518
+        },
+        "shade": {
+          "count": 8,
+          "avg": 379.314,
+          "p50": 375.437,
+          "p95": 398.411,
+          "p99": 399.511,
+          "max": 399.786
+        },
+        "composite": {
+          "count": 8,
+          "avg": 603.936,
+          "p50": 608.776,
+          "p95": 627.656,
+          "p99": 634.004,
+          "max": 635.591
+        },
+        "total": {
+          "count": 8,
+          "avg": 1106.569,
+          "p50": 1098.067,
+          "p95": 1141.01,
+          "p99": 1142.887,
+          "max": 1143.356
+        }
+      }
+    }
+  },
+  {
+    "env": {
+      "date": "2026-12-10T14:53:34.820Z",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.88 Safari/537.36",
+      "gpu": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "description": ""
+      },
+      "devicePixelRatio": 1,
+      "viewport": [
+        1280,
+        720
+      ],
+      "elements": 500,
+      "emissive": 4,
+      "haze": 0,
+      "effects": false,
+      "slabs": 500,
+      "quality": "medium",
+      "lightingSize": [
+        640,
+        360
+      ]
+    },
+    "idle": {
+      "ms": 1000,
+      "engineFrames": 0
+    },
+    "ticker": {
+      "ticks": 10,
+      "drawn": 0,
+      "skipped": 10,
+      "cpuMs": {
+        "count": 10,
+        "avg": 1.04,
+        "p50": 0.8,
+        "p95": 1.8,
+        "p99": 1.8,
+        "max": 1.8
+      }
+    },
+    "scroll": {
+      "frames": 15,
+      "refreshMs": 449.95,
+      "fps": 2.5,
+      "dropped": 0,
+      "frameMs": {
+        "count": 15,
+        "avg": 406.647,
+        "p50": 466.6,
+        "p95": 493.39,
+        "p99": 512.038,
+        "max": 516.7
+      },
+      "engineCpuMs": {
+        "count": 15,
+        "avg": 0.407,
+        "p50": 0.3,
+        "p95": 0.88,
+        "p99": 1.776,
+        "max": 2
+      },
+      "layoutReadMs": {
+        "count": 15,
+        "avg": 0.067,
+        "p50": 0,
+        "p95": 0.34,
+        "p99": 0.788,
+        "max": 0.9
+      },
+      "gpuMs": {
+        "bin": {
+          "count": 15,
+          "avg": 36.159,
+          "p50": 33.922,
+          "p95": 44.87,
+          "p99": 50.299,
+          "max": 51.656
+        },
+        "bounce": {
+          "count": 15,
+          "avg": 47.179,
+          "p50": 44.445,
+          "p95": 56.788,
+          "p99": 56.788,
+          "max": 56.788
+        },
+        "haze": null,
+        "shade": {
+          "count": 15,
+          "avg": 108.523,
+          "p50": 113.286,
+          "p95": 119.063,
+          "p99": 122.455,
+          "max": 123.304
+        },
+        "composite": {
+          "count": 15,
+          "avg": 274.35,
+          "p50": 272.271,
+          "p95": 291,
+          "p99": 294.835,
+          "max": 295.794
+        },
+        "total": {
+          "count": 15,
+          "avg": 466.211,
+          "p50": 463.166,
+          "p95": 492.072,
+          "p99": 492.072,
+          "max": 492.072
+        }
+      }
+    }
+  },
+  {
+    "env": {
+      "date": "2026-12-10T14:53:49.156Z",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.88 Safari/537.36",
+      "gpu": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "description": ""
+      },
+      "devicePixelRatio": 1,
+      "viewport": [
+        1280,
+        720
+      ],
+      "elements": 500,
+      "emissive": 4,
+      "haze": 0,
+      "effects": true,
+      "slabs": 500,
+      "quality": "medium",
+      "lightingSize": [
+        640,
+        360
+      ]
+    },
+    "idle": {
+      "ms": 1000,
+      "engineFrames": 0
+    },
+    "ticker": {
+      "ticks": 10,
+      "drawn": 0,
+      "skipped": 10,
+      "cpuMs": {
+        "count": 10,
+        "avg": 0.97,
+        "p50": 0.8,
+        "p95": 1.6,
+        "p99": 1.6,
+        "max": 1.6
+      }
+    },
+    "scroll": {
+      "frames": 7,
+      "refreshMs": 1066.65,
+      "fps": 1.1,
+      "dropped": 0,
+      "frameMs": {
+        "count": 7,
+        "avg": 945.2,
+        "p50": 1083.4,
+        "p95": 1139.91,
+        "p99": 1147.902,
+        "max": 1149.9
+      },
+      "engineCpuMs": {
+        "count": 7,
+        "avg": 1.343,
+        "p50": 0.3,
+        "p95": 4.95,
+        "p99": 6.27,
+        "max": 6.6
+      },
+      "layoutReadMs": {
+        "count": 7,
+        "avg": 0.1,
+        "p50": 0,
+        "p95": 0.45,
+        "p99": 0.57,
+        "max": 0.6
+      },
+      "gpuMs": {
+        "bin": {
+          "count": 7,
+          "avg": 88.419,
+          "p50": 86.296,
+          "p95": 96.346,
+          "p99": 96.505,
+          "max": 96.544
+        },
+        "bounce": {
+          "count": 7,
+          "avg": 44.231,
+          "p50": 42.302,
+          "p95": 51.821,
+          "p99": 52.755,
+          "max": 52.989
+        },
+        "haze": null,
+        "shade": {
+          "count": 7,
+          "avg": 377.604,
+          "p50": 370.724,
+          "p95": 406.598,
+          "p99": 413.166,
+          "max": 414.808
+        },
+        "composite": {
+          "count": 7,
+          "avg": 583.077,
+          "p50": 589.912,
+          "p95": 597.771,
+          "p99": 598.254,
+          "max": 598.374
+        },
+        "total": {
+          "count": 7,
+          "avg": 1093.331,
+          "p50": 1089.611,
+          "p95": 1132.932,
+          "p99": 1138.268,
+          "max": 1139.602
+        }
+      }
+    }
+  },
+  {
+    "env": {
+      "date": "2026-12-10T14:54:01.304Z",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.88 Safari/537.36",
+      "gpu": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "description": ""
+      },
+      "devicePixelRatio": 1,
+      "viewport": [
+        1280,
+        720
+      ],
+      "elements": 500,
+      "emissive": 4,
+      "haze": 0.6,
+      "effects": false,
+      "slabs": 500,
+      "quality": "medium",
+      "lightingSize": [
+        640,
+        360
+      ]
+    },
+    "idle": {
+      "ms": 1000,
+      "engineFrames": 0
+    },
+    "ticker": {
+      "ticks": 10,
+      "drawn": 0,
+      "skipped": 10,
+      "cpuMs": {
+        "count": 10,
+        "avg": 0.95,
+        "p50": 0.85,
+        "p95": 1.42,
+        "p99": 1.564,
+        "max": 1.6
+      }
+    },
+    "scroll": {
+      "frames": 14,
+      "refreshMs": 483.3,
+      "fps": 2.3,
+      "dropped": 0,
+      "frameMs": {
+        "count": 14,
+        "avg": 436.886,
+        "p50": 500,
+        "p95": 533.335,
+        "p99": 533.387,
+        "max": 533.4
+      },
+      "engineCpuMs": {
+        "count": 14,
+        "avg": 0.321,
+        "p50": 0.3,
+        "p95": 0.61,
+        "p99": 0.922,
+        "max": 1
+      },
+      "layoutReadMs": {
+        "count": 14,
+        "avg": 0.036,
+        "p50": 0,
+        "p95": 0.175,
+        "p99": 0.435,
+        "max": 0.5
+      },
+      "gpuMs": {
+        "bin": {
+          "count": 14,
+          "avg": 34.1,
+          "p50": 32.7,
+          "p95": 38.232,
+          "p99": 38.855,
+          "max": 39.011
+        },
+        "bounce": {
+          "count": 14,
+          "avg": 42.424,
+          "p50": 42.182,
+          "p95": 46.527,
+          "p99": 47.512,
+          "max": 47.758
+        },
+        "haze": {
+          "count": 14,
+          "avg": 25.525,
+          "p50": 25.108,
+          "p95": 27.376,
+          "p99": 29.219,
+          "max": 29.68
+        },
+        "shade": {
+          "count": 14,
+          "avg": 108.904,
+          "p50": 105.375,
+          "p95": 129.111,
+          "p99": 129.111,
+          "max": 129.111
+        },
+        "composite": {
+          "count": 14,
+          "avg": 296.008,
+          "p50": 292.444,
+          "p95": 323.445,
+          "p99": 324.295,
+          "max": 324.508
+        },
+        "total": {
+          "count": 14,
+          "avg": 506.962,
+          "p50": 508.851,
+          "p95": 529.403,
+          "p99": 529.403,
+          "max": 529.403
+        }
+      }
+    }
+  },
+  {
+    "env": {
+      "date": "2026-12-10T14:54:16.676Z",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.88 Safari/537.36",
+      "gpu": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "description": ""
+      },
+      "devicePixelRatio": 1,
+      "viewport": [
+        1280,
+        720
+      ],
+      "elements": 500,
+      "emissive": 4,
+      "haze": 0.6,
+      "effects": true,
+      "slabs": 500,
+      "quality": "medium",
+      "lightingSize": [
+        640,
+        360
+      ]
+    },
+    "idle": {
+      "ms": 1000,
+      "engineFrames": 0
+    },
+    "ticker": {
+      "ticks": 10,
+      "drawn": 0,
+      "skipped": 10,
+      "cpuMs": {
+        "count": 10,
+        "avg": 0.83,
+        "p50": 0.85,
+        "p95": 1.055,
+        "p99": 1.091,
+        "max": 1.1
+      }
+    },
+    "scroll": {
+      "frames": 7,
+      "refreshMs": 1124.95,
+      "fps": 1,
+      "dropped": 0,
+      "frameMs": {
+        "count": 7,
+        "avg": 1002.331,
+        "p50": 1150,
+        "p95": 1223.21,
+        "p99": 1231.202,
+        "max": 1233.2
+      },
+      "engineCpuMs": {
+        "count": 7,
+        "avg": 0.414,
+        "p50": 0.3,
+        "p95": 0.75,
+        "p99": 0.87,
+        "max": 0.9
+      },
+      "layoutReadMs": {
+        "count": 7,
+        "avg": 0.057,
+        "p50": 0,
+        "p95": 0.28,
+        "p99": 0.376,
+        "max": 0.4
+      },
+      "gpuMs": {
+        "bin": {
+          "count": 7,
+          "avg": 88.567,
+          "p50": 89.574,
+          "p95": 91.361,
+          "p99": 91.543,
+          "max": 91.589
+        },
+        "bounce": {
+          "count": 7,
+          "avg": 44.059,
+          "p50": 41.784,
+          "p95": 49.316,
+          "p99": 49.363,
+          "max": 49.374
+        },
+        "haze": {
+          "count": 7,
+          "avg": 36.585,
+          "p50": 37.902,
+          "p95": 40.128,
+          "p99": 40.262,
+          "max": 40.295
+        },
+        "shade": {
+          "count": 7,
+          "avg": 387.807,
+          "p50": 388.315,
+          "p95": 412.815,
+          "p99": 419.544,
+          "max": 421.226
+        },
+        "composite": {
+          "count": 7,
+          "avg": 602.955,
+          "p50": 601.708,
+          "p95": 625.793,
+          "p99": 626.209,
+          "max": 626.312
+        },
+        "total": {
+          "count": 7,
+          "avg": 1159.973,
+          "p50": 1147.149,
+          "p95": 1214.341,
+          "p99": 1220.02,
+          "max": 1221.44
+        }
+      }
+    }
+  }
+]
