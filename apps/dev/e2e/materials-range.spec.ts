@@ -54,3 +54,34 @@ test("paper: light scattered inside the sheet brightens it just inside its edges
     expect(paper - matte).toBeGreaterThan(3);
   }
 });
+
+test("plastic: a lamp's highlight spreads broad and soft; gloss keeps it tight", async ({
+  page,
+}) => {
+  // The lamp hangs 220 px up, just inside each tile's left edge; the
+  // highlight's lift over the matte tile is read near the lamp and 90 px
+  // away along the top of the tile (clear of the label).
+  const lift = async (i: number) => {
+    const y = TILE.y + 12;
+    const at = (t: number): [number, number][] => [
+      [tileX(t) + 10, y],
+      [tileX(t) + 100, y],
+    ];
+    await waitForScene(page, "/lab.html?materials=1&haze=0&light=lamp");
+    await page.mouse.click(tileX(i) + 10, y);
+    await page.waitForTimeout(800);
+    const [near = [0, 0, 0], far = [0, 0, 0]] = await samplePixels(page, at(i));
+    await page.mouse.click(tileX(0) + 10, y);
+    await page.waitForTimeout(800);
+    const [mNear = [0, 0, 0], mFar = [0, 0, 0]] = await samplePixels(page, at(0));
+    return { near: luma(near) - luma(mNear), far: luma(far) - luma(mFar) };
+  };
+  const gloss = await lift(2);
+  const plastic = await lift(3);
+  test.info().annotations.push({
+    type: "plastic",
+    description: `lift near/far: gloss ${gloss.near.toFixed(1)}/${gloss.far.toFixed(1)}, plastic ${plastic.near.toFixed(1)}/${plastic.far.toFixed(1)}`,
+  });
+  expect(plastic.far).toBeGreaterThan(gloss.far + 8);
+  expect(plastic.far / Math.max(plastic.near, 1)).toBeGreaterThan(0.6);
+});

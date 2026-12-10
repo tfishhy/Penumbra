@@ -70,6 +70,7 @@ export const MATERIAL_NAMES = [
   "emissive",
   "brushed",
   "paper",
+  "plastic",
 ] as const;
 export type MaterialName = (typeof MATERIAL_NAMES)[number];
 
@@ -170,6 +171,21 @@ export const MATERIALS: Record<MaterialName, Material> = {
     fresnel: 0,
     emission: 0,
     subsurface: 0.5,
+  },
+  // Satin plastic (a phone case, a toy): a broad, soft highlight that spreads
+  // over much of the top under a lamp, a softer rim than gloss, and only a
+  // faint Fresnel edge. The low exponent is what makes it read as plastic
+  // rather than lacquer: the reflection is blurred by the microscopic
+  // roughness of a moulded surface.
+  plastic: {
+    rim: 0.45,
+    bevel: 2,
+    sheen: 0.22,
+    shininess: 6,
+    metal: 0,
+    transmission: 0,
+    fresnel: 0.03,
+    emission: 0,
   },
 };
 

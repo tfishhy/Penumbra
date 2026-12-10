@@ -190,11 +190,13 @@ function showElementLight() {
 showElementLight();
 
 // ?materials=1: a strip of material tiles along the bottom (roadmap Phase
-// 3), each [material, colour], with a matte tile of the same kraft colour
-// as paper's reference.
+// 3), each [material, colour]. They share one kraft colour, so each one can
+// be compared with the matte tile.
 const MATERIAL_TILES: [string, string][] = [
   ["matte", "#c8a978"],
   ["paper", "#c8a978"],
+  ["gloss", "#c8a978"],
+  ["plastic", "#c8a978"],
 ];
 if (params.get("materials") === "1") {
   const strip = document.createElement("div");

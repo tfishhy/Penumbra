@@ -12,7 +12,7 @@ const scene = createScene(); // lights every [data-depth] element under <body>
 | Attribute | Meaning |
 |---|---|
 | `data-depth="8"` | Height in CSS px above the nearest lit ancestor (or the page). `0` casts nothing. |
-| `data-material="gloss"` | `matte` (default), `gloss`, `metal`, `brushed` (brushed metal: glints stretch into horizontal streaks over fine brushing lines), `paper` (matte, with edges that glow softly where light seeps through), `glass`, `frosted` or `emissive`. Metals reflect nearby glowing elements more strongly. |
+| `data-material="gloss"` | `matte` (default), `gloss`, `metal`, `brushed` (brushed metal: glints stretch into horizontal streaks over fine brushing lines), `paper` (matte, with edges that glow softly where light seeps through), `plastic` (satin: a broad, soft highlight), `glass`, `frosted` or `emissive`. Metals reflect nearby glowing elements more strongly. |
 | `data-emission="#7c5cff"` | Glow colour of an emissive element. Default: its background colour. |
 | `data-depth-shape="alpha"` | On an `<img>` or inline `<svg>`: cast the shadow of its shape (its alpha) instead of its box. Up to 8 shapes per page; a cross-origin image without CORS keeps its box shadow. Not in worker mode yet. |
 | `data-light="#ff8a1f"` | The element is a real light: it lights its neighbours in that colour (no value: its own background or `data-emission` colour) and lower ones cast shadows away from it. It shines from 40 px above its top, reaches about 200 px past its own size, and never shadows itself. Counts toward the 8 lights, after the app's own. WebGPU only. In manual mode, a slab takes `light: [r, g, b]` (0..1). |

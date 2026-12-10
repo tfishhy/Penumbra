@@ -49,6 +49,7 @@ describe("packMaterials", () => {
       "frosted",
       "emissive",
       "brushed",
+      "plastic",
     ] as const) {
       expect(isExtended(MATERIALS[name])).toBe(false);
     }
