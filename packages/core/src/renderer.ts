@@ -35,6 +35,16 @@ export interface SceneStats {
   level: QualityLevel;
   /** Lighting-buffer size in pixels (canvas size × quality scale); 0×0 without WebGPU. */
   lightingSize: readonly [number, number];
+  /**
+   * Effects quality "auto" has switched off to stay in budget: first
+   * "bounce", then "haze" too. Empty otherwise.
+   */
+  effectsOff: readonly ("bounce" | "haze")[];
+  /**
+   * Quality "auto" at its floor and still over budget: the scene draws
+   * only every Nth animation frame, so the page keeps 60 fps. 1 otherwise.
+   */
+  drawInterval: number;
   lastFrame: FrameStats | null;
   /** Latest GPU pass times (a few frames old); null without timestamp-query. */
   gpu: GpuTimings | null;

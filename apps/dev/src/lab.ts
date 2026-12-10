@@ -169,6 +169,8 @@ const scene = createScene({
   lights: lights(),
   theme,
   quality: (params.get("quality") ?? "auto") as Quality,
+  // ?bounce=0: no bounce light from the orb (for comparisons).
+  ...(params.get("bounce") === "0" ? { bounce: false as const } : {}),
 });
 (window as unknown as { penumbra: typeof scene }).penumbra = scene;
 // ?preset=… (roadmap 5.1): a preset's rig instead of the mode's lights.

@@ -78,3 +78,60 @@ test("auto measures GPU time and picks the resolution", async ({ page }) => {
     expect(s.lightingSize).toEqual([640, 360]);
   }).toPass({ timeout: 20_000 });
 });
+
+test("auto degrades gracefully: below low it turns bounce off, then haze, then spreads its draws out", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  // The lab with a lamp, haze and the glowing orb. "open" is lit haze with
+  // nothing in the way; "glow" is the page just right of the orb, where its
+  // bounce light tints it.
+  const points = async () => {
+    const orb = await page.locator(".orb").boundingBox();
+    if (!orb) throw new Error("no orb");
+    return [
+      [275, 692],
+      [orb.x + orb.width + 14, orb.y + orb.height / 2],
+    ] as [number, number][];
+  };
+  const read = async (path: string) => {
+    await waitForScene(page, path);
+    await page.waitForTimeout(1200);
+    return samplePixels(page, await points());
+  };
+  const full = await read("/lab.html?light=lamp&haze=1&theme=dark&quality=low");
+  const plain = await read("/lab.html?light=lamp&haze=0&theme=dark&quality=low&bounce=0");
+
+  // SwiftShader takes hundreds of ms a frame: auto must walk all the way down.
+  await waitForScene(page, "/lab.html?light=lamp&haze=1&theme=dark&quality=auto");
+  type S = { level: string; effectsOff: string[]; drawInterval: number };
+  const stats = () =>
+    page.evaluate(() => (window as unknown as { penumbra: { stats(): S } }).penumbra.stats());
+  await expect(async () => {
+    await page.evaluate(() => {
+      const w = window as unknown as {
+        penumbra: { lights: unknown[]; setLights(l: unknown[]): void };
+      };
+      w.penumbra.setLights([...w.penumbra.lights]);
+    });
+    await page.waitForTimeout(100);
+    const s = await stats();
+    expect(s.level).toBe("low");
+    expect(s.effectsOff).toEqual(["bounce", "haze"]);
+    expect(s.drawInterval).toBeGreaterThan(1);
+  }).toPass({ timeout: 150_000 });
+  await page.waitForTimeout(3000); // a few spread-out draws
+  const degraded = await samplePixels(page, await points());
+  const s = await stats();
+  test.info().annotations.push({
+    type: "degraded",
+    description: `${s.level}, off ${s.effectsOff.join("+")}, every ${s.drawInterval} frames; open ${full[0]?.join(",")} (all on) → ${degraded[0]?.join(",")} (plain ${plain[0]?.join(",")}); by the orb ${full[1]?.join(",")} → ${degraded[1]?.join(",")} (plain ${plain[1]?.join(",")})`,
+  });
+  const luma = ([r = 0, g = 0, b = 0]: number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  // Haze and the orb's glow are gone: the page reads as it does without them.
+  for (const k of [0, 1]) {
+    expect(Math.abs(luma(degraded[k] ?? []) - luma(plain[k] ?? []))).toBeLessThan(4);
+  }
+  expect(luma(full[0] ?? []) - luma(plain[0] ?? [])).toBeGreaterThan(8);
+});

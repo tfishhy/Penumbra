@@ -40,5 +40,6 @@ export type FromWorker =
       skippedFrames: number;
       lightingSize: readonly [number, number];
       level: QualityLevel;
+      effectsOff: readonly ("bounce" | "haze")[];
       gpu: GpuTimings | null;
     };

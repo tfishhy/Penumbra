@@ -34,6 +34,7 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
   let quality = options.quality;
   let slabCount = 0;
   let lastFrame: FrameStats | null = null;
+  let sinceDraw = 0;
 
   let sync: DomSync | null = null;
   if (options.slabs) {
@@ -87,6 +88,15 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
       options.onFrameStats?.(lastFrame);
       return false;
     }
+    // Quality "auto" at its floor and still over budget: draw every Nth
+    // animation frame only, keeping the change pending, so the engine's GPU
+    // time per displayed frame stays near the budget (roadmap 6.3).
+    if (++sinceDraw < shadows.drawInterval) {
+      sceneDirty = true;
+      overlay.invalidate();
+      return false;
+    }
+    sinceDraw = 0;
     sceneDirty = false;
     shown = view;
     shadows.encode(encoder, frame, view.scrollX, view.scrollY);
@@ -142,6 +152,8 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
         quality,
         level: shadows.level,
         lightingSize: shadows.lightingSize,
+        effectsOff: shadows.effectsOff,
+        drawInterval: shadows.drawInterval,
         lastFrame,
         gpu: shadows.gpuTimings,
       };

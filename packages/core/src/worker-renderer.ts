@@ -67,15 +67,19 @@ export async function createWorkerRenderer(
   }
 
   let quality = options.quality;
+  // The worker draws whenever the main thread sends a frame, so it never
+  // spreads its draws out (drawInterval stays 1); it does drop effects.
   let stats: Omit<SceneStats, "quality" | "slabs" | "lastFrame"> = {
     frames: 0,
     skippedFrames: 0,
     lightingSize: [0, 0],
     level: options.quality === "auto" ? "medium" : options.quality,
+    effectsOff: [],
+    drawInterval: 1,
     gpu: null,
   };
   worker.addEventListener("message", (event: MessageEvent<FromWorker>) => {
-    if (event.data.type === "stats") stats = event.data;
+    if (event.data.type === "stats") stats = { ...event.data, drawInterval: 1 };
   });
 
   let destroyed = false;

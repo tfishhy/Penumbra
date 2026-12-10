@@ -31,8 +31,26 @@ export function lightingSize(width: number, height: number, scale: number): [num
   return [Math.max(1, Math.ceil(width * scale)), Math.max(1, Math.ceil(height * scale))];
 }
 
-/** Lowest to highest. */
-const LEVELS: readonly QualityLevel[] = ["low", "medium", "high"];
+/**
+ * Auto's steps, lowest to highest. Below "low" it turns effects off: first
+ * bounce light, then haze too (graceful degradation, roadmap 6.3).
+ */
+const STEPS: readonly { level: QualityLevel; bounce: boolean; haze: boolean }[] = [
+  { level: "low", bounce: false, haze: false },
+  { level: "low", bounce: false, haze: true },
+  { level: "low", bounce: true, haze: true },
+  { level: "medium", bounce: true, haze: true },
+  { level: "high", bounce: true, haze: true },
+];
+const START = 3; // medium, every effect on
+
+/**
+ * The frame the page must keep: at the lowest step, a page still over the
+ * budget is drawn only every Nth animation frame, N = median / budget
+ * (at most AUTO_MAX_INTERVAL), so the engine's GPU share per displayed
+ * frame stays near the budget and the page itself keeps 60 fps.
+ */
+export const AUTO_MAX_INTERVAL = 8;
 
 /** The brief's budget: lighting ≤ 4 ms of GPU time per frame. */
 export const AUTO_BUDGET_MS = 4;
@@ -52,9 +70,15 @@ const AUTO_MAX_DROPS = 2;
 export interface AutoQuality {
   /** The level in use. */
   readonly level: QualityLevel;
+  /** Whether bounce light may run (off on the lowest two steps). */
+  readonly bounce: boolean;
+  /** Whether haze may run (off on the lowest step). */
+  readonly haze: boolean;
+  /** Draw only every Nth animation frame (1: every frame). */
+  readonly interval: number;
   /**
-   * Feed one drawn frame's GPU time (ms). Returns the new level when this
-   * sample changed it, else null.
+   * Feed one drawn frame's GPU time (ms). Returns the level when this
+   * sample changed the step (the level, effects or interval), else null.
    */
   sample(ms: number): QualityLevel | null;
 }
@@ -74,14 +98,25 @@ export interface AutoQuality {
  * - Only drawn frames count. An idle page draws nothing and changes nothing.
  */
 export function createAutoQuality(budgetMs = AUTO_BUDGET_MS, window = AUTO_WINDOW): AutoQuality {
-  let index = 1; // medium
-  let ceiling = LEVELS.length - 1;
-  const drops = LEVELS.map(() => 0);
+  let index = START;
+  let ceiling = STEPS.length - 1;
+  const drops = STEPS.map(() => 0);
   let samples: number[] = [];
+  let interval = 1;
+  const step = () => STEPS[index] as (typeof STEPS)[number];
 
   return {
     get level() {
-      return LEVELS[index] as QualityLevel;
+      return step().level;
+    },
+    get bounce() {
+      return step().bounce;
+    },
+    get haze() {
+      return step().haze;
+    },
+    get interval() {
+      return interval;
     },
     sample(ms) {
       if (!Number.isFinite(ms) || ms < 0) return null;
@@ -94,12 +129,18 @@ export function createAutoQuality(budgetMs = AUTO_BUDGET_MS, window = AUTO_WINDO
         drops[index] = (drops[index] ?? 0) + 1;
         if ((drops[index] ?? 0) >= AUTO_MAX_DROPS) ceiling = Math.min(ceiling, index - 1);
         index--;
-      } else if (median < budgetMs * AUTO_UP_FRACTION && index < ceiling) {
+      } else if (median > budgetMs) {
+        // Already at the lowest step: spread the draws out instead. The
+        // interval only grows, like a level left twice, so it can't flicker.
+        const next = Math.min(AUTO_MAX_INTERVAL, Math.max(interval, Math.ceil(median / budgetMs)));
+        if (next === interval) return null;
+        interval = next;
+      } else if (median < budgetMs * AUTO_UP_FRACTION && index < ceiling && interval === 1) {
         index++;
       } else {
         return null;
       }
-      return LEVELS[index] as QualityLevel;
+      return step().level;
     },
   };
 }

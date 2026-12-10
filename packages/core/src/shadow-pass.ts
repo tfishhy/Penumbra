@@ -80,6 +80,10 @@ export interface ShadowPass {
   readonly lightingSize: readonly [number, number];
   /** The resolution in use: the preset, or what "auto" chose. */
   readonly level: QualityLevel;
+  /** Effects quality "auto" switched off to keep within budget. */
+  readonly effectsOff: readonly ("bounce" | "haze")[];
+  /** Quality "auto" at its floor: draw only every Nth animation frame. */
+  readonly drawInterval: number;
   destroy(): void;
 }
 
@@ -417,8 +421,11 @@ export function createShadowPass(
   // Timings arrive a few frames late (the readback pool): after a change,
   // skip that many so samples from the old resolution don't count.
   let settle = 0;
+  // Whether some light asks for haze; auto may still switch it off.
+  let hazeWanted = false;
   const applyQuality = (quality: Quality) => {
     auto = quality === "auto" ? createAutoQuality() : null;
+    if (hazeWanted) selectFeatures({ haze: true });
     level = auto ? auto.level : (quality as QualityLevel);
     scale = lightingScale(level);
     settle = 0;
@@ -434,6 +441,8 @@ export function createShadowPass(
     if (!next) return;
     level = next;
     scale = lightingScale(next);
+    // Below "low", auto turns bounce and then haze off (roadmap 6.3).
+    selectFeatures({ haze: hazeWanted && auto.haze });
     settle = 3;
     onChange?.(); // redraw at the new resolution
   };
@@ -498,7 +507,7 @@ export function createShadowPass(
       },
     );
   };
-  const bounceActive = () => !!(bounce && bounceSettings && hasEmitters);
+  const bounceActive = () => !!(bounce && bounceSettings && hasEmitters && (auto?.bounce ?? true));
 
   // Grow by powers of two so adding elements one at a time doesn't
   // re-allocate every time. WebGPU can't bind a zero-size buffer: min 1.
@@ -629,8 +638,9 @@ export function createShadowPass(
     device.queue.writeBuffer(lightShapesBuffer, 0, shapeData);
     lightCount = packed.count;
     device.queue.writeBuffer(lightsBuffer, 0, lightData);
+    hazeWanted = lights.some((l) => (l.haze ?? 0) > 0 && l.type !== "ambient");
     selectFeatures({
-      haze: lights.some((l) => (l.haze ?? 0) > 0 && l.type !== "ambient"),
+      haze: hazeWanted && (auto?.haze ?? true),
       hue: lights.some((l) => l.type !== "ambient" && saturation(l) > SATURATED),
       // A bar or panel (a shape's first three floats); a spot's cone lives
       // in the rest.
@@ -950,6 +960,17 @@ export function createShadowPass(
 
     get level() {
       return level;
+    },
+
+    get effectsOff() {
+      const off: ("bounce" | "haze")[] = [];
+      if (auto && !auto.bounce) off.push("bounce");
+      if (auto && !auto.haze) off.push("haze");
+      return off;
+    },
+
+    get drawInterval() {
+      return auto?.interval ?? 1;
     },
 
     destroy() {

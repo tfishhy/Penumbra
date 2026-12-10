@@ -214,6 +214,17 @@ chooses between low, medium and high:
 - A level it had to leave twice is never chosen again, so a page near a
   boundary settles instead of flip-flopping.
 - An idle page draws nothing, so nothing is measured and nothing changes.
+- Below low it degrades gracefully ([image](images/roadmap/6.3-degrade.png)):
+  first bounce light turns off, then haze. Shadows, highlights and materials
+  stay. Effects come back by the same rule as resolution (under 1 ms, unless
+  that step was left twice).
+- At that floor, a page still over 4 ms is drawn only every Nth animation
+  frame (N = its frame time ÷ 4 ms, at most 8), so the engine's GPU share per
+  displayed frame stays near the budget and the page keeps 60 fps: lighting
+  updates less often, the page itself never stutters. In worker mode the
+  effects drop but every frame is still drawn.
 
-`stats().level` says which resolution is in use. Pass a fixed preset to turn
-auto off.
+`stats().level` says which resolution is in use, `stats().effectsOff` which
+effects auto switched off (`"bounce"`, `"haze"`), and `stats().drawInterval`
+how often it draws (1: every frame). Pass a fixed preset to turn auto off;
+fixed presets never drop effects.

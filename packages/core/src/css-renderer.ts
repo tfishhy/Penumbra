@@ -198,6 +198,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
         quality,
         level: quality === "auto" ? "medium" : quality,
         lightingSize: [0, 0] as const,
+        effectsOff: [],
+        drawInterval: 1,
         lastFrame: null,
         gpu: null,
       };

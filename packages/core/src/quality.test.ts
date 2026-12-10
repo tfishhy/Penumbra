@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { AUTO_WINDOW, createAutoQuality, lightingScale, lightingSize } from "./quality.ts";
+import {
+  AUTO_MAX_INTERVAL,
+  AUTO_WINDOW,
+  createAutoQuality,
+  lightingScale,
+  lightingSize,
+} from "./quality.ts";
 
 describe("quality", () => {
   it("maps presets to lighting scales", () => {
@@ -55,6 +61,37 @@ describe("quality", () => {
       expect(auto.level).toBe("medium");
       expect(feed(auto, 0.1)).toBeNull();
       expect(auto.level).toBe("medium");
+    });
+
+    it("below low, turns bounce off, then haze, then spreads its draws out", () => {
+      const auto = createAutoQuality(4);
+      const state = () => [auto.level, auto.bounce, auto.haze, auto.interval];
+      expect(state()).toEqual(["medium", true, true, 1]);
+      feed(auto, 50); // → low
+      expect(state()).toEqual(["low", true, true, 1]);
+      expect(feed(auto, 50)).toBe("low"); // → no bounce
+      expect(state()).toEqual(["low", false, true, 1]);
+      feed(auto, 50); // → no haze either
+      expect(state()).toEqual(["low", false, false, 1]);
+      feed(auto, 10); // still over: draw every 3rd frame (10 / 4, rounded up)
+      expect(state()).toEqual(["low", false, false, 3]);
+      feed(auto, 400); // far over: capped
+      expect(auto.interval).toBe(AUTO_MAX_INTERVAL);
+      // The interval never shrinks, and while it is above 1, auto doesn't
+      // step back up (frames already over budget once).
+      expect(feed(auto, 0.1)).toBeNull();
+      expect(state()).toEqual(["low", false, false, AUTO_MAX_INTERVAL]);
+    });
+
+    it("brings effects back when there is room, and stops after leaving a step twice", () => {
+      const auto = createAutoQuality(4);
+      feed(auto, 50); // low
+      feed(auto, 50); // no bounce
+      feed(auto, 0.5); // back: bounce on
+      expect([auto.level, auto.bounce]).toEqual(["low", true]);
+      feed(auto, 50); // no bounce (2nd drop from "low with bounce")
+      feed(auto, 0.5);
+      expect([auto.level, auto.bounce]).toEqual(["low", false]);
     });
 
     it("ignores bad samples", () => {

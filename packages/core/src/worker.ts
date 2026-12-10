@@ -71,6 +71,7 @@ function draw() {
     skippedFrames,
     lightingSize: shadows.lightingSize,
     level: shadows.level,
+    effectsOff: shadows.effectsOff,
     gpu: shadows.gpuTimings,
   });
 }

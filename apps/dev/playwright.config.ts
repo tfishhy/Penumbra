@@ -4,8 +4,10 @@ const PORT = 4173;
 
 export default defineConfig({
   testDir: "e2e",
-  // SwiftShader (software WebGPU) is slow; give GPU setup room.
-  timeout: 30_000,
+  // SwiftShader (software WebGPU) is slow; give GPU setup room. Tests that
+  // load a page several times and take DPR-2 screenshots run 25–30 s on a
+  // slow container, so 60 s leaves headroom without hiding a real hang.
+  timeout: 60_000,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: { baseURL: `http://localhost:${PORT}`, trace: "off" },
   webServer: {
