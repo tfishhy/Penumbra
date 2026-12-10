@@ -4,7 +4,14 @@ import { LIGHT_FLOATS, type Light, MAX_LIGHTS, packLights } from "./light.ts";
 import { MASK_COLUMNS, MASK_MIPS, MASK_ROWS, MASK_SLOT_PX, type MaskImage } from "./mask.ts";
 import { EMISSIVE, packMaterials, parseColor } from "./material.ts";
 import type { FrameInfo } from "./overlay.ts";
-import { lightingScale, lightingSize, type Quality } from "./quality.ts";
+import {
+  type AutoQuality,
+  createAutoQuality,
+  lightingScale,
+  lightingSize,
+  type Quality,
+  type QualityLevel,
+} from "./quality.ts";
 import binSource from "./shaders/bin.wgsl?raw";
 import commonSource from "./shaders/common.wgsl?raw";
 import shadowSource from "./shaders/shadows.wgsl?raw";
@@ -49,6 +56,8 @@ export interface ShadowPass {
   readonly gpuTimings: GpuTimings | null;
   /** Current lighting-buffer size in pixels. */
   readonly lightingSize: readonly [number, number];
+  /** The resolution in use: the preset, or what "auto" chose. */
+  readonly level: QualityLevel;
   destroy(): void;
 }
 
@@ -283,9 +292,42 @@ export function createShadowPass(
     lowres: GPUBindGroup;
     composite: GPUBindGroup | null;
   } | null = null;
-  let scale = lightingScale(initialQuality);
   let currentLightingSize: [number, number] = [0, 0];
   const timer = createGpuTimer(device, 4);
+
+  // Quality "auto" (roadmap 1.17): measure each drawn frame's GPU time and
+  // let the controller in quality.ts pick the resolution. With
+  // timestamp-query the measure is the sum of the pass times; without it,
+  // the time from submit until the queue reports the work done (an upper
+  // bound: it includes queueing, so auto errs towards lower resolution).
+  let auto: AutoQuality | null = null;
+  let level: QualityLevel = "medium";
+  let scale = 0.5;
+  let fedTimings: readonly (number | null)[] | null = null;
+  let waitingForQueue = false;
+  // Timings arrive a few frames late (the readback pool): after a change,
+  // skip that many so samples from the old resolution don't count.
+  let settle = 0;
+  const applyQuality = (quality: Quality) => {
+    auto = quality === "auto" ? createAutoQuality() : null;
+    level = auto ? auto.level : (quality as QualityLevel);
+    scale = lightingScale(level);
+    settle = 0;
+  };
+  applyQuality(initialQuality);
+  const autoSample = (ms: number) => {
+    if (!auto) return;
+    if (settle > 0) {
+      settle--;
+      return;
+    }
+    const next = auto.sample(ms);
+    if (!next) return;
+    level = next;
+    scale = lightingScale(next);
+    settle = 3;
+    onChange?.(); // redraw at the new resolution
+  };
 
   // Bounce light. The code is a separate chunk, loaded the first time an
   // emitter appears. Until then (and with bounce off, or no emitter on the
@@ -515,7 +557,7 @@ export function createShadowPass(
     },
 
     setQuality(quality) {
-      scale = lightingScale(quality);
+      applyQuality(quality);
     },
 
     setBounce(settings) {
@@ -635,6 +677,27 @@ export function createShadowPass(
 
     afterSubmit() {
       timer?.afterSubmit();
+      if (!auto) return;
+      if (timer) {
+        // `latest` is a new array per readback: feed each one once.
+        const t = timer.latest;
+        if (t && t !== fedTimings) {
+          fedTimings = t;
+          autoSample(t.reduce<number>((sum, ms) => sum + (ms ?? 0), 0));
+        }
+      } else if (!waitingForQueue) {
+        waitingForQueue = true;
+        const start = performance.now();
+        device.queue.onSubmittedWorkDone().then(
+          () => {
+            waitingForQueue = false;
+            if (!destroyed) autoSample(performance.now() - start);
+          },
+          () => {
+            waitingForQueue = false;
+          },
+        );
+      }
     },
 
     get gpuTimings() {
@@ -650,6 +713,10 @@ export function createShadowPass(
 
     get lightingSize() {
       return currentLightingSize;
+    },
+
+    get level() {
+      return level;
     },
 
     destroy() {

@@ -305,7 +305,16 @@ Each step gets a before/after image of the lab orb and `/glow.html?theme=dark`, 
 
 ### Quality and speed
 
-- [ ] **1.17 Quality "auto".** Choose the resolution from measured frame time (it's currently fixed to medium).
+- [x] **1.17 Quality "auto".** Choose the resolution from measured frame time (it's currently fixed to medium).
+  - **Done:** `createAutoQuality()` in quality.ts, driven from the shadow pass (so the worker path gets it too).
+    - Measure: the sum of the GPU pass times (timestamp queries); without them, submit → `onSubmittedWorkDone`.
+    - Decide on the median of 12 drawn frames; down above 4 ms, up below 1 ms; a level left twice is off limits.
+    - Samples from the old resolution are skipped for 3 frames after a change (the readback lag).
+    - `stats().level` reports the level in use.
+  - **Test:** quality.test.ts (window, hysteresis, median, oscillation, bad samples); quality.spec "auto measures GPU time…": on SwiftShader auto steps medium → low (320×180), and a fixed preset turns it off.
+  - decision: e2e pixel tests pin `quality=medium` unless the URL names one (waitForScene), since SwiftShader would send auto to low mid-test.
+  - Image: `docs/images/roadmap/1.17-auto-medium-vs-low.png` (auto at start = medium, settled = low on SwiftShader; max pixel diff 5).
+  - decision: the budget is the brief's 4 ms for the whole lighting frame, not a frame-rate target; the 60 fps floor and turning off bounce/haze are 6.3.
 - [ ] **1.18 Haze cost.** Cut the shaft cost: fewer samples plus a blur, a lower-resolution haze texture, or skipping samples for tiles with no occluders. Target ≤ +15% instead of +40%.
 - [ ] **1.19 Haze look.**
   - Card tops shouldn't glow oddly.
@@ -424,4 +433,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-10 · 1.13 · d315990 · Rims verified: same width and brightness per CSS px at DPR 1/2/3 (39/44/42), smooth profiles on lit and shade sides. No shader change (bench unchanged, 338 ms). decision: no device-px minimum bevel.
 - 2026-12-10 · 1.14 · 78ac0d6 · Occluded rims verified (lit 96, shadowed 9, penumbra 19); test added. No shader change (bench unchanged). decision: Fresnel stays light-independent.
 - 2026-12-10 · 1.15 · 9aff9dd · Glass: Fresnel 0.5, refraction hint, inner shadow (GLASS override). A5 fixed: coloured shadows exact on the page colour; dark-page shadow floor (pool text 4.8 → 7.6:1). Bench n=100 medium 343.7 ms (338 before). Core 19.4 KB. e2e 69/69, unit 105/105. glow.spec wait 10 → 20 s (more pipeline variants to compile on SwiftShader under load).
-- 2026-12-10 · 1.16 · (this commit) · `brushed` material (anisotropic streak, brushing lines); metals reflect nearby glow (reflect 0.8). Bench n=100 medium 353 ms (344 before, the bigger material record). Core 19.68 KB. e2e 71/71, unit 105/105. decision: horizontal brushing only.
+- 2026-12-10 · 1.16 · be26812 · `brushed` material (anisotropic streak, brushing lines); metals reflect nearby glow (reflect 0.8). Bench n=100 medium 353 ms (344 before, the bigger material record). Core 19.68 KB. e2e 71/71, unit 105/105. decision: horizontal brushing only.
+- 2026-12-10 · 1.17 · (this commit) · Quality "auto" adapts from measured GPU time (median of 12 frames, down > 4 ms, up < 1 ms, no return to a level left twice); `stats().level`. SwiftShader settles at low after ~74 nudges. Bench n=100 medium 377 ms vs 398 ms for be26812 on the same (restarted, slower) machine. e2e 72/72, unit 110/110. decision: e2e pins medium by default.

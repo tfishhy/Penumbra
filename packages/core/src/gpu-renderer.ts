@@ -137,6 +137,7 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
         skippedFrames: overlay.skippedFrames,
         slabs: slabCount,
         quality,
+        level: shadows.level,
         lightingSize: shadows.lightingSize,
         lastFrame,
         gpu: shadows.gpuTimings,

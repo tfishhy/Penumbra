@@ -70,6 +70,7 @@ function draw() {
     frames,
     skippedFrames,
     lightingSize: shadows.lightingSize,
+    level: shadows.level,
     gpu: shadows.gpuTimings,
   });
 }

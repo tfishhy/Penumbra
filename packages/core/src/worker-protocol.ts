@@ -1,5 +1,5 @@
 import type { Light } from "./light.ts";
-import type { Quality } from "./quality.ts";
+import type { Quality, QualityLevel } from "./quality.ts";
 import type { BounceSettings, GpuTimings } from "./shadow-pass.ts";
 import type { Slab } from "./slab.ts";
 
@@ -39,5 +39,6 @@ export type FromWorker =
       frames: number;
       skippedFrames: number;
       lightingSize: readonly [number, number];
+      level: QualityLevel;
       gpu: GpuTimings | null;
     };

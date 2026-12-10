@@ -28,8 +28,16 @@ export async function samplePixels(page: Page, points: [number, number][]): Prom
   );
 }
 
-/** Wait until the dev page reports the scene ready. */
+/**
+ * Wait until the dev page reports the scene ready.
+ *
+ * Pages default to quality "auto", which measures GPU time and picks the
+ * resolution. SwiftShader takes hundreds of ms a frame, so auto would drop
+ * to "low" part-way through a test and change the pixels under it. Pixel
+ * tests pin "medium" unless the path names a quality.
+ */
 export async function waitForScene(page: Page, path = "/"): Promise<void> {
+  if (!/[?&]quality=/.test(path)) path += `${path.includes("?") ? "&" : "?"}quality=medium`;
   await page.goto(path);
   await page.locator("#status[data-state='ready']").waitFor();
 }

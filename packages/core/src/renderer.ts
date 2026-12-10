@@ -1,5 +1,5 @@
 import type { Light } from "./light.ts";
-import type { Quality } from "./quality.ts";
+import type { Quality, QualityLevel } from "./quality.ts";
 import type { BounceSettings, GpuTimings } from "./shadow-pass.ts";
 import type { Slab } from "./slab.ts";
 
@@ -28,6 +28,11 @@ export interface SceneStats {
   /** Lit elements currently in the scene. */
   slabs: number;
   quality: Quality;
+  /**
+   * The resolution in use: the preset itself, or what "auto" currently
+   * chose from measured GPU time.
+   */
+  level: QualityLevel;
   /** Lighting-buffer size in pixels (canvas size × quality scale); 0×0 without WebGPU. */
   lightingSize: readonly [number, number];
   lastFrame: FrameStats | null;

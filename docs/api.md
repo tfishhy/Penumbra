@@ -33,7 +33,7 @@ Returns at once. The renderer starts asynchronously, and every setting made befo
 | `lights` | `LightInput[]` | theme's sun + sky | Up to 8 lights (see below). |
 | `light` | `Partial<DirectionalLight>` | — | Shorthand: tweak the theme's sun. Ignored when `lights` is given. |
 | `theme` | `"light" \| "dark" \| "auto"` | `"light"` | Which default light rig to use; `"auto"` follows `prefers-color-scheme`. On `"dark"`, raised surfaces are lifted (lighter with height), since a shadow on a near-black page can barely darken it. |
-| `quality` | `"low" \| "medium" \| "high" \| "auto"` | `"auto"` | Lighting resolution: ¼, ½ or full. `"auto"` is currently medium. |
+| `quality` | `"low" \| "medium" \| "high" \| "auto"` | `"auto"` | Lighting resolution: ¼, ½ or full. `"auto"` starts at ½, then picks the highest resolution whose measured GPU frame time stays under 4 ms (see below). |
 | `bounce` | `false \| { strength?, reach? }` | `{ strength: 1, reach: 512 }` | Bounce light from emissive elements. |
 | `renderer` | `"auto" \| "webgpu" \| "css"` | `"auto"` | `"auto"`: WebGPU, else the CSS fallback. |
 | `worker` | `boolean` | `false` | Run the GPU work in a worker (OffscreenCanvas). Falls back to the main thread where unsupported. Strict CSPs need `worker-src blob:`. See [ADR 0007](decisions/0007-opt-in-worker-rendering.md). |
@@ -56,7 +56,7 @@ Returns at once. The renderer starts asynchronously, and every setting made befo
 | `setBounce(false \| { strength?, reach? })` | Change the bounce light. |
 | `setSlabs(slabs)` | Manual mode: replace all slabs. |
 | `refresh()` | Re-scan the DOM next frame, for layout changes no observer can see. |
-| `stats()` | `{ frames, skippedFrames, slabs, quality, lightingSize, lastFrame, gpu }`; `gpu` holds pass times in ms where the browser supports timestamp queries. |
+| `stats()` | `{ frames, skippedFrames, slabs, quality, level, lightingSize, lastFrame, gpu }`; `level` is the resolution in use (what `"auto"` chose); `gpu` holds pass times in ms where the browser supports timestamp queries. |
 | `gpu` | `{ device, format, canvas }` with WebGPU on the main thread, else `null` (also with `worker`). |
 | `destroy()` | Remove the canvas or stylesheet and stop all work. Safe to call at any time. |
 
@@ -111,3 +111,21 @@ import { Depth, DepthProvider } from "penumbra-light/react";
 | `useScene()` | The nearest provider's `Scene`, or `null` (outside a provider, during server rendering, or before mount). |
 
 The module is marked `"use client"`. Server rendering outputs plain markup, and the scene starts in the browser. React is an optional peer dependency (≥ 18.3). On React 18, `ref` isn't passed through `<Depth>`; React 19 passes it.
+
+## Quality "auto"
+
+`quality: "auto"` (the default) measures each drawn frame's GPU time and
+chooses between low, medium and high:
+
+- It measures with timestamp queries where the browser has them, otherwise
+  the time from submit until the GPU reports the frame done (an upper bound,
+  so it errs towards the lower resolution).
+- It decides on the median of 12 drawn frames, so one slow frame doesn't move it.
+- It steps down when the median is over 4 ms, and up only when it's under 1 ms
+  (a step up costs roughly 2.5–4× as much).
+- A level it had to leave twice is never chosen again, so a page near a
+  boundary settles instead of flip-flopping.
+- An idle page draws nothing, so nothing is measured and nothing changes.
+
+`stats().level` says which resolution is in use. Pass a fixed preset to turn
+auto off.

@@ -196,6 +196,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
         skippedFrames: 0,
         slabs: count,
         quality,
+        level: quality === "auto" ? "medium" : quality,
         lightingSize: [0, 0] as const,
         lastFrame: null,
         gpu: null,

@@ -71,6 +71,7 @@ export async function createWorkerRenderer(
     frames: 0,
     skippedFrames: 0,
     lightingSize: [0, 0],
+    level: options.quality === "auto" ? "medium" : options.quality,
     gpu: null,
   };
   worker.addEventListener("message", (event: MessageEvent<FromWorker>) => {

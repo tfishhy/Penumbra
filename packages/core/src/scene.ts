@@ -314,6 +314,7 @@ export function createScene(options: SceneOptions = {}): Scene {
           skippedFrames: 0,
           slabs: 0,
           quality,
+          level: quality === "auto" ? "medium" : quality,
           lightingSize: [0, 0] as const,
           lastFrame: null,
           gpu: null,
