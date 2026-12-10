@@ -185,7 +185,15 @@ Each step gets a before/after image of the lab orb and `/glow.html?theme=dark`, 
 
 ### Shadows
 
-- [ ] **1.1 Audit pass.** Screenshot every lab, showcase and glow combination in both themes and every quality. List each artifact here as a sub-item before fixing any.
+- [x] **1.1 Audit pass.** Screenshot every lab, showcase and glow combination in both themes and every quality. List each artifact here as a sub-item before fixing any.
+  - Captured 24 pages: lab (sun at each quality, lamp, lamp + haze, sun + haze), showcase, index and glow, in both themes. The lab defaults to haze 0.6.
+  - **A1 → 1.2:** vertical banding (stripes a few px wide) over the whole background of the lab with lamp + haze, dark theme. Haze noise or half-res, to find out.
+  - **A2 → 1.19:** haze shafts end in hard, blocky edges: a rectangle up-left of the Tall card, around the Low card and beside Clear, with tile-sized (16 px) steps. Shaft occlusion is probably cut off by the tile lists or influence boxes.
+  - **A3 → 1.3:** an emitter's own cast shadow (the lab orb under sun or lamp) reads as a brown blob in the light theme. It is tinted by the TINT path and only 70% filled. A glowing thing shouldn't look dirty.
+  - **A4 → 1.9:** dark theme cast shadows are nearly invisible (lab, sun): depth reads only from rims.
+  - **A5 → 1.15:** on dark pages, coloured glass "shadows" read as saturated coloured light (a red pool under red glass). That's plausible, but strong; check contrast of text inside one.
+  - **A6 → 1.17:** at low quality (8 px grid), the showcase emissive tile's glow is a pinkish blotch on the tile.
+  - Not artifacts: under the lab's low lamp (220 px), low cards' shadows sit far from them, which is correct for that height.
 - [ ] **1.2 Half-resolution artifacts.**
   - Remove the blocky vertical banding in soft gradients at "medium" (seen in the lab).
   - Check the edge-aware upsample, the dither and the texture format.
@@ -339,4 +347,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-10 · 0.4 · e748053 · Inverse-square term in the glow (t0 = reach × 0.22). decision: 0.22 over 0.125 so the card beside an emitter keeps a visible tint. Bench (SwiftShader, n=100, medium, 4 emitters): GPU p50 361 ms, bounce 41.8 ms.
 - 2026-12-10 · 0.5 · 349e621 · Dark mode measured: text contrast in the glow 11.8 → 10.5 (dark), 12.8 → 11.1 (light); contrast tests added. decision: keep the "over" veil (additive needs colour > alpha, undefined in WebGPU).
 - 2026-12-10 · 0.6 + 0.7 · 4d6c618 · Emitter face and bloom asserted; glow tests complete; docs images refreshed. Phase 0 done.
-- 2026-12-10 · checkpoint: phase 0 · (this commit) · Unit 93/93, e2e 54/54, lint and types clean, core 15.6 KB gzip. ADR 0008 (haze, tinted glass) and 0009 (glow look); docs/HOW_IT_WORKS.md created; api.md documents `haze` and coloured glass; changesets light-effects (minor) and glow-quality (patch); docs screenshots re-run.
+- 2026-12-10 · checkpoint: phase 0 · b3ccf71 · Unit 93/93, e2e 54/54, lint and types clean, core 15.6 KB gzip. ADR 0008 (haze, tinted glass) and 0009 (glow look); docs/HOW_IT_WORKS.md created; api.md documents `haze` and coloured glass; changesets light-effects (minor) and glow-quality (patch); docs screenshots re-run.
+- 2026-12-10 · 1.1 · (this commit) · Audit: 6 artifacts listed (A1 haze banding, A2 blocky shaft edges, A3 brown emitter shadow, A4 faint dark-theme shadows, A5 strong glass light on dark, A6 low-quality glow blotch).
