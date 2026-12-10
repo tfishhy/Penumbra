@@ -79,3 +79,29 @@ export function roundedBoxShadow(
   }
   return value;
 }
+
+/**
+ * How several direct lights' shadows combine (CPU reference for shade() in
+ * shaders/shadows.wgsl; ambient occlusion multiplies on top of this). Each
+ * light supplies a share of the page's light,
+ * weight w = s / (1 − s) for strength s (so a light alone darkens its full
+ * shadow to 1 − s); a point seeing fraction v of each keeps
+ *   k = 1 − Σ w·(1 − v) / (1 + Σ w).
+ * Lights fill each other's shadows, and k never reaches 0.
+ */
+export function combineShadows(
+  lights: readonly { strength: number; visibility: number }[],
+): number {
+  let lost = 0;
+  let weights = 0;
+  for (const { strength, visibility } of lights) {
+    const s = Math.min(Math.max(strength, 0), MAX_SHADOW_STRENGTH);
+    const w = s / (1 - s);
+    lost += w * (1 - visibility);
+    weights += w;
+  }
+  return 1 - lost / (1 + weights);
+}
+
+/** Strength cap, so weights stay finite (MAX_STRENGTH in shadows.wgsl). */
+export const MAX_SHADOW_STRENGTH = 0.95;

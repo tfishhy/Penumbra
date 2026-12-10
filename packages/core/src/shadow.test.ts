@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { erf, roundedBoxShadow } from "./shadow.ts";
+import { combineShadows, erf, roundedBoxShadow } from "./shadow.ts";
 
 describe("erf", () => {
   it("matches known values within the approximation's error", () => {
@@ -49,5 +49,29 @@ describe("roundedBoxShadow", () => {
   it("a small slab with a big blur never reaches full darkness", () => {
     // 20x20 slab, sigma 20: the physical "high badge casts a faint shadow" effect.
     expect(roundedBoxShadow(0, 0, 10, 10, 4, 20)).toBeLessThan(0.25);
+  });
+});
+
+describe("combineShadows", () => {
+  it("matches a lone light's strength exactly", () => {
+    expect(combineShadows([{ strength: 0.4, visibility: 0 }])).toBeCloseTo(0.6);
+    expect(combineShadows([{ strength: 0.4, visibility: 0.5 }])).toBeCloseTo(0.8);
+  });
+
+  it("lets a second light fill the first one's shadow", () => {
+    const alone = combineShadows([{ strength: 0.4, visibility: 0 }]);
+    const filled = combineShadows([
+      { strength: 0.4, visibility: 0 },
+      { strength: 0.4, visibility: 1 },
+    ]);
+    expect(filled).toBeGreaterThan(alone);
+    expect(filled).toBeCloseTo(1 - 2 / 3 / (1 + 4 / 3)); // 0.714
+  });
+
+  it("never reaches black, however many lights are blocked", () => {
+    const blocked = Array.from({ length: 8 }, () => ({ strength: 0.4, visibility: 0 }));
+    // 1 / (1 + 8 · 2/3) = 0.158, where multiplying would give 0.6^8 = 0.017.
+    expect(combineShadows(blocked)).toBeCloseTo(1 / (1 + 16 / 3));
+    expect(combineShadows([{ strength: 1, visibility: 0 }])).toBeCloseTo(0.05);
   });
 });

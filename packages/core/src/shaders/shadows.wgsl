@@ -392,8 +392,52 @@ fn liftAt(z: f32) -> f32 {
 const TINT_GAIN = 0.22;
 const TINT_MAX = 0.3; // caps the veil, so text under it keeps its contrast
 
+// --- Energy: how several lights' shadows combine ----------------------------
+//
+// The page's colour is what it looks like with every light reaching it. Each
+// light supplies a share of that light; a shadow removes the share of the
+// lights it blocks, and the others still fill it. With weights w (the page's
+// own base light = 1), a point that sees fraction v_i of light i keeps
+//   k = (1 + Σ w_i·v_i) / (1 + Σ w_i) = 1 − Σ w_i·(1 − v_i) / (1 + Σ w_i).
+// A light's `strength` s is how dark *its* full shadow is when it is the only
+// light: k = 1 − s, so w = s / (1 − s). One light therefore looks exactly as
+// before, and adding lights:
+//   - fills each other's shadows (a lamp's shadow under a second lamp is
+//     lighter than under that lamp alone, as in a real room);
+//   - never reaches black: where every light is blocked, k = 1 / (1 + Σ w).
+// The old rule multiplied the lights' k together, so three overlapping
+// shadows at strength 0.4 compounded to 0.22, and nothing was ever filled.
+// Shadow colour C (see Light.extra) scales each light's loss per channel.
+//
+// This holds for the *direct* lights (sun, lamps, cursor). Ambient
+// occlusion (contact shadows) multiplies on top, as in most real-time
+// engines: physically a sun would fill it too, halving every contact shadow
+// in the default sun + sky rig and losing the grounding that makes elements
+// sit on the page. So one sun plus sky looks exactly as before.
+// CPU reference: combineShadows() in src/shadow.ts.
+const MAX_STRENGTH = 0.95; // w = 19: keeps the weights finite
+fn shadowWeight(strength: f32) -> f32 {
+  let s = min(strength, MAX_STRENGTH);
+  return s / (1.0 - s);
+}
+
+// Highlights from several lights add up; instead of clipping at white (a
+// flat, blown-out patch), they roll off: unchanged up to KNEE, then easing
+// toward 1 with matching slope.
+const KNEE = 0.5;
+fn rollOff(g: vec3f) -> vec3f {
+  if (max(g.r, max(g.g, g.b)) <= KNEE) {
+    return g; // nearly every pixel: no exp()
+  }
+  let over = max(g - KNEE, vec3f(0.0));
+  return min(g, vec3f(KNEE)) + (1.0 - KNEE) * (1.0 - exp(-over / (1.0 - KNEE)));
+}
+
 fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
-  var k = vec3f(1.0);    // fraction of the page's own colour kept, per channel
+  var lost = vec3f(0.0); // Σ w·(1 − v)·(1 − C): direct light blocked, per channel
+  var weights = 0.0;     // Σ w: all the direct lights' light
+  var occlusion = vec3f(1.0); // ambient occlusion, multiplied on top
+  var rimK = vec3f(1.0); // rims turned away from lights (a surface property)
   var glow = vec3f(0.0); // highlight colour added on top
   var lift = 0.0;        // sky lift (white), before this point's shadows
   var hue = vec3f(0.0);  // coloured-light veil, premultiplied
@@ -417,9 +461,15 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       continue; // out of this light's range: no shadow, no highlight
     }
     let vc = visibility(p, z, tile, l);
-    // Darken toward the light's shadow colour C: k = mix(1, C, darkness),
-    // i.e. 1 − darkness·(1 − C). For black C this is the plain 1 − darkness.
-    k *= 1.0 - l.params.y * reach * (1.0 - vc) * (1.0 - l.extra.yzw);
+    // This light's share, toward its shadow colour C (alone: k = 1 − s·(1 −
+    // v)·(1 − C), a mix from 1 toward C; for black C the plain 1 − s·(1 − v)).
+    if (lightKind(l) == KIND_AMBIENT) {
+      occlusion *= 1.0 - l.params.y * reach * (1.0 - vc) * (1.0 - l.extra.yzw);
+    } else {
+      let w = shadowWeight(l.params.y * reach);
+      lost += w * (1.0 - vc) * (1.0 - l.extra.yzw);
+      weights += w;
+    }
     if (lightKind(l) == KIND_AMBIENT) {
       lift += l.geom.w * reach;
     } else if (HUE) {
@@ -453,7 +503,7 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     let tint = mix(vec3f(1.0), look.rgb, m.b.x); // metal reflects in its colour
     let diffuse = dot(surf.normal, ldir) - ldir.z;
     glow += c * tint * (m.a.x * max(diffuse, 0.0));
-    k *= 1.0 - RIM_SHADE * m.a.x * reach * v * max(-diffuse, 0.0);
+    rimK *= 1.0 - RIM_SHADE * m.a.x * reach * v * max(-diffuse, 0.0);
     let h = normalize(ldir + vec3f(0.0, 0.0, 1.0));
     var spec = pow(max(dot(surf.normal, h), 0.0), m.a.w);
     if (lightKind(l) == KIND_DIRECTIONAL) {
@@ -467,17 +517,18 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   if (highlights) {
     glow += vec3f(m.b.z * surf.steepness * surf.steepness); // Fresnel rim
   }
+  let k = (1.0 - lost / (1.0 + weights)) * occlusion * rimK;
   // Raised tops only (the page is the reference), not emitters (they are
-  // their own light; their opacity is 0 anyway). Shadows on the top take its lift away with them: a
-  // card in a taller card's shadow is darker *and* unlifted, so the shadow
-  // stays visible where the page's colour alone would hide it.
-  // Glass reflects only its opaque share (its colour comes from what's
-  // behind it, and a white lift would wash it out).
+  // their own light; their opacity is 0 anyway). Shadows on the top take its
+  // lift away with them: a card in a taller card's shadow is darker *and*
+  // unlifted, so the shadow stays visible where the page's colour alone
+  // would hide it. Glass reflects only its opaque share (its colour comes
+  // from what's behind it, and a white lift would wash it out).
   if (lift > 0.0 && index >= 0 && z > 0.0 && m.b.w <= 0.0) {
     let opacity = slab(u32(index)).params.w;
     glow += vec3f(min(lift, 1.0) * liftAt(z) * opacity * max(k.r, max(k.g, k.b)));
   }
-  var c = tinted(saturate(k), min(glow, vec3f(1.0)));
+  var c = tinted(saturate(k), rollOff(glow));
   if (HUE && hueAlpha > 0.0 && !(index >= 0 && m.b.w > 0.0)) {
     // Emitters keep their own colour; elsewhere the veil goes over the rest.
     let a = min(hueAlpha, TINT_MAX);

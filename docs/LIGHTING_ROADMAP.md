@@ -270,9 +270,13 @@ Each step gets a before/after image of the lab orb and `/glow.html?theme=dark`, 
   - Done: every light takes `shadowColor`; a full shadow multiplies the page by it (×strength): k = 1 − darkness·(1 − C), packed in the light's spare `extra.yzw`, and `tinted()` splits the coloured k into one "over" layer as for stained glass. Defaults per theme, also for an app's own lights: light `#0a1226` (a faint navy: shade is lit by the blue sky), dark black (too little light for hue). The CSS fallback uses the same colour in its `box-shadow`s (over a white page, CSS's mix equals the multiply). `docs/images/roadmap/1.11-before-after.png`: black (left) vs themed (right).
   - Test (realism.spec): in the Tall card's sun shadow blue − red rises by > 10 (−7 → +10); the open page doesn't change. fallback.spec checks the colour in the CSS shadows.
   - decision: one cool default regardless of the sun's colour, rather than deriving the complement of each light's hue: simpler to predict, and an app with a warm sun gets the "warm light, cool shade" contrast anyway.
-- [ ] **1.12 Energy consistency.**
+- [x] **1.12 Energy consistency.**
   - Several lights shouldn't blow out or over-darken the page.
   - Define how strengths combine and document it.
+  - Done: direct lights share the page's light. Weight w = s/(1 − s) per light (so a lone light is exactly as before), k = 1 − Σ w·(1 − v)·(1 − C) / (1 + Σ w): each light's shadow is filled by the others, and all blocked gives 1/(1 + Σ w), never black. Highlights roll off above 0.5 toward white (matching slope) instead of clipping. CPU reference `combineShadows()` in shadow.ts with unit tests; documented in docs/api.md ("How lights combine"). `docs/images/roadmap/1.12-before-after.png`: three suns, before (left) / after.
+  - Test (realism.spec): page 710 (summed RGB), one blocked light 373, filled by a second 487, three blocked 204 (multiplying gave ~89).
+  - decision: ambient occlusion keeps multiplying on top. Physically the sun would fill contact shadows too, but that halved them in the default sun + sky rig (materials.spec caught it: matte contact depth fell to 6) and lost the grounding; one sun plus sky now renders exactly as before.
+  - Cost: bench n=100 medium 318 → ~338 ms on SwiftShader (+6%): more live vectors in the light loop. Not the roll-off (measured without it: 339 ms). Accepted: a few ALU ops per light, which hardware GPUs absorb.
 
 ### Highlights and materials
 
@@ -402,4 +406,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-10 · 1.8 · 286a682 · Alpha-shaped shadows for `<img>`/`<svg>` (ADR 0011). Bench n=100 medium 294.7 ms (was 293). Core 18.0 KB gzip. e2e 61/61, unit 96/96. decision: mask edge biased ½ device px inward (removes a light seam); text deferred to 4.5.
 - 2026-12-10 · 1.9 · 8defe3a · Sky lift on dark pages (A4 fixed): raised tops lighter with height; Tall/Low L* 12.1/11.7 → 23.9/18.8. Bench n=100 medium 303.7 ms (light theme, branch skipped; SwiftShader noise). Core 18.34 KB. e2e 62/62, unit 97/97.
 - 2026-12-10 · 1.10 · 5be5260 · Coloured lights veil the ground they light (red − blue 11 → 39 lit, shadows unchanged). HUE override keeps white-lit pages at cost: bench n=100 medium 309.6 ms. e2e 63/63. decision: veil over multiply.
-- 2026-12-10 · 1.11 · (this commit) · `shadowColor` per light, theme default cool navy on light pages (shadow b − r −7 → +10). Bench n=100 medium 310.5 ms. Core 18.73 KB. e2e 64/64, unit 99/99.
+- 2026-12-10 · 1.11 · 056ca84 · `shadowColor` per light, theme default cool navy on light pages (shadow b − r −7 → +10). Bench n=100 medium 310.5 ms. Core 18.73 KB. e2e 64/64, unit 99/99.
+- 2026-12-10 · 1.12 · (this commit) · Direct lights combine energy-consistently (fill each other, never black); highlights roll off. Bench n=100 medium 318 → 338 ms (SwiftShader). Core 18.91 KB. e2e 65/65, unit 102/102. decision: AO multiplies on top (keeps grounding; default rig unchanged).

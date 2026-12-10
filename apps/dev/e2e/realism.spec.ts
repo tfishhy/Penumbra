@@ -298,3 +298,36 @@ test("shadows take the theme's cool shadow colour; black gives grey ones", async
   expect((themed[0] ?? 0) - (grey[0] ?? 0)).toBeGreaterThan(10);
   expect(Math.abs((themed[1] ?? 0) - (grey[1] ?? 0))).toBeLessThanOrEqual(1);
 });
+
+test("several lights fill each other's shadows and never compound to black", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=sun&theme=light&haze=0");
+  const tall = await box(page, ".tall");
+  // A spot in the Tall card's shadow from a sun casting to the lower right.
+  const spot: [number, number] = [tall.right - 30, tall.bottom + 25];
+  const sun = (angle: number) => ({
+    type: "directional",
+    angle,
+    elevation: 35,
+    softness: 0.3,
+    strength: 0.5,
+    shadowColor: "#000000",
+  });
+  const level = async (lights: unknown[]) => {
+    await page.evaluate((lights) => {
+      (window as unknown as { penumbra: { setLights(l: unknown[]): void } }).penumbra.setLights(
+        lights,
+      );
+    }, lights);
+    await page.waitForTimeout(300);
+    const [c] = await samplePixels(page, [spot]);
+    return c ? c[0] + c[1] + c[2] : 0;
+  };
+  const page0 = await level([]);
+  const alone = await level([sun(135)]); // shadowed by the only light
+  const filled = await level([sun(135), sun(315)]); // a second sun reaches it
+  const both = await level([sun(135), sun(135), sun(135)]); // three blocked lights
+  // Alone: half the page (strength 0.5). Filled: 1 − 1/3 of it. Three
+  // blocked: 1/4 of it, where multiplying would have given 1/8.
+  expect(filled, `${page0} ${alone} ${filled} ${both}`).toBeGreaterThan(alone + 0.1 * page0);
+  expect(both, `${page0} ${alone} ${filled} ${both}`).toBeGreaterThan(page0 * 0.18);
+});
