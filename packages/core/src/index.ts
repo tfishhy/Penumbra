@@ -1,6 +1,7 @@
 // The public API (frozen at v0.1; see docs/api.md and ADR 0006).
 // Everything else in src/ is internal and may change in any release.
 
+export { EMBOSS_STEP, embossShadows, keyShadowDirection } from "./emboss.ts";
 export {
   type AmbientLight,
   type AreaLight,

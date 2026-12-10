@@ -381,3 +381,57 @@ test("light leaks: the gap between two close cards throws a thin line of light i
   });
   expect(line - shadow).toBeGreaterThan(30);
 });
+
+test("embossed text: glyph edges lit toward the light and shaded away, turning with it", async ({
+  page,
+}) => {
+  // A solid block glyph (its ink fills its advance) on a grey card, with the
+  // sun to its left (shadows fall right, angle 90) and then to its right.
+  await waitForScene(page, "/glow.html?bounce=0&theme=light");
+  await page.evaluate(() => {
+    const card = document.createElement("div");
+    card.dataset.depth = "8";
+    card.style.cssText =
+      "position:absolute;left:400px;top:300px;width:300px;height:160px;background:#9a9a9a;font:64px/1 monospace;color:#555;padding:40px";
+    const t = document.createElement("span");
+    t.id = "emboss";
+    t.dataset.depthText = "";
+    t.textContent = "█";
+    card.append(t);
+    document.body.append(card);
+  });
+  const edges = async (angle: number) => {
+    await page.evaluate((angle) => {
+      (window as unknown as { penumbra: { setLights(l: unknown[]): void } }).penumbra.setLights([
+        { type: "directional", angle, elevation: 50, strength: 0.4 },
+        { type: "ambient" },
+      ]);
+    }, angle);
+    await page.waitForTimeout(500);
+    const r = await page.evaluate(() => {
+      const range = document.createRange();
+      range.selectNodeContents(document.getElementById("emboss") as HTMLElement);
+      const b = range.getBoundingClientRect();
+      return { left: b.left, right: b.right, cy: (b.top + b.bottom) / 2 };
+    });
+    // The 3 px just outside each edge of the ink (the glyph's edges are
+    // fractional, so single pixels straddle its anti-aliasing).
+    const l = Math.floor(r.left);
+    const rr = Math.ceil(r.right);
+    const px = await samplePixels(
+      page,
+      [l - 3, l - 2, l - 1, rr, rr + 1, rr + 2].map((x): [number, number] => [x, r.cy]),
+    );
+    const mean = (a: Rgb[]) => a.reduce((sum, c) => sum + luma(c), 0) / a.length;
+    return { left: mean(px.slice(0, 3)), right: mean(px.slice(3)) };
+  };
+  const fromLeft = await edges(90); // light at the left
+  const fromRight = await edges(270);
+  test.info().annotations.push({
+    type: "emboss",
+    description: `just outside the glyph (left/right): light from left ${fromLeft.left.toFixed(0)}/${fromLeft.right.toFixed(0)}, from right ${fromRight.left.toFixed(0)}/${fromRight.right.toFixed(0)}`,
+  });
+  // Measured: 160/139 and 128/172; without emboss both sides read the card.
+  expect(fromLeft.left - fromLeft.right).toBeGreaterThan(12);
+  expect(fromRight.right - fromRight.left).toBeGreaterThan(12);
+});

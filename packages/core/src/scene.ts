@@ -1,4 +1,5 @@
 import { createCssRenderer } from "./css-renderer.ts";
+import { createEmboss } from "./emboss.ts";
 import { createGpuRenderer } from "./gpu-renderer.ts";
 import {
   animateLight,
@@ -180,11 +181,11 @@ export function createScene(options: SceneOptions = {}): Scene {
   let pointer: { x: number; y: number } | null = null;
   const onPointerMove = (e: PointerEvent) => {
     pointer = { x: e.clientX, y: e.clientY };
-    applyLights();
+    applyLights(true);
   };
   const onPointerLeave = () => {
     pointer = null;
-    applyLights();
+    applyLights(true);
   };
   let tracking = false;
   const trackPointer = (on: boolean) => {
@@ -221,8 +222,17 @@ export function createScene(options: SceneOptions = {}): Scene {
     }
   };
 
-  function applyLights() {
+  // Embossed text (data-depth-text) follows the key light (emboss.ts).
+  const emboss = typeof document === "undefined" ? null : createEmboss(document);
+
+  // fromPointer: a cursor move, which doesn't re-check the page for
+  // embossed text (light, theme and preference changes do).
+  function applyLights(fromPointer = false) {
     const lights = adaptLights(configuredLights(), prefs.current);
+    if (emboss) {
+      if (!fromPointer) emboss.rescan();
+      emboss.update(lights, pointer, currentTheme() === "dark");
+    }
     shown = lights;
     // Only the WebGPU renderer can draw a cursor light, or animate.
     trackPointer(mode !== "css" && lights.some((l) => l.type === "cursor"));
@@ -354,6 +364,7 @@ export function createScene(options: SceneOptions = {}): Scene {
       destroyed = true;
       trackPointer(false);
       runAnimation(false);
+      emboss?.destroy();
       prefs.stop();
       renderer?.destroy();
       renderer = null;
