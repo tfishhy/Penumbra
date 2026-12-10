@@ -87,6 +87,11 @@ Hand this file to any AI or person to explain what the product is and where it s
   - **Metrics:** the bench's `effects=1` scene and `--capacity` search; numbers in "Numbers" below.
   - **Next.js:** `apps/next` with `check.mjs` (server rendering, hydration, navigation); not in CI.
   - **Blocked:** WebKit and Firefox visual regression (6.1); this container has only Chromium.
+- **Every mode alike** (roadmap Phase 7, ADR 0020, `docs/HOW_IT_WORKS.md` "Every mode alike"):
+  - **Worker parity:** worker mode draws alpha shapes (transferred as bitmaps) and uses the page colour, and paces its draws at quality "auto"'s floor like the main thread.
+  - **CSS lamps:** the fallback gives each element a shadow away from point, spot, area, tube and cursor lights (`--penumbra-lamp`); the fallback is now a lazy 2.7 KB chunk.
+  - **Label contrast:** dev page `/contrast.html`; translucent's glow is capped so 7:1 body text keeps 4.5:1 in both themes.
+  - **Incremental rescans:** a change re-reads only its subtree's styles (11 reads instead of 2,431 at 1,200 elements).
 - **Progress tracker:** `docs/LIGHTING_ROADMAP.md`. Its checkboxes and Log are the live state of the lighting work.
 - **Site draft** (`apps/site`, Astro):
   - a landing page lit by the engine, with a lights on/off switch;
@@ -123,16 +128,16 @@ Measured in this cloud container with SwiftShader (software WebGPU), 1280 × 720
 - **Main thread, the budget software measures faithfully:** while scrolling, the engine costs 0.2–0.3 ms per frame (p50) at every size tried, from 50 to 3,200 lit elements: more than 3,200 elements fit the 1 ms budget (the search stops at 4,000). Idle pages draw 0 frames, and a ticking clock that moves nothing lit draws 0 frames.
 - **GPU per pass at 100 elements (p50, ms):** baseline 373 (bin 8, shade 97, composite 268); haze 0.6 adds 29 (its own pass) plus 11 in shade; 4 glowing elements add 45 (bounce). The effects scene, with every Phase 3–4 material and viewport-fixed lamps and bars, costs 970 (bin 21, shade 367, composite 583): extended materials, caustics and bloom roughly quadruple shading. Binning grows linearly with element count (8 ms at 100, 200 at 3,200).
 - **Most lit elements at 60 fps:** 0 under SwiftShader, which takes ~370 ms for any frame; on real hardware this is the number to collect.
-- **Bundle:** core 28.9 KB gzip (budget 30), plus lazy chunks for bounce light and the worker.
+- **Bundle:** core 28.7 KB gzip (budget 30), plus lazy chunks for bounce light, the worker and the CSS fallback.
 
 ## Open items
 
 - **Real-hardware numbers.** Run `pnpm --filter @penumbra/bench bench` (headed) on a real GPU. The budget is ≤ 4 ms GPU at "medium" on integrated graphics.
 - **New lighting work in progress:**
   - **emitter rim light:** glowing elements catch the rims of nearby elements, using the gradient of the bounce fluence;
-  - next in the roadmap: Phase 5 (presets and showcase), then Phase 6;
+  - the roadmap's phases 0–7 are done (6.1 blocked: no WebKit or Firefox here); what's next is the brief's later milestones or new items;
   - parallax by device tilt is blocked on a real device (permission prompt on iOS);
-  - glows covering a whole top (plastic, iridescent, translucent) lower the contrast of a dark label on it: a text-aware highlight is still open.
+  - label contrast: translucent's glow is capped (7.3); text that starts near 4.5:1 still loses AA under any glow, and a text-aware highlight remains an idea.
 - **M6 (site):** the draft exists; deploying is the owner's decision.
 - **M7 (AI layer):**
   - a Claude skill that adds depth to UI components by their role;
