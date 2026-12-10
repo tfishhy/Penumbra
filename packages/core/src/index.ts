@@ -3,8 +3,10 @@
 
 export {
   type AmbientLight,
+  type AreaLight,
   type CursorLight,
   DEFAULT_AMBIENT_LIGHT,
+  DEFAULT_AREA_LIGHT,
   DEFAULT_CURSOR_LIGHT,
   DEFAULT_EDGE_LIGHT,
   DEFAULT_LIGHT,

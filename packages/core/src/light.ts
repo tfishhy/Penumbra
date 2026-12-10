@@ -15,6 +15,9 @@
  *  - edge: the same kind of bar along any edge of the viewport, usually low
  *    (a window beside the desk): light grazes the page, so shadows are long
  *    and soft.
+ *  - area: a rectangular panel (a softbox, a skylight) at a position in the
+ *    document. Soft light with a broad, flat highlight; shadows sharpen for
+ *    elements close to the surface below them and soften for high ones.
  *  - ambient: light from the whole sky. Anything above a surface hides part
  *    of the sky, so the surface just around and under an element darkens:
  *    ambient occlusion, or "contact shadows".
@@ -149,7 +152,27 @@ export interface EdgeLight extends PositionedLight {
   offset: number;
 }
 
+/**
+ * A rectangular panel of light (a softbox or a skylight) facing down onto
+ * the page, centred at (x, y) in the document, `height` px up. Each point is
+ * lit from the nearest point of the panel, and the panel's size softens the
+ * shadows: an element's penumbra is `size × gap / (height − its height)`,
+ * so low elements keep crisp shadows and high ones get soft pools.
+ */
+export interface AreaLight extends PositionedLight {
+  type: "area";
+  /** Panel centre, document CSS px. */
+  x: number;
+  y: number;
+  /** Panel size, CSS px: `width` along its angle, `depth` across. */
+  width: number;
+  depth: number;
+  /** Rotation, CSS degrees clockwise (0: width runs left to right). */
+  angle: number;
+}
+
 export type Light =
+  | AreaLight
   | DirectionalLight
   | PointLight
   | CursorLight
@@ -164,6 +187,7 @@ export type LightInput =
   | (Partial<CursorLight> & { type: "cursor" })
   | (Partial<OverheadLight> & { type: "overhead" })
   | (Partial<EdgeLight> & { type: "edge" })
+  | (Partial<AreaLight> & { type: "area" })
   | (Partial<AmbientLight> & { type: "ambient" });
 
 export const DEFAULT_LIGHT: DirectionalLight = {
@@ -221,6 +245,21 @@ export const DEFAULT_EDGE_LIGHT: EdgeLight = {
   color: "#ffffff",
 };
 
+export const DEFAULT_AREA_LIGHT: AreaLight = {
+  type: "area",
+  x: 0,
+  y: 0,
+  width: 320,
+  depth: 160,
+  angle: 0,
+  height: 300,
+  size: 0, // 0: from the panel, (width + depth) / 4
+  radius: 0,
+  strength: 0.45,
+  intensity: 0.9,
+  color: "#ffffff",
+};
+
 export const DEFAULT_AMBIENT_LIGHT: AmbientLight = {
   type: "ambient",
   spread: 1,
@@ -240,6 +279,8 @@ export function resolveLight(input: LightInput): Light {
       return { ...DEFAULT_OVERHEAD_LIGHT, ...input };
     case "edge":
       return { ...DEFAULT_EDGE_LIGHT, ...input };
+    case "area":
+      return { ...DEFAULT_AREA_LIGHT, ...input };
     case "ambient":
       return { ...DEFAULT_AMBIENT_LIGHT, ...input };
     default:
@@ -400,6 +441,29 @@ export const LIGHT_SHAPE_FLOATS = 4;
 /** Light kinds on the GPU (params.x). Must match KIND_* in common.wgsl. */
 export const LIGHT_KIND = { directional: 0, positioned: 1, ambient: 2 } as const;
 
+/**
+ * An area light's panel as a light shape: `along` = its width direction ×
+ * half its width, half its depth across. A zero width is nudged to 0.01 px,
+ * so the shape still has a direction for its depth.
+ */
+export function areaShape(light: AreaLight): LightShape {
+  const a = (light.angle * Math.PI) / 180;
+  const half = Math.max(light.width, 0.02) / 2;
+  return {
+    c: [light.x, light.y],
+    along: [Math.cos(a) * half, Math.sin(a) * half],
+    halfWidth: Math.max(light.depth, 0) / 2,
+  };
+}
+
+/**
+ * An area light's penumbra size (the `size` of a lamp): its own `size` if
+ * set, else the panel's mean half-extent, (width + depth) / 4.
+ */
+export function areaSize(light: AreaLight): number {
+  return light.size > 0 ? light.size : (Math.max(light.width, 0) + Math.max(light.depth, 0)) / 4;
+}
+
 /** Whether packing this light needs the viewport's size (right or bottom edge). */
 export function needsViewport(light: Light): boolean {
   return light.type === "edge" && (light.side === "right" || light.side === "bottom");
@@ -478,6 +542,22 @@ export function packLights(
         o,
       );
       shapes.set([bar.along[0], bar.along[1], 0, 0], n * LIGHT_SHAPE_FLOATS);
+    } else if (light.type === "area") {
+      const shape = areaShape(light);
+      out.set(
+        [
+          light.x,
+          light.y,
+          Math.max(light.height, 1),
+          0,
+          LIGHT_KIND.positioned,
+          strength,
+          areaSize(light),
+          Math.max(light.radius, 0),
+        ],
+        o,
+      );
+      shapes.set([shape.along[0], shape.along[1], shape.halfWidth, 0], n * LIGHT_SHAPE_FLOATS);
     } else {
       const pos = light.type === "point" ? { x: light.x, y: light.y } : pointer;
       if (!pos) continue;

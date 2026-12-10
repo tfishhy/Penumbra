@@ -1,9 +1,9 @@
 import { createScene, type LightInput, type Quality, type Theme } from "penumbra-light";
 
 // Light lab: the newest lighting effects on one page.
-// URL: ?light=cursor|lamp|sun|overhead|edge&side=left|right|top|bottom&haze=0..1&theme=dark|light (the toolbar edits them).
+// URL: ?light=cursor|lamp|area|sun|overhead|edge&side=left|right|top|bottom&haze=0..1&theme=dark|light (the toolbar edits them).
 
-type Mode = "cursor" | "lamp" | "sun" | "overhead" | "edge";
+type Mode = "cursor" | "lamp" | "area" | "sun" | "overhead" | "edge";
 
 const params = new URLSearchParams(location.search);
 let mode = (params.get("light") ?? "cursor") as Mode;
@@ -18,6 +18,12 @@ function lights(): LightInput[] {
     case "lamp":
       return [
         { type: "point", ...lamp, height: 220, size: 40, radius: 1100, strength: 0.7, haze },
+        sky,
+      ];
+    case "area":
+      // A softbox over the same spot as the lamp (click to move it too).
+      return [
+        { type: "area", ...lamp, width: 360, depth: 140, height: 240, strength: 0.7, haze },
         sky,
       ];
     case "edge":
@@ -80,7 +86,7 @@ if (form) {
 }
 
 addEventListener("click", (e) => {
-  if (mode !== "lamp" || (e.target as Element).closest("form")) return;
+  if ((mode !== "lamp" && mode !== "area") || (e.target as Element).closest("form")) return;
   lamp = { x: e.pageX, y: e.pageY };
   update();
 });

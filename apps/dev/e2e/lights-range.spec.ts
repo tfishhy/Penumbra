@@ -75,3 +75,34 @@ test("edge (window) light: long grazing shadows away from its side, on either si
   expect((l0 ?? 0) - (r0 ?? 0)).toBeGreaterThan(40); // shadow 90 px out on the right
   expect((r1 ?? 0) - (l1 ?? 0)).toBeGreaterThan(20); // and on the left for a right window
 });
+
+test("area (softbox) light: low elements keep crisp shadows, high ones soft (contact hardening)", async ({
+  page,
+}) => {
+  // Profiles out from each card's far edge (away from the softbox): Low
+  // (14 px up) to the right of its right edge, Tall (48 px up) to the left
+  // of its left edge. Width of the shadow's edge: from 20% to 80% of the way
+  // from its darkest to the page.
+  const lowLine: [number, number][] = [];
+  for (let x = 1056; x < 1200; x++) lowLine.push([x, 160]);
+  const tallLine: [number, number][] = [];
+  for (let x = 151; x > 10; x--) tallLine.push([x, 225]);
+  const all = await sample(page, "/lab.html?light=area&haze=0&theme=light", [
+    ...lowLine,
+    ...tallLine,
+  ]);
+  const edgeWidth = (profile: number[]) => {
+    const lo = Math.min(...profile);
+    const hi = Math.max(...profile);
+    const from = profile.findIndex((v) => v >= lo + 0.2 * (hi - lo));
+    const to = profile.findIndex((v) => v >= lo + 0.8 * (hi - lo));
+    return to - from;
+  };
+  const low = edgeWidth(all.slice(0, lowLine.length));
+  const tall = edgeWidth(all.slice(lowLine.length));
+  test
+    .info()
+    .annotations.push({ type: "area", description: `edge width: low ${low} px, tall ${tall} px` });
+  expect(low).toBeGreaterThan(2); // soft, not a hard cut
+  expect(tall).toBeGreaterThan(low * 2.5); // much softer for the higher element
+});

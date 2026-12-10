@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  type AreaLight,
+  areaShape,
+  areaSize,
   BAR_HALF_LENGTH,
+  DEFAULT_AREA_LIGHT,
   DEFAULT_LIGHT,
   edgeBar,
   falloff,
@@ -208,7 +212,7 @@ describe("overhead light", () => {
     );
     expect(count).toBe(1);
     const want = [0, -30, 450, 1, LIGHT_KIND.positioned, 0.45, 120, 1400];
-    want.forEach((v, i) => expect(data[i]).toBeCloseTo(v, 5));
+    for (const [i, v] of want.entries()) expect(data[i]).toBeCloseTo(v, 5);
     expect([...shapes.slice(0, 4)]).toEqual([BAR_HALF_LENGTH, 0, 0, 0]);
   });
 });
@@ -232,5 +236,42 @@ describe("edge light", () => {
     expect(count).toBe(1);
     expect([data[0], data[1], data[2], data[3]]).toEqual([800, 0, 160, 1]);
     expect([...shapes.slice(0, 2)]).toEqual([0, BAR_HALF_LENGTH]);
+  });
+});
+
+describe("area light", () => {
+  const area = (fields: Partial<AreaLight>): AreaLight => ({ ...DEFAULT_AREA_LIGHT, ...fields });
+
+  it("is a panel: width along its angle, depth across, centred on (x, y)", () => {
+    const flat = areaShape(area({ x: 50, y: 60, width: 200, depth: 80 }));
+    expect(flat).toEqual({ c: [50, 60], along: [100, 0], halfWidth: 40 });
+    const turned = areaShape(area({ width: 200, depth: 80, angle: 90 }));
+    expect(turned.along[0]).toBeCloseTo(0, 9);
+    expect(turned.along[1]).toBeCloseTo(100, 9); // clockwise: width now runs down
+    // Under the panel a point is lit from straight above; outside, from the
+    // panel's nearest edge.
+    expect(lightPoint(flat, [70, 50])).toEqual([70, 50]);
+    expect(lightPoint(flat, [400, 60])).toEqual([150, 60]);
+  });
+
+  it("softens from its size: (width + depth) / 4 unless `size` is set", () => {
+    expect(areaSize(area({ width: 320, depth: 160 }))).toBe(120);
+    expect(areaSize(area({ size: 30 }))).toBe(30);
+  });
+
+  it("packs as a positioned light with a panel shape", () => {
+    const { data, shapes } = packLights(
+      [resolveLight({ type: "area", x: 10, y: 20, width: 100, depth: 40, height: 250 })],
+      null,
+    );
+    expect([data[0], data[1], data[2], data[3], data[4], data[6]]).toEqual([
+      10,
+      20,
+      250,
+      0,
+      LIGHT_KIND.positioned,
+      35,
+    ]);
+    expect([...shapes.slice(0, 3)]).toEqual([50, 0, 20]);
   });
 });

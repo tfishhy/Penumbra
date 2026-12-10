@@ -356,10 +356,13 @@ const SUN_HAZE = 0.15;
 const SHAFT_HEIGHT = 40.0; // CSS px of rise for a slab to block fully
 const SHAFT_LENGTH = 700.0; // CSS px: the longest march (and a sun's)
 const SHAFT_FADE = 2.0; // weight falls by e^-2 from the pixel to the march's end
+const SHAFT_SOFT = 4.0; // CSS px: the narrowest a shaft's edge fades over
+const SHAFT_SOFT_MAX = 36.0; // CSS px: most extra softening (tile lists reach this far)
 
 // How much of the haze light the slabs at document point q block, per
-// channel, for a surface at height z.
-fn occlusionAt(q: vec2f, z: f32) -> vec3f {
+// channel, for a surface at height z. `soft` is how wide (CSS px) a slab's
+// outline fades: the shaft's penumbra at q.
+fn occlusionAt(q: vec2f, z: f32, soft: f32) -> vec3f {
   let tile = tileAt((q - u.scroll) * u.pxPerCss);
   var clear = vec3f(1.0);
   let count = tileCounts[tile];
@@ -370,11 +373,11 @@ fn occlusionAt(q: vec2f, z: f32) -> vec3f {
     if (rise <= 0.0) {
       continue;
     }
-    // Soft outline (a few px), so shafts have soft edges.
+    // Soft outline, so shafts have soft edges.
     let local = toLocal(s, q - slabCenter(s));
-    var inside = saturate(0.5 - sdRoundedBox(local, s.rect.zw, cornerRadius(s, local)) / 4.0);
+    var inside = saturate(0.5 - sdRoundedBox(local, s.rect.zw, cornerRadius(s, local)) / soft);
     if (FRAME && s.mask >= 0) {
-      inside = maskCover(s.mask, local, s.rect.zw, 2.0); // same few-px softness
+      inside = maskCover(s.mask, local, s.rect.zw, 0.5 * soft); // the same softness
     }
     if (inside <= 0.0) {
       continue;
@@ -391,15 +394,24 @@ fn occlusionAt(q: vec2f, z: f32) -> vec3f {
 
 // `noise` (0..1, per pixel) jitters where the samples fall, turning the
 // banding of a few samples into fine grain.
+//
+// Shaft edges: a light of radius `size` at height h seen past an edge at
+// distance d spreads that edge over about size × d / h (similar triangles,
+// as for a lamp's penumbra). So a sample's occluders fade over
+// SHAFT_SOFT + that, capped at SHAFT_SOFT_MAX: shafts from a big light (a
+// softbox) blur as they stream away, instead of keeping the hard, straight
+// edges of a single ray direction. A sun keeps the fixed SHAFT_SOFT.
 fn airLight(p: vec2f, z: f32, l: Light, lp: vec2f, reach: f32, noise: f32) -> vec3f {
   var toward: vec2f;
   var light = reach;
+  var spread = 0.0; // extra softness per px marched
   if (lightKind(l) == KIND_POSITIONED) {
     let d = lp - p;
     let h2 = l.geom.z * l.geom.z;
     light *= h2 / (h2 + dot(d, d));
     let len = length(d);
     toward = d * (min(len, SHAFT_LENGTH) / max(len, 1e-3));
+    spread = l.params.z / max(l.geom.z, 1.0);
   } else {
     // geom.xy points away from the sun.
     toward = -normalize(l.geom.xy + vec2f(1e-6, 0.0)) * SHAFT_LENGTH;
@@ -410,10 +422,12 @@ fn airLight(p: vec2f, z: f32, l: Light, lp: vec2f, reach: f32, noise: f32) -> ve
   }
   var clear = vec3f(0.0);
   var total = 0.0;
+  let marched = length(toward);
   for (var j = 0u; j < HAZE_SAMPLES; j++) {
     let t = (f32(j) + noise) / f32(HAZE_SAMPLES);
     let w = exp(-SHAFT_FADE * t);
-    clear += w * (1.0 - occlusionAt(p + toward * t, z));
+    let soft = SHAFT_SOFT + min(spread * marched * t, SHAFT_SOFT_MAX);
+    clear += w * (1.0 - occlusionAt(p + toward * t, z, soft));
     total += w;
   }
   return l.color.rgb * (l.extra.x * HAZE_GAIN * light) * (clear / total);
