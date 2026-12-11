@@ -108,6 +108,17 @@ scene.refresh(); // full rescan on the next frame
 
 **Easing looks instant.** `setLights(…, { duration })`, `setNight(…, { duration })` and `<DepthProvider transition>` switch at once under `prefers-reduced-motion` and in the CSS fallback. The cursor light is off under reduced motion, flicker, pulse and pattern motion hold still, and a follow-spot points straight down.
 
+## The page looks greyer when I add a lamp
+
+By day a positioned light (`point`, `spot`, `area`, `tube`, `overhead`, `edge`, `cursor`) shows its pool by dimming the page *away* from it, by up to 7 % and grey: a near-white page can't be brightened without washing out its text, so the page under the lamp keeps its colour and the rest drops a little. That is on purpose; it is what makes a lamp beside the sun read as a local light.
+
+| You want | Do |
+|---|---|
+| A fainter pool | Lower the lamp's `intensity` (the dim is 7 % × min(`intensity`, 1)). |
+| The pool to cover more of the page | Set or raise `radius` (the pool spans it), or raise `height` when there is no radius. |
+| No pool at all | Use only a `directional` sun and an `ambient` sky (the default rig). A sun with `parallax` and element lights (`data-light`) have no pool either. |
+| The pointer light not to dim the page | Drop `{ type: "cursor" }`: it fades in only while the pointer is over the page. |
+
 ## Text too dark or unreadable at night
 
 `night` darkens the page away from the lights, down to near-black at 1. Text on that page darkens with it.
