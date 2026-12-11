@@ -367,7 +367,7 @@ test("red, green and blue lamps: coloured shadows, and white where all three rea
   await waitForScene(page, "/lab.html?light=rgb&haze=0&theme=light");
   await page.waitForTimeout(800);
   const [open, noGreen, noBlue, noRed, greenOnly] = (await samplePixels(page, [
-    [640, 560], // all three lights, about equally near
+    [1200, 750], // all three lights
     [200, 340], // below Tall: green blocked → magenta
     [30, 150], // blue blocked → yellow
     [350, 100], // red blocked → cyan
