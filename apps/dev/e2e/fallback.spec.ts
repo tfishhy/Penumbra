@@ -137,10 +137,21 @@ test("an overhead bar casts down, an edge bar away from its side", async ({ page
     offsetY(await shadowOf(page, ".card:not(.tall)")),
   );
 
+  // A bar's shadow is several layers, the far ones fading with its reach
+  // (17.1): the furthest-cast layer shows the direction. The low card: the
+  // pillar's grazing shadow lands ~750 px off, past the bar's reach.
+  const furthestX = (shadow: string) =>
+    [...shadow.matchAll(/\)\s(-?[\d.]+)px\s(-?[\d.]+)px/g)]
+      .map((m) => Number(m[1]))
+      .reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a), 0);
   await waitForScene(page, "/lab.html?light=edge&side=left&renderer=css&theme=light");
-  await expect.poll(async () => offsetX(await shadowOf(page, ".pillar"))).toBeGreaterThan(2);
+  await expect
+    .poll(async () => furthestX(await shadowOf(page, ".card:not(.tall)")))
+    .toBeGreaterThan(2);
   await waitForScene(page, "/lab.html?light=edge&side=right&renderer=css&theme=light");
-  await expect.poll(async () => offsetX(await shadowOf(page, ".pillar"))).toBeLessThan(-2);
+  await expect
+    .poll(async () => furthestX(await shadowOf(page, ".card:not(.tall)")))
+    .toBeLessThan(-2);
 });
 
 test("a cursor light's shadows follow the pointer", async ({ page }) => {
@@ -209,9 +220,10 @@ test("at night the fallback darkens the room around its lamps' pools", async ({ 
     (window as unknown as { penumbra: { setNight(n: number): void } }).penumbra.setNight(0),
   );
   await page.waitForTimeout(300);
+  // Back to day: no night layer (the sheet keeps the lamp's day pool, 17.1).
   expect(
     await page.evaluate(() => document.querySelector("style[data-penumbra-night]")?.textContent),
-  ).toBe("");
+  ).not.toContain("::after");
 });
 
 // Roadmap 14.3: floor.gloss without WebGPU: each element's reflection is one

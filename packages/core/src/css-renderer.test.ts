@@ -154,6 +154,35 @@ describe("lampShadow", () => {
     expect(lampShadow(card, [spot(-600)], null)).toBe("0 0 #0000");
   });
 
+  it("fades a long light's shadow toward its far end, as its reach does (17.1)", () => {
+    // A low tube beside a tall element: its shadow stretches far away from
+    // the tube, out toward the edge of its 700 px reach.
+    const tall: LampBox = {
+      cx: 400,
+      cy: 300,
+      halfW: 40,
+      halfH: 40,
+      z: 48,
+      receiverZ: 0,
+      opacity: 1,
+    };
+    const tube = resolveLight({
+      type: "tube",
+      x1: 640,
+      y1: 0,
+      x2: 640,
+      y2: 600,
+      height: 100,
+      radius: 700,
+    });
+    const alphas = [...lampShadow(tall, [tube], null).matchAll(/rgb\([\d ]+\/ ([\d.]+)\)/g)]
+      .map((m) => Number(m[1]))
+      .slice(0, -1); // the last is the lit edge
+    expect(alphas.length).toBeGreaterThan(2);
+    // Layers run from the farthest offset to the nearest: fainter far away.
+    expect(alphas[0]).toBeLessThan((alphas.at(-1) ?? 0) * 0.8); // before: all equal
+  });
+
   it("lights area and tube lamps from their nearest point", () => {
     // A long horizontal tube straight above the card: the shadow falls straight down.
     const tube = resolveLight({ type: "tube", x1: 0, y1: 100, x2: 1000, y2: 100, height: 220 });
