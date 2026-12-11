@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Penumbra · tutorial: light your first page</title>
+    <style>
+      /* The page of docs/tutorial.md: a settings screen, plain HTML and CSS.
+         Light colours here; html.dark swaps them (step 6). */
+      :root {
+        --page: #eef0f4; --surface: #ffffff; --side: #e3e6ec; --text: #1d2330;
+        --muted: #5b6475; --line: #d5d9e1; --accent: #4f46e5; --on-accent: #ffffff;
+        --track: #cfd4dd; --track-on: #a5b4fc; --knob: #ffffff;
+      }
+      html.dark {
+        --page: #12141a; --surface: #1c1f27; --side: #171a21; --text: #e8eaf0;
+        --muted: #a3abba; --line: #2c313c; --accent: #6d64f5; --on-accent: #ffffff;
+        --track: #343a47; --track-on: #4a47a3; --knob: #d9dce4;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--page); color: var(--text);
+        font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+      .top { display: flex; align-items: center; gap: 16px; height: 52px; padding: 0 24px;
+        background: var(--surface); }
+      .top .logo { font-weight: 700; letter-spacing: 0.02em; }
+      .top .crumb { color: var(--muted); }
+      .top output { margin-left: auto; font-size: 12px; color: var(--muted); }
+      .shell { display: grid; grid-template-columns: 180px 1fr; gap: 28px; padding: 22px 24px; }
+      .side { align-self: start; padding: 14px 10px; border-radius: 12px; background: var(--side); }
+      .side a { display: block; padding: 6px 10px; border-radius: 8px; color: var(--muted);
+        text-decoration: none; }
+      .side a[aria-current] { color: var(--text); font-weight: 600; }
+      h1 { display: inline-block; margin: 0 0 2px; font-size: 34px; line-height: 1.1; }
+      .lede { margin: 0 0 16px; color: var(--muted); }
+      .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+      .card { padding: 16px 18px; border-radius: 14px; background: var(--surface); }
+      .card h2 { margin: 0 0 10px; font-size: 16px; }
+      .card p { margin: 0; color: var(--muted); font-size: 14px; }
+      .profile { display: flex; gap: 14px; align-items: center; }
+      .avatar { flex: none; display: grid; place-items: center; width: 52px; height: 52px;
+        border-radius: 50%; background: #f59e0b; color: #1d2330; font-weight: 700; }
+      .row { display: flex; align-items: center; justify-content: space-between; padding: 5px 0;
+        font-size: 14px; }
+      .toggle { position: relative; width: 38px; height: 22px; border-radius: 11px;
+        background: var(--track); }
+      .toggle.on { background: var(--track-on); }
+      .knob { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px;
+        border-radius: 50%; background: var(--knob); }
+      .toggle.on .knob { left: 19px; }
+      .bar { height: 8px; margin: 10px 0 8px; border-radius: 4px; background: var(--track); }
+      .bar span { display: block; width: 68%; height: 100%; border-radius: 4px; background: var(--accent); }
+      .live { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+      .dot { width: 10px; height: 10px; border-radius: 50%; background: #22c55e; }
+      button { padding: 7px 14px; border: 0; border-radius: 9px; font: inherit; font-size: 14px;
+        cursor: pointer; }
+      .primary { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+      .secondary { background: var(--side); color: var(--text); }
+      .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+      .toast { position: fixed; right: 28px; bottom: 26px; padding: 12px 16px; border-radius: 12px;
+        background: rgb(255 255 255 / 0.55); color: #1d2330; font-size: 14px; }
+      html.dark .toast { background: rgb(40 44 56 / 0.6); color: #e8eaf0; }
+      #stats { position: fixed; left: 24px; bottom: 26px; font: 12px ui-monospace, monospace;
+        color: var(--muted); }
+    </style>
+  </head>
+  <body>
+    <!-- docs/tutorial.md, step by step: ?step=1..7 (default 7) adds one tool
+         at a time (src/tutorial.ts sets the attributes and the scene). -->
+    <header class="top">
+      <span class="logo">Acme</span>
+      <span class="crumb">Account / Settings</span>
+      <output id="status" data-state="starting">starting…</output>
+    </header>
+    <div class="shell">
+      <nav class="side">
+        <a href="#profile" aria-current="page">Profile</a>
+        <a href="#notifications">Notifications</a>
+        <a href="#billing">Billing</a>
+        <a href="#team">Team</a>
+      </nav>
+      <main>
+        <h1>Settings</h1>
+        <p class="lede">Your profile, notifications and plan.</p>
+        <div class="grid">
+          <section class="card" id="profile">
+            <h2>Profile</h2>
+            <div class="profile">
+              <div class="avatar">LM</div>
+              <div>
+                <strong>Lea Martin</strong>
+                <p>lea@acme.test</p>
+              </div>
+              <button type="button" class="secondary" style="margin-left: auto">Edit</button>
+            </div>
+          </section>
+          <section class="card" id="notifications">
+            <h2>Notifications</h2>
+            <div class="row">Email digest <span class="toggle on"><span class="knob"></span></span></div>
+            <div class="row">Mentions <span class="toggle on"><span class="knob"></span></span></div>
+            <div class="row">Product news <span class="toggle"><span class="knob"></span></span></div>
+          </section>
+          <section class="card" id="storage">
+            <h2>Storage</h2>
+            <p>6.8 GB of 10 GB used</p>
+            <div class="bar"><span></span></div>
+            <span class="live"><span class="dot"></span> Syncing</span>
+          </section>
+          <section class="card" id="plan">
+            <h2>Pro plan</h2>
+            <p>Renews on 1 March. 5 seats.</p>
+            <div class="actions" style="margin-top: 14px">
+              <button type="button" class="primary">Upgrade</button>
+            </div>
+          </section>
+        </div>
+        <div class="actions">
+          <button type="button" class="secondary">Cancel</button>
+          <button type="button" class="primary" id="save">Save changes</button>
+        </div>
+      </main>
+    </div>
+    <div class="toast" role="status">Changes saved</div>
+    <output id="stats"></output>
+    <script type="module" src="/src/tutorial.ts"></script>
+  </body>
+</html>

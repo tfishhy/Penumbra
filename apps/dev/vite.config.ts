@@ -30,6 +30,7 @@ export default defineConfig({
         recipes: resolve(import.meta.dirname, "recipes.html"),
         element: resolve(import.meta.dirname, "element.html"),
         svelte: resolve(import.meta.dirname, "svelte.html"),
+        tutorial: resolve(import.meta.dirname, "tutorial.html"),
       },
     },
   },
