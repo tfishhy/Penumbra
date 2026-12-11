@@ -98,7 +98,8 @@ const wgsl = (): Plugin => ({
 });
 
 // Library build: ESM for bundlers and browsers. (The React entry keeps its
-// "use client" directive, which Next.js needs: rolldown preserves it.) The bounce-light code stays
+// "use client" directive, which Next.js needs: rolldown preserves it. The
+// Svelte entry imports nothing from svelte, so it needs no external.) The bounce-light code stays
 // a separate chunk (it is imported dynamically). The custom element is its
 // own entry too: it shares the scene with the core through a common chunk
 // and adds nothing to it.
@@ -120,7 +121,13 @@ export default defineConfig({
     // consumers' bundlers keep the tree-shaking annotations; they minify
     // anyway. The size budget is measured on this output: conservative.
     lib: {
-      entry: { index: "src/index.ts", react: "src/react.ts", vue: "src/vue.ts", element: "src/element.ts" },
+      entry: {
+        index: "src/index.ts",
+        react: "src/react.ts",
+        vue: "src/vue.ts",
+        svelte: "src/svelte.ts",
+        element: "src/element.ts",
+      },
       formats: ["es"],
     },
     rollupOptions: {

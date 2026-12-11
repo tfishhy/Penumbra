@@ -12,7 +12,7 @@ export default defineConfig({
     // Top-level await (awaiting the GPU device) needs ES2022 output.
     target: "es2022",
     // Pages: the dev page, the material showcase, the bounce-light bench and
-    // the React and Vue bindings' and the custom element's test pages.
+    // the React, Vue and Svelte bindings' and the custom element's test pages.
     rollupOptions: {
       input: {
         main: resolve(import.meta.dirname, "index.html"),
@@ -29,6 +29,7 @@ export default defineConfig({
         letters: resolve(import.meta.dirname, "letters.html"),
         recipes: resolve(import.meta.dirname, "recipes.html"),
         element: resolve(import.meta.dirname, "element.html"),
+        svelte: resolve(import.meta.dirname, "svelte.html"),
       },
     },
   },

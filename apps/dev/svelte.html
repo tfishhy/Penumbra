@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Penumbra · Svelte</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <p>
+      <button type="button" id="night">Night</button>
+      <button type="button" id="raise">Toggle height</button>
+      <output id="status">starting</output>
+    </p>
+    <main id="root" class="grid">
+      <div class="card" id="card">
+        <h2>Svelte card</h2>
+        <p id="z">z = 8</p>
+      </div>
+      <button type="button" id="buy">Buy</button>
+    </main>
+    <script type="module" src="/src/svelte-page.ts"></script>
+  </body>
+</html>

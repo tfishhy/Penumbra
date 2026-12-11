@@ -34,7 +34,7 @@ For AI tools, [`packages/core/llms.txt`](packages/core/llms.txt) (shipped in the
 
 To compose a mood from these tools (a desk at night, a screen-lit room, morning blinds, a showroom, a wet neon street), see the [recipes](docs/recipes.md).
 
-React: `<DepthProvider>` creates the scene, and `<Depth z={12}>` raises an element (see [`docs/api.md`](docs/api.md#react-penumbra-lightreact)).
+React: `<DepthProvider>` creates the scene, and `<Depth z={12}>` raises an element (see [`docs/api.md`](docs/api.md#react-penumbra-lightreact)). Svelte: `use:scene` on a container and `use:depth={{ z: 12 }}` on an element (see [`docs/api.md`](docs/api.md#svelte-penumbra-lightsvelte)).
 
 An emissive element glows in its background colour, or in `data-emission="#00b4ff"`, and tints the surfaces around it. `createScene({ bounce: { strength: 1, reach: 512 } })` tunes this, and `bounce: false` turns it off. The bounce code is a separate chunk, loaded only once an emissive element appears.
 
