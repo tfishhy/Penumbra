@@ -15,7 +15,8 @@
   "dependencies": {
     "penumbra-light": "workspace:*",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "vue": "^3.5.47"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",

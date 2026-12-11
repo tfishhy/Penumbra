@@ -26,6 +26,20 @@ import { Depth, DepthProvider } from "penumbra-light/react";
 </DepthProvider>
 ```
 
+## Vue
+
+```vue
+<script setup>
+import { Depth, DepthProvider } from "penumbra-light/vue";
+</script>
+
+<template>
+  <DepthProvider theme="auto">
+    <Depth :z="8" material="gloss" class="card">Raised</Depth>
+  </DepthProvider>
+</template>
+```
+
 ## What you get where
 
 - **With WebGPU:** the full engine, on one transparent canvas with `pointer-events: none`. Zero work while nothing moves.
