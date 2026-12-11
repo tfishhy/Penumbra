@@ -74,7 +74,10 @@ interface Entry {
   uneven: boolean;
   /** Its own 2D rotation and scale (CSS transform / rotate), if any. */
   frame: Frame | null;
-  /** position: fixed itself or via an ancestor: rect stays in viewport space. */
+  /**
+   * position: fixed itself or via an ancestor, with no transformed (or
+   * filtered, contained…) ancestor above it: rect stays in viewport space.
+   */
   fixed: boolean;
   /** Inside position: sticky: its document position changes with scroll. */
   sticky: boolean;
@@ -321,6 +324,13 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
   const mutations = new MutationObserver((records) => {
     let dirty = false;
     for (const r of records) {
+      // New text in a data-depth-shape="text" element: draw its letters
+      // again. (Only once a page has shapes: no registry, no lookup.)
+      if (maskRegistry && r.type !== "attributes") {
+        const t = r.target instanceof Element ? r.target : r.target.parentElement;
+        const shaped = t?.closest('[data-depth-shape="text"]');
+        if (shaped) maskRegistry.redraw(shaped);
+      }
       const kind = classify(r);
       if (kind === "all") return markRescan();
       if (kind === "reread") dirty = true;
@@ -373,7 +383,12 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
   // document: an image loading *above* the root shifts it too. A stylesheet
   // finishing loading can restyle lit elements, so it rescans.
   window.addEventListener("resize", markDirty);
-  document.fonts?.addEventListener("loadingdone", markDirty);
+  // A font arriving late also reshapes the letters of text shapes.
+  const onFonts = () => {
+    maskRegistry?.redraw();
+    markDirty();
+  };
+  document.fonts?.addEventListener("loadingdone", onFonts);
   const onLoadish = (e: Event) =>
     e.target instanceof HTMLLinkElement ? markRescan() : markDirty();
   const capture = { capture: true, passive: true } as const;
@@ -489,6 +504,18 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       return o;
     };
 
+    // Whether an ancestor holds its fixed descendants (see holdsFixed).
+    // Only asked above fixed elements, and cached like position.
+    const holdsOf = new Map<Element, boolean>();
+    const holds = (el: Element) => {
+      let h = holdsOf.get(el);
+      if (h === undefined) {
+        h = holdsFixed(getComputedStyle(el));
+        holdsOf.set(el, h);
+      }
+      return h;
+    };
+
     const zOf = new Map<Element, number>();
     const next: Entry[] = [];
     for (const el of els) {
@@ -521,6 +548,10 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       const clippers: Element[] = [];
       let scrolls = false;
       for (let a: Element | null = el; a && a !== document.documentElement; a = a.parentElement) {
+        // A transformed (filtered, contained…) ancestor of a fixed element
+        // is its containing block: it then scrolls (and clips) with that
+        // ancestor, as any element in it does.
+        if (fixed && holds(a)) fixed = false;
         // Clipping ancestors above a fixed element don't clip it (it
         // escapes to the viewport); the body's overflow is the viewport's.
         if (a !== el && !fixed && a !== document.body) {
@@ -778,7 +809,10 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       return animatedCount > 0 || liftsMoving;
     },
 
-    refresh: markRescan,
+    refresh() {
+      maskRegistry?.redraw();
+      markRescan();
+    },
 
     takeMasks() {
       return maskRegistry?.takeReady() ?? [];
@@ -797,7 +831,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       mutations.disconnect();
       resizes.disconnect();
       window.removeEventListener("resize", markDirty);
-      document.fonts?.removeEventListener("loadingdone", markDirty);
+      document.fonts?.removeEventListener("loadingdone", onFonts);
       for (const type of ["load", "transitionend", "animationend"]) {
         document.removeEventListener(type, onLoadish, capture);
       }
@@ -805,6 +839,38 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         document.removeEventListener(type, onLiftEvent, { capture: true });
     },
   };
+}
+
+/**
+ * Whether an element is the containing block of its `position: fixed`
+ * descendants instead of the viewport (CSS Transforms, Filter Effects,
+ * Containment): a transform, translate, rotate, scale, perspective,
+ * filter or backdrop-filter, paint or layout containment (container
+ * queries included), or will-change naming one of those.
+ */
+export function holdsFixed(
+  s: Pick<
+    CSSStyleDeclaration,
+    | "transform"
+    | "translate"
+    | "rotate"
+    | "scale"
+    | "perspective"
+    | "filter"
+    | "backdropFilter"
+    | "contain"
+    | "willChange"
+    | "containerType"
+  >,
+): boolean {
+  return (
+    [s.transform, s.translate, s.rotate, s.scale, s.perspective, s.filter, s.backdropFilter].some(
+      (v) => v && v !== "none",
+    ) ||
+    /paint|layout|strict|content/.test(s.contain ?? "") ||
+    /transform|perspective|filter|translate|rotate|scale/.test(s.willChange ?? "") ||
+    (s.containerType ?? "normal") !== "normal"
+  );
 }
 
 /** An element's own 2D rotation (radians, clockwise on screen) and scale. */

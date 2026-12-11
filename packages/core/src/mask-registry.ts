@@ -11,37 +11,50 @@ import {
   type MaskRegistry,
 } from "./mask.ts";
 
+/** A shape's slot; `drawn` once its first image is ready; `ticket` names its latest draw. */
+interface Shape {
+  slot: number;
+  drawn: boolean;
+  ticket: number;
+}
+
 /** `onReady` runs when a shape has been rasterised (re-read the slabs). */
 export function createMaskRegistry(onReady: () => void): MaskRegistry {
-  const slots = new Map<Element, number | "loading" | "failed">();
+  // null: it can't be drawn (keep the box shadow).
+  const shapes = new Map<Element, Shape | null>();
   const free = Array.from({ length: MASK_SLOTS }, (_, i) => i);
   let ready: MaskImage[] = [];
+  const isText = (el: Element) => (el as HTMLElement).dataset.depthShape === "text";
 
-  const rasterise = async (el: Element, slot: number) => {
+  const rasterise = async (el: Element, s: Shape) => {
+    const ticket = ++s.ticket;
+    // Removed, or drawn again meanwhile: this image is stale.
+    const stale = () => shapes.get(el) !== s || s.ticket !== ticket;
     try {
       const image = await sourceOf(el);
-      if (slots.get(el) !== "loading") return; // removed meanwhile
-      ready.push({ slot, levels: mipChain(image) });
-      slots.set(el, slot);
+      if (stale()) return;
+      ready.push({ slot: s.slot, levels: mipChain(image) });
+      s.drawn = true;
       onReady();
     } catch {
-      // Unloadable or tainted: keep the box shadow, give the slot back.
-      if (slots.get(el) === "loading") {
-        slots.set(el, "failed");
-        free.push(slot);
+      // Unloadable or tainted: keep the box shadow, give the slot back. (A
+      // redraw that fails keeps the shape it had.)
+      if (!stale() && !s.drawn) {
+        shapes.set(el, null);
+        free.push(s.slot);
       }
     }
   };
 
   return {
     slotFor(el) {
-      const known = slots.get(el);
-      if (typeof known === "number") return known;
-      if (known !== undefined) return undefined; // loading or failed
+      const known = shapes.get(el);
+      if (known !== undefined) return known?.drawn ? known.slot : undefined;
       const slot = free.shift();
       if (slot === undefined) return undefined; // atlas full
-      slots.set(el, "loading");
-      void rasterise(el, slot);
+      const s = { slot, drawn: false, ticket: 0 };
+      shapes.set(el, s);
+      void rasterise(el, s);
       return undefined;
     },
     takeReady() {
@@ -50,10 +63,18 @@ export function createMaskRegistry(onReady: () => void): MaskRegistry {
       return out;
     },
     retain(els) {
-      for (const [el, slot] of slots) {
+      for (const [el, s] of shapes) {
         if (els.has(el)) continue;
-        slots.delete(el);
-        if (typeof slot === "number") free.push(slot);
+        shapes.delete(el);
+        if (s) free.push(s.slot);
+      }
+    },
+    redraw(el) {
+      // The old letters stay in the slot until the new ones are ready.
+      for (const [e, s] of shapes) {
+        if ((el && e !== el) || !isText(e)) continue;
+        if (s) void rasterise(e, s);
+        else shapes.delete(e); // failed before: try again on its next read
       }
     },
   };

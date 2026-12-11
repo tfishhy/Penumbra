@@ -47,3 +47,38 @@ test("a heading with data-depth-shape=text casts the shadow of its letters", asy
   expect(spread(text)).toBeGreaterThan(40); // letters and gaps
   expect(spread(plain)).toBeLessThan(15); // an even box
 });
+
+test("changing the text draws the new letters' shadow", async ({ page }) => {
+  test.setTimeout(60_000);
+  await waitForScene(page, "/letters.html");
+  await page.waitForTimeout(1500);
+  const before = await row(page);
+  // "Lumen" → "L" in the same box: "umen" and its shadow go.
+  const [lRight, oldRight] = await page.evaluate(() => {
+    const title = document.querySelector("#title") as HTMLElement;
+    const range = document.createRange();
+    range.selectNodeContents(title);
+    const old = range.getBoundingClientRect().right;
+    // Pin its width (it's inline-block), so the old mask, were it kept,
+    // would still stretch over the whole box.
+    title.style.width = `${title.getBoundingClientRect().width}px`;
+    title.textContent = "L";
+    range.selectNodeContents(title);
+    return [range.getBoundingClientRect().right, old];
+  });
+  await page.waitForTimeout(1500); // redrawn, then uploaded
+  const b = await box(page, "#title");
+  const xs = Array.from({ length: 60 }, (_, i) => b.x + 10 + (i * (b.width - 40)) / 60);
+  // Where "umen" was, clear of the L's own shadow (it falls ~20 px right).
+  const keep = xs.map((x) => x > lRight + 40 && x < oldRight);
+  const after = (await row(page)).filter((_, i) => keep[i]);
+  const was = before.filter((_, i) => keep[i]);
+  const spread = (v: number[]) => Math.max(...v) - Math.min(...v);
+  test.info().annotations.push({
+    type: "text change",
+    description: `${after.length} points where "umen" was: spread before ${spread(was).toFixed(1)}, after ${spread(after).toFixed(1)}`,
+  });
+  expect(after.length).toBeGreaterThan(10);
+  expect(spread(was)).toBeGreaterThan(40);
+  expect(spread(after)).toBeLessThan(15);
+});

@@ -81,6 +81,29 @@ test("fixed and sticky elements keep their shadows as the page scrolls", async (
   expect(lum(open) - lum(besideSticky)).toBeGreaterThan(20);
 });
 
+test("a fixed card inside a transformed box scrolls with it, shadow included", async ({ page }) => {
+  await waitForScene(page, "/robust.html");
+  await page.waitForTimeout(600);
+  const start = await box(page, "#held-fixed");
+  await page.evaluate(() => window.scrollTo(0, 400));
+  await page.waitForTimeout(800);
+  const card = await box(page, "#held-fixed");
+  // Beside the card where it is now, beside where it was (still 400 px
+  // lower on screen if it were treated as viewport-fixed), and open page.
+  const [beside = [0, 0, 0], left = [0, 0, 0], open = [0, 0, 0]] = await samplePixels(page, [
+    [card.right + 6, card.cy],
+    [card.right + 6, card.cy + 400],
+    [card.right + 120, card.cy],
+  ]);
+  test.info().annotations.push({
+    type: "fixed in a transform",
+    description: `card y ${Math.round(start.y)} → ${Math.round(card.y)}; beside it ${beside.join(",")}, where it was ${left.join(",")}, open ${open.join(",")}`,
+  });
+  expect(Math.round(start.y - card.y)).toBe(400); // the browser scrolled it
+  expect(lum(open) - lum(beside)).toBeGreaterThan(20);
+  expect(Math.abs(lum(left) - lum(open))).toBeLessThan(4);
+});
+
 test("1200 lit elements: every one gets a slab and a shadow", async ({ page }) => {
   await waitForScene(page, "/robust.html?many=1200");
   await page.waitForTimeout(800);

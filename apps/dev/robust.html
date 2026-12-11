@@ -8,7 +8,8 @@
   </head>
   <body>
     <!-- Real-page cases (roadmap 6.2): a fixed header, a scroll box, a
-         clipping box, a sticky note, and ?many=N small chips. -->
+         clipping box, a fixed card inside a transform, a sticky note, and
+         ?many=N small chips. -->
     <header class="top" data-depth="8">
       <strong>Real-page cases</strong>
       <output id="status" data-state="starting">starting…</output>
@@ -27,6 +28,11 @@
         <h2>overflow: hidden</h2>
         <div id="clipper" class="clipper">
           <div id="card-c" class="card" data-depth="24">C (half hidden)</div>
+        </div>
+        <!-- position: fixed inside a transformed box: the box, not the
+             viewport, is its containing block, so it scrolls with the page. -->
+        <div class="held">
+          <div id="held-fixed" class="card" data-depth="16">Fixed in a transform</div>
         </div>
       </section>
       <section class="case">

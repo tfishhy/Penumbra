@@ -71,6 +71,18 @@ main {
   top: 80px;
   height: 160px;
 }
+/* A transformed box 400 px under the clipper: its "fixed" card is placed
+   (and scrolls) with it, not with the viewport. */
+.held {
+  height: 80px;
+  margin-top: 400px;
+  transform: translate(0);
+}
+.held .card {
+  position: fixed;
+  top: 0;
+  left: 0;
+}
 .sticky-track {
   height: 1200px;
 }

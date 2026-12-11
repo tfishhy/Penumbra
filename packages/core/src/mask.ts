@@ -47,6 +47,11 @@ export interface MaskRegistry {
   takeReady(): MaskImage[];
   /** Free the slots of elements no longer in the scene. */
   retain(els: ReadonlySet<Element>): void;
+  /**
+   * Draw a text shape again (its text changed), or, with no element, every
+   * text shape (a refresh). Other shapes keep their image.
+   */
+  redraw(el?: Element): void;
 }
 
 /** Whether an element asks for an alpha-shaped shadow and can have one. */
