@@ -40,15 +40,7 @@ for (const light of ["tube", "area"]) {
     const css = await around(page, `${query}&renderer=css`);
     test.info().annotations.push({ type: light, description: JSON.stringify({ gpu, css }) });
     for (let i = 0; i < gpu.length; i++) {
-      // Known gap (roadmap 17.6): beside the tube, 90 px out, the fallback's
-      // band is ~25 darker than the GPU's. The GPU's long shadow fades
-      // along its length; box-shadow layers of the whole box can't (a far
-      // point is covered by every layer covering a near one), so the band
-      // is darkest at its far end. Until 17.1 this was hidden by the
-      // fallback lacking the pool's dim (17.1), which the GPU had. 17.6
-      // brings this point back under 20.
-      const tolerance = light === "tube" && i === 1 ? 28 : 20;
-      expect(Math.abs((css[i] ?? 0) - (gpu[i] ?? 0)), `point ${i}`).toBeLessThan(tolerance);
+      expect(Math.abs((css[i] ?? 0) - (gpu[i] ?? 0)), `point ${i}`).toBeLessThan(20);
     }
   });
 }

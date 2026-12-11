@@ -209,11 +209,9 @@ test("at night the fallback darkens the room around its lamps' pools", async ({ 
     (window as unknown as { penumbra: { setNight(n: number): void } }).penumbra.setNight(0),
   );
   await page.waitForTimeout(300);
-  // The sheet is shared with the day pools (roadmap 17.1), so check that
-  // the night layer (html::after) is gone rather than the sheet is empty.
   expect(
     await page.evaluate(() => document.querySelector("style[data-penumbra-night]")?.textContent),
-  ).not.toContain("::after");
+  ).toBe("");
 });
 
 // Roadmap 14.3: floor.gloss without WebGPU: each element's reflection is one
