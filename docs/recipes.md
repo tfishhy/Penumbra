@@ -1,0 +1,104 @@
+# Recipes
+
+Penumbra has no mood presets to pick from: it has tools (lights, materials, heights, gloss, night) that you compose into the mood your page needs. Here are five, each built from those tools on the same small page. Run them at `apps/dev/recipes.html?r=<name>` (`pnpm --filter @penumbra/dev dev`); `?r=off` shows the page unlit.
+
+Positions are in CSS px of the page; adjust them to where your lights should hang.
+
+## A desk at night
+
+A dark room lit by one warm lamp: its pool, its glow where it hangs, the page's sheen under it, and the heading casting its letters' shadow.
+
+```js
+heading.setAttribute("data-depth-shape", "text");
+createScene({
+  theme: "dark",
+  night: 0.85,                // the room away from the lamp falls dark
+  floor: { gloss: 0.35 },     // a waxed desk: the lamp and the cards reflect a little
+  lights: [
+    { type: "point", x: 300, y: 120, height: 240, size: 34, radius: 1100,
+      color: "#ffc58a", intensity: 1.2, warmth: 0.6, glare: 0.35 },
+    { type: "ambient", strength: 0.2 }, // how much detail the dark keeps
+  ],
+});
+```
+
+![A desk at night](images/recipes/desk-at-night.png)
+
+## A room lit by a screen
+
+The only light is what a screen shows: a `<canvas>` (or `<video>`, `<img>`) with a bare `data-light` shines in the average colour of its picture, and follows it as it changes.
+
+```html
+<canvas data-depth="6" data-light></canvas>
+```
+
+```js
+createScene({ theme: "dark", night: 0.9, lights: [{ type: "ambient", strength: 0.15 }] });
+```
+
+![A room lit by a screen](images/recipes/screen-lit-room.png)
+
+## Morning sun through blinds
+
+A low sun (`sunAt(8.5)` places it for 8:30 in the morning) through blinds, in slightly hazy air with dust drifting in the beams.
+
+```js
+import { createScene, sunAt } from "penumbra-light";
+
+createScene({
+  lights: [
+    { type: "directional", ...sunAt(8.5), haze: 0.35, dust: 0.3,
+      pattern: { shape: "blinds", size: 30, angle: 20 } },
+    { type: "ambient", strength: 0.3, gradient: 0.4 }, // a sky brighter above
+  ],
+});
+```
+
+![Morning sun through blinds](images/recipes/morning-blinds.png)
+
+## A polished showroom
+
+A softbox overhead, glossy cards, a glowing button, and a polished floor that mirrors them all.
+
+```js
+for (const card of cards) card.setAttribute("data-material", "gloss");
+button.setAttribute("data-material", "emissive");
+createScene({
+  floor: { gloss: 0.8 },
+  lights: [
+    { type: "area", x: 405, y: 60, width: 420, depth: 140, height: 380, strength: 0.55 },
+    { type: "ambient", strength: 0.3 },
+  ],
+});
+```
+
+![A polished showroom](images/recipes/showroom.png)
+
+## Neon on a wet street
+
+A cyan tube that breathes slowly, a magenta sign lit from behind, and a wet, mirror-like ground.
+
+```js
+heading.setAttribute("data-backlight", "#ff3fd0");  // a halo behind the letters
+heading.setAttribute("data-depth-shape", "text");
+createScene({
+  theme: "dark",
+  night: 0.75,
+  floor: { gloss: 0.9 },
+  lights: [
+    { type: "tube", x1: 40, y1: 140, x2: 860, y2: 140, height: 120, radius: 700,
+      color: "#2fe8ff", strength: 0.5, glare: 0.4, pulse: 0.15 },
+    { type: "ambient", strength: 0.12 },
+  ],
+});
+```
+
+![Neon on a wet street](images/recipes/neon-street.png)
+
+## Making your own
+
+- Start from the light, not the effect: where is it, how high, how big, what colour? A high, large light gives soft, short shadows; a low, small one long, crisp ones.
+- Add a sky (`ambient`) at 0.1–0.3 so shadows never go black; at night it sets how much of the dark room you can still see.
+- Give elements heights by role (the [skill](../packages/skill) has a ladder: buttons 4, cards 8, popovers 16, dialogs 24), then materials where they matter.
+- Effects last, and lightly: gloss 0.3–0.5 reads as polish, 0.8+ as wet; haze 0.2–0.4; glare where a light should be seen.
+- Every option is in [api.md](api.md).

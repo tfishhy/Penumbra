@@ -219,6 +219,7 @@ import { Depth, DepthProvider } from "penumbra-light/react";
 | `<DepthProvider {...SceneOptions}>` | Owns one scene while mounted. `lights`, `light`, `preset`, `theme`, `quality`, `bounce`, `night`, `grounded` and `floor` follow prop changes (compared by value, so inline arrays are fine). Other options are read at mount. |
 | `<DepthProvider transition={ms}>` | Changes to `lights` and `night` ease over `ms` instead of switching at once (`setLights`/`setNight` with a duration; the first render is never eased). Default 0. |
 | `<Depth z material? emission? animated? as?>` | Renders `as` (default `div`) with `data-depth`, `data-material`, `data-emission` and `data-depth-animated`. All other props go to the element. |
+| `<Depth hover? press? shape? light? backlight?>` | The other depth attributes as props: `hover`/`press` (`data-depth-hover`, `data-depth-press`, heights while hovered or pressed), `shape` (`"box" \| "alpha" \| "text"`, `data-depth-shape`), `light` (`data-light`, the element shines: `true` in its own colour, or a colour string) and `backlight` (`data-backlight`; `true` for a bare attribute, a colour string for a tint). |
 | `useScene()` | The nearest provider's `Scene`, or `null` (outside a provider, during server rendering, or before mount). |
 
 The module is marked `"use client"`. Server rendering outputs plain markup, and the scene starts in the browser. React is an optional peer dependency (≥ 18.3). On React 18, `ref` isn't passed through `<Depth>`; React 19 passes it.
