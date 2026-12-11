@@ -921,8 +921,10 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       glow += c * specTint * (sheen * spec);
     }
   }
+  // Fresnel rim: added after the night room is known (below).
+  var fresnel = 0.0;
   if (highlights) {
-    glow += vec3f(m.b.z * surf.steepness * surf.steepness); // Fresnel rim
+    fresnel = m.b.z * surf.steepness * surf.steepness;
   }
   // Edges facing a glowing element catch its light (emitters don't; an
   // alpha shape has no outline to light).
@@ -989,6 +991,17 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     // exactly the old room. Contact shadows, rims and glass (`rest`) are
     // surface effects, not a light's share, and still multiply.
     let room = nightRoom(lamps);
+    // A Fresnel rim is the bright surroundings mirrored at a grazing angle
+    // (by day, the sky or a lit ceiling). In a dark room the only bright
+    // things are the lamps' light: the rim keeps the day's share (1 − n)
+    // and, of the night's, as much as the lamps' light reaching here, on
+    // the same curve as the room, 1 − exp(−E·NIGHT_GAIN), without the sky's
+    // fill or the room's floor (they keep the dark readable; a dim, even
+    // surround mirrored at a grazing angle is darker than the page). As a
+    // constant it outlined glass in a light line ~5× the brightness of the
+    // night page around it, far from any lamp (roadmap 16.3).
+    let mirrored = 1.0 - exp(-(lamps - fill) * NIGHT_GAIN);
+    fresnel *= 1.0 - u.night + u.night * max(mirrored.r, max(mirrored.g, mirrored.b));
     let lit = room - (1.0 - u.night) * (1.0 - kDay);
     k = nightVision(max(rest, vec3f(u.shadowFloor)) * lit, room);
     let dark = 1.0 - smoothstep(NIGHT_DARK.x, NIGHT_DARK.y, dot(u.pageColor, vec3f(0.2126, 0.7152, 0.0722)));
@@ -998,6 +1011,7 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       glow += (1.0 - exp(-(lamps - fill) * NIGHT_GAIN)) * (NIGHT_ADD * u.night * dark);
     }
   }
+  glow += vec3f(fresnel);
   // Raised tops only (the page is the reference), not emitters (they are
   // their own light; their opacity is 0 anyway). Shadows on the top take its
   // lift away with them: a card in a taller card's shadow is darker *and*
