@@ -15,7 +15,7 @@ const SHADOW: [number, number] = [400, 146]; // above the Profile card: the lamp
 
 async function sample(page: import("@playwright/test").Page, path: string) {
   await waitForScene(page, path);
-  await page.mouse.move(5, 5);
+  // No pointer move: the page's cursor light stays off (16.2 tests it).
   await page.waitForTimeout(800);
   return (await samplePixels(page, [POOL, FAR, SHADOW])) as [Rgb, Rgb, Rgb];
 }
@@ -36,4 +36,24 @@ test("a lamp's shadow shows beside the sun's", async ({ page }) => {
   // Darker than the same point under the sun alone, and than the pool.
   expect(luma(sunOnly) - luma(shadow)).toBeGreaterThan(15);
   expect(luma(pool) - luma(shadow)).toBeGreaterThan(25);
+});
+
+// Roadmap 16.2: the cursor light at default settings (with the default sun
+// and sky) reads on a light page: its pool is brighter than the far page.
+// It fades in with the pointer and out when it leaves, so afterwards the
+// page is back to its own colour. Before 16.2 the cursor had no pool and
+// the page looked the same with or without it.
+test("the cursor's pool reads on a light page, and leaves with the pointer", async ({ page }) => {
+  await waitForScene(page, "/tutorial.html?step=5&sun=1&lamp=0");
+  await page.mouse.move(600, 520);
+  await page.waitForTimeout(1500);
+  const [under, far] = (await samplePixels(page, [[600, 600], FAR])) as [Rgb, Rgb];
+  expect(luma(under) - luma(far)).toBeGreaterThan(8); // before 16.2: 0
+  await page.evaluate(() =>
+    document.documentElement.dispatchEvent(new PointerEvent("pointerleave")),
+  );
+  await expect(async () => {
+    const [left] = (await samplePixels(page, [FAR])) as [Rgb];
+    expect(luma(left)).toBeGreaterThan(luma(far) + 8);
+  }).toPass({ timeout: 10_000 });
 });

@@ -66,7 +66,8 @@ if (step >= 5) {
           // ?sun=1 keeps the default sun beside the lamp (roadmap 16.1's test).
           ...(params.get("sun") === "1" ? [{ type: "directional" } as LightInput] : []),
           { type: "ambient" },
-          lamp(),
+          // ?lamp=0 leaves only the cursor (roadmap 16.2's test).
+          ...(params.get("lamp") === "0" ? [] : [lamp()]),
           { type: "cursor" },
         ];
 }

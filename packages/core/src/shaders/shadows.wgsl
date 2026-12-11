@@ -637,11 +637,14 @@ const TINT_MAX = 0.3; // caps the veil, so text under it keeps its contrast
 // of the size, and the page mostly just dimmed);
 // by day the dim is small (the far page loses POOL_SHARE at most, staying
 // near its own colour, and keeps its hue: the dim is grey) and night's own
-// room takes over as night rises (kDay is blended out). Cursor lights
-// (geom.w = 1) and element lights (backlights, glows: they have an owner)
-// are left out: a cursor comes and goes with the pointer, and the page
-// shouldn't dim each time it arrives. CPU reference: lampPool, poolDim in
-// src/shadow.ts.
+// room takes over as night rises (kDay is blended out). Every positioned
+// light the scene lists has a pool: lamps, spots, panels, tubes, the
+// overhead and edge bars (the page dims away from the window), and the
+// cursor (it fades in and out with the pointer, scene.ts, so the page
+// doesn't jump when the pointer arrives). Left out: element lights
+// (backlights, glows: they have an owner; they are part of the page) and
+// a sun with parallax (packed as a lamp, but still a sun). CPU reference:
+// lampPool, poolDim in src/shadow.ts.
 const POOL_SHARE = 0.07;
 fn dayPool(l: Light, p: vec2f, z: f32, lp: vec2f) -> f32 {
   let h = max(l.geom.z - z, 1.0);
@@ -758,7 +761,9 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     // lamp (its pool: its reach window, or dayPool with no radius). 1 for
     // suns and skies.
     var pool = reach;
-    let lamp = lightKind(l) == KIND_POSITIONED && l.geom.w < 0.5 && lightOwner(li) < 0;
+    // A sun with parallax is packed as a positioned light (params.x = 1.25):
+    // still a sun, so no pool.
+    let lamp = lightKind(l) == KIND_POSITIONED && fract(l.params.x) < 0.1 && lightOwner(li) < 0;
     if (lamp) {
       pool = reach * select(dayPool(l, p, z, lp), 1.0, l.params.w > 0.0);
     }

@@ -203,6 +203,9 @@ export interface Scene {
  * page's `[data-depth]` elements (or explicit slabs in manual mode); without
  * it, the CSS fallback writes box-shadows (see css-renderer.ts).
  */
+/** How long the cursor light takes to fade in or out (ms). */
+const CURSOR_FADE_MS = 300;
+
 export function createScene(options: SceneOptions = {}): Scene {
   const root = options.root ?? document.body;
   let renderer: Renderer | null = null;
@@ -267,11 +270,37 @@ export function createScene(options: SceneOptions = {}): Scene {
   // in document px, so they keep their aim when the pointer leaves, and
   // re-aim on scroll (the point under a still pointer moves).
   let aim: { x: number; y: number } | null = null;
+  // The cursor fades in when the pointer arrives and out when it leaves
+  // (CURSOR_FADE_MS): by day it dims the page outside its pool (16.1-16.2),
+  // and the whole page shouldn't jump each time the pointer crosses its
+  // edge. `presence` scales the cursor's strength and intensity; after a
+  // fade out the pointer is dropped and the cursor is off, as before.
+  let presence = 0;
+  let presenceFade: { from: number; to: number; t0: number } | null = null;
+  const fadeCursor = (to: number) => {
+    if (presenceFade?.to === to || (!presenceFade && presence === to)) return;
+    if (prefs.current.reducedMotion || mode === "css" || typeof performance === "undefined") {
+      presence = to;
+      presenceFade = null;
+      if (to === 0) pointer = null;
+      return;
+    }
+    presenceFade = { from: presence, to, t0: performance.now() };
+  };
+  const withPresence = (lights: Light[]) =>
+    presence >= 1
+      ? lights
+      : lights.map((l) =>
+          l.type === "cursor"
+            ? { ...l, strength: l.strength * presence, intensity: l.intensity * presence }
+            : l,
+        );
   const reAim = () => {
     if (pointer) aim = { x: pointer.x + window.scrollX, y: pointer.y + window.scrollY };
   };
   const onPointerMove = (e: PointerEvent) => {
     pointer = { x: e.clientX, y: e.clientY };
+    fadeCursor(1);
     reAim();
     applyLights(true);
   };
@@ -280,7 +309,7 @@ export function createScene(options: SceneOptions = {}): Scene {
     applyLights(true);
   };
   const onPointerLeave = () => {
-    pointer = null;
+    fadeCursor(0);
     applyLights(true);
   };
   let tracking = false;
@@ -316,7 +345,7 @@ export function createScene(options: SceneOptions = {}): Scene {
   let fade: { from: Light[]; t0: number; ms: number } | null = null;
   let nightFade: { from: number; t0: number; ms: number } | null = null;
   let ease: typeof import("./ease.ts") | undefined;
-  const easing = () => (fade || nightFade) && mode !== "css" && !destroyed;
+  const easing = () => (fade || nightFade || presenceFade) && mode !== "css" && !destroyed;
   const share = (f: { t0: number; ms: number }, now: number) =>
     ease ? ease.smooth((now - f.t0) / f.ms) : 0;
   const animate = (now: number) => {
@@ -327,6 +356,15 @@ export function createScene(options: SceneOptions = {}): Scene {
       renderer?.setNight(nightSent);
       if (t >= 1) nightFade = null;
     }
+    if (presenceFade) {
+      const f = presenceFade;
+      const t = Math.min((now - f.t0) / CURSOR_FADE_MS, 1);
+      presence = f.from + (f.to - f.from) * t * t * (3 - 2 * t);
+      if (t >= 1) {
+        presenceFade = null;
+        if (f.to === 0) pointer = null;
+      }
+    }
     let base = shown;
     if (fade) {
       const t = share(fade, now);
@@ -335,7 +373,7 @@ export function createScene(options: SceneOptions = {}): Scene {
     }
     sent = base;
     renderer?.setLights(
-      base.map((l) => animateLight(l, now / 1000)),
+      withPresence(base).map((l) => animateLight(l, now / 1000)),
       pointer,
     );
     if (!easing() && !shown.some(isAnimated)) runAnimation(false);
@@ -389,7 +427,7 @@ export function createScene(options: SceneOptions = {}): Scene {
     runAnimation(!destroyed && mode !== "css" && (lights.some(isAnimated) || !!easing()));
     if (easing()) return; // the frame loop sends them, eased
     sent = lights;
-    renderer?.setLights(lights, pointer);
+    renderer?.setLights(withPresence(lights), pointer);
   }
   applyLights();
 
