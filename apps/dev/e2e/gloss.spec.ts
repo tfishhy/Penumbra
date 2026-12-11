@@ -82,7 +82,12 @@ test("a lamp over a glossy page leaves a soft bright patch below it", async ({ p
 // making the 14.5 recipes: a heading left a pale plate on a glossy page).
 test("a text-shaped heading reflects its letters, not a plate", async ({ page }) => {
   test.setTimeout(90_000);
+  const reflect: string[] = [];
+  page.on("request", (r) => {
+    if (/reflect/.test(r.url())) reflect.push(r.url());
+  });
   await waitForScene(page, "/letters.html?theme=dark");
+  await page.waitForTimeout(1000); // let the first frames settle
   const box = await page.locator("#title").boundingBox();
   if (!box) throw new Error("no #title");
   // Inside the heading's box, above the x-height letters ("men" of Lumen):
@@ -95,7 +100,10 @@ test("a text-shaped heading reflects its letters, not a plate", async ({ page })
   await page.evaluate(() => {
     (window as unknown as { penumbra: Scene }).penumbra.setFloor({ gloss: 0.8 });
   });
-  await page.waitForTimeout(1500);
+  // The reflection's shader loads on first use: wait for it, then for
+  // frames drawn with it (slow on a loaded software renderer).
+  await expect.poll(() => reflect.length, { timeout: 30_000 }).toBeGreaterThan(0);
+  await page.waitForTimeout(2500);
   const [glossy = []] = await samplePixels(page, [above]);
   test.info().annotations.push({
     type: "letters",
