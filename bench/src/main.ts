@@ -37,6 +37,7 @@ const effects = params.get("effects") === "1" || params.get("effects") === "2";
 // Against effects=1 it measures what they cost.
 const latest = params.get("effects") === "2";
 // Which of them, to cost each alone: new=gloss,backlight,letters,screen.
+const maxBacklights = Number(params.get("backlights") ?? Number.POSITIVE_INFINITY);
 const latestOn = new Set((params.get("new") ?? "gloss,backlight,letters,screen").split(","));
 // The materials the effects scene cycles through, with a background each
 // (glass and acrylic tinted, so they cast coloured light and caustics).
@@ -106,14 +107,18 @@ function buildPage(count: number, glowing: number) {
     }
   }
   if (latest) {
+    let backlit = 0;
     for (const [k, card] of cards.entries()) {
       // Every fourth card's heading casts the shadow of its letters.
       if (latestOn.has("letters") && k % 4 === 1)
         card.querySelector("h2")?.setAttribute("data-depth-shape", "text");
-      // Every fifth badge is lit from behind.
+      // Every fifth badge is lit from behind (at most `backlights=N` of them,
+      // to tell a per-light cost from a fixed one: roadmap 17.4).
       const badge = card.querySelector<HTMLElement>(".badge");
-      if (latestOn.has("backlight") && badge && k % 5 === 0)
+      if (latestOn.has("backlight") && badge && k % 5 === 0 && backlit < maxBacklights) {
         badge.dataset.backlight = GLOW_COLORS[k % GLOW_COLORS.length] ?? "";
+        backlit++;
+      }
     }
     // A screen whose picture lights the page (a canvas as a light source).
     // Painted once: repainting it would re-pack the lights a few times a

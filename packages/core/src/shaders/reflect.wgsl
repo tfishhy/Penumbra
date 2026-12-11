@@ -43,7 +43,7 @@ fn reflected(c: vec4f, p: vec2f, tile: u32, r: Receiver) -> vec4f {
   }
   var col = vec3f(0.0); // premultiplied reflection colour
   var a = 0.0; // its opacity
-  let count = tileCounts[tile];
+  let count = tileCounts[tile] & 0xffffu; // the high bits: lights (bin.wgsl)
   for (var i = 0u; i < count; i++) {
     let index = tileSlabs[tile * MAX_PER_TILE + i];
     let s = slab(index);

@@ -27,3 +27,38 @@ describe("bin.wgsl", () => {
     expect(tiles).toBeGreaterThan(boxes);
   });
 });
+
+// Roadmap 17.4: tiled light culling. Binning stores, above each tile's slab
+// count, the lights its pixels need (tileLights, CPU reference
+// tileLightMask in tiles.ts); shading walks only those bits, and every
+// reader of the count masks them off.
+describe("tiled light culling", () => {
+  const shaders = new URL("shaders/", import.meta.url);
+  const read = (name: string) => readFileSync(new URL(name, shaders), "utf8");
+  it("bins each tile's lights above its slab count", () => {
+    expect(body("bin_main")).toMatch(
+      /tileCounts\[tile\] = count \| \(tileLights\(lo, hi\) << 16u\)/,
+    );
+  });
+  it("shades only the tile's lights, one loop trip each", () => {
+    const shade = read("shadows.wgsl");
+    expect(shade).toMatch(/var visit = tileCounts\[tile\] >> 16u;/);
+    expect(shade).toMatch(/let li = firstTrailingBit\(visit\);/);
+    expect(shade).not.toMatch(
+      /for \(var li = 0u; li < u\.lightCount; li\+\+\) \{\n {4}let l = lights\[li\];\n {4}let lp = shinesFrom/,
+    );
+  });
+  it("masks the light bits off wherever the slab count is read", () => {
+    for (const name of [
+      "shadows.wgsl",
+      "caustics.wgsl",
+      "bounce.wgsl",
+      "reflect.wgsl",
+      "haze.wgsl",
+    ]) {
+      const src = read(name);
+      expect(src, name).not.toMatch(/let count = tileCounts\[tile\];/);
+      expect(src, name).toMatch(/tileCounts\[tile\] & 0xffffu/);
+    }
+  });
+});

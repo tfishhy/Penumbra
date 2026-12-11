@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boxesOverlap, influenceBox, tileBox } from "./tiles.ts";
+import { boxesOverlap, influenceBox, tileBox, tileLightMask } from "./tiles.ts";
 
 describe("influenceBox", () => {
   // 100x50 slab at (100..200, 100..150), z = 10.
@@ -68,5 +68,32 @@ describe("boxesOverlap", () => {
   it("rejects separated boxes", () => {
     expect(boxesOverlap(a, { minX: 11, minY: 0, maxX: 20, maxY: 10 })).toBe(false);
     expect(boxesOverlap(a, { minX: 0, minY: -20, maxX: 10, maxY: -1 })).toBe(false);
+  });
+});
+
+describe("tileLightMask (roadmap 17.4: tiled light culling)", () => {
+  const tile = { minX: 0, minY: 0, maxX: 16, maxY: 16 };
+  const sun = {
+    element: false,
+    radius: 0,
+    glare: 0,
+    shape: { minX: 0, minY: 0, maxX: 0, maxY: 0 },
+  };
+  const near = { minX: 60, minY: 0, maxX: 100, maxY: 16 }; // 44 px right of the tile
+  const backlight = (shape = near) => ({ element: true, radius: 50, glare: 0, shape });
+
+  it("leaves out an element light whose reach misses the tile", () => {
+    expect(tileLightMask(tile, [sun, backlight()], 0)).toBe(0b11); // 44 < 50: in reach
+    const far = { minX: 200, minY: 0, maxX: 240, maxY: 16 };
+    expect(tileLightMask(tile, [sun, backlight(far)], 0)).toBe(0b01);
+  });
+
+  it("keeps lamps (their day pool), lights at night, glare and unlimited reach", () => {
+    const far = { minX: 200, minY: 0, maxX: 240, maxY: 16 };
+    const lamp = { ...backlight(far), element: false };
+    expect(tileLightMask(tile, [lamp], 0)).toBe(1);
+    expect(tileLightMask(tile, [backlight(far)], 0.5)).toBe(1);
+    expect(tileLightMask(tile, [{ ...backlight(far), glare: 0.3 }], 0)).toBe(1);
+    expect(tileLightMask(tile, [{ ...backlight(far), radius: 0 }], 0)).toBe(1);
   });
 });

@@ -730,13 +730,14 @@ export function createShadowPass(
     bindGroups ??= {
       shared,
       // "auto" layouts: the box pass reads the slabs and lights, the bin
-      // pass only the boxes and the tile lists.
+      // pass the boxes, the tile lists and the lights (which ones each
+      // tile needs, roadmap 17.4).
       boxes: group("penumbra boxes", boxPipeline, [
         ...entries.filter((e) => e.binding !== 2 && e.binding !== 3),
         { binding: 4, resource: { buffer: boxBuffer } },
       ]),
       bin: group("penumbra bin", binPipeline, [
-        ...entries.filter((e) => e.binding === 0 || e.binding === 2 || e.binding === 3),
+        ...entries.filter((e) => e.binding !== 1),
         { binding: 4, resource: { buffer: boxBuffer } },
       ]),
       direct: group("penumbra shade (direct)", pipelines.direct, shading),

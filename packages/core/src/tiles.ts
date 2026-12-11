@@ -115,3 +115,41 @@ export function tileBox(
     maxY: (ty + 1) * size + scrollY,
   };
 }
+
+/** What tiled light culling needs to know about one light (bin.wgsl). */
+export interface TileLight {
+  /** An element light (data-light, data-backlight): it has an owner slab. */
+  element: boolean;
+  /** Its reach radius, CSS px (0 = unlimited). */
+  radius: number;
+  /** Its glare (a halo of its own, drawn whatever the reach). */
+  glare: number;
+  /** Its shape's box, document px (a panel's or a point's). */
+  shape: Box;
+}
+
+/**
+ * Tiled light culling (tileLights in bin.wgsl, roadmap 17.4): one bit per
+ * light the tile's pixels must visit. Element lights light nothing past
+ * their radius and, unlike lamps, have no day pool away from it, so a tile
+ * outside their reach (the shape's box widened by the radius) leaves them
+ * off; at night every positioned light also lights the room past its reach,
+ * and a light with glare draws its own halo, so those stay on.
+ */
+export function tileLightMask(tile: Box, lights: readonly TileLight[], night: number): number {
+  let mask = 0;
+  for (const [i, l] of lights.entries()) {
+    if (l.element && l.radius > 0 && night <= 0 && l.glare <= 0) {
+      const r = l.radius;
+      const reach = {
+        minX: l.shape.minX - r,
+        minY: l.shape.minY - r,
+        maxX: l.shape.maxX + r,
+        maxY: l.shape.maxY + r,
+      };
+      if (!boxesOverlap(reach, tile)) continue;
+    }
+    mask |= 1 << i;
+  }
+  return mask;
+}

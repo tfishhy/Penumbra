@@ -81,7 +81,7 @@ struct Receiver {
 // size of "a pixel" for the caller (canvas or lighting-buffer pixels).
 fn receiverAt(p: vec2f, tile: u32, pxPerCss: f32) -> Receiver {
   var r = Receiver(0.0, -1, 0.0, 0.0, 0.0, -1, 0.0, 1e9);
-  let count = tileCounts[tile];
+  let count = tileCounts[tile] & 0xffffu; // the high bits: lights (bin.wgsl)
   for (var i = 0u; i < count; i++) {
     let index = tileSlabs[tile * MAX_PER_TILE + i];
     let s = slab(index);
@@ -245,7 +245,7 @@ fn layerShadow(s: Slab, l: Light, receiverZ: f32, lp: vec2f, g: f32) -> CastShad
 fn visibility(p: vec2f, z: f32, tile: u32, l: Light, lp: vec2f, owner: i32) -> vec3f {
   var v = 1.0;               // through opaque slabs
   var filtered = vec3f(1.0); // through glass
-  let count = tileCounts[tile];
+  let count = tileCounts[tile] & 0xffffu; // the high bits: lights (bin.wgsl)
   for (var i = 0u; i < count; i++) {
     let index = tileSlabs[tile * MAX_PER_TILE + i];
     let s = slab(index);
@@ -746,7 +746,15 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   // only highlight left is the sheen. Most pixels of a matte page (all of
   // them but the bevels) therefore skip the highlight maths entirely.
   let highlights = index >= 0 && (surf.steepness > 0.0 || m.a.z > 0.0);
-  for (var li = 0u; li < u.lightCount; li++) {
+  // Only the lights this tile needs (tileLights in bin.wgsl), one loop
+  // trip each: the lowest set bit is the next light, then it is cleared.
+  var visit = tileCounts[tile] >> 16u;
+  loop {
+    if (visit == 0u) {
+      break;
+    }
+    let li = firstTrailingBit(visit);
+    visit &= visit - 1u;
     let l = lights[li];
     let lp = shinesFrom(l, li, p); // where this light shines on p from
     if (u.night > 0.0 && lightKind(l) == KIND_POSITIONED) {

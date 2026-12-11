@@ -16,7 +16,7 @@ const SHAFT_SOFT_MAX = 36.0; // CSS px: most extra softening (tile lists reach t
 fn occlusionAt(q: vec2f, z: f32, soft: f32) -> vec3f {
   let tile = tileAt((q - u.scroll) * u.pxPerCss);
   var clear = vec3f(1.0);
-  let count = tileCounts[tile];
+  let count = tileCounts[tile] & 0xffffu; // the high bits: lights (bin.wgsl)
   for (var i = 0u; i < count; i++) {
     let index = tileSlabs[tile * MAX_PER_TILE + i];
     let s = slab(index);

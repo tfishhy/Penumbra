@@ -15,6 +15,8 @@
  *                           2: and the Phase 12–13 effects (backlights,
  *                           letter shadows, a screen as a light, gloss)
  *   --new=gloss,screen      with --effects=2, only these of the four
+ *   --backlights=1          with --new=backlight, at most this many backlit
+ *                           badges (default all 7)
  *                           (glass caustics, chrome bloom, …) under
  *                           viewport-fixed lamps and bars (default 0)
  *   --capacity              instead of the matrix: find the most lit elements
@@ -59,6 +61,8 @@ const effectsList = list("effects", "0").map(Number);
 const capacity = args.has("capacity");
 // With --effects=2: which Phase 12–13 effects (default all four).
 const latest = args.get("new");
+// With --new=backlight: at most this many backlit badges (default all 7).
+const backlights = args.get("backlights");
 const workers = args.has("worker") ? [false, true] : [false];
 const duration = Number(args.get("duration") || 5);
 const software = args.has("software");
@@ -170,7 +174,7 @@ async function main() {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(
-      `${base}?n=${n}&quality=${quality}&emissive=${emissive}&haze=${haze}&effects=${effects}&duration=${duration}&auto${worker ? "&worker" : ""}${latest ? `&new=${latest}` : ""}`,
+      `${base}?n=${n}&quality=${quality}&emissive=${emissive}&haze=${haze}&effects=${effects}&duration=${duration}&auto${worker ? "&worker" : ""}${latest ? `&new=${latest}` : ""}${backlights ? `&backlights=${backlights}` : ""}`,
     );
     const label = `n=${n} ${quality}${emissive ? ` glow ${emissive}` : ""}${haze ? ` haze ${haze}` : ""}${effects ? ` effects${effects > 1 ? "+new" : ""}` : ""}${worker ? " worker" : ""}`;
     process.stdout.write(`  ${label.padEnd(28)} `);

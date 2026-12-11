@@ -52,5 +52,42 @@ fn bin_main(@builtin(global_invocation_id) id: vec3u) {
       count++;
     }
   }
-  tileCounts[tile] = count;
+  tileCounts[tile] = count | (tileLights(lo, hi) << 16u);
+}
+
+// Tiled light culling (roadmap 17.4): which lights the tile's pixels need
+// to visit, one bit per light, stored above the slab count (≤ MAX_PER_TILE,
+// so 16 bits are plenty for each). shade() loops over the set bits only, so
+// a light that can't affect the tile costs its pixels nothing at all, not
+// even a loop trip: early exits inside the loop don't save time everywhere
+// (a software rasteriser such as SwiftShader runs the loop body masked off
+// in every lane, so its cost was the trip count, whatever the body skipped).
+// Only element lights (data-light, data-backlight) are culled: they light
+// nothing past their reach radius (lightFalloff is exactly 0 there) and,
+// unlike lamps, have no day pool to account for away from it. At night
+// every positioned light also lights the room past its reach (litBounce),
+// and a light with glare draws a halo of its own size: those stay in.
+fn tileLights(lo: vec2f, hi: vec2f) -> u32 {
+  var mask = 0u;
+  for (var i = 0u; i < u.lightCount; i++) {
+    let l = lights[i];
+    let bar = lightShapes[i].bar;
+    let radius = l.params.w;
+    let element = lightKind(l) == KIND_POSITIONED && bar.w < 0.0;
+    if (element && radius > 0.0 && u.night <= 0.0 && lightGlare(l) <= 0.0) {
+      // Its reach: the panel's box widened by its radius.
+      let len = length(bar.xy);
+      var half = abs(bar.xy);
+      if (len > 0.0 && bar.z > 0.0) {
+        half += abs(vec2f(-bar.y, bar.x)) * (bar.z / len);
+      }
+      let rlo = lightPos(l) - half - vec2f(radius);
+      let rhi = lightPos(l) + half + vec2f(radius);
+      if (rlo.x > hi.x || lo.x > rhi.x || rlo.y > hi.y || lo.y > rhi.y) {
+        continue; // out of its reach: leave it off
+      }
+    }
+    mask |= 1u << i;
+  }
+  return mask;
 }

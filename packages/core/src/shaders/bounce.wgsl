@@ -84,7 +84,7 @@ fn gi_scene(@builtin(global_invocation_id) id: vec3u) {
   // here: the glow is smooth, and bilinear reads soften the outlines.
   var top = -1;
   var z = 0.0;
-  let count = tileCounts[tile];
+  let count = tileCounts[tile] & 0xffffu; // the high bits: lights (bin.wgsl)
   for (var i = 0u; i < count; i++) {
     let index = tileSlabs[tile * MAX_PER_TILE + i];
     let s = slabFrameAt(index);

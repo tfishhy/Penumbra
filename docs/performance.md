@@ -77,6 +77,15 @@ These were measured on `--effects=2`: the effects scene plus letter shadows, bac
 
 **A light costs in proportion to the area it reaches.** Each lit pixel runs one more shadow loop over its tile's elements. Gloss and letters are close to free.
 
+Roadmap 17.4 then found that in software the backlights' cost was not their light at all: it was the extra trips through the shading loop's light list, paid by every pixel whether or not a backlight reached it. SwiftShader runs the loop body for every trip even when every pixel in a group skips it, so early exits inside the loop saved nothing there. Binning now also records which lights each tile needs (tiled light culling: element lights whose reach misses the tile are left out; lamps stay in for their day pool, and every light stays in at night), and shading walks only those. Same scene, GPU p50, software, n = 100, medium, 8 s:
+
+| `--effects=2 --new=backlight` | Before 17.4 | After |
+|---|---|---|
+| Effects scene alone | 1062 ms | 1074 ms |
+| With 7 backlit badges | 1455 ms (+37%) | 1105 ms (+3%) |
+
+Images are unchanged (every pixel within 2 of 255 across 28 lab, scenario and recipe pages). On a real GPU the early exits were already cheap, so the gain there is smaller; the culled loop helps both.
+
 Roadmap 14.1 then made binning compute each element's box of influence once per frame. Binning went from 38.7 to 4.0 ms on `--effects=2`, and from 7.7 to 2.1 ms on the plain scene, with images unchanged. The whole frame barely moved (1464 → 1448 ms), because the remaining cost is per-pixel shading.
 
 ### Quality levels
@@ -169,7 +178,7 @@ Page parameters: `n`, `quality` (default `auto`), `duration`, `emissive`, `haze`
 - [ ] Leave `quality: "auto"` on, unless you've measured a fixed level on your target devices.
 - [ ] Mark only what needs depth. Element count matters little to the GPU, but every rescan reads each lit element's style.
 - [ ] Give positioned lights a `radius`. A light costs in proportion to the area it reaches.
-- [ ] Use `data-backlight` and `data-light` sparingly. Each is a light with that cost, and there are 8 lights in all.
+- [ ] Use `data-backlight` and `data-light` within the 8-light limit. Each costs only the pixels within its reach (17.4), but each takes one of the 8 light slots.
 - [ ] Use emissive elements on purpose: one on the page turns on bounce light's whole-frame passes. If you don't need the tint, set `bounce: false`.
 - [ ] Add haze only where it shows (0.2–0.4), on as few lights as possible.
 - [ ] Only mark an element `data-depth-animated` while it actually moves. Remove the attribute afterwards.

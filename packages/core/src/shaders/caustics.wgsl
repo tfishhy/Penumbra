@@ -7,7 +7,7 @@ const CAUSTIC_GAIN = 0.5; // 0.7 at 4.1; several lights drew outline-like rings
 
 fn causticAt(p: vec2f, z: f32, tile: u32, l: Light, lp: vec2f) -> vec3f {
   var sum = vec3f(0.0);
-  let count = tileCounts[tile];
+  let count = tileCounts[tile] & 0xffffu; // the high bits: lights (bin.wgsl)
   for (var i = 0u; i < count; i++) {
     let index = tileSlabs[tile * MAX_PER_TILE + i];
     let s = slab(index);
