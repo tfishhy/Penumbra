@@ -25,6 +25,7 @@ export default defineConfig({
         contrast: resolve(import.meta.dirname, "contrast.html"),
         scenarios: resolve(import.meta.dirname, "scenarios.html"),
         skill: resolve(import.meta.dirname, "skill.html"),
+        letters: resolve(import.meta.dirname, "letters.html"),
       },
     },
   },

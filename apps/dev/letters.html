@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Penumbra · letters that cast shadows</title>
+    <style>
+      body { margin: 0; background: #f1ede6; color: #2b2622; font-family: Georgia, serif; }
+      .top { display: flex; justify-content: space-between; padding: 8px 20px;
+        font: 13px system-ui, sans-serif; }
+      .poster { margin: 40px 60px; padding: 48px 56px; border-radius: 10px; background: #fbf8f2; }
+      h1 { display: inline-block; margin: 0; font-size: 120px; line-height: 1; letter-spacing: 0.04em; }
+      p { max-width: 520px; font: 18px/1.5 system-ui, sans-serif; }
+    </style>
+  </head>
+  <body>
+    <!-- Letters that cast shadows (roadmap 12.3): a display heading with
+         data-depth-shape="text" casts the shadow of its glyphs, not its box.
+         ?shape=box drops the attribute, for comparison; ?theme=dark. -->
+    <header class="top">
+      <strong>Letters that cast shadows</strong>
+      <output id="status" data-state="starting">starting…</output>
+    </header>
+    <section class="poster" data-depth="4">
+      <h1 id="title" data-depth="16" data-depth-shape="text">Lumen</h1>
+      <p>Each letter of the heading stands 16 px above the poster and casts its own shadow.</p>
+    </section>
+    <script type="module" src="/src/letters.ts"></script>
+  </body>
+</html>

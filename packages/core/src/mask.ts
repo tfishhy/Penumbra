@@ -4,7 +4,9 @@
  *
  * The rule from the brief stands: the engine never reads the page's
  * pixels. A shape is rasterised from the element's own *source*: an
- * `<img>`'s image, or an inline `<svg>` serialised and loaded as an image.
+ * `<img>`'s image, an inline `<svg>` serialised and loaded as an image, or
+ * (`data-depth-shape="text"`) the element's own text drawn again with its
+ * font (mask-text.ts).
  *
  * Each shape gets a slot in a small atlas (MASK_SLOTS of MASK_SLOT_PX²).
  * The shape is drawn stretched over the slot's middle MASK_CONTENT_PX²,
@@ -49,9 +51,10 @@ export interface MaskRegistry {
 
 /** Whether an element asks for an alpha-shaped shadow and can have one. */
 export function wantsMask(el: Element): boolean {
+  const shape = (el as HTMLElement).dataset?.depthShape;
   return (
-    (el as HTMLElement).dataset?.depthShape === "alpha" &&
-    (el instanceof HTMLImageElement || el instanceof SVGSVGElement)
+    shape === "text" ||
+    (shape === "alpha" && (el instanceof HTMLImageElement || el instanceof SVGSVGElement))
   );
 }
 
@@ -105,6 +108,10 @@ export function createMaskRegistry(onReady: () => void): MaskRegistry {
 
 /** The element's own image, decoded. */
 async function sourceOf(el: Element): Promise<ImageBitmap> {
+  // Its letters (data-depth-shape="text"): mask-text.ts, loaded on demand.
+  if ((el as HTMLElement).dataset.depthShape === "text") {
+    return (await import("./mask-text.ts")).textImage(el);
+  }
   if (el instanceof HTMLImageElement) {
     await el.decode();
     return createImageBitmap(el);
