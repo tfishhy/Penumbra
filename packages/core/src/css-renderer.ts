@@ -531,6 +531,9 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     setGrounded() {
       // CSS box-shadows stay plates.
     },
+    setGloss() {
+      // No reflections in the fallback: a page without WebGPU stays matte.
+    },
     setNight(next) {
       night = next;
       writeNight();

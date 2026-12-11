@@ -11,7 +11,18 @@ const shader = (name: string) =>
 const code = (src: string) => src.replace(/\/\/.*$/gm, "");
 const signatures = (code: string) => code.match(/^fn [^{]+/gm)?.map((s) => s.trim()) ?? [];
 
-const LAZY = ["gobo", "grounded", "caustics", "bloom", "haze", "knobs", "glare", "rim", "night"];
+const LAZY = [
+  "gobo",
+  "grounded",
+  "caustics",
+  "bloom",
+  "haze",
+  "knobs",
+  "glare",
+  "rim",
+  "night",
+  "reflect",
+];
 
 describe("shader code loaded on demand", () => {
   const core = shader("common") + shader("shadows");

@@ -64,6 +64,8 @@ export interface Renderer {
   setNight(night: number): void;
   /** Elements as solid blocks or floating plates (SceneOptions.grounded). */
   setGrounded(grounded: boolean): void;
+  /** How glossy the page is, 0..1 (SceneOptions.floor.gloss). */
+  setGloss(gloss: number): void;
   /** Manual mode: replace all slabs. */
   setSlabs(slabs: readonly Slab[]): void;
   stats(): SceneStats;

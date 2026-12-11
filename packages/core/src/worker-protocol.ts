@@ -41,6 +41,7 @@ export type ToWorker =
   | { type: "bounce"; bounce: BounceSettings | null }
   | { type: "night"; night: number }
   | { type: "grounded"; grounded: boolean }
+  | { type: "gloss"; gloss: number }
   | { type: "destroy" };
 
 export type FromWorker =

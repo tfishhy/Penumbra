@@ -100,6 +100,8 @@ export interface SceneOptions extends OverlayOptions {
    * shadow evaluations per pixel while on.
    */
   grounded?: boolean;
+  /** The page as a surface: a glossy page reflects what stands on it (see FloorOptions). */
+  floor?: FloorOptions;
   /**
    * Which renderer to use: "auto" (default) is WebGPU where available and
    * the CSS fallback elsewhere; "webgpu" never falls back (the scene's mode
@@ -114,6 +116,17 @@ export interface SceneOptions extends OverlayOptions {
   worker?: boolean;
   /** Called after every rendered frame (benchmarks, debugging overlays). WebGPU only. */
   onFrameStats?: (stats: FrameStats) => void;
+}
+
+/** The page as a surface (SceneOptions.floor). */
+export interface FloorOptions {
+  /**
+   * How glossy the page is, 0 (matte, the default) to 1 (a polished desk or
+   * a wet street): raised elements show a faint reflection on the surface
+   * below them, in their colour, blurred and fainter the higher they stand.
+   * WebGPU only; costs nothing at 0.
+   */
+  gloss?: number;
 }
 
 export interface BounceOptions {
@@ -165,6 +178,8 @@ export interface Scene {
   setNight(night: number, options?: TransitionOptions): void;
   /** Elements as solid blocks or floating plates (see SceneOptions.grounded). */
   setGrounded(grounded: boolean): void;
+  /** Change the page's surface (see SceneOptions.floor). */
+  setFloor(floor: FloorOptions): void;
   /** Current numbers: slab count, last frame's CPU cost, GPU pass times. */
   stats(): SceneStats;
   /**
@@ -202,6 +217,9 @@ export function createScene(options: SceneOptions = {}): Scene {
   let themeChosen = options.theme !== undefined;
   let night = options.night ?? 0;
   let grounded = options.grounded ?? false;
+  const glossOf = (floor: FloorOptions | undefined) =>
+    Math.min(Math.max(floor?.gloss ?? 0, 0), 1) || 0;
+  let gloss = glossOf(options.floor);
   const loadPreset = (name: PresetName) => {
     const view =
       typeof window === "undefined"
@@ -419,6 +437,7 @@ export function createScene(options: SceneOptions = {}): Scene {
     renderer?.setBounce(bounce);
     renderer?.setNight(night);
     renderer?.setGrounded(grounded);
+    renderer?.setGloss(gloss);
     applyLights();
     return mode;
   };
@@ -487,6 +506,10 @@ export function createScene(options: SceneOptions = {}): Scene {
     setGrounded(next) {
       grounded = next;
       renderer?.setGrounded(next);
+    },
+    setFloor(next) {
+      gloss = glossOf(next);
+      renderer?.setGloss(gloss);
     },
     setNight(next, options) {
       night = next;

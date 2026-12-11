@@ -40,6 +40,7 @@ import groundedStub from "./shaders/grounded-stub.wgsl?raw";
 import hazeStub from "./shaders/haze-stub.wgsl?raw";
 import knobsStub from "./shaders/knobs-stub.wgsl?raw";
 import nightStub from "./shaders/night-stub.wgsl?raw";
+import reflectStub from "./shaders/reflect-stub.wgsl?raw";
 import rimStub from "./shaders/rim-stub.wgsl?raw";
 import shadowSource from "./shaders/shadows.wgsl?raw";
 import {
@@ -76,6 +77,8 @@ export interface ShadowPass {
   setNight(night: number): void;
   /** Elements as solid blocks (attached, contact-hardening shadows) or floating plates. */
   setGrounded(grounded: boolean): void;
+  /** How glossy the page is, 0..1: reflections of raised elements (see reflected). */
+  setGloss(gloss: number): void;
   /** The page's background colour (0..1 RGB), for coloured shadows. Default white. */
   setPageColor(rgb: readonly [number, number, number]): void;
   /** Upload one alpha mask (all its mip levels) into its atlas slot. */
@@ -202,6 +205,8 @@ interface Features {
   gobo: boolean;
   /** The page is dark (night > 0): lamp pools and the room's exposure (see nightRoom). */
   night: boolean;
+  /** The page is glossy: raised elements are reflected on it (see reflected). */
+  reflect: boolean;
 }
 
 /**
@@ -251,7 +256,7 @@ export function createShadowPass(
   // them (patterns: gobo.wgsl; grounded shadows: grounded.wgsl; glass
   // caustics: caustics.wgsl; highlight bloom: bloom.wgsl; haze's passes:
   // haze.wgsl; material knobs: knobs.wgsl; glare: glare.wgsl; edges
-  // catching a glow: rim.wgsl, with bounce light; night: night.wgsl), so they
+  // catching a glow: rim.wgsl, with bounce light; night: night.wgsl; a glossy page's reflections: reflect.wgsl), so they
   // don't add to every page's download; until then a stub stands in.
   // Loading one rebuilds the module and the pipelines.
   const extra = (stub: string, load: () => Promise<{ default: string }>) => ({
@@ -271,6 +276,7 @@ export function createShadowPass(
     glare: extra(glareStub, () => import("./shaders/glare.wgsl?raw")),
     rim: extra(rimStub, () => import("./shaders/rim.wgsl?raw")),
     night: extra(nightStub, () => import("./shaders/night.wgsl?raw")),
+    reflect: extra(reflectStub, () => import("./shaders/reflect.wgsl?raw")),
   };
   const shadeCode = () =>
     commonSource +
@@ -371,9 +377,10 @@ export function createShadowPass(
     grounded: false,
     gobo: false,
     night: false,
+    reflect: false,
   };
   const featureKey = () =>
-    `${features.haze},${features.tint},${features.frame},${features.hue},${features.glass},${features.shaped},${features.spot},${features.sky},${features.matx},${features.knobs},${features.bloom},${features.glare},${features.grounded},${features.gobo},${features.night}`;
+    `${features.haze},${features.tint},${features.frame},${features.hue},${features.glass},${features.shaped},${features.spot},${features.sky},${features.matx},${features.knobs},${features.bloom},${features.glare},${features.grounded},${features.gobo},${features.night},${features.reflect}`;
   let pipelines = shadingPipelines(features);
   variants.set(featureKey(), pipelines);
   // Switch pipeline variants when a feature turns on or off. "auto"
@@ -816,6 +823,11 @@ export function createShadowPass(
 
     setGrounded(grounded) {
       selectFeatures({ grounded });
+    },
+
+    setGloss(gloss) {
+      uniformF32[19] = Math.min(Math.max(gloss, 0), 1);
+      selectFeatures({ reflect: gloss > 0 });
     },
 
     setPageColor(rgb) {

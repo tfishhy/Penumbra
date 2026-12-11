@@ -147,6 +147,10 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
       shadows.setGrounded(grounded);
       changed();
     },
+    setGloss(gloss) {
+      shadows.setGloss(gloss);
+      changed();
+    },
     setSlabs(slabs) {
       shadows.setSlabs(slabs);
       slabCount = slabs.length;

@@ -1,0 +1,58 @@
+// A glossy page (roadmap 13.2), loaded once a page sets floor.gloss > 0.
+//
+// On a polished desk or a wet street, what stands on the surface shows a
+// faint mirror image of itself just below it, toward the viewer. The page
+// is seen from the front and a little above, so an element h px up has its
+// reflection about REFLECT_DROP × h below its own outline (the mirror image
+// is as far under the surface as the element is over it, and the eye sees
+// the gap between them foreshortened). Real gloss is never a perfect
+// mirror: the microfacets spread each reflected ray, so the image blurs in
+// proportion to its distance from the surface (1 + REFLECT_BLUR × h px),
+// and it fades the same way (half strength at REFLECT_FADE px up).
+//
+// Each slab above the visible surface at p is tested at the point whose
+// reflection lands on p, q = p − (0, REFLECT_DROP × gap), with a soft
+// edge as wide as its blur. Its colour is the element's own (its albedo),
+// so a white card on a white page leaves no visible reflection, as in life,
+// while a coloured button tints the gloss below it. Partly transparent
+// elements (glass) reflect in proportion to what they block.
+//
+// A reflection is specular: light from the element that bounces off the
+// surface's top coat, which the element's own shadow (a lack of light
+// reaching the surface from the lamp) does not dim. So it goes over the
+// overlay's shadows and light c: out = reflection over c, one
+// premultiplied colour. Under a card's shadow on a glossy floor, the card's
+// pale mirror image shows through, as it does on a polished table.
+const REFLECT_MAX = 0.45; // a reflection's opacity at gloss 1, touching the surface
+const REFLECT_FADE = 64.0; // px of height at which it is half as strong
+
+fn reflected(c: vec4f, p: vec2f, tile: u32, r: Receiver) -> vec4f {
+  if (u.gloss <= 0.0) {
+    return c;
+  }
+  var col = vec3f(0.0); // premultiplied reflection colour
+  var a = 0.0; // its opacity
+  let count = tileCounts[tile];
+  for (var i = 0u; i < count; i++) {
+    let index = tileSlabs[tile * MAX_PER_TILE + i];
+    let s = slab(index);
+    let gap = s.params.y - r.topZ;
+    if (gap <= 0.5) {
+      continue; // at or below the surface seen here: nothing to reflect
+    }
+    let q = p - vec2f(0.0, REFLECT_DROP * gap);
+    let local = toLocal(s, q - slabCenter(s));
+    let sd = sdRoundedBox(local, s.rect.zw, cornerRadius(s, local));
+    let blur = 1.0 + REFLECT_BLUR * gap;
+    let cover = 1.0 - smoothstep(-blur, blur, sd);
+    if (cover <= 0.0) {
+      continue;
+    }
+    let k = u.gloss * REFLECT_MAX * cover * s.params.w / (1.0 + gap / REFLECT_FADE);
+    // Nearer reflections go over farther ones; overlapping ones are rare
+    // and faint, so plain "over" in tile order is close enough.
+    col = lookOf(index).rgb * k + col * (1.0 - k);
+    a = k + a * (1.0 - k);
+  }
+  return vec4f(col + c.rgb * (1.0 - a), a + c.a * (1.0 - a));
+}

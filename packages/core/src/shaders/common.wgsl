@@ -44,6 +44,8 @@ struct Uniforms {
   // far the motes have drifted, seconds.
   dust: f32,
   dustTime: f32,
+  // How glossy the page is, 0..1 (see reflected() in reflect.wgsl).
+  gloss: f32,
 }
 
 // One light; see LIGHT_FLOATS in src/light.ts for the packing.
@@ -484,5 +486,19 @@ fn influenceBox(s: Slab) -> vec4f {
       hi = max(hi, max(c + e, sh.center + she) + margin);
     }
   }
+  // On a glossy page its reflection shows below it (reflect.wgsl), at most
+  // REFLECT_DROP × its height down, blurred by 1 + REFLECT_BLUR × height.
+  if (u.gloss > 0.0) {
+    let z = s.params.y;
+    let blur = 2.0 + 2.0 * REFLECT_BLUR * z;
+    lo.x = min(lo.x, c.x - e.x - blur);
+    hi = max(hi, c + e + vec2f(blur, REFLECT_DROP * z + blur));
+  }
   return vec4f(lo, hi);
 }
+
+// A reflection on a glossy page is seen this far below the element, per px
+// of its height, and blurred over this many px per px of height (see
+// reflect.wgsl). In common.wgsl because tile binning reserves room for it.
+const REFLECT_DROP = 0.75;
+const REFLECT_BLUR = 0.35;

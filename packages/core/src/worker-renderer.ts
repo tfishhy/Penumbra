@@ -185,6 +185,10 @@ export async function createWorkerRenderer(
       send({ type: "grounded", grounded });
       invalidate();
     },
+    setGloss(gloss) {
+      send({ type: "gloss", gloss });
+      invalidate();
+    },
     setSlabs(slabs) {
       pendingSlabs = slabs;
       invalidate();

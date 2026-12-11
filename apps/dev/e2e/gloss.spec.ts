@@ -1,0 +1,48 @@
+import { expect, test } from "@playwright/test";
+import { samplePixels, waitForScene } from "./pixels.ts";
+
+// A reflective floor (roadmap 13.2). On a glossy page a raised element
+// shows a faint mirror image just below its outline; off, nothing changes.
+
+test.use({ viewport: { width: 1280, height: 800 } });
+
+interface Scene {
+  setFloor(floor: { gloss?: number }): void;
+}
+
+const lum = ([r = 0, g = 0, b = 0]: number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+test("a glossy page reflects a raised element just below it", async ({ page }) => {
+  test.setTimeout(90_000);
+  await waitForScene(page, "/lab.html?light=lamp&haze=0&theme=dark");
+  await page.waitForTimeout(800);
+  // "Clear" (frosted, 30 px up): its reflection lies about 0.75 × 30 px
+  // below its bottom edge.
+  const box = await page.locator(".glass.clear").boundingBox();
+  if (!box) throw new Error("no .glass.clear");
+  const below: [number, number] = [
+    Math.round(box.x + box.width * 0.3),
+    Math.round(box.y + box.height + 14),
+  ];
+  const far: [number, number] = [640, 790];
+  const [matteBelow = [], matteFar = []] = await samplePixels(page, [below, far]);
+  const set = (gloss: number) =>
+    page.evaluate((g) => {
+      (window as unknown as { penumbra: Scene }).penumbra.setFloor({ gloss: g });
+    }, gloss);
+  await set(1);
+  await page.waitForTimeout(1200);
+  const [glossBelow = [], glossFar = []] = await samplePixels(page, [below, far]);
+  await set(0);
+  await page.waitForTimeout(800);
+  const [backBelow = []] = await samplePixels(page, [below]);
+  test.info().annotations.push({
+    type: "gloss",
+    description: `below ${matteBelow.join(",")} → ${glossBelow.join(",")} → ${backBelow.join(",")}; far ${matteFar.join(",")} → ${glossFar.join(",")}`,
+  });
+  expect(lum(glossBelow)).toBeGreaterThan(lum(matteBelow) + 6);
+  // Far from every element the page is unchanged.
+  expect(Math.abs(lum(glossFar) - lum(matteFar))).toBeLessThanOrEqual(2);
+  // Back to matte: as before.
+  expect(Math.abs(lum(backBelow) - lum(matteBelow))).toBeLessThanOrEqual(2);
+});

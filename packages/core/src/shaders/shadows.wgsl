@@ -1142,7 +1142,8 @@ fn shadeExact(p: vec2f, tile: u32, r: Receiver) -> vec4f {
     }
     c = mix(shade(p, tile, r.belowZ, r.below, r.belowSd), c, r.cover);
   }
-  return c;
+  // A glossy page reflects what stands on it (reflect.wgsl; a stub returns c).
+  return reflected(c, p, tile, r);
 }
 
 // --- Entry point 1: direct, full resolution ("high") -----------------------

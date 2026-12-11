@@ -187,6 +187,8 @@ const scene = createScene({
   ...(params.get("bounce") === "0" ? { bounce: false as const } : {}),
   // ?night=0..1 (roadmap 9.2): a room lit only by its lamps.
   ...(params.has("night") ? { night: Number(params.get("night")) } : {}),
+  // ?gloss=0..1 (roadmap 13.2): a glossy page reflects what stands on it.
+  ...(params.has("gloss") ? { floor: { gloss: Number(params.get("gloss")) } } : {}),
 });
 (window as unknown as { penumbra: typeof scene }).penumbra = scene;
 // ?preset=… (roadmap 5.1): a preset's rig instead of the mode's lights.

@@ -142,6 +142,10 @@ addEventListener("message", (event: MessageEvent<ToWorker>) => {
         shadows?.setGrounded(message.grounded);
         dirty = true;
         return;
+      case "gloss":
+        shadows?.setGloss(message.gloss);
+        dirty = true;
+        return;
       case "destroy":
         shadows?.destroy();
         device?.destroy();

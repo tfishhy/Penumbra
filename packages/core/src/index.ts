@@ -36,6 +36,7 @@ export {
   type BounceOptions,
   createScene,
   DEFAULT_BOUNCE,
+  type FloorOptions,
   type Scene,
   type SceneMode,
   type SceneOptions,
