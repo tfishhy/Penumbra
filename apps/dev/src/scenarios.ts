@@ -379,7 +379,9 @@ off?.addEventListener("change", () => {
   location.search = params.toString();
 });
 
-const theme = scenario?.theme ?? "light";
+// ?theme=dark|light overrides the scenario's theme (roadmap 17.3 looks at every
+// scenario on a dark page).
+const theme = (params.get("theme") as "dark" | "light" | null) ?? scenario?.theme ?? "light";
 document.documentElement.dataset.theme = theme;
 const status = document.querySelector<HTMLOutputElement>("#status");
 if (params.has("off") || !scenario) {

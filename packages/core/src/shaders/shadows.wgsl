@@ -793,17 +793,24 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       // Bloom: a halo around a sharp highlight under this lamp.
       glint += l.color.rgb * (l.color.w * reach * bloomAt(p, l, li, lp));
     }
-    if (GLASS && lightKind(l) != KIND_AMBIENT) {
-      // Caustics: light the glass above focuses here (added, like a glint).
-      glint += l.color.rgb * (l.color.w * reach) * causticAt(p, z, tile, l, lp);
-    }
+    // How much of the light's beam is let through toward p: a spotlight's
+    // cone and a gobo's pattern are directions from the lamp, so they
+    // decide for the light reaching p through glass too.
+    var beam = 1.0;
     if (SPOT) {
       // Outside a spotlight's cone the page is in its shadow: the pool of
       // light is everything the cone leaves unshadowed.
-      vc *= spotReach(l, li, p, z);
+      beam = spotReach(l, li, p, z);
     }
     if (GOBO && lightKind(l) != KIND_AMBIENT) {
-      vc *= goboAt(l, li, p, z, lp);
+      beam *= goboAt(l, li, p, z, lp);
+    }
+    vc *= beam;
+    if (GLASS && lightKind(l) != KIND_AMBIENT && beam > 0.0) {
+      // Caustics: light the glass above focuses here (added, like a glint).
+      // Only light that gets there: before 17.3 a glass card outside a
+      // spotlight's cone still drew its bright ring on a dark page.
+      glint += l.color.rgb * (l.color.w * reach * beam) * causticAt(p, z, tile, l, lp);
     }
     if (lamp) {
       // Outside its pool, or in its shadow, the lamp's share is missing.
