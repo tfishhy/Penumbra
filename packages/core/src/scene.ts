@@ -33,7 +33,9 @@ export type { FrameStats, SceneStats } from "./renderer.ts";
 /**
  * Which renderer a scene runs on: "starting" until decided (WebGPU device
  * creation is asynchronous), then "webgpu", "css" (the fallback), or
- * "none" (renderer: "webgpu" without WebGPU, or destroyed).
+ * "none" (renderer: "webgpu" without WebGPU, or destroyed). A "webgpu"
+ * scene whose GPU device is lost turns "css" (or "none" with renderer:
+ * "webgpu").
  */
 export type SceneMode = "starting" | "webgpu" | "css" | "none";
 
@@ -45,9 +47,12 @@ export interface TransitionOptions {
 
 export interface SceneOptions extends OverlayOptions {
   /**
-   * The lights (up to 8): directional, point, cursor and ambient. Missing
-   * fields take each type's defaults. Default: the theme's sun and sky light
-   * (cast shadows plus contact shadows; see theme.ts).
+   * The lights: directional, point, cursor, spot, area, tube, overhead,
+   * edge and ambient (see light.ts). Missing fields take each type's
+   * defaults. At most 8 (MAX_LIGHTS) are drawn, counting data-light and
+   * data-backlight elements after these; the rest are dropped with a
+   * console warning. Default: the theme's sun and sky light (cast shadows
+   * plus contact shadows; see theme.ts).
    */
   lights?: readonly LightInput[];
   /**
@@ -88,8 +93,9 @@ export interface SceneOptions extends OverlayOptions {
    * lights cast shadows on a lit page; 1 is night, where lights *add* light
    * to a dark page: positioned lights (point, spot, tube…) as pools that
    * fall off by the inverse-square law, directional lights (moonlight)
-   * evenly, and sky (ambient) lights as a fill by their strength. WebGPU
-   * only for now.
+   * evenly, and sky (ambient) lights as a fill by their strength. The CSS
+   * fallback approximates it with one dark layer and a soft pool cut out
+   * around each positioned light.
    */
   night?: number;
   /**
@@ -420,12 +426,17 @@ export function createScene(options: SceneOptions = {}): Scene {
       }
     }
     if (!next && want !== "webgpu" && !destroyed) {
-      // Loaded only where it's used: pages with WebGPU never fetch it.
-      const { createCssRenderer } = await import("./css-renderer.ts");
-      if (destroyed) return "none";
-      next = createCssRenderer({ root, quality });
+      next = await startCss();
       nextMode = "css";
     }
+    return adopt(next, nextMode);
+  };
+  // Loaded only where it's used: pages with WebGPU never fetch it.
+  const startCss = async () => {
+    const { createCssRenderer } = await import("./css-renderer.ts");
+    return destroyed ? null : createCssRenderer({ root, quality });
+  };
+  const adopt = (next: Renderer | null, nextMode: SceneMode): SceneMode => {
     if (destroyed) {
       next?.destroy();
       return "none";
@@ -439,6 +450,18 @@ export function createScene(options: SceneOptions = {}): Scene {
     renderer?.setGrounded(grounded);
     renderer?.setGloss(gloss);
     applyLights();
+    // A GPU device lost in use (driver reset, GPU process crash): go on
+    // with the CSS fallback, as without WebGPU, keeping every setting
+    // ("webgpu" never falls back: the mode becomes "none").
+    void next?.lost?.then(async (lost) => {
+      if (!lost || renderer !== next) return;
+      next.destroy();
+      renderer = null;
+      gpu = null;
+      mode = "starting";
+      const css = options.renderer === "webgpu" ? null : await startCss();
+      adopt(css, css ? "css" : "none");
+    });
     return mode;
   };
   const ready = start();

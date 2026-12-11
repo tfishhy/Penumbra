@@ -21,8 +21,9 @@ export interface WorkerRendererOptions {
  * canvas element's size, scroll. Each animation frame it posts the slabs
  * that changed and the view; the worker encodes and submits.
  *
- * Resolves to null where it can't run (no OffscreenCanvas, or no WebGPU in
- * workers); the scene then tries the main-thread renderer.
+ * Resolves to null where it can't run (no OffscreenCanvas, no WebGPU in
+ * workers, or a CSP that forbids blob workers); the scene then tries the
+ * main-thread renderer.
  */
 export async function createWorkerRenderer(
   options: WorkerRendererOptions,
@@ -33,8 +34,15 @@ export async function createWorkerRenderer(
   )
     return null;
 
-  const { startWorker } = await import("./worker-inline.ts");
-  const worker = startWorker();
+  let worker: Worker;
+  try {
+    const { startWorker } = await import("./worker-inline.ts");
+    worker = startWorker();
+  } catch {
+    // A strict Content-Security-Policy (no `worker-src blob:`) makes the
+    // Worker constructor throw: render on the main thread instead.
+    return null;
+  }
   const send = (message: ToWorker, transfer: Transferable[] = []) =>
     worker.postMessage(message, transfer);
 
@@ -80,11 +88,14 @@ export async function createWorkerRenderer(
     drawInterval: 1,
     gpu: null,
   };
+  let destroyed = false;
+  let onLost: (lost: boolean) => void = () => {};
+  const lost = new Promise<boolean>((resolve) => (onLost = resolve));
   worker.addEventListener("message", (event: MessageEvent<FromWorker>) => {
     if (event.data.type === "stats") stats = event.data;
+    else if (event.data.type === "lost") onLost(!destroyed);
   });
 
-  let destroyed = false;
   let requested = false;
   let size = { width: 0, height: 0, pxPerCss: 1 };
   let slabCount = options.slabs?.length ?? 0;
@@ -164,6 +175,7 @@ export async function createWorkerRenderer(
   document.addEventListener("scroll", onScroll, { capture: true, passive: true });
 
   return {
+    lost,
     setLights(lights, pointer) {
       send({ type: "lights", lights, pointer });
       invalidate();

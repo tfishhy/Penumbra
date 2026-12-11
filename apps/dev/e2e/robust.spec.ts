@@ -158,3 +158,52 @@ test("a change to one of 1,200 elements rescans only its subtree", async ({ page
   });
   await expect.poll(slabs).toBeLessThan(50);
 });
+
+// A GPU device lost while the page runs (driver reset, GPU process crash),
+// simulated by destroying the scene's device from outside: the scene must
+// carry on with the CSS fallback, keeping its lights.
+test("a lost GPU device falls back to CSS box-shadows, keeping the lights", async ({ page }) => {
+  await waitForScene(page, "/?theme=light");
+  type Scene = {
+    mode: string;
+    gpu: { device: GPUDevice } | null;
+    setLight(l: { angle: number }): void;
+  };
+  const scene = await page.evaluateHandle(
+    () => (window as unknown as { penumbra: Scene }).penumbra,
+  );
+  expect(await scene.evaluate((s) => s.mode)).toBe("webgpu");
+  await scene.evaluate((s) => s.setLight({ angle: 315 })); // shadows toward the top-left
+  await scene.evaluate((s) => s.gpu?.device.destroy());
+  await expect.poll(() => scene.evaluate((s) => s.mode), { timeout: 20_000 }).toBe("css");
+  expect(await scene.evaluate((s) => s.gpu)).toBeNull();
+  await expect(page.locator("canvas[data-penumbra-overlay]")).toHaveCount(0);
+  const shadow = await page
+    .locator(".card")
+    .first()
+    .evaluate((el) => getComputedStyle(el).boxShadow);
+  test.info().annotations.push({ type: "after loss", description: shadow });
+  expect(shadow).not.toBe("none");
+  expect(shadow).toMatch(/-\d/); // the 315° sun survived: negative offsets
+});
+
+test("lights past 8 are dropped with one warning per scene", async ({ page }) => {
+  const warnings: string[] = [];
+  page.on("console", (m) => {
+    if (m.type() === "warning" && m.text().includes("dropped")) warnings.push(m.text());
+  });
+  await waitForScene(page, "/?theme=light");
+  const lamps = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({ type: "point", x: 100 + 60 * i, y: 200 }));
+  type Scene = { setLights(l: object[]): void };
+  const scene = await page.evaluateHandle(
+    () => (window as unknown as { penumbra: Scene }).penumbra,
+  );
+  await scene.evaluate((s, l) => s.setLights(l), lamps(10));
+  await expect.poll(() => warnings.length, { timeout: 10_000 }).toBe(1);
+  expect(warnings[0]).toContain("2 light(s) dropped: at most 8");
+  // More changes, more frames: still one warning.
+  await scene.evaluate((s, l) => s.setLights(l), lamps(11));
+  await page.waitForTimeout(500);
+  expect(warnings).toHaveLength(1);
+});

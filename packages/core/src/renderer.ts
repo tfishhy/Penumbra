@@ -72,4 +72,9 @@ export interface Renderer {
   /** DOM mode: re-scan and re-read everything. */
   refresh(): void;
   destroy(): void;
+  /**
+   * WebGPU: resolves true if the GPU device is lost while in use (not by
+   * destroy()); the scene then falls back to the CSS renderer.
+   */
+  readonly lost?: Promise<boolean>;
 }
