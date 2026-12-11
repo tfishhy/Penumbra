@@ -24,6 +24,7 @@ import {
 import { lightThrough, MATERIAL_NAMES, MATERIALS, parseColor } from "./material.ts";
 import type { Quality } from "./quality.ts";
 import type { Renderer } from "./renderer.ts";
+import { lampPool, POOL_SHARE } from "./shadow.ts";
 import type { BounceSettings } from "./shadow-pass.ts";
 
 /**
@@ -129,9 +130,6 @@ export const isLamp = (l: Light): l is Lamp =>
   l.type === "cursor" ||
   l.type === "overhead" ||
   l.type === "edge";
-/** Lamps fixed to the viewport: their shadows change as the page scrolls. */
-const followsViewport = (l: Light) =>
-  l.type === "cursor" || l.type === "overhead" || l.type === "edge";
 
 /** The viewport: its scroll position and size, CSS px. */
 export interface LampView {
@@ -541,6 +539,130 @@ export function nightLayer(
   return `:where(html)::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2147483647; background: rgb(6 8 16 / ${dark});${mask} }`;
 }
 
+/**
+ * A lamp's pool by day without WebGPU (roadmap 17.1), the CSS twin of the
+ * shader's `dim` (poolDim in shadow.ts): away from its positioned lights
+ * the page misses their share of the light, so it is dimmed by
+ *   POOL_SHARE · peak · (1 − Σ i·E / Σ i),   i = min(intensity, 1),
+ * E each light's pool (its reach window if it has a `radius`, else the
+ * inverse-square law of a point `height` px up, lampPool), peak the
+ * brightest i. One fixed grey layer (`html::before`, no pointer events)
+ * as opaque as POOL_SHARE · peak, masked by the full layer minus each
+ * pool drawn at alpha (i / Σ i)·E: radial gradients for lamps, spots and
+ * the cursor, ellipses for panels and tubes (the GPU's nearest-point
+ * distance, measured across the shape), linear gradients for the overhead
+ * and edge bars. Like the night layer, the pools' union is source-over,
+ * not a sum, which only differs where pools overlap (there the page is lit
+ * anyway). Shadows don't cut the pool here (the lamp's box-shadows
+ * darken them already). Night blends it out, as on the GPU, where night's
+ * own room takes over. Empty with no positioned light.
+ */
+export function poolLayer(
+  lights: readonly Light[],
+  night: number,
+  view: LampView,
+  pointer: { x: number; y: number } | null,
+): string {
+  const scale = 1 - Math.min(Math.max(night, 0), 1);
+  const pools: { i: number; make: (w: number) => string }[] = [];
+  // E at STOPS × the outer distance, written as alpha stops (× weight later).
+  const a3 = (v: number) => Math.round(v * 1000) / 1000;
+  const STOPS = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 1];
+  // Stops in px, or with `total`, in % of it (an ellipse's stops are
+  // measured along each axis in proportion).
+  const profile =
+    (l: Lamp, near: number, far: number, at: (d: number) => number, total = 0) =>
+    (w: number) =>
+      STOPS.map((t) => {
+        const d = t * far;
+        const e = t === 1 ? 0 : Math.min(at(d), 1) * falloff(d, l.radius);
+        const pos = total > 0 ? `${round(((near + d) / total) * 100)}%` : `${round(near + d)}px`;
+        return `rgb(0 0 0 / ${a3(w * e)}) ${pos}`;
+      }).join(", ");
+  // How far a pool reaches: its radius, or where the inverse-square law
+  // has fallen to ~1 % (4 heights).
+  const outer = (l: Lamp) => (l.radius > 0 ? l.radius : 4 * Math.max(l.height, 1));
+  const law = (l: Lamp) => (d: number) => (l.radius > 0 ? 1 : lampPool(d, l.height));
+  for (const l of lights) {
+    if (!isLamp(l) || !(l.intensity > 0)) continue;
+    const i = Math.min(l.intensity, 1);
+    let make: (w: number) => string;
+    if (l.type === "point" || l.type === "cursor") {
+      const p =
+        l.type === "point"
+          ? l
+          : pointer && { x: pointer.x + view.scrollX, y: pointer.y + view.scrollY };
+      if (!p) continue;
+      const r = outer(l);
+      const stops = profile(l, 0, r, law(l));
+      const at = `${round(p.x - view.scrollX)}px ${round(p.y - view.scrollY)}px`;
+      make = (w) => `radial-gradient(circle ${round(r)}px at ${at}, ${stops(w)})`;
+    } else if (l.type === "spot") {
+      // Centred on its aim; E is the lamp's law times the cone's reach,
+      // averaged over four directions from the aim.
+      const t = typeof l.target === "object" ? l.target : { x: l.x, y: l.y };
+      const r = Math.min(
+        outer(l),
+        l.height * Math.tan((Math.min(l.cone, 80) * Math.PI) / 180) * 1.5,
+      );
+      const e = (d: number) => {
+        let sum = 0;
+        for (const [ux, uy] of [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ] as const) {
+          const x = t.x + ux * d;
+          const y = t.y + uy * d;
+          const lp = l.radius > 0 ? 1 : lampPool(Math.hypot(x - l.x, y - l.y), l.height);
+          sum += lp * spotReach(l, x, y);
+        }
+        return sum / 4;
+      };
+      const stops = profile(l, 0, Math.max(r, 1), e);
+      const at = `${round(t.x - view.scrollX)}px ${round(t.y - view.scrollY)}px`;
+      make = (w) => `radial-gradient(circle ${round(Math.max(r, 1))}px at ${at}, ${stops(w)})`;
+    } else if (l.type === "area" || l.type === "tube") {
+      const shape = l.type === "area" ? areaShape(l) : tubeShape(l);
+      const [ax, ay] = shape.along;
+      const len = Math.hypot(ax, ay) || 1;
+      // The shape's half extents on screen (its box, for a turned shape).
+      const hx = Math.abs(ax) + (shape.halfWidth * Math.abs(ay)) / len;
+      const hy = Math.abs(ay) + (shape.halfWidth * Math.abs(ax)) / len;
+      const r = outer(l);
+      // An ellipse r beyond the shape on both axes; the stops follow the
+      // distance across its shorter axis (0 over the shape).
+      const near = Math.min(hx, hy);
+      const across = profile(l, near, r, law(l), near + r);
+      const at = `${round(shape.c[0] - view.scrollX)}px ${round(shape.c[1] - view.scrollY)}px`;
+      const size = `${round(hx + r)}px ${round(hy + r)}px`;
+      make = (w) => `radial-gradient(${size} at ${at}, rgb(0 0 0 / ${a3(w)}) 0, ${across(w)})`;
+    } else {
+      // Overhead (from the top) and edge bars (from their side), in viewport
+      // px: E falls with the distance from the bar, offset px outside.
+      const side = l.type === "overhead" ? "top" : l.side;
+      const offset = Math.max(l.offset, 0);
+      const r = outer(l);
+      const stops = profile(l, 0, r, (d) => (l.radius > 0 ? 1 : lampPool(d + offset, l.height)));
+      const to = { top: "bottom", bottom: "top", left: "right", right: "left" }[side];
+      make = (w) => `linear-gradient(to ${to}, ${stops(w)})`;
+    }
+    pools.push({ i, make });
+  }
+  if (!pools.length || !(scale > 0)) return "";
+  let sum = 0;
+  let peak = 0;
+  for (const p of pools) {
+    sum += p.i;
+    peak = Math.max(peak, p.i);
+  }
+  const dim = a3(POOL_SHARE * peak * scale);
+  if (!(dim > 0)) return "";
+  const images = pools.map((p) => p.make(p.i / sum));
+  return `:where(html)::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2147483646; background: rgb(0 0 0 / ${dim}); mask-image: linear-gradient(#000, #000), ${images.join(", ")}; mask-composite: subtract${", add".repeat(images.length)}; }`;
+}
+
 export interface CssRendererOptions {
   root: Element;
   quality: Quality;
@@ -562,22 +684,21 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   const style = document.createElement("style");
   style.dataset.penumbraFallback = "";
   document.head.append(style);
-  // Night (nightLayer): a sheet of its own, rewritten as the page scrolls.
+  // Night (nightLayer) and the lamps' pools by day (poolLayer): a sheet of
+  // their own, rewritten as the page scrolls.
   let night = 0;
   const nightStyle = document.createElement("style");
   nightStyle.dataset.penumbraNight = "";
   const writeNight = () => {
-    const text = nightLayer(
-      lights,
-      night,
-      {
-        scrollX: window.scrollX,
-        scrollY: window.scrollY,
-        width: document.documentElement.clientWidth,
-        height: document.documentElement.clientHeight,
-      },
-      pointer,
-    );
+    const view: LampView = {
+      scrollX: window.scrollX,
+      scrollY: window.scrollY,
+      width: document.documentElement.clientWidth,
+      height: document.documentElement.clientHeight,
+    };
+    const text = [nightLayer(lights, night, view, pointer), poolLayer(lights, night, view, pointer)]
+      .filter(Boolean)
+      .join("\n");
     if (nightStyle.textContent !== text) nightStyle.textContent = text;
     if (text && !nightStyle.isConnected) document.head.append(nightStyle);
   };
@@ -624,7 +745,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   };
   const paint = () => {
     frame = 0;
-    if (night > 0) writeNight();
+    if (night > 0 || lampsOn || nightStyle.textContent) writeNight();
     const view: LampView = {
       scrollX: window.scrollX,
       scrollY: window.scrollY,
@@ -651,7 +772,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   // A cursor or a bar is fixed to the viewport: it lands elsewhere on the
   // page when it scrolls.
   const onScroll = () => {
-    if (lights.some(followsViewport) || night > 0) schedule();
+    if (lampsOn || night > 0) schedule();
   };
   const resizes = new ResizeObserver(relayout);
   resizes.observe(root);

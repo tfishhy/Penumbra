@@ -9,10 +9,12 @@ import {
   type LampBox,
   lampShadow,
   nightLayer,
+  poolLayer,
   stretchedShadow,
 } from "./css-renderer.ts";
 import { type Light, pointShadow, resolveLight, shadowStep } from "./light.ts";
 import { MATERIALS } from "./material.ts";
+import { lampPool, POOL_SHARE } from "./shadow.ts";
 
 const sun = resolveLight({
   type: "directional",
@@ -379,5 +381,67 @@ describe("stretchedShadow (roadmap 16.4: tubes and panels in the fallback)", () 
 
   it("casts nothing from a light below the element", () => {
     expect(stretchedShadow(tube, 30, 8, box, 40, 0, 0.5)).toBeNull();
+  });
+});
+
+describe("poolLayer (roadmap 17.1)", () => {
+  const view = { scrollX: 0, scrollY: 100, width: 1000, height: 800 };
+  const lamp = resolveLight({ type: "point", x: 300, y: 400, height: 200 });
+  const sun = resolveLight({ type: "directional" });
+  const alphas = (css: string) =>
+    [...css.matchAll(/rgb\(0 0 0 \/ ([\d.]+)\) ([\d.]+)(px|%)/g)].map((m) => [
+      Number(m[1]),
+      Number(m[2]),
+    ]);
+
+  it("is nothing without a positioned light, or at full night", () => {
+    expect(poolLayer([sun], 0, view, null)).toBe("");
+    expect(poolLayer([lamp], 1, view, null)).toBe("");
+    expect(poolLayer([resolveLight({ type: "cursor" })], 0, view, null)).toBe("");
+  });
+
+  it("dims the page by POOL_SHARE with the lamp's pool cut out, in viewport px", () => {
+    const css = poolLayer([sun, lamp], 0, view, null);
+    expect(css).toContain(":where(html)::before");
+    expect(css).toContain("pointer-events: none");
+    expect(css).toContain(`background: rgb(0 0 0 / ${POOL_SHARE})`);
+    // Out to 4 heights, at (300, 300) in the viewport.
+    expect(css).toContain("circle 800px at 300px 300px");
+    expect(css).toContain("mask-composite: subtract, add;");
+    // The stops follow the inverse-square law of a lamp 200 px up.
+    for (const [a, d] of alphas(css).slice(0, -1)) expect(a).toBeCloseTo(lampPool(d ?? 0, 200), 2);
+  });
+
+  it("follows a radius's reach window, and fades with night", () => {
+    const reach = resolveLight({ type: "point", x: 300, y: 400, height: 200, radius: 400 });
+    const css = poolLayer([reach], 0.5, view, null);
+    expect(css).toContain("circle 400px");
+    expect(css).toContain(`background: rgb(0 0 0 / ${POOL_SHARE / 2})`);
+    const [, half] = alphas(css).find(([, d]) => d === 200) ?? [];
+    expect(half).toBe(200);
+    expect(alphas(css).find(([, d]) => d === 200)?.[0]).toBeCloseTo(0.5625, 3); // (1 − ¼)²
+  });
+
+  it("shares one POOL_SHARE among several lamps, weighted by intensity", () => {
+    const dim = resolveLight({ type: "point", x: 800, y: 400, height: 200, intensity: 0.5 });
+    const css = poolLayer([lamp, dim], 0, view, null);
+    expect(css).toContain(`background: rgb(0 0 0 / ${POOL_SHARE})`); // the brightest's
+    expect(css).toContain("mask-composite: subtract, add, add;");
+    const centres = alphas(css).filter(([, d]) => d === 0);
+    expect(centres.map(([a]) => a)).toEqual([0.667, 0.333]);
+  });
+
+  it("draws the cursor where the pointer is, a tube as an ellipse and bars as linear gradients", () => {
+    const cursor = resolveLight({ type: "cursor" });
+    expect(poolLayer([cursor], 0, view, { x: 50, y: 60 })).toContain("at 50px 60px");
+    const tube = resolveLight({ type: "tube", x1: 100, y1: 300, x2: 500, y2: 300, height: 100 });
+    // Its reach (default radius 600) past its 200 px half-length, and across.
+    expect(poolLayer([tube], 0, view, null)).toContain(
+      "radial-gradient(800px 600px at 300px 200px",
+    );
+    const overhead = resolveLight({ type: "overhead" });
+    expect(poolLayer([overhead], 0, view, null)).toContain("linear-gradient(to bottom,");
+    const edge = resolveLight({ type: "edge", side: "right" });
+    expect(poolLayer([edge], 0, view, null)).toContain("linear-gradient(to left,");
   });
 });

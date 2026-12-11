@@ -57,7 +57,11 @@ function lamp(): LightInput {
   };
 }
 
-const options: SceneOptions = { quality: (params.get("quality") ?? "auto") as Quality };
+const options: SceneOptions = {
+  quality: (params.get("quality") ?? "auto") as Quality,
+  // ?renderer=css: the CSS fallback (roadmap 17.1 compares its pools with the GPU's).
+  renderer: (params.get("renderer") ?? "auto") as "auto" | "webgpu" | "css",
+};
 if (step >= 5) {
   options.lights =
     step >= 6

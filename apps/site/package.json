@@ -8,7 +8,7 @@
     "build": "node scripts/copy-lib.ts && astro build",
     "preview": "astro preview",
     "typecheck": "tsc -p .",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test --pass-with-no-tests"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",

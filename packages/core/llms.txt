@@ -208,6 +208,7 @@ Glass and frosted elements with a coloured background cast coloured shadows (sta
 | Sun and sky shadows | ✓ on the real surface below | ✓ relative to the element's own depth |
 | Lamps, cursor, area, spot and tube lights | ✓ | ✓ a shadow per element, pointing away from the lamp, fading with its reach (and a spot's cone); measured on layout changes, so a cursor move costs no layout read |
 | Overhead and edge lights | ✓ | ✓ per element, cast from the bar's nearest point; repainted as the page scrolls (the bars are fixed to the viewport) |
+| A lamp's pool by day | ✓ the page away from each positioned light (or in its shadow) dims by up to 7 % | ✓ the same dim, from one fixed grey layer (`html::before`, no pointer events) with each light's pool cut out of it: circles for lamps, spots and the cursor, ellipses for panels and tubes, gradients from the bars; shadows don't cut the pool; repainted as the page scrolls |
 | Rim highlights, sheen, glass edges | ✓ | — |
 | Glass's pale shadows | ✓ | ✓ |
 | Bounce light | ✓ tints neighbours, glow shadows | a coloured glow around the emitter only |
