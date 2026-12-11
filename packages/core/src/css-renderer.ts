@@ -217,34 +217,10 @@ export function lampShadow(
     if (l.type === "spot") reach *= spotReach(l, box.cx, box.cy, box.receiverZ);
     const alpha = round(Math.min(l.strength * box.opacity * reach, 1) * 100) / 100;
     if (alpha <= 0) continue;
-    const [r, g, b] = (parseColor(l.shadowColor) ?? [0, 0, 0]).map((c) => Math.round(c * 255));
-    const across = bar && acrossBar(bar, centre, at, box, cast.halfW / Math.max(box.halfW, 1e-3));
-    if (across) {
-      // Lit across a bar (see acrossBar): the shadow runs straight away
-      // from it, as long as the far edge's cast, and doesn't grow along the
-      // bar. One box-shadow can't stretch one way, so N copies step out to
-      // it, each sharper near the element and softer at the far end (the
-      // penumbra grows with distance), each 1 − (1 − α)^(1/N) dark so the
-      // part they all cover is α dark and the far end fades.
-      const { ux, uy, length } = across;
-      const a = round((1 - (1 - alpha) ** (1 / BAR_STEPS)) * 100) / 100;
-      // Each copy is blurred at least as far as the step between copies,
-      // so they blend into one smear rather than show as a stack of cards.
-      const step = length / BAR_STEPS;
-      for (let k = 1; k <= BAR_STEPS; k++) {
-        const t = k / BAR_STEPS;
-        const blur = Math.max(cast.sigma * BLUR_PER_SIGMA * t, step);
-        layers.push(
-          `${round(ux * length * t)}px ${round(uy * length * t)}px ${round(blur)}px 0px rgb(${r} ${g} ${b} / ${a})`,
-        );
-      }
-      const edge = edgeLight(ux * length, uy * length, l.strength * reach);
-      if (edge) edges.push(edge);
-      continue;
-    }
     const spread = Math.max(Math.min(cast.halfW - box.halfW, cast.halfH - box.halfH), 0);
     const edge = edgeLight(cast.cx - box.cx, cast.cy - box.cy, l.strength * reach);
     if (edge) edges.push(edge);
+    const [r, g, b] = (parseColor(l.shadowColor) ?? [0, 0, 0]).map((c) => Math.round(c * 255));
     layers.push(
       `${round(cast.cx - box.cx)}px ${round(cast.cy - box.cy)}px ${round(cast.sigma * BLUR_PER_SIGMA)}px ${round(spread)}px rgb(${r} ${g} ${b} / ${alpha})`,
     );

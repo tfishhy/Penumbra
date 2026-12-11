@@ -198,7 +198,7 @@ Glass and frosted elements with a coloured background cast coloured shadows (sta
 | | WebGPU | CSS fallback |
 |---|---|---|
 | Sun and sky shadows | ✓ on the real surface below | ✓ relative to the element's own depth |
-| Lamps, cursor, area, spot and tube lights | ✓ | ✓ a shadow per element, pointing away from the lamp, fading with its reach (and a spot's cone); beside a tube or panel it runs straight away from it, long and softening toward its far end, as on the GPU; measured on layout changes, so a cursor move costs no layout read |
+| Lamps, cursor, area, spot and tube lights | ✓ | ✓ a shadow per element, pointing away from the lamp, fading with its reach (and a spot's cone); measured on layout changes, so a cursor move costs no layout read |
 | Overhead and edge lights | ✓ | ✓ per element, cast from the bar's nearest point; repainted as the page scrolls (the bars are fixed to the viewport) |
 | Rim highlights, sheen, glass edges | ✓ | — |
 | Glass's pale shadows | ✓ | ✓ |
