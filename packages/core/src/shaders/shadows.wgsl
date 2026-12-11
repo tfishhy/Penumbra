@@ -617,10 +617,14 @@ const TINT_MAX = 0.3; // caps the veil, so text under it keeps its contrast
 // (and screening light over it would grey its text), so the page's colour is
 // taken as the brightest it gets, straight under the lamp, and away from the
 // pool the lamp's share of the light is missing: the page there is dimmed by
-//   POOL_SHARE · intensity · (1 − E·v),
+//   POOL_SHARE · i · (1 − E·v),   i = min(intensity, 1),
 // E the pool (below) and v how much of the lamp reaches the point (0 in its
 // shadow, so a lamp's shadow loses its share even in the middle of the pool,
 // where the other lights would otherwise fill it to near nothing).
+// Several lamps share the one POOL_SHARE: the missing part is their
+// intensity-weighted mean, Σ i·(1 − E·v) / Σ i, times the brightest i, so
+// three lamps lighting a spot together leave it as bright as one would,
+// and the far page dims as much as under one lamp, not three times.
 // The pool is the inverse-square, cosine-weighted light of a point h above
 // the surface (h = the lamp's height above it): with q = 1 + d²/h²,
 //   E = 1 / q^(3/2),
@@ -713,7 +717,9 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   var lamps = vec3f(0.0);  // night: Σ colour × intensity × pool × visibility
   var fill = vec3f(0.0);   // night: the sky's share of lamps (not added on dark pages)
   var glint = vec3f(0.0);  // small, sharp highlights: not held by the text cap
-  var dim = 1.0;           // day: the lamps' light missing outside their pools
+  var poolSum = 0.0;       // day: Σ i over the lamps (i = min(intensity, 1))
+  var poolMiss = 0.0;      //   Σ i·(1 − E·v): their light missing here
+  var poolPeak = 0.0;      //   the brightest lamp's i
   var look = Look(1.0, 1.0, 1.0, 0.0);
   var m: Material;
   var surf = Surface(vec3f(0.0, 0.0, 1.0), 0.0);
@@ -760,7 +766,10 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       // Out of this light's range: no shadow, no highlight, but by day its
       // pool's light is missing here.
       if (lamp) {
-        dim *= 1.0 - POOL_SHARE * min(l.color.w, 1.0);
+        let i = min(l.color.w, 1.0);
+        poolSum += i;
+        poolMiss += i;
+        poolPeak = max(poolPeak, i);
       }
       continue;
     }
@@ -793,7 +802,10 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     }
     if (lamp) {
       // Outside its pool, or in its shadow, the lamp's share is missing.
-      dim *= 1.0 - POOL_SHARE * min(l.color.w, 1.0) * (1.0 - pool * max(vc.r, max(vc.g, vc.b)));
+      let i = min(l.color.w, 1.0);
+      poolSum += i;
+      poolMiss += i * (1.0 - pool * max(vc.r, max(vc.g, vc.b)));
+      poolPeak = max(poolPeak, i);
     }
     if (u.night > 0.0) {
       if (lightKind(l) == KIND_POSITIONED) {
@@ -948,6 +960,7 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     glow += hazeAt(p, z); // every hazy light's air light, from fs_haze
   }
   // The direct lights' shadows (day), and the lamps' pools.
+  let dim = 1.0 - POOL_SHARE * poolPeak * poolMiss / max(poolSum, 1e-4);
   let kDay = (1.0 - lost / (1.0 + weights)) * dim;
   let rest = occlusion * rimK * inner;
   var k = max(kDay * rest, vec3f(u.shadowFloor));

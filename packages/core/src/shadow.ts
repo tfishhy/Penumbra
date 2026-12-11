@@ -124,14 +124,20 @@ export const POOL_SHARE = 0.07;
  * By day, how much a point keeps of the page's colour given the lamps' pools
  * (the `dim` factor in shadows.wgsl): each lamp of `intensity` whose pool is
  * `pool` here (its reach window if it has a radius, else lampPool) and which
- * reaches it unblocked by `visibility` takes away POOL_SHARE · min(intensity, 1) · (1 − pool · v).
+ * reaches it unblocked by `visibility` misses i·(1 − pool·v), i = min(intensity, 1);
+ * the page loses POOL_SHARE × the brightest i × the intensity-weighted mean.
  */
 export function poolDim(
   lamps: readonly { intensity: number; pool: number; visibility: number }[],
 ): number {
-  let dim = 1;
+  let sum = 0;
+  let miss = 0;
+  let peak = 0;
   for (const { intensity, pool, visibility } of lamps) {
-    dim *= 1 - POOL_SHARE * Math.min(Math.max(intensity, 0), 1) * (1 - pool * visibility);
+    const i = Math.min(Math.max(intensity, 0), 1);
+    sum += i;
+    miss += i * (1 - pool * visibility);
+    peak = Math.max(peak, i);
   }
-  return dim;
+  return 1 - (POOL_SHARE * peak * miss) / Math.max(sum, 1e-4);
 }

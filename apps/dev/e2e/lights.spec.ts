@@ -72,7 +72,18 @@ test("a cursor light follows the pointer, and is off until the pointer arrives",
 test("a point light's shadows fade out beyond its radius", async ({ page }) => {
   const card = await box(page, ".card.tall");
   // 200 px left of the card: with radius 100, the light doesn't reach it.
-  const lamp = { type: "point", height: 200, size: 20, strength: 0.6, x: card.x - 200, y: card.cy };
+  // Intensity 0: by day a lamp also dims the page outside its pool (16.1),
+  // which would darken the lit side too; this test is about its shadow,
+  // which depends on strength only.
+  const lamp = {
+    type: "point",
+    height: 200,
+    size: 20,
+    strength: 0.6,
+    intensity: 0,
+    x: card.x - 200,
+    y: card.cy,
+  };
   await setLights(page, [{ ...lamp, radius: 100 }]);
   await expectShadowOn(page, "none");
   await setLights(page, [{ ...lamp, radius: 0 }]); // unlimited reach

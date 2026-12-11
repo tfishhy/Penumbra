@@ -95,3 +95,14 @@ describe("lampPool and poolDim (a lamp's pool by day)", () => {
     expect(poolDim([])).toBe(1);
   });
 });
+
+describe("poolDim with several lamps", () => {
+  it("shares one POOL_SHARE: three lamps far away dim as much as one", () => {
+    const far = { intensity: 1, pool: 0, visibility: 1 };
+    expect(poolDim([far, far, far])).toBeCloseTo(1 - POOL_SHARE, 9);
+    const lit = { intensity: 1, pool: 1, visibility: 1 };
+    expect(poolDim([lit, lit, lit])).toBe(1);
+    // In one of three lamps' shadows: a third of the share is missing.
+    expect(poolDim([lit, lit, { ...lit, visibility: 0 }])).toBeCloseTo(1 - POOL_SHARE / 3, 9);
+  });
+});
