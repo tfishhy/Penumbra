@@ -4,7 +4,10 @@
   "description": "Real lighting for the web: WebGPU shadows, AO and bounce light over live HTML.",
   "license": "MIT",
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./src/element.ts",
+    "./dist/element.js"
+  ],
   "keywords": [
     "webgpu",
     "lighting",
@@ -23,7 +26,8 @@
   "bugs": "https://github.com/tfishhy/Penumbra/issues",
   "exports": {
     ".": "./src/index.ts",
-    "./react": "./src/react.ts"
+    "./react": "./src/react.ts",
+    "./element": "./src/element.ts"
   },
   "files": [
     "dist",
@@ -39,6 +43,10 @@
       "./react": {
         "types": "./dist/react.d.ts",
         "import": "./dist/react.js"
+      },
+      "./element": {
+        "types": "./dist/element.d.ts",
+        "import": "./dist/element.js"
       }
     },
     "types": "./dist/index.d.ts",

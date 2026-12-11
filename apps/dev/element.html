@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Penumbra · custom element</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <!-- penumbra-light/element (e2e: element.spec.ts). No framework, no
+         script of our own beyond the import: the element is the scene. The
+         query string becomes attributes (?quality=, ?night=, ?transition=,
+         ?theme=, ?preset=, ?gloss=) before the element is defined. -->
+    <header>
+      <h1>&lt;penumbra-scene&gt;</h1>
+      <p>
+        <button type="button" id="night">Night</button>
+        <output id="status">starting…</output>
+      </p>
+    </header>
+    <penumbra-scene id="scene">
+      <main class="grid">
+        <div class="card" id="card" data-depth="8">
+          <h2>Custom element</h2>
+          <p>Lit by the &lt;penumbra-scene&gt; around it.</p>
+        </div>
+        <button type="button" data-depth="4" data-material="gloss">A button</button>
+      </main>
+    </penumbra-scene>
+    <script type="module" src="/src/element.ts"></script>
+  </body>
+</html>
