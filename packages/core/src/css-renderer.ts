@@ -3,6 +3,7 @@ import {
   areaShape,
   areaSize,
   type CursorLight,
+  type DirectionalLight,
   type EdgeLight,
   edgeBar,
   falloff,
@@ -56,6 +57,29 @@ const round = (v: number) => Math.round(v * 10) / 10;
 const NO_SHADOW = "0 0 #0000";
 
 /**
+ * How bright the fallback's lit edge is at a light's full strength: the
+ * inset white line along the side facing the light (roadmap 11.1), the
+ * engine's rim light (the bevel facing the light catches it) as CSS can
+ * draw it. Faint, so it reads as an edge, not a border.
+ */
+export const EDGE_LIGHT = 0.6;
+
+/**
+ * An inset highlight on the edge of an element facing a light whose shadow
+ * falls along (dx, dy): an inset shadow shows on the side opposite its
+ * offset, so a 1 px offset along the shadow's direction lights the edge
+ * toward the light. None when the shadow falls straight down (an overhead
+ * light lights no edge more than another).
+ */
+export function edgeLight(dx: number, dy: number, strength: number): string | null {
+  const len = Math.hypot(dx, dy);
+  const alpha = round(Math.min(EDGE_LIGHT * strength, 1) * 100) / 100;
+  if (len < 0.05 || alpha <= 0) return null;
+  // 1.5 px in, softened over 2 px: about the engine's 1.5 px bevel.
+  return `inset ${round((1.5 * dx) / len)}px ${round((1.5 * dy) / len)}px 2px rgb(255 255 255 / ${alpha})`;
+}
+
+/**
  * The box-shadow list for an element `gap` px above its lit parent, made of
  * a material blocking `opacity` of the light: one shadow per directional or
  * ambient light. When nothing casts, a transparent shadow: unlike "none",
@@ -64,6 +88,11 @@ const NO_SHADOW = "0 0 #0000";
 export function cssShadow(gap: number, opacity: number, lights: readonly Light[]): string {
   if (!(gap > 0) || opacity <= 0) return NO_SHADOW;
   const layers: string[] = [];
+  // The key light (the strongest sun) lights the edge facing it.
+  const key = lights
+    .filter((l): l is DirectionalLight => l.type === "directional")
+    .reduce<DirectionalLight | null>((a, l) => (!a || l.strength > a.strength ? l : a), null);
+  const edge = key && edgeLight(...shadowStep(key), key.strength);
   for (const l of lights) {
     if (l.type !== "directional" && l.type !== "ambient") continue; // no CSS equivalent
     const alpha = round(Math.min(l.strength * opacity, 1) * 100) / 100;
@@ -77,6 +106,7 @@ export function cssShadow(gap: number, opacity: number, lights: readonly Light[]
       `${round(sx * gap)}px ${round(sy * gap)}px ${round(blur)}px rgb(${r} ${g} ${b} / ${alpha})`,
     );
   }
+  if (edge && layers.length) layers.push(edge); // after the shadows
   return layers.length ? layers.join(", ") : NO_SHADOW;
 }
 
@@ -141,6 +171,7 @@ export function lampShadow(
 ): string {
   if (!(box.z > box.receiverZ) || box.opacity <= 0) return NO_SHADOW;
   const layers: string[] = [];
+  const edges: string[] = []; // lit edges, after the shadows
   const centre = [box.cx, box.cy] as const;
   for (const l of lights) {
     if (!isLamp(l)) continue;
@@ -178,11 +209,14 @@ export function lampShadow(
     const alpha = round(Math.min(l.strength * box.opacity * reach, 1) * 100) / 100;
     if (alpha <= 0) continue;
     const spread = Math.max(Math.min(cast.halfW - box.halfW, cast.halfH - box.halfH), 0);
+    const edge = edgeLight(cast.cx - box.cx, cast.cy - box.cy, l.strength * reach);
+    if (edge) edges.push(edge);
     const [r, g, b] = (parseColor(l.shadowColor) ?? [0, 0, 0]).map((c) => Math.round(c * 255));
     layers.push(
       `${round(cast.cx - box.cx)}px ${round(cast.cy - box.cy)}px ${round(cast.sigma * BLUR_PER_SIGMA)}px ${round(spread)}px rgb(${r} ${g} ${b} / ${alpha})`,
     );
   }
+  layers.push(...edges);
   return layers.length ? layers.join(", ") : NO_SHADOW;
 }
 

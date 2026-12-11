@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { cssShadow, fallbackStylesheet, type LampBox, lampShadow } from "./css-renderer.ts";
+import {
+  cssShadow,
+  EDGE_LIGHT,
+  edgeLight,
+  fallbackStylesheet,
+  type LampBox,
+  lampShadow,
+} from "./css-renderer.ts";
 import { type Light, resolveLight, shadowStep } from "./light.ts";
 import { MATERIALS } from "./material.ts";
 
@@ -17,7 +24,7 @@ describe("cssShadow", () => {
     const [sx, sy] = shadowStep(sun as Extract<Light, { type: "directional" }>);
     // Offset = gap × shadowStep; CSS blur radius = 2σ, σ = gap × softness.
     const expected = `${Math.round(sx * 8 * 10) / 10}px ${Math.round(sy * 8 * 10) / 10}px 8px rgb(0 0 0 / 0.4)`;
-    expect(cssShadow(8, 1, [sun])).toBe(expected);
+    expect(cssShadow(8, 1, [sun])).toBe(`${expected}, ${edgeLight(sx, sy, 0.4)}`);
   });
 
   it("uses the light's shadow colour", () => {
@@ -29,7 +36,8 @@ describe("cssShadow", () => {
   it("adds a centred contact shadow per sky light", () => {
     expect(cssShadow(8, 1, [sky])).toBe("0px 0px 16px rgb(0 0 0 / 0.2)");
     expect(cssShadow(8, 1, [sun, sky]).split(", rgb").length).toBe(1); // one list...
-    expect(cssShadow(8, 1, [sun, sky]).match(/px rgb/g)).toHaveLength(2); // ...of two shadows
+    // ...of two shadows (and the sun's lit edge)
+    expect(cssShadow(8, 1, [sun, sky]).match(/(?<!inset \S+ \S+ )\S+px rgb/g)).toHaveLength(2);
   });
 
   it("slides a graded sky's shadow down, as the engine does", () => {
@@ -108,7 +116,9 @@ describe("lampShadow", () => {
     // Lamp 200 px left of the centre: s = 220 / 200 = 1.1, so the centre
     // moves 20 px right, the box grows 3 px (the short side) and the
     // penumbra is σ = 40 × 20 / 200 = 4 (blur 8).
-    expect(lampShadow(card, [lamp(300, 300)], null)).toBe("20px 0px 8px 3px rgb(0 0 0 / 0.6)");
+    expect(lampShadow(card, [lamp(300, 300)], null)).toBe(
+      "20px 0px 8px 3px rgb(0 0 0 / 0.6), inset 1.5px 0px 2px rgb(255 255 255 / 0.36)",
+    );
     const [x, y] = parse(lampShadow(card, [lamp(700, 100)], null));
     expect(x).toBeLessThan(0);
     expect(y).toBeGreaterThan(0);
@@ -210,5 +220,27 @@ describe("fallbackStylesheet with lamps", () => {
       ":where([data-depth]) { box-shadow: var(--penumbra-lamp, 0 0 #0000), var(--penumbra-shadow",
     );
     expect(css).toMatch(/emissive"\]\) \{ box-shadow: var\(--penumbra-lamp/);
+  });
+});
+
+describe("edgeLight (the fallback's lit edge, roadmap 11.1)", () => {
+  it("lights the edge facing the light: an inset offset along the shadow", () => {
+    // A sun from the top left throws shadows to the bottom right; the
+    // inset highlight then shows along the top and left edges.
+    expect(edgeLight(3, 4, 1)).toBe(`inset 0.9px 1.2px 2px rgb(255 255 255 / ${EDGE_LIGHT})`);
+    expect(edgeLight(-5, 0, 0.5)).toBe("inset -1.5px 0px 2px rgb(255 255 255 / 0.3)");
+  });
+
+  it("lights no edge under an overhead light, or at no strength", () => {
+    expect(edgeLight(0, 0, 1)).toBeNull();
+    expect(edgeLight(3, 4, 0)).toBeNull();
+  });
+
+  it("follows the strongest sun in an element's shadow list, and only with a shadow", () => {
+    const low = resolveLight({ type: "directional", angle: 315, strength: 0.1 });
+    const list = cssShadow(8, 1, [low, sun]);
+    const [sx, sy] = shadowStep(sun as Extract<Light, { type: "directional" }>);
+    expect(list.endsWith(edgeLight(sx, sy, 0.4) ?? "none")).toBe(true);
+    expect(cssShadow(0, 1, [sun])).not.toContain("inset");
   });
 });

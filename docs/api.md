@@ -98,7 +98,7 @@ Corners follow `border-radius`, including different radii per corner (`border-ra
 - `z-index` and stacking contexts don't change lighting: heights come from `data-depth` only. Where an element paints over a taller one, give it the greater depth.
 - Content inside an `<iframe>` isn't lit by the parent page's scene: create a scene inside the frame (the presets gallery does this).
 
-The engine never changes layout, hit-testing, focus order or the accessibility tree. With WebGPU it draws on a `pointer-events: none`, `aria-hidden` canvas over the page. Without WebGPU, the CSS fallback adds zero-specificity `box-shadow`s, so your own `box-shadow` always wins.
+The engine never changes layout, hit-testing, focus order or the accessibility tree. With WebGPU it draws on a `pointer-events: none`, `aria-hidden` canvas over the page. Without WebGPU, the CSS fallback adds zero-specificity `box-shadow`s, so your own `box-shadow` always wins. Besides each element's shadows, the fallback lights the edge facing each sun and lamp with a faint inset highlight (its rim light; most visible on dark surfaces).
 
 ## `createScene(options?): Scene`
 
