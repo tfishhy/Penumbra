@@ -63,6 +63,8 @@ if (step >= 5) {
     step >= 6
       ? [{ type: "ambient", strength: 0.3 }, lamp(), { type: "cursor" }]
       : [{ type: "ambient" }, lamp(), { type: "cursor" }];
+  // ?sun=1 keeps the default sun beside the lamp (roadmap 16.1's test).
+  if (params.get("sun") === "1") options.lights = [{ type: "directional" }, ...options.lights];
 }
 if (step >= 6) {
   options.theme = "dark";

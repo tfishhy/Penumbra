@@ -4,10 +4,7 @@
 // A lamp's pool on the page: the inverse-square, cosine-weighted light of a
 // point h above it, 1 straight below and falling as (1 + d²/h²)^(-3/2).
 fn nightPool(l: Light, p: vec2f, z: f32, lp: vec2f) -> f32 {
-  let h = max(l.geom.z - z, 1.0);
-  let d = p - lp;
-  let q = 1.0 + dot(d, d) / (h * h);
-  return 1.0 / (q * sqrt(q));
+  return poolAt(l, p, z, lp);
 }
 
 // Bounce from a lamp's pool (roadmap 10.5). At night the bright patch a

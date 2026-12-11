@@ -610,6 +610,31 @@ fn liftAt(z: f32) -> f32 {
 const TINT_GAIN = 0.22;
 const TINT_MAX = 0.3; // caps the veil, so text under it keeps its contrast
 
+// --- A lamp's pool by day (roadmap 16.1) -----------------------------------
+//
+// By day a lamp shares the page with the sun and the sky. What a viewer sees
+// of it is its share of the light at each point,
+//   share = E_lamp / (E_sky + E_sun + E_lamp),
+// E_lamp = intensity × reach × poolAt (the inverse-square pool), E_sun the
+// suns' intensities, E_sky = DAY_SKY. Two things follow it:
+// - its colour: the tint veil's weight for a positioned light is
+//   TINT_POOL × its share (before: × its reach, which spans the whole
+//   radius, so a warm lamp tinted the whole page peach);
+// - its brightness. The overlay can only darken (multiply) or screen, and
+//   screening light onto a near-white page lifts its text more than the
+//   page (a pool that washes labels out). A camera does it the other way:
+//   exposed for the lamp's pool, the room around it comes out darker. The
+//   exposure is the light here over the light at the pools' centres,
+//     X = (E_sky + E_sun + Σ E_lamp) / (E_sky + E_sun + Σ intensity),
+//   1 under a lamp, (E_sky + E_sun) / (… + intensity) far from it, and the
+//   page is multiplied by 1 − DAY_DIM × (1 − X): a fraction of a real
+//   camera's, so the page far away keeps its colour but for a few percent.
+//   A multiply keeps every contrast ratio. Shadows darken on top.
+// At night the night room does both: they fade with (1 − night).
+const DAY_SKY = 0.5;
+const DAY_DIM = 0.12;
+const TINT_POOL = 0.3;
+
 // --- Energy: how several lights' shadows combine ----------------------------
 //
 // The page's colour is what it looks like with every light reaching it. Each
@@ -677,6 +702,19 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   var lamps = vec3f(0.0);  // night: Σ colour × intensity × pool × visibility
   var fill = vec3f(0.0);   // night: the sky's share of lamps (not added on dark pages)
   var glint = vec3f(0.0);  // small, sharp highlights: not held by the text cap
+  var poolE = 0.0;         // day: Σ the lamps' light here, unshadowed (16.1)
+  var peakE = 0.0;         //   Σ their intensities: their light at its peak
+  var sunE = 0.0;          //   Σ the suns' intensities
+  // A lamp's share of the light needs the totals first (the main loop meets
+  // lights in any order, and skips those out of range).
+  for (var li = 0u; li < u.lightCount; li++) {
+    let kind = lightKind(lights[li]);
+    if (kind == KIND_DIRECTIONAL) {
+      sunE += lights[li].color.w;
+    } else if (kind == KIND_POSITIONED) {
+      peakE += lights[li].color.w;
+    }
+  }
   var look = Look(1.0, 1.0, 1.0, 0.0);
   var m: Material;
   var surf = Surface(vec3f(0.0, 0.0, 1.0), 0.0);
@@ -741,6 +779,12 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     if (GOBO && lightKind(l) != KIND_AMBIENT) {
       vc *= goboAt(l, li, p, z, lp);
     }
+    var dayE = 0.0; // this lamp's light here by day (its pool)
+    if (lightKind(l) == KIND_POSITIONED) {
+      let pool = poolAt(l, p, z, lp);
+      dayE = l.color.w * reach * pool;
+      poolE += dayE;
+    }
     if (u.night > 0.0) {
       if (lightKind(l) == KIND_POSITIONED) {
         let e = reach * nightPool(l, p, z, lp);
@@ -782,7 +826,11 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       let saturation = 1.0 - min(l.color.r, min(l.color.g, l.color.b)) / max(peak, 1e-4);
       if (saturation > 0.01) {
         let lit = max(vc.r, max(vc.g, vc.b));
-        let w = saturate(TINT_GAIN * l.color.w * reach * lit);
+        var w = saturate(TINT_GAIN * l.color.w * reach * lit);
+        if (lightKind(l) == KIND_POSITIONED) {
+          // A lamp tints its pool, not its whole radius (see TINT_POOL).
+          w = saturate(TINT_POOL * dayE / (DAY_SKY + sunE + dayE) * lit);
+        }
         // Coloured lights add: sum their chromas (colour over its brightest
         // channel), each weighted by how strongly it tints here.
         hueSum += l.color.rgb / peak * w;
@@ -895,6 +943,13 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   let kDay = 1.0 - lost / (1.0 + weights); // the direct lights' shadows (day)
   let rest = occlusion * rimK * inner;
   var k = max(kDay * rest, vec3f(u.shadowFloor));
+  if (peakE > 0.0 && !(index >= 0 && m.b.w > 0.0)) {
+    // Exposed for the lamps' pools (see DAY_DIM). Emitters are their own
+    // light.
+    let base = DAY_SKY + sunE;
+    let exposure = (base + poolE) / (base + peakE);
+    k *= 1.0 - DAY_DIM * (1.0 - u.night) * (1.0 - exposure);
+  }
   // Emitters are light sources: the dark room doesn't dim them.
   if (u.night > 0.0 && !(index >= 0 && m.b.w > 0.0)) {
     // One shadow, not two. At night a light's shadow is already in `lamps`:
