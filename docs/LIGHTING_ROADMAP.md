@@ -800,7 +800,7 @@ decision: reach first (bindings, assistants, a tutorial), because the product is
   - **Done:** screenshots of every scenario, recipe and lab mode showed one recurring flaw: at night, the floor beside a lamp-lit card came out darker than the room's corners the lamp never reached, and each spotlight darkened the others' pools. Cause: at night a light's shadow was counted twice: its light was already left out of the room where it is blocked (the night room adds colour × E × visibility per light), and the day-time shadow factor was multiplied on top, so a full shadow of strength s came out (1 − s) × the room with no lamp at all. Now k = room − (1 − n)(1 − k_day): the day share keeps its shadows, the night share takes its own, each once; at n = 1 a shadow is exactly the room with that light off; contact shadows, rims and glass still multiply. A few ALU ops in the existing shading, no new pass. Ranked list for Phase 16, from the same screenshots: a warm lamp plus the default sun tints a light page peach while its shadows barely show (tutorial step 5); the cursor light is hard to see on light pages; a faint outline below glass toasts at night.
   - **Test:** `e2e/night.spec.ts` "a lamp's shadow is the room without that lamp, never darker": a low lamp left of the hero card at night 1 with a 0.3 fill; the gap right of the card is in full umbra and must be at least as bright as with the lamp off (fails before: 55 vs 89 luminance). `lit-bounce.spec.ts` adjusted for the brighter shadows. Full e2e 203/203. Bench (software, n=100, medium, 8 s) gpu p50 432.7 ms, unchanged. Image: `images/roadmap/15.5-night-shadow-once.png` (lamp and gallery scenarios, before/after).
 
-Handoff (2026-12-11): Phase 15 and its checkpoint are done. Phase 16: 16.1–16.3 done; continue at 16.4.
+Handoff (2026-12-11): Phase 16 and its checkpoint are done. Start Phase 17 at 17.1 in a fresh session.
 
 ## Phase 16 — Lamps that read on light pages, and the fallback catching up
 
@@ -819,6 +819,18 @@ decision: realism first, from what the screenshots showed rather than a list wri
   - **Test:** `e2e/glass-night.spec.ts`: at night 1 the toast's edge is < 10 brighter than its inside (before: 59, fails); by day the rim still shows (> 30). Unit +1, core 308/308. Full e2e 208/208. Bench gpu p50 464.7 ms. Image: `images/roadmap/16.3-glass-night.png` (top: day, before/after, unchanged; bottom: night 1, before/after).
 - [ ] **16.4 Long lights in the fallback.** Tube and area lights cast their elongated soft shadows in the CSS renderer, matching the GPU's direction and length.
 
+## Phase 17 — The fallback's pools, a lamp beside the sun everywhere, and cheaper backlights
+
+Plan: Phase 16 made lamps read as local lights by dimming the page away from them, on the GPU only; the CSS fallback still shows no pool (17.1). The tutorial dropped the sun at step 5 because a lamp beside it used to only tint the page; it can keep it now, and the docs should say how the pool works (17.2). Dark pages haven't been looked at with the day pool: a realism pass over every scenario and recipe in the dark theme, fixing the worst recurring thing (17.3). Backlights were the most expensive effect measured (7 backlights +39 %, 13.5); measure where the time goes and cut it without changing the look (17.4). Then a recipe that puts the new pools to work (17.5).
+
+decision: the fallback first (it is the next priority after realism, and pools are now part of how light reads), then the docs that teach it, then realism on dark pages, then performance measured before optimising.
+
+- [ ] **17.1 Pools in the fallback.** The CSS renderer dims the page away from its lamps as the GPU does (one fixed layer of radial gradients, like its night layer), cursor included, and nothing when there are no positioned lights. Test: CSS vs GPU luma at the pool and far corner within 10 on the tutorial's step 5 with the sun.
+- [ ] **17.2 The tutorial keeps the sun.** Step 5 adds the lamp beside the default sun; docs/tutorial.md, api.md and troubleshooting explain the pool (why the page dims, how `radius` and `intensity` set it); screenshots re-run.
+- [ ] **17.3 A realism pass on dark pages.** Screenshot every scenario, recipe and lab mode in the dark theme; fix the most visibly wrong recurring thing with a test that fails without it; list the rest.
+- [ ] **17.4 Cheaper backlights.** Measure per pass with 7 backlights (bench `--effects=2`); cut the largest cost without changing the image (pixel test before/after within 2); put the numbers in the commit.
+- [ ] **17.5 A recipe: a desk at noon.** Sun, a desk lamp and the cursor on one page, each pool readable, in `docs/recipes.md` and the recipes page, with its e2e.
+
 ## Later (not this run)
 
 - **M6 site** (`apps/site`, Astro draft):
@@ -831,6 +843,8 @@ decision: realism first, from what the screenshots showed rather than a list wri
 ---
 
 ## Owner checks (needs real hardware or eyes)
+
+- After Phase 16: look at `/tutorial.html?step=5&sun=1` and `/lab.html?light=cursor&theme=light`. The page away from a lamp or the cursor now dims up to 7 %, grey, so the pool reads. Say if that is too much (POOL_SHARE in shadows.wgsl).
 
 - Run `pnpm --filter @penumbra/bench bench` on a real GPU and paste the JSON. The budget is ≤ 4 ms GPU at medium on integrated graphics.
 - After Phase 0: look at `/glow.html?theme=dark` and say whether it looks right.

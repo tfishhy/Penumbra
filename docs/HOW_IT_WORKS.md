@@ -310,3 +310,11 @@ A preset is a function from a name and the viewport size to a light list, plus a
 
 **One shadow at night.** With night n, the room is (1 − n) + n·R, where R adds each light's colour × its visibility. A blocked light is already missing from R, so the day shadow k_day must not multiply it again: k = room − (1 − n)(1 − k_day). At n = 1 a shadow is the room with that light off.
 
+## Pools by day, a mirror that needs light, and long lights in CSS (Phase 16)
+
+**A lamp's pool by day.** The overlay can't brighten a near-white page, so the page's colour is the brightest it gets, under the lamp. Away from the pool (or in the lamp's shadow) the lamp's share is missing: dim = 1 − 0.07 · i_max · Σ i·(1 − E·v) / Σ i, with i a lamp's intensity (≤ 1), E its pool (its reach window (1 − d²/R²)² when it has a radius, else 1/(1 + d²/h²)^{3/2}) and v how much of it reaches the point. The warm tint follows E too. The cursor fades in and out over 300 ms so the page doesn't jump.
+
+**The glass rim at night.** A Fresnel rim is the bright surroundings mirrored at a grazing angle. At night it keeps (1 − n) of itself plus n·(1 − e^{−2E}), E the lamps' light reaching the point: gone in the dark, kept in a pool.
+
+**Long lights in CSS.** On the GPU each pixel is lit from the nearest point of the tube or panel, a per-axis clamp, so the shadow is the element's extent mapped per axis: x ↦ x over the shape, ±(H + (|x| − H)·s) past its edge. Because f(x) − x never decreases, that is the box translated over a rectangle of offsets; CSS draws it as a spread for the short side and a few translated box-shadows for the long side.
+
