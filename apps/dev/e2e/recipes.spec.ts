@@ -13,6 +13,10 @@ const POINTS: [number, number][] = [
   [420, 250],
   [670, 250],
   [420, 340],
+  // Just below the cards (the header is ~40 px), where their shadows fall.
+  [170, 372],
+  [670, 372],
+  [560, 376],
   [900, 600],
   [180, 560],
 ];
