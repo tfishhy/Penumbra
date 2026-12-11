@@ -17,7 +17,7 @@ const scene = createScene(); // lights every [data-depth] element under <body>
 
 ### At a glance
 
-Every light, material and effect. Details follow in the sections below.
+Every light, material and effect. Details follow in the sections below. For how to combine them into a mood, see the [recipes](https://github.com/tfishhy/Penumbra/blob/main/docs/recipes.md).
 
 #### Lights
 

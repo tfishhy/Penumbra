@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Penumbra · recipes</title>
+    <style>
+      body { margin: 0; min-height: 100vh; background: #efe9df; color: #2a2622;
+        font: 15px/1.45 system-ui, sans-serif; }
+      body.dark { background: #15161b; color: #e8e4dd; }
+      .top { display: flex; gap: 16px; align-items: center; padding: 8px 20px; font-size: 13px; }
+      .stage { position: relative; height: 640px; }
+      h1 { position: absolute; left: 60px; top: 40px; margin: 0; font: 600 72px/1 Georgia, serif;
+        letter-spacing: 0.02em; }
+      .card { position: absolute; top: 170px; width: 220px; height: 150px; padding: 18px;
+        box-sizing: border-box; border-radius: 14px; background: #fbf7f0; }
+      body.dark .card { background: #23252d; }
+      .card b { display: block; margin-top: 6px; font-size: 26px; }
+      .cta { position: absolute; left: 60px; top: 370px; padding: 12px 22px; border: 0;
+        border-radius: 10px; background: #e8643c; color: #fff; font: 600 15px system-ui; }
+      .screen { position: absolute; left: 600px; top: 360px; width: 240px; height: 135px;
+        border-radius: 8px; background: #111; }
+      .note { position: absolute; left: 300px; top: 380px; width: 220px; padding: 14px;
+        border-radius: 12px; background: #fbf7f0; }
+      body.dark .note { background: #23252d; }
+    </style>
+  </head>
+  <body>
+    <!-- Recipes (roadmap 14.5): one small page lit five ways, each mood
+         composed from the tools. ?r=<name> picks one (docs/recipes.md has
+         their code); ?r=off shows the page unlit. -->
+    <header class="top">
+      <strong>Recipes</strong>
+      <select id="pick" aria-label="Recipe"></select>
+      <output id="status" data-state="starting">starting…</output>
+    </header>
+    <main class="stage">
+      <h1 id="title" data-depth="10" data-depth-shape="text">Studio</h1>
+      <section class="card" data-depth="8" style="left: 60px">Revenue<b>$48.2k</b></section>
+      <section class="card" data-depth="8" style="left: 310px">Orders<b>1,204</b></section>
+      <section class="card" data-depth="8" style="left: 560px">Refunds<b>12</b></section>
+      <button type="button" class="cta" data-depth="4">New order</button>
+      <aside class="note" data-depth="16">3 new orders since this morning.</aside>
+      <canvas class="screen" width="64" height="36" data-depth="6"></canvas>
+    </main>
+    <script type="module" src="/src/recipes.ts"></script>
+  </body>
+</html>
