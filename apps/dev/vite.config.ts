@@ -24,6 +24,7 @@ export default defineConfig({
         robust: resolve(import.meta.dirname, "robust.html"),
         contrast: resolve(import.meta.dirname, "contrast.html"),
         scenarios: resolve(import.meta.dirname, "scenarios.html"),
+        skill: resolve(import.meta.dirname, "skill.html"),
       },
     },
   },

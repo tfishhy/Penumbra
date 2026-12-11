@@ -30,7 +30,7 @@ npm i penumbra-light
 
 `data-depth` is a height in CSS px, relative to the nearest lit ancestor. `data-material` is one of `matte` (default), `gloss`, `metal`, `brushed`, `paper`, `plastic`, `chrome`, `acrylic`, `velvet`, `iridescent`, `translucent`, `glass`, `frosted` or `emissive`.
 
-For AI tools, [`packages/core/llms.txt`](packages/core/llms.txt) (shipped in the npm package) is the same reference as plain text.
+For AI tools, [`packages/core/llms.txt`](packages/core/llms.txt) (shipped in the npm package) is the same reference as plain text, and [`packages/skill`](packages/skill) has a Claude skill that adds depth to a UI by each element's role.
 
 React: `<DepthProvider>` creates the scene, and `<Depth z={12}>` raises an element (see [`docs/api.md`](docs/api.md#react-penumbra-lightreact)).
 

@@ -1,0 +1,33 @@
+<!-- A product hero, lit by role (penumbra-depth skill).
+     logo 4 with its own silhouette · paper card 10 · emissive call to action
+     6 · one warm lamp over the hero, placed in document px. -->
+<style>
+  .hero { position: relative; min-height: 100vh; padding: 40px 56px; background: #f5f1ea;
+    color: #292524; font: 16px/1.6 system-ui, sans-serif; }
+  .logo { width: 56px; height: 56px; }
+  .card { width: 420px; margin-top: 32px; padding: 28px; border-radius: 6px; background: #fffdf8; }
+  .card h1 { margin: 0 0 8px; font-size: 30px; line-height: 1.2; }
+  .cta { margin-top: 18px; padding: 12px 24px; border: 0; border-radius: 999px;
+    background: #f97316; color: #1c1917; font: 600 16px system-ui, sans-serif; }
+</style>
+<section class="hero">
+  <svg class="logo" viewBox="0 0 56 56" data-depth="4" data-depth-shape="alpha" aria-label="Lumen">
+    <path d="M28 4 L52 48 H4 Z" fill="#78350f" />
+  </svg>
+  <article class="card" data-depth="10" data-material="paper">
+    <h1>Notes that keep their place</h1>
+    <p>Lumen files every page where you left it, offline and in sync.</p>
+    <button class="cta" data-depth="6" data-material="emissive" data-depth-hover="10" data-depth-press="2">Start writing</button>
+  </article>
+</section>
+<script type="module">
+  import { createScene } from "penumbra-light";
+  // One warm lamp up and to the right of the card: its shadows fall down
+  // and to the left, and its colour warms the paper.
+  createScene({
+    lights: [
+      { type: "point", x: 620, y: 40, height: 380, size: 200, temperature: 2700 },
+      { type: "ambient" },
+    ],
+  });
+</script>

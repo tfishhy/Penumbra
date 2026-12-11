@@ -1,0 +1,48 @@
+<!-- A light-theme app shell, lit by role (penumbra-depth skill).
+     nav 6 · sidebar 2 · stat cards 8 · buttons inside cards 3 (so 11 above
+     the page) · popover 16. Default lights: the theme's sun and sky. -->
+<style>
+  .app { display: grid; grid-template-columns: 200px 1fr; grid-template-rows: 56px 1fr;
+    min-height: 100vh; background: #f3f4f6; color: #1f2937; font: 15px/1.5 system-ui, sans-serif; }
+  .nav { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; padding: 0 24px;
+    background: #ffffff; position: sticky; top: 0; }
+  .side { margin: 20px 0 20px 20px; padding: 16px; border-radius: 12px; background: #e5e7eb; }
+  .side a { display: block; padding: 6px 0; color: #374151; text-decoration: none; }
+  .main { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; padding: 20px 28px; align-content: start; }
+  .stat { padding: 18px; border-radius: 14px; background: #ffffff; }
+  .stat b { display: block; font-size: 28px; }
+  .stat button { margin-top: 12px; padding: 6px 14px; border: 0; border-radius: 8px;
+    background: #4f46e5; color: #ffffff; font: inherit; }
+  .search { flex: 1; max-width: 320px; padding: 6px 12px; border: 1px solid #d1d5db; border-radius: 8px; }
+  .app { position: relative; }
+  .popover { position: absolute; right: 36px; top: 196px; width: 220px; padding: 14px;
+    border-radius: 12px; background: rgb(255 255 255 / 0.8); color: #1f2937; }
+</style>
+<div class="app">
+  <header class="nav" data-depth="6">
+    <strong>Acme</strong>
+    <input class="search" placeholder="Search" />
+  </header>
+  <nav class="side" data-depth="2">
+    <a href="#">Overview</a><a href="#">Orders</a><a href="#">Customers</a>
+  </nav>
+  <main class="main">
+    <section class="stat" data-depth="8">
+      Revenue <b>$48.2k</b>
+      <button data-depth="3" data-material="plastic" data-depth-hover="8" data-depth-press="1">Details</button>
+    </section>
+    <section class="stat" data-depth="8">
+      Orders <b>1,204</b>
+      <button data-depth="3" data-material="plastic" data-depth-hover="8" data-depth-press="1">Details</button>
+    </section>
+    <section class="stat" data-depth="8">
+      Refunds <b>12</b>
+      <button data-depth="3" data-material="plastic" data-depth-hover="8" data-depth-press="1">Details</button>
+    </section>
+  </main>
+  <div class="popover" data-depth="16" data-material="frosted">3 new orders since this morning.</div>
+</div>
+<script type="module">
+  import { createScene } from "penumbra-light";
+  createScene({ theme: "light" });
+</script>
