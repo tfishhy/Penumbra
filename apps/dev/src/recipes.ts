@@ -1,6 +1,6 @@
 import { createScene, type LightInput, type SceneOptions, sunAt } from "penumbra-light";
 
-// Five moods composed from Penumbra's tools (roadmap 14.5). Each recipe is
+// Six moods composed from Penumbra's tools (roadmap 14.5). Each recipe is
 // the createScene options plus the markup it adds; docs/recipes.md shows
 // the same code. ?r=<name>; ?r=off for the page unlit.
 
@@ -76,6 +76,21 @@ export const RECIPES: Record<string, Recipe> = {
       lights: [
         { type: "area", x: W * 0.45, y: 60, width: 420, depth: 140, height: 380, strength: 0.55 },
         { type: "ambient", strength: 0.3 },
+      ],
+    },
+  },
+  "desk-at-noon": {
+    title: "A desk at noon",
+    options: {
+      lights: [
+        // Noon: a high sun, short shadows.
+        { type: "directional", ...sunAt(12.5) },
+        { type: "ambient", strength: 0.3 },
+        // A desk lamp on anyway, over the left card: by day its pool shows
+        // as the page away from it dimming a little (its radius sets how far).
+        lamp(170, 150, { height: 200, radius: 460, color: "#ffe0b8", warmth: 0.3 }),
+        // And the pointer: a small pool that follows it.
+        { type: "cursor" },
       ],
     },
   },

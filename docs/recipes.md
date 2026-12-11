@@ -1,6 +1,6 @@
 # Recipes
 
-Penumbra has no mood presets to pick from: it has tools (lights, materials, heights, gloss, night) that you compose into the mood your page needs. Here are five, each built from those tools on the same small page. Run them at `apps/dev/recipes.html?r=<name>` (`pnpm --filter @penumbra/dev dev`); `?r=off` shows the page unlit.
+Penumbra has no mood presets to pick from: it has tools (lights, materials, heights, gloss, night) that you compose into the mood your page needs. Here are six, each built from those tools on the same small page. Run them at `apps/dev/recipes.html?r=<name>` (`pnpm --filter @penumbra/dev dev`); `?r=off` shows the page unlit.
 
 Positions are in CSS px of the page; adjust them to where your lights should hang. The page's heading is text-shaped throughout (`data-depth-shape="text"`), so it casts and mirrors its letters rather than a box.
 
@@ -99,6 +99,24 @@ createScene({
 ```
 
 ![Neon on a wet street](images/recipes/neon-street.png)
+
+## A desk at noon
+
+Daylight from a high sun, with a desk lamp left on and the pointer as a small light of its own. By day a lamp can't make a white page whiter, so its pool shows the other way round: under it the page keeps its colour, and away from it the page dims a little (up to 7 %, grey), as if the lamp's share of the light were missing there. Its `radius` sets how far the pool spreads; its shadows still fall away from it, beside the sun's. The cursor does the same in a smaller circle, fading in when the pointer arrives.
+
+```js
+createScene({
+  lights: [
+    { type: "directional", ...sunAt(12.5) },   // noon: a high sun, short shadows
+    { type: "ambient", strength: 0.3 },
+    { type: "point", x: 170, y: 150, height: 200, size: 34, radius: 460,
+      color: "#ffe0b8", warmth: 0.3 },        // the lamp's pool: 460 px across its reach
+    { type: "cursor" },                        // a pool that follows the pointer
+  ],
+});
+```
+
+![A desk at noon](images/recipes/desk-at-noon.png)
 
 ## Making your own
 
