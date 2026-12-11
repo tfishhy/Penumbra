@@ -33,6 +33,35 @@ describe("<Depth>", () => {
   });
 });
 
+describe("<Depth> with the newer attributes", () => {
+  it("maps hover, press, shape, light and backlight", () => {
+    const html = renderToString(
+      createElement(
+        Depth<"h1">,
+        { as: "h1", z: 6, hover: 12, press: 2, shape: "text", light: "#ffb347", backlight: true },
+        "Studio",
+      ),
+    );
+    expect(html).toBe(
+      '<h1 data-depth="6" data-depth-hover="12" data-depth-press="2" data-depth-shape="text" data-light="#ffb347" data-backlight="">Studio</h1>',
+    );
+  });
+
+  it("leaves them out when off: no shape attribute for a box, none for false", () => {
+    const html = renderToString(
+      createElement(Depth, { z: 2, shape: "box", light: false, backlight: false }, "x"),
+    );
+    expect(html).toBe('<div data-depth="2">x</div>');
+  });
+
+  it("writes a bare data-light for true (a screen lights in what it shows)", () => {
+    const html = renderToString(
+      createElement(Depth<"canvas">, { as: "canvas", z: 4, light: true }),
+    );
+    expect(html).toBe('<canvas data-depth="4" data-light=""></canvas>');
+  });
+});
+
 describe("<DepthProvider>", () => {
   it("renders its children on the server without creating a scene", () => {
     const html = renderToString(

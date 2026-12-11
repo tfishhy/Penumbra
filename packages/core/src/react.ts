@@ -140,6 +140,22 @@ type DepthOwnProps<T extends ElementType> = {
   emission?: string;
   /** Re-read every frame: set while a CSS animation moves it (data-depth-animated). */
   animated?: boolean;
+  /** Height while hovered or keyboard-focused (data-depth-hover). */
+  hover?: number;
+  /** Height while pressed (data-depth-press). */
+  press?: number;
+  /**
+   * What casts its shadow (data-depth-shape): its box (the default), its
+   * alpha ("alpha", for an image or inline SVG) or its letters ("text").
+   */
+  shape?: "box" | "alpha" | "text";
+  /**
+   * The element is a light (data-light): true for its own colour (or, on a
+   * video, image or canvas, what it shows), or a CSS colour.
+   */
+  light?: boolean | string;
+  /** A light hidden under it, a halo round its edges (data-backlight): true or a CSS colour. */
+  backlight?: boolean | string;
   /** The element to render. Default "div". */
   as?: T;
 };
@@ -156,14 +172,26 @@ export function Depth<T extends ElementType = "div">({
   material,
   emission,
   animated,
+  hover,
+  press,
+  shape,
+  light,
+  backlight,
   as,
   ...rest
 }: DepthProps<T>): ReactNode {
+  // true → the bare attribute; a colour → its value; false/undefined → none.
+  const flag = (v: boolean | string | undefined) => (v === true ? "" : v || undefined);
   return createElement(as ?? "div", {
     ...rest,
     "data-depth": z,
     "data-material": material,
     "data-emission": emission,
     "data-depth-animated": animated ? "" : undefined,
+    "data-depth-hover": hover,
+    "data-depth-press": press,
+    "data-depth-shape": shape === "box" ? undefined : shape,
+    "data-light": flag(light),
+    "data-backlight": flag(backlight),
   });
 }
