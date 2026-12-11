@@ -806,17 +806,27 @@ export function elementLight(s: Slab): AreaLight {
     Math.round(Math.min(Math.max(v, 0), 1) * 255)
       .toString(16)
       .padStart(2, "0");
+  // A backlight hangs halfway under the element: the page around its edges
+  // is lit from just inside them, at a grazing angle, and falls off within
+  // its reach; its top faces away and gets none. Its panel is the element's
+  // box shrunk by the corner radius, with the radius added to the reach:
+  // distance to that inner box, less the radius, is distance to the
+  // rounded outline, so a round element gets a round halo.
+  const corner = s.lightBehind ? Math.min(Math.max(s.radius, 0), s.width / 2, s.height / 2) : 0;
   return {
     ...DEFAULT_AREA_LIGHT,
     x: s.x + s.width / 2,
     y: s.y + s.height / 2,
-    width: s.width,
-    depth: s.height,
+    width: Math.max(s.width - 2 * corner, 1),
+    depth: Math.max(s.height - 2 * corner, 1),
     angle: ((s.rotation ?? 0) * 180) / Math.PI,
-    height: s.z + ELEMENT_LIGHT_LIFT,
-    radius: ELEMENT_LIGHT_REACH + s.width + s.height,
+    height: s.lightBehind ? Math.max(s.z * BACKLIGHT_HEIGHT, 1) : s.z + ELEMENT_LIGHT_LIFT,
+    radius: s.lightBehind
+      ? BACKLIGHT_REACH + (s.width + s.height) / 4 + corner
+      : ELEMENT_LIGHT_REACH + s.width + s.height,
     strength: 0.5,
-    intensity: 1.2,
+    // Hidden, a backlight shows only as its halo, so it is brighter.
+    intensity: s.lightBehind ? BACKLIGHT_INTENSITY : 1.2,
     color: `#${hex(r)}${hex(g)}${hex(b)}`,
     ...(s.lightGlare ? { glare: s.lightGlare } : {}),
     ...(s.lightWarmth ? { warmth: s.lightWarmth } : {}),
@@ -825,6 +835,16 @@ export function elementLight(s: Slab): AreaLight {
 
 /** How far past its own size an element light reaches, CSS px. */
 export const ELEMENT_LIGHT_REACH = 200;
+/** A backlight's brightness (an element light's is 1.2). */
+export const BACKLIGHT_INTENSITY = 2;
+/** A backlight's height, as a share of its element's (data-backlight). */
+export const BACKLIGHT_HEIGHT = 0.5;
+/**
+ * How far past its edge a backlight reaches, CSS px, plus a quarter of its
+ * element's width + height: a halo hugging the edge (falloff is measured
+ * from the light's nearest point, its edge), wider for larger elements.
+ */
+export const BACKLIGHT_REACH = 60;
 /** How far above an element's top its light is, CSS px. */
 export const ELEMENT_LIGHT_LIFT = 40;
 

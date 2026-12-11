@@ -756,7 +756,7 @@ export function createShadowPass(
       let key = "";
       for (const [i, s] of slabs.entries()) {
         if (s.light) {
-          key += `${i},${s.x},${s.y},${s.width},${s.height},${s.z},${s.rotation ?? 0},${s.fixed ?? false},${s.light},${s.lightGlare ?? 0},${s.lightWarmth ?? 0};`;
+          key += `${i},${s.x},${s.y},${s.width},${s.height},${s.z},${s.rotation ?? 0},${s.fixed ?? false},${s.light},${s.lightBehind ?? false},${s.lightGlare ?? 0},${s.lightWarmth ?? 0};`;
         }
       }
       const lightsChanged = key !== elementKey;

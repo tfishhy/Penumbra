@@ -4,6 +4,8 @@ import {
   animateLight,
   areaShape,
   areaSize,
+  BACKLIGHT_HEIGHT,
+  BACKLIGHT_REACH,
   BAR_HALF_LENGTH,
   DEFAULT_AREA_LIGHT,
   DEFAULT_LIGHT,
@@ -377,6 +379,19 @@ describe("element lights", () => {
     expect(l.radius).toBe(ELEMENT_LIGHT_REACH + 120);
     expect(l.color).toBe("#ff8000");
     expect(elementLight({ ...slab, rotation: Math.PI / 2 }).angle).toBeCloseTo(90);
+  });
+
+  it("hides under the element with data-backlight: halfway up, a shorter reach", () => {
+    const l = elementLight({ ...slab, lightBehind: true });
+    // The panel is the box less its 8 px corners; the reach adds them back.
+    expect(l).toMatchObject({ type: "area", x: 140, y: 220, width: 64, depth: 24 });
+    expect(l.height).toBe(12 * BACKLIGHT_HEIGHT);
+    expect(l.height).toBeLessThan(slab.z);
+    expect(l.radius).toBe(BACKLIGHT_REACH + 30 + 8);
+    // A round element: a (1 px) point of light at its centre, a round halo.
+    const round = elementLight({ ...slab, height: 80, radius: 999, lightBehind: true });
+    expect([round.width, round.depth]).toEqual([1, 1]);
+    expect(elementLight({ ...slab, z: 0, lightBehind: true }).height).toBe(1);
   });
 
   it("packs its slab (negated) so it doesn't shadow itself, in viewport px if fixed", () => {

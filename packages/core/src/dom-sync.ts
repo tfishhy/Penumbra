@@ -93,6 +93,8 @@ interface Entry {
   glowCap: number;
   /** data-light: the colour it shines (its own value, else albedo), or null. */
   light: [number, number, number] | null;
+  /** data-backlight: the light hides under the element instead of over it. */
+  lightBehind: boolean;
   /** data-glare / data-warmth on a light (0..1), else 0. */
   lightGlare: number;
   lightWarmth: number;
@@ -257,6 +259,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         // (sibling and :has() selectors aside: see refresh()).
         return r.attributeName?.startsWith("data-depth") ||
           r.attributeName === "data-light" ||
+          r.attributeName === "data-backlight" ||
           r.attributeName === "data-glare" ||
           r.attributeName === "data-warmth" ||
           containsLit(r.target)
@@ -300,6 +303,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       "data-material",
       "data-emission",
       "data-light",
+      "data-backlight",
       "data-glare",
       "data-warmth",
       "data-roughness",
@@ -520,6 +524,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         glowCap: -1,
         frame: frameOf(style),
         light: null,
+        lightBehind: false,
         lightGlare: 0,
         lightWarmth: 0,
         knobs: knobsOf(el),
@@ -527,8 +532,13 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       });
       const entry = next[next.length - 1] as Entry;
       nextScanned.set(el, { z, entry });
-      if (el.dataset.light !== undefined) {
-        entry.light = parseColor(el.dataset.light) ?? entry.albedo;
+      // data-backlight: a light hidden under the element (an underglow); it
+      // shines its own value, else the element's colour. data-light wins.
+      const behind = el.dataset.light === undefined && el.dataset.backlight !== undefined;
+      if (el.dataset.light !== undefined || behind) {
+        const value = behind ? el.dataset.backlight : el.dataset.light;
+        entry.light = parseColor(value ?? "") ?? entry.albedo;
+        entry.lightBehind = behind;
         entry.lightGlare = unitOf(el.dataset.glare);
         entry.lightWarmth = unitOf(el.dataset.warmth);
       }
@@ -659,6 +669,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     if (frame && frame.angle !== 0) slab.rotation = frame.angle;
     if (e.light) {
       slab.light = e.light;
+      if (e.lightBehind) slab.lightBehind = true;
       if (e.lightGlare > 0) slab.lightGlare = e.lightGlare;
       if (e.lightWarmth > 0) slab.lightWarmth = e.lightWarmth;
     }

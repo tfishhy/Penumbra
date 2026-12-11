@@ -56,6 +56,7 @@ Keep it to three or four distinct heights per screen: depth reads as hierarchy, 
 | Overlays over content: modal, popover, toolbar | `frosted`; `glass` for a clear pane. A tinted background gives coloured shadows. |
 | Live indicators, a glowing call to action | `emissive` (glows in its background colour, or `data-emission="#7c5cff"`, and tints its neighbours) |
 | An element that *is* a lamp (a status light, a screen) | `data-light` (lights its neighbours and casts their shadows away from it) |
+| A floating element with a glow under it (an underglow, an eclipse halo) | `data-backlight` (a colour; best on dark pages) |
 | Fabric, soft goods; holographic badges; wax, jade | `velvet`; `iridescent`; `translucent` |
 
 Glass and frosted panels with a tint: the engine keeps text contrast as the CSS gives it, so make sure the label passes AA on the tinted background itself.

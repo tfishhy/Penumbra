@@ -62,6 +62,12 @@ export interface Slab {
    * elementLight in light.ts).
    */
   light?: readonly [number, number, number];
+  /**
+   * The element's light hides under it (`data-backlight`): it shines from
+   * below its top, so the page around its edges glows and the element
+   * itself is left unlit by it (see elementLight in light.ts).
+   */
+  lightBehind?: boolean;
   /** An element light's glare and warmth (`data-glare`, `data-warmth`; see LightBase). */
   lightGlare?: number;
   lightWarmth?: number;

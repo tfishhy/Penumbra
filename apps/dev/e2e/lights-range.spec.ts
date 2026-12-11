@@ -193,6 +193,40 @@ test("element as a light: a data-light element tints and shadows its neighbours,
   expect(onR - onB).toBeGreaterThan(offR - offB + 15); // warmer
 });
 
+test("light from behind: a data-backlight element glows around its edges, not on its top", async ({
+  page,
+}) => {
+  // "backlight" mode (roadmap 12.1): a magenta light hides under the orb
+  // (x 230..300, y 545..614, 18 px up). Dark theme, where light shows.
+  await waitForScene(page, "/lab.html?light=backlight&haze=0&theme=dark");
+  await page.waitForTimeout(800);
+  const points: [number, number][] = [
+    [312, 580], // the page just right of the orb
+    [265, 520], // the page just above it
+    [265, 580], // the orb's own top
+    [620, 380], // far away
+  ];
+  const on = await samplePixels(page, points);
+  await page.evaluate(() => document.querySelector(".orb")?.removeAttribute("data-backlight"));
+  await page.waitForTimeout(800);
+  const off = await samplePixels(page, points);
+  const pink = ([r, g, b]: [number, number, number]) => r + b - 2 * g;
+  const [right, above, top, far] = points.map((_, i) => ({
+    on: on[i] ?? [0, 0, 0],
+    off: off[i] ?? [0, 0, 0],
+  }));
+  test.info().annotations.push({
+    type: "backlight",
+    description: JSON.stringify({ right, above, top, far }),
+  });
+  for (const edge of [right, above]) {
+    expect(luma(edge?.on ?? [0, 0, 0])).toBeGreaterThan(luma(edge?.off ?? [0, 0, 0]) + 12);
+    expect(pink(edge?.on ?? [0, 0, 0])).toBeGreaterThan(pink(edge?.off ?? [0, 0, 0]) + 20);
+  }
+  expect(Math.abs(luma(top?.on ?? [0, 0, 0]) - luma(top?.off ?? [0, 0, 0]))).toBeLessThan(4);
+  expect(Math.abs(luma(far?.on ?? [0, 0, 0]) - luma(far?.off ?? [0, 0, 0]))).toBeLessThan(3);
+});
+
 test("sky gradient: brighter above, so shadows slide down and undersides darken", async ({
   page,
 }) => {

@@ -801,7 +801,10 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       // Its pool lights the room a little (litBounce), past its own reach.
       lamps += litBounce(l, li, p) * l.color.rgb * l.color.w;
     }
-    let reach = lightFalloff(l, p, lp);
+    // A positioned light below this surface (a backlight under its own
+    // element, or a low lamp beside a taller one) can't reach its top.
+    let below = lightKind(l) == KIND_POSITIONED && l.geom.z < z;
+    let reach = select(lightFalloff(l, p, lp), 0.0, below);
     if (reach <= 0.0) {
       continue; // out of this light's range: no shadow, no highlight
     }

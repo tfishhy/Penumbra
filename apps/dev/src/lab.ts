@@ -8,7 +8,7 @@ import {
 } from "penumbra-light";
 
 // Light lab: the newest lighting effects on one page.
-// URL (also &parallax=0..1 with sun, &materials=1, &lift=1): ?light=cursor|lamp|area|spot|tube|element|sky|time|candle|rgb|sun|overhead|edge&side=left|right|top|bottom&haze=0..1&theme=dark|light&gradient=0..1 (sky mode) (the toolbar edits them).
+// URL (also &parallax=0..1 with sun, &materials=1, &lift=1): ?light=cursor|lamp|area|spot|tube|element|sky|backlight|time|candle|rgb|sun|overhead|edge&side=left|right|top|bottom&haze=0..1&theme=dark|light&gradient=0..1 (sky mode) (the toolbar edits them).
 
 type Mode =
   | "cursor"
@@ -17,6 +17,7 @@ type Mode =
   | "spot"
   | "tube"
   | "element"
+  | "backlight"
   | "sky"
   | "time"
   | "candle"
@@ -89,6 +90,7 @@ function modeLights(): LightInput[] {
         sky,
       ];
     case "element":
+    case "backlight":
       // The orange orb is itself the light (data-light, set below): a dim
       // sun and the sky, so its own light shows.
       return [{ type: "directional", angle: 135, strength: 0.15, intensity: 0.3 }, sky];
@@ -212,9 +214,19 @@ const chips = [
   chip.style.top = `${y}px`;
   return chip;
 });
+// In "backlight" mode (roadmap 12.1) a magenta light hides under the orb
+// instead (data-backlight), and the orb is a plain matte disc: a halo
+// around it, and the chips' shadows cast away from it.
 function showElementLight() {
-  const on = mode === "element";
-  orb?.toggleAttribute("data-light", on);
+  const on = mode === "element" || mode === "backlight";
+  orb?.toggleAttribute("data-light", mode === "element");
+  if (mode === "backlight") {
+    orb?.setAttribute("data-backlight", "#ff3ea5");
+    orb?.removeAttribute("data-material");
+  } else {
+    orb?.removeAttribute("data-backlight");
+    orb?.setAttribute("data-material", "emissive");
+  }
   for (const chip of chips) {
     if (on && !chip.isConnected) orb?.after(chip);
     if (!on) chip.remove();
