@@ -95,6 +95,7 @@ Hand this file to any AI or person to explain what the product is and where it s
 - **Light from glowing elements; fallback bars** (roadmap Phase 8, ADR 0021): edges facing a glowing element catch its light (fluence gradient × outline normal, a 3 px band); the CSS fallback casts overhead and edge bars per element.
 - **Readable text, then lighting for any mood** (roadmap Phase 9, ADR 0022): glow capped per element from its ink and surface colours (AA kept); `night` (inverse-square pools, exposure curve, light added on dark pages), `glare`, `warmth`, `grounded` long shadows, sky-coloured shade, `pattern` (window, blinds, leaves, water; projected along the light's rays), `temperature` in kelvin. Patterns, grounded, caustics and bloom load their shader code on first use. Sixteen scenarios on one page, each tested on its cue.
 - **Room to grow, then the scenarios' last asks** (roadmap Phase 10, ADR 0023): haze, glare, knobs, glass edges and glow rims load their shader code on first use (core 29.93 → 28.72 KB, 29.34 after the phase); spotlights follow the pointer (`target: "cursor"`); `dust` drifts in hazy beams; at night the darkest parts turn grey-blue (Purkinje shift) and each lamp's pool lights the room around it a little. Seventeen scenarios now (Follow-spot added).
+- **A richer fallback, text under glass, and the AI layer** (roadmap Phase 11, ADR 0024): the CSS fallback lights each element's edge facing a sun or lamp (an inset highlight); labels on tinted glass and frosted panels measured in both themes (the engine never takes one below AA); `packages/core/llms.txt`, generated from `docs/api.md` and shipped in the package; the `penumbra-depth` Claude skill (`packages/skill`): heights, materials and lights by role, with three worked examples the dev app runs (`/skill.html`).
 - **Progress tracker:** `docs/LIGHTING_ROADMAP.md`. Its checkboxes and Log are the live state of the lighting work.
 - **Site draft** (`apps/site`, Astro):
   - a landing page lit by the engine, with a lights on/off switch;
@@ -142,10 +143,7 @@ Measured in this cloud container with SwiftShader (software WebGPU), 1280 × 720
   - parallax by device tilt is blocked on a real device (permission prompt on iOS);
   - label contrast: translucent's glow is capped (7.3); text that starts near 4.5:1 still loses AA under any glow, and a text-aware highlight remains an idea.
 - **M6 (site):** the draft exists; deploying is the owner's decision.
-- **M7 (AI layer):**
-  - a Claude skill that adds depth to UI components by their role;
-  - `llms.txt`;
-  - an MCP server that renders a page and returns before/after screenshots.
+- **M7 (AI layer):** the skill and `llms.txt` are done (Phase 11); an MCP server that renders a page and returns before/after screenshots remains.
 - **M8 (launch):** demo video, posts, write-up. The owner decides when.
 - **Owner decisions:**
   - publish to npm (add the `NPM_TOKEN` secret);

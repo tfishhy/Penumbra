@@ -257,3 +257,13 @@ A preset is a function from a name and the viewport size to a light list, plus a
 
 **Bounce from lit surfaces.** At night each lamp's pool (radius R0: its height, or a spotlight's cone where it lands) adds 0.07 × P / (1 + (d/R)²), R = 2.5 R0, to the lamps' light before the exposure curve: the smooth result of light bouncing off the lit floor around the room, in the page's colour × the lamp's. In the pool it is lost under the direct light; around it, it lifts the dark.
 
+
+## A richer fallback, text under glass, and the AI layer (Phase 11)
+
+**Lit edges without WebGPU.** The CSS fallback adds, after each element's shadows, one inset `box-shadow` per light: white, offset 1.5 px along the light's shadow direction with a 2 px blur. An inset shadow shows on the side opposite its offset, so the edge facing the light catches it, as the WebGPU renderer's rim light does. Its alpha is 0.6 × the light's strength (× its reach, for lamps), and none when the light is overhead (its direction is under 0.05 long). It adds no elements and no frames.
+
+**Text under tinted glass.** Glass and frosted panels with a tint were measured in both themes, each label lit against the same page bare. The engine never took a label from AA to below it (worst, dark frosted amber, 5.23 → 4.54): the per-element glow cap from Phase 9 holds on tinted surfaces too. Labels on light-theme red, blue, teal and purple glass are under AA from their CSS colours alone, so that stays the page's call, and the skill says so.
+
+**`llms.txt`.** One reference, two readers: `scripts/llms-text.ts` turns `docs/api.md` into plain text (the picture column and image asides dropped, links made absolute, headings one level down under an llmstxt.org title and summary). A unit test regenerates it and compares, so an edit to the reference without rerunning `pnpm --filter penumbra-light llms` fails.
+
+**A skill that adds depth by role.** `packages/skill/penumbra-depth` gives an AI the decisions a designer makes: how high each role sits (relative to its lit ancestor, three or four levels a screen), what it is made of, which controls rise and sink, and to start with no lights. Its examples are HTML fragments with their own `createScene` call; the dev page runs them as written, replacing only the import, and a unit test checks that every material, attribute and light type the skill names exists.
