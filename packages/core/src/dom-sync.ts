@@ -1,5 +1,5 @@
 import { glowCap } from "./contrast.ts";
-import { createMaskRegistry, type MaskImage, wantsMask } from "./mask.ts";
+import { type MaskImage, type MaskRegistry, wantsMask } from "./mask.ts";
 import { type MaterialKnobs, materialId, parseColor } from "./material.ts";
 import type { MediaWatcher } from "./media-light.ts";
 import type { Slab } from "./slab.ts";
@@ -242,7 +242,19 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     markDirty();
   };
   // A shape that finishes rasterising changes its slab (box → mask).
-  const maskRegistry = masks ? createMaskRegistry(markDirty) : null;
+  // Loaded (mask-registry.ts) the first time an element wants a shape.
+  let maskRegistry: MaskRegistry | null = null;
+  let maskLoading = false;
+  const shapes = () => {
+    if (masks && !maskRegistry && !maskLoading) {
+      maskLoading = true;
+      void import("./mask-registry.ts").then((m) => {
+        maskRegistry = m.createMaskRegistry(markDirty);
+        markDirty();
+      });
+    }
+    return maskRegistry;
+  };
 
   // Media lights (roadmap 12.2): media-light.ts, loaded the first time a
   // page has one, samples their colours and marks dirty when one moves.
@@ -665,7 +677,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         bottom = Math.min(bottom, b.bottom);
       }
       if (right - left < 0.5 || bottom - top < 0.5) return null;
-      const whole = e.frame !== null || (maskRegistry !== undefined && wantsMask(e.el));
+      const whole = e.frame !== null || wantsMask(e.el);
       if (!whole) r = { left, top, right, bottom, width: right - left, height: bottom - top };
     }
     // Document space for normal elements (so scrolling changes nothing);
@@ -711,8 +723,8 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       const [tl, tr, br, bl] = e.radii.map(px);
       slab.radii = [tl ?? 0, tr ?? 0, br ?? 0, bl ?? 0];
     }
-    if (maskRegistry && wantsMask(e.el)) {
-      const slot = maskRegistry.slotFor(e.el);
+    if (masks && wantsMask(e.el)) {
+      const slot = shapes()?.slotFor(e.el);
       if (slot !== undefined) slab.mask = slot;
     }
     return slab;

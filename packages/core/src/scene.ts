@@ -1,4 +1,3 @@
-import { createEmboss } from "./emboss.ts";
 import { createGpuRenderer } from "./gpu-renderer.ts";
 import {
   aimAtCursor,
@@ -333,7 +332,9 @@ export function createScene(options: SceneOptions = {}): Scene {
   };
 
   // Embossed text (data-depth-text) follows the key light (emboss.ts).
-  const emboss = typeof document === "undefined" ? null : createEmboss(document);
+  // Loaded (emboss-dom.ts) the first time the page has some.
+  let emboss: ReturnType<typeof import("./emboss-dom.ts").createEmboss> | null = null;
+  let embossLoading = false;
 
   // fromPointer: a cursor move, which doesn't re-check the page for
   // embossed text (light, theme and preference changes do).
@@ -344,6 +345,18 @@ export function createScene(options: SceneOptions = {}): Scene {
     if (emboss) {
       if (!fromPointer) emboss.rescan();
       emboss.update(lights, pointer, currentTheme() === "dark");
+    } else if (
+      !fromPointer &&
+      !embossLoading &&
+      typeof document !== "undefined" &&
+      document.querySelector("[data-depth-text]")
+    ) {
+      embossLoading = true;
+      void import("./emboss-dom.ts").then((m) => {
+        if (destroyed) return;
+        emboss = m.createEmboss(document);
+        applyLights();
+      });
     }
     shown = lights;
     // Both renderers follow a cursor light (the fallback with box-shadows);

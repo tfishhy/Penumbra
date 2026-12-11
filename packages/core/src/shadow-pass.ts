@@ -39,6 +39,7 @@ import goboStub from "./shaders/gobo-stub.wgsl?raw";
 import groundedStub from "./shaders/grounded-stub.wgsl?raw";
 import hazeStub from "./shaders/haze-stub.wgsl?raw";
 import knobsStub from "./shaders/knobs-stub.wgsl?raw";
+import nightStub from "./shaders/night-stub.wgsl?raw";
 import rimStub from "./shaders/rim-stub.wgsl?raw";
 import shadowSource from "./shaders/shadows.wgsl?raw";
 import {
@@ -199,6 +200,8 @@ interface Features {
   grounded: boolean;
   /** Some light casts a pattern: window, blinds, leaves, water (see goboAt). */
   gobo: boolean;
+  /** The page is dark (night > 0): lamp pools and the room's exposure (see nightRoom). */
+  night: boolean;
 }
 
 /**
@@ -248,7 +251,7 @@ export function createShadowPass(
   // them (patterns: gobo.wgsl; grounded shadows: grounded.wgsl; glass
   // caustics: caustics.wgsl; highlight bloom: bloom.wgsl; haze's passes:
   // haze.wgsl; material knobs: knobs.wgsl; glare: glare.wgsl; edges
-  // catching a glow: rim.wgsl, with bounce light), so they
+  // catching a glow: rim.wgsl, with bounce light; night: night.wgsl), so they
   // don't add to every page's download; until then a stub stands in.
   // Loading one rebuilds the module and the pipelines.
   const extra = (stub: string, load: () => Promise<{ default: string }>) => ({
@@ -267,6 +270,7 @@ export function createShadowPass(
     knobs: extra(knobsStub, () => import("./shaders/knobs.wgsl?raw")),
     glare: extra(glareStub, () => import("./shaders/glare.wgsl?raw")),
     rim: extra(rimStub, () => import("./shaders/rim.wgsl?raw")),
+    night: extra(nightStub, () => import("./shaders/night.wgsl?raw")),
   };
   const shadeCode = () =>
     commonSource +
@@ -366,9 +370,10 @@ export function createShadowPass(
     glare: false,
     grounded: false,
     gobo: false,
+    night: false,
   };
   const featureKey = () =>
-    `${features.haze},${features.tint},${features.frame},${features.hue},${features.glass},${features.shaped},${features.spot},${features.sky},${features.matx},${features.knobs},${features.bloom},${features.glare},${features.grounded},${features.gobo}`;
+    `${features.haze},${features.tint},${features.frame},${features.hue},${features.glass},${features.shaped},${features.spot},${features.sky},${features.matx},${features.knobs},${features.bloom},${features.glare},${features.grounded},${features.gobo},${features.night}`;
   let pipelines = shadingPipelines(features);
   variants.set(featureKey(), pipelines);
   // Switch pipeline variants when a feature turns on or off. "auto"
@@ -806,6 +811,7 @@ export function createShadowPass(
 
     setNight(night) {
       uniformF32[16] = Math.min(Math.max(night, 0), 1);
+      if (night > 0 !== extras.night.wanted) selectFeatures({ night: night > 0 });
     },
 
     setGrounded(grounded) {

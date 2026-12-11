@@ -24,25 +24,26 @@
     <input class="search" placeholder="Search" />
   </header>
   <nav class="side" data-depth="2">
-    <a href="#">Overview</a><a href="#">Orders</a><a href="#">Customers</a>
+    <a href="#overview">Overview</a><a href="#orders">Orders</a><a href="#customers">Customers</a>
   </nav>
   <main class="main">
     <section class="stat" data-depth="8">
       Revenue <b>$48.2k</b>
-      <button data-depth="3" data-material="plastic" data-depth-hover="8" data-depth-press="1">Details</button>
+      <button type="button" data-depth="3" data-material="plastic" data-depth-hover="8" data-depth-press="1">Details</button>
     </section>
     <section class="stat" data-depth="8">
       Orders <b>1,204</b>
-      <button data-depth="3" data-material="plastic" data-depth-hover="8" data-depth-press="1">Details</button>
+      <button type="button" data-depth="3" data-material="plastic" data-depth-hover="8" data-depth-press="1">Details</button>
     </section>
     <section class="stat" data-depth="8">
       Refunds <b>12</b>
-      <button data-depth="3" data-material="plastic" data-depth-hover="8" data-depth-press="1">Details</button>
+      <button type="button" data-depth="3" data-material="plastic" data-depth-hover="8" data-depth-press="1">Details</button>
     </section>
   </main>
   <div class="popover" data-depth="16" data-material="frosted">3 new orders since this morning.</div>
 </div>
 <script type="module">
   import { createScene } from "penumbra-light";
+
   createScene({ theme: "light" });
 </script>

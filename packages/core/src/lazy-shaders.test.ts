@@ -11,7 +11,7 @@ const shader = (name: string) =>
 const code = (src: string) => src.replace(/\/\/.*$/gm, "");
 const signatures = (code: string) => code.match(/^fn [^{]+/gm)?.map((s) => s.trim()) ?? [];
 
-const LAZY = ["gobo", "grounded", "caustics", "bloom", "haze", "knobs", "glare", "rim"];
+const LAZY = ["gobo", "grounded", "caustics", "bloom", "haze", "knobs", "glare", "rim", "night"];
 
 describe("shader code loaded on demand", () => {
   const core = shader("common") + shader("shadows");
@@ -22,6 +22,9 @@ describe("shader code loaded on demand", () => {
     }
     expect(core).not.toMatch(/fn glassEdgeAt\(/);
     expect(core).not.toMatch(/fn withKnobs\(/);
+    for (const fn of ["nightPool", "litBounce", "nightRoom", "nightVision"]) {
+      expect(core).not.toMatch(new RegExp(`fn ${fn}\\(`));
+    }
   });
 
   it.each(LAZY)("%s: the stub has the file's signatures", (name) => {
