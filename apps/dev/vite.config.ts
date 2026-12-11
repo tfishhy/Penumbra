@@ -26,6 +26,7 @@ export default defineConfig({
         scenarios: resolve(import.meta.dirname, "scenarios.html"),
         skill: resolve(import.meta.dirname, "skill.html"),
         letters: resolve(import.meta.dirname, "letters.html"),
+        tutorial: resolve(import.meta.dirname, "tutorial.html"),
       },
     },
   },

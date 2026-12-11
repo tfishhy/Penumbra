@@ -2,6 +2,8 @@
 
 This is the frozen public API. Everything not listed here is internal. Decisions: [ADR 0006](decisions/0006-public-api-and-css-fallback.md).
 
+New to Penumbra? [The tutorial](tutorial.md) lights a page step by step with the tools below.
+
 ```ts
 import { createScene } from "penumbra-light";
 const scene = createScene(); // lights every [data-depth] element under <body>
