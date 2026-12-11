@@ -31,7 +31,13 @@ const quality = (params.get("quality") ?? "auto") as Quality;
 const duration = Math.max(1, Number(params.get("duration") ?? 5));
 const emissive = Math.max(0, Number(params.get("emissive") ?? 0));
 const haze = Math.min(1, Math.max(0, Number(params.get("haze") ?? 0)));
-const effects = params.get("effects") === "1";
+const effects = params.get("effects") === "1" || params.get("effects") === "2";
+// effects=2 adds the Phase 12–13 effects (roadmap 13.5): backlit badges,
+// letter-shaped headings, a screen lighting the page and a glossy floor.
+// Against effects=1 it measures what they cost.
+const latest = params.get("effects") === "2";
+// Which of them, to cost each alone: new=gloss,backlight,letters,screen.
+const latestOn = new Set((params.get("new") ?? "gloss,backlight,letters,screen").split(","));
 // The materials the effects scene cycles through, with a background each
 // (glass and acrylic tinted, so they cast coloured light and caustics).
 const EFFECT_MATERIALS: [string, string][] = [
@@ -97,6 +103,34 @@ function buildPage(count: number, glowing: number) {
       const [material, background] = EFFECT_MATERIALS[k % EFFECT_MATERIALS.length] ?? ["matte", ""];
       card.dataset.material = material;
       if (background) card.style.background = background;
+    }
+  }
+  if (latest) {
+    for (const [k, card] of cards.entries()) {
+      // Every fourth card's heading casts the shadow of its letters.
+      if (latestOn.has("letters") && k % 4 === 1)
+        card.querySelector("h2")?.setAttribute("data-depth-shape", "text");
+      // Every fifth badge is lit from behind.
+      const badge = card.querySelector<HTMLElement>(".badge");
+      if (latestOn.has("backlight") && badge && k % 5 === 0)
+        badge.dataset.backlight = GLOW_COLORS[k % GLOW_COLORS.length] ?? "";
+    }
+    // A screen whose picture lights the page (a canvas as a light source).
+    // Painted once: repainting it would re-pack the lights a few times a
+    // second, which the idle and ticker stages would count as engine frames.
+    if (latestOn.has("screen")) {
+      const screen = document.createElement("canvas");
+      screen.width = 64;
+      screen.height = 36;
+      screen.className = "screen";
+      screen.dataset.depth = "8";
+      screen.dataset.light = "";
+      const g = screen.getContext("2d");
+      if (g) {
+        g.fillStyle = "#2f7bff";
+        g.fillRect(0, 0, screen.width, screen.height);
+      }
+      document.body.append(screen);
     }
   }
   const every = glowing > 0 ? Math.max(1, Math.floor(cards.length / glowing)) : 0;
@@ -298,6 +332,7 @@ const effectLights = (): LightInput[] => [
 const scene = createScene({
   quality,
   ...(effects ? { lights: effectLights() } : haze > 0 && { light: { haze } }),
+  ...(latest && latestOn.has("gloss") ? { floor: { gloss: 0.6 } } : {}),
   renderer: "webgpu",
   worker: params.has("worker"),
   onFrameStats: (f) => engineFrames.push(f),

@@ -11,7 +11,10 @@
  *   --quality=high,medium   presets (default high,medium,low)
  *   --emissive=0,4          glowing elements, for bounce light (default 0)
  *   --haze=0,0.6            haze on the default light (light shafts; default 0)
- *   --effects=0,1           1: cards cycle through the Phase 3–4 materials
+ *   --effects=0,1,2         1: cards cycle through the Phase 3–4 materials;
+ *                           2: and the Phase 12–13 effects (backlights,
+ *                           letter shadows, a screen as a light, gloss)
+ *   --new=gloss,screen      with --effects=2, only these of the four
  *                           (glass caustics, chrome bloom, …) under
  *                           viewport-fixed lamps and bars (default 0)
  *   --capacity              instead of the matrix: find the most lit elements
@@ -54,6 +57,8 @@ const emissives = list("emissive", "0").map(Number);
 const hazes = list("haze", "0").map(Number);
 const effectsList = list("effects", "0").map(Number);
 const capacity = args.has("capacity");
+// With --effects=2: which Phase 12–13 effects (default all four).
+const latest = args.get("new");
 const workers = args.has("worker") ? [false, true] : [false];
 const duration = Number(args.get("duration") || 5);
 const software = args.has("software");
@@ -165,14 +170,15 @@ async function main() {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(
-      `${base}?n=${n}&quality=${quality}&emissive=${emissive}&haze=${haze}&effects=${effects}&duration=${duration}&auto${worker ? "&worker" : ""}`,
+      `${base}?n=${n}&quality=${quality}&emissive=${emissive}&haze=${haze}&effects=${effects}&duration=${duration}&auto${worker ? "&worker" : ""}${latest ? `&new=${latest}` : ""}`,
     );
-    const label = `n=${n} ${quality}${emissive ? ` glow ${emissive}` : ""}${haze ? ` haze ${haze}` : ""}${effects ? " effects" : ""}${worker ? " worker" : ""}`;
+    const label = `n=${n} ${quality}${emissive ? ` glow ${emissive}` : ""}${haze ? ` haze ${haze}` : ""}${effects ? ` effects${effects > 1 ? "+new" : ""}` : ""}${worker ? " worker" : ""}`;
     process.stdout.write(`  ${label.padEnd(28)} `);
     try {
       await page.waitForSelector("body[data-bench-done]", {
         state: "attached",
-        timeout: (duration + 20 + n / 100) * 1000,
+        // The effects scenes draw a frame a second or slower in software.
+        timeout: (duration + 20 + n / 100 + (effects ? 60 : 0)) * 1000,
       });
     } catch {
       const status = await page.textContent("#status");

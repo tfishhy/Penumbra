@@ -88,3 +88,14 @@ pre {
     600 13px ui-monospace,
     monospace;
 }
+
+/* The effects scene's screen (a canvas lighting the page): fixed, so it
+   stays in view while the page scrolls. */
+.screen {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  width: 192px;
+  height: 108px;
+  border-radius: 6px;
+}
