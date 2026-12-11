@@ -39,6 +39,7 @@ export {
   type Scene,
   type SceneMode,
   type SceneOptions,
+  type TransitionOptions,
 } from "./scene.ts";
 export type { GpuTimings } from "./shadow-pass.ts";
 export type { Slab } from "./slab.ts";

@@ -132,13 +132,13 @@ Returns at once. The renderer starts asynchronously, and every setting made befo
 |---|---|
 | `mode` | `"starting"`, then `"webgpu"`, `"css"` or `"none"` (`renderer: "webgpu"` without WebGPU, or destroyed). |
 | `ready` | `Promise<SceneMode>`: resolves once the renderer runs. |
-| `setLights(lights)` / `lights` | Replace all lights / the lights in effect. |
+| `setLights(lights, { duration }?)` / `lights` | Replace all lights / the lights in effect. With `duration` (ms), ease from the lights shown to the new ones: lights paired by position and of one type move (positions, angles, colours, strengths in between: a lamp slides, a sun turns, a colour shifts), others fade out as the new ones fade in. Instant under reduced motion and in the CSS fallback. A change during a fade starts from where it is. |
 | `setPreset(name)` | Replace the lights with a preset rig (and its theme, unless the app chose one). |
 | `setLight(partial)` / `light` | Update the first directional light / read it. |
 | `setTheme(theme)` / `theme` | Change the theme / the theme in effect (`"auto"` resolved). |
 | `setQuality(quality)` | Change the lighting resolution. |
 | `setBounce(false \| { strength?, reach? })` | Change the bounce light. |
-| `setNight(n)` | Change how dark the room is away from the lights (see `night`). |
+| `setNight(n, { duration }?)` | Change how dark the room is away from the lights (see `night`); with `duration` (ms), ease there, as `setLights` does: dusk falling over a page. |
 | `setGrounded(b)` | Elements as solid blocks or floating plates (see `grounded`). |
 | `setSlabs(slabs)` | Manual mode: replace all slabs. |
 | `refresh()` | Re-scan the whole DOM next frame, for changes no observer can see: rules added with `insertRule`, or sibling and `:has()` selectors restyling lit elements outside the changed subtree (a change re-reads only its own subtree). |

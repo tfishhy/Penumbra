@@ -38,6 +38,12 @@ export type { FrameStats, SceneStats } from "./renderer.ts";
  */
 export type SceneMode = "starting" | "webgpu" | "css" | "none";
 
+/** How a change of lights takes effect (Scene.setLights, Scene.setNight). */
+export interface TransitionOptions {
+  /** Ease from the current setting over this many ms (0: at once). */
+  duration?: number;
+}
+
 export interface SceneOptions extends OverlayOptions {
   /**
    * The lights (up to 8): directional, point, cursor and ambient. Missing
@@ -130,8 +136,11 @@ export interface Scene {
   readonly gpu: { device: GPUDevice; format: GPUTextureFormat; canvas: HTMLCanvasElement } | null;
   /** Manual mode: replace all slabs. (In DOM mode, edit the DOM instead.) WebGPU only. */
   setSlabs(slabs: readonly Slab[]): void;
-  /** Replace all lights. */
-  setLights(lights: readonly LightInput[]): void;
+  /**
+   * Replace all lights. With `duration` (ms), ease from the lights shown to
+   * the new ones (instantly under reduced motion, and in the CSS fallback).
+   */
+  setLights(lights: readonly LightInput[], options?: TransitionOptions): void;
   readonly lights: readonly Light[];
   /**
    * Update the first directional light (adding one if there is none);
@@ -150,8 +159,11 @@ export interface Scene {
   setQuality(quality: Quality): void;
   /** Change the bounce light (see SceneOptions.bounce). */
   setBounce(bounce: false | BounceOptions): void;
-  /** Change how dark the room is away from the lights (see SceneOptions.night). */
-  setNight(night: number): void;
+  /**
+   * Change how dark the room is away from the lights (see SceneOptions.night);
+   * with `duration` (ms), ease there, as setLights does.
+   */
+  setNight(night: number, options?: TransitionOptions): void;
   /** Elements as solid blocks or floating plates (see SceneOptions.grounded). */
   setGrounded(grounded: boolean): void;
   /** Current numbers: slab count, last frame's CPU cost, GPU pass times. */
@@ -275,12 +287,41 @@ export function createScene(options: SceneOptions = {}): Scene {
   // Nothing runs otherwise. Reduced motion stills them (adaptLights).
   let shown: Light[] = [];
   let animationFrame = 0;
+  // Easing (setLights/setNight with a duration; ease.ts, loaded on first
+  // use): the lights and night actually sent, and the fades under way.
+  let sent: Light[] = [];
+  let nightSent = night;
+  let fade: { from: Light[]; t0: number; ms: number } | null = null;
+  let nightFade: { from: number; t0: number; ms: number } | null = null;
+  let ease: typeof import("./ease.ts") | undefined;
+  const easing = () => (fade || nightFade) && mode !== "css" && !destroyed;
+  const share = (f: { t0: number; ms: number }, now: number) =>
+    ease ? ease.smooth((now - f.t0) / f.ms) : 0;
   const animate = (now: number) => {
     animationFrame = requestAnimationFrame(animate);
+    if (nightFade) {
+      const t = share(nightFade, now);
+      nightSent = nightFade.from + (night - nightFade.from) * t;
+      renderer?.setNight(nightSent);
+      if (t >= 1) nightFade = null;
+    }
+    let base = shown;
+    if (fade) {
+      const t = share(fade, now);
+      base = t >= 1 ? shown : (ease?.blendLights(fade.from, shown, t) ?? fade.from);
+      if (t >= 1) fade = null;
+    }
+    sent = base;
     renderer?.setLights(
-      shown.map((l) => animateLight(l, now / 1000)),
+      base.map((l) => animateLight(l, now / 1000)),
       pointer,
     );
+    if (!easing() && !shown.some(isAnimated)) runAnimation(false);
+  };
+  const startEase = (ms: number | undefined) => {
+    if (!(ms && ms > 0) || prefs.current.reducedMotion || mode === "css") return false;
+    if (!ease) void import("./ease.ts").then((m) => (ease = m));
+    return true;
   };
   const runAnimation = (on: boolean) => {
     if (on && !animationFrame && typeof requestAnimationFrame === "function") {
@@ -309,7 +350,9 @@ export function createScene(options: SceneOptions = {}): Scene {
     // only WebGPU animates.
     trackPointer(spots || lights.some((l) => l.type === "cursor"));
     trackScroll(spots);
-    runAnimation(!destroyed && mode !== "css" && lights.some(isAnimated));
+    runAnimation(!destroyed && mode !== "css" && (lights.some(isAnimated) || !!easing()));
+    if (easing()) return; // the frame loop sends them, eased
+    sent = lights;
     renderer?.setLights(lights, pointer);
   }
   applyLights();
@@ -379,7 +422,10 @@ export function createScene(options: SceneOptions = {}): Scene {
     get lights() {
       return configuredLights();
     },
-    setLights(next) {
+    setLights(next, options) {
+      if (startEase(options?.duration)) {
+        fade = { from: sent, t0: performance.now(), ms: options?.duration ?? 0 };
+      }
       explicit = next.map(resolveLight);
       applyLights();
     },
@@ -429,9 +475,15 @@ export function createScene(options: SceneOptions = {}): Scene {
       grounded = next;
       renderer?.setGrounded(next);
     },
-    setNight(next) {
+    setNight(next, options) {
       night = next;
-      renderer?.setNight(next);
+      if (startEase(options?.duration)) {
+        nightFade = { from: nightSent, t0: performance.now(), ms: options?.duration ?? 0 };
+        applyLights();
+      } else {
+        nightSent = next;
+        renderer?.setNight(next);
+      }
     },
     stats() {
       return (
