@@ -27,6 +27,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./react": "./src/react.ts",
+    "./vue": "./src/vue.ts",
     "./element": "./src/element.ts"
   },
   "files": [
@@ -44,6 +45,10 @@
         "types": "./dist/react.d.ts",
         "import": "./dist/react.js"
       },
+      "./vue": {
+        "types": "./dist/vue.d.ts",
+        "import": "./dist/vue.js"
+      },
       "./element": {
         "types": "./dist/element.d.ts",
         "import": "./dist/element.js"
@@ -60,10 +65,14 @@
     "llms": "node scripts/llms.ts"
   },
   "peerDependencies": {
-    "react": ">=18.3"
+    "react": ">=18.3",
+    "vue": ">=3.3"
   },
   "peerDependenciesMeta": {
     "react": {
+      "optional": true
+    },
+    "vue": {
       "optional": true
     }
   },
@@ -74,6 +83,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "vite": "^8.4.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "vue": "^3.5.47"
   }
 }

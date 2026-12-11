@@ -224,6 +224,31 @@ import { Depth, DepthProvider } from "penumbra-light/react";
 
 The module is marked `"use client"`. Server rendering outputs plain markup, and the scene starts in the browser. React is an optional peer dependency (≥ 18.3). On React 18, `ref` isn't passed through `<Depth>`; React 19 passes it.
 
+## Vue: `penumbra-light/vue`
+
+```vue
+<script setup>
+import { Depth, DepthProvider } from "penumbra-light/vue";
+</script>
+
+<template>
+  <DepthProvider theme="auto" :lights="[{ type: 'directional', angle: 135 }, { type: 'cursor' }]">
+    <Depth :z="8" material="gloss" class="card">
+      <Depth as="button" :z="4" :hover="12" :press="2" material="emissive" emission="#7c5cff">Buy</Depth>
+    </Depth>
+  </DepthProvider>
+</template>
+```
+
+| Export | |
+|---|---|
+| `<DepthProvider v-bind="SceneOptions">` | Owns one scene while mounted. `lights`, `light`, `preset`, `theme`, `quality`, `bounce`, `night`, `grounded` and `floor` follow prop changes (compared by value, so inline arrays are fine). Other options are read at mount. Renders no element of its own. |
+| `<DepthProvider :transition="ms">` | Changes to `lights` and `night` ease over `ms` instead of switching at once (`setLights`/`setNight` with a duration; the first render is never eased). Default 0. |
+| `<Depth :z material? emission? animated? hover? press? shape? light? backlight? as?>` | Renders `as` (default `div`, or a component) with its default slot and `data-depth`, `data-material`, `data-emission`, `data-depth-animated`, `data-depth-hover`, `data-depth-press`, `data-depth-shape`, `data-light` and `data-backlight`. `light` and `backlight` take a colour, or are set bare (`<Depth light>`) for the element's own colour. Other attributes and listeners fall through to the element. |
+| `useScene()` | A ref to the nearest provider's `Scene`: `null` outside a provider, during server rendering and before mount. Watch it to act once the scene exists. |
+
+The scene is created in `onMounted`, so server rendering (Nuxt) outputs plain markup and the scene starts in the browser. Written with `h`, so no SFC compiler is needed to use it. Vue is an optional peer dependency (≥ 3.3).
+
 ## Custom element: `penumbra-light/element`
 
 No framework needed: importing the module defines `<penumbra-scene>`, which owns one scene for the `[data-depth]` elements inside it.

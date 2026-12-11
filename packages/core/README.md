@@ -26,6 +26,20 @@ import { Depth, DepthProvider } from "penumbra-light/react";
 </DepthProvider>
 ```
 
+## Vue
+
+```vue
+<script setup>
+import { Depth, DepthProvider } from "penumbra-light/vue";
+</script>
+
+<template>
+  <DepthProvider theme="auto">
+    <Depth :z="8" material="gloss" class="card">Raised</Depth>
+  </DepthProvider>
+</template>
+```
+
 ## Custom element
 
 ```html

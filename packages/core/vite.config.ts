@@ -120,12 +120,12 @@ export default defineConfig({
     // consumers' bundlers keep the tree-shaking annotations; they minify
     // anyway. The size budget is measured on this output: conservative.
     lib: {
-      entry: { index: "src/index.ts", react: "src/react.ts", element: "src/element.ts" },
+      entry: { index: "src/index.ts", react: "src/react.ts", vue: "src/vue.ts", element: "src/element.ts" },
       formats: ["es"],
     },
     rollupOptions: {
-      // React comes from the app (an optional peer dependency).
-      external: ["react", "react-dom", "react/jsx-runtime"],
+      // React and Vue come from the app (optional peer dependencies).
+      external: ["react", "react-dom", "react/jsx-runtime", "vue"],
     },
   },
 });
