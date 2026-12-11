@@ -2,6 +2,8 @@
 
 This is the frozen public API. Everything not listed here is internal. Decisions: [ADR 0006](decisions/0006-public-api-and-css-fallback.md).
 
+When something doesn't look right, see [troubleshooting](troubleshooting.md); for what each feature costs and how quality "auto" degrades, see [performance](performance.md).
+
 ```ts
 import { createScene } from "penumbra-light";
 const scene = createScene(); // lights every [data-depth] element under <body>
@@ -145,7 +147,7 @@ Returns at once. The renderer starts asynchronously, and every setting made befo
 | `setFloor({ gloss })` | Change the page's surface (see `floor`). |
 | `setSlabs(slabs)` | Manual mode: replace all slabs. |
 | `refresh()` | Re-scan the whole DOM next frame, for changes no observer can see: rules added with `insertRule`, or sibling and `:has()` selectors restyling lit elements outside the changed subtree (a change re-reads only its own subtree). |
-| `stats()` | `{ frames, skippedFrames, slabs, quality, level, lightingSize, lastFrame, gpu }`; `level` is the resolution in use (what `"auto"` chose); `gpu` holds pass times in ms where the browser supports timestamp queries (`binMs`, `bounceMs`, `hazeMs`, `shadeMs`, `compositeMs`, `totalMs`). |
+| `stats()` | `{ frames, skippedFrames, slabs, quality, level, lightingSize, effectsOff, drawInterval, lastFrame, gpu }`; `level` is the resolution in use (what `"auto"` chose); `gpu` holds pass times in ms where the browser supports timestamp queries (`binMs`, `bounceMs`, `hazeMs`, `shadeMs`, `compositeMs`, `totalMs`). |
 | `gpu` | `{ device, format, canvas }` with WebGPU on the main thread, else `null` (also with `worker`). |
 | `destroy()` | Remove the canvas or stylesheet and stop all work. Safe to call at any time. |
 
@@ -245,8 +247,8 @@ chooses between low, medium and high:
 - At that floor, a page still over 4 ms is drawn only every Nth animation
   frame (N = its frame time ÷ 4 ms, at most 8), so the engine's GPU share per
   displayed frame stays near the budget and the page keeps 60 fps: lighting
-  updates less often, the page itself never stutters. In worker mode the
-  effects drop but every frame is still drawn.
+  updates less often, the page itself never stutters. Worker mode paces its
+  draws the same way.
 
 `stats().level` says which resolution is in use, `stats().effectsOff` which
 effects auto switched off (`"bounce"`, `"haze"`), and `stats().drawInterval`
