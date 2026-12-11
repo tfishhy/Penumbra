@@ -43,3 +43,37 @@ test("unmounting the provider removes the overlay; remounting brings it back", a
   await page.locator("#toggle").click();
   await expect(page.locator(overlay)).toHaveCount(1);
 });
+
+// Roadmap 13.3: <DepthProvider transition={ms}> eases night (and lights)
+// instead of switching at once.
+const lum = ([r = 0, g = 0, b = 0]: number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+test("transition eases a change of night; without it the change is immediate", async ({ page }) => {
+  test.setTimeout(120_000);
+  const far: [number, number] = [20, 700];
+  for (const transition of [10_000, 0]) {
+    await waitForScene(page, `/react.html?transition=${transition}`);
+    await page.waitForTimeout(800);
+    const [day = []] = await samplePixels(page, [far]);
+    const t0 = Date.now();
+    await page.locator("#night").click();
+    await page.waitForTimeout(2_500);
+    const [mid = []] = await samplePixels(page, [far]);
+    const midAt = Date.now() - t0;
+    await page.waitForTimeout(Math.max(0, transition + 1_500 - (Date.now() - t0)));
+    const [end = []] = await samplePixels(page, [far]);
+    test.info().annotations.push({
+      type: `transition ${transition}`,
+      description: `${lum(day).toFixed(0)} → ${lum(mid).toFixed(0)} (${midAt} ms) → ${lum(end).toFixed(0)}`,
+    });
+    expect(lum(end)).toBeLessThan(lum(day) - 15);
+    const share = (lum(day) - lum(mid)) / (lum(day) - lum(end));
+    if (transition > 0) {
+      // Part of the way: neither the day nor the night yet.
+      expect(share).toBeGreaterThan(0.03);
+      expect(share).toBeLessThan(0.85);
+    } else {
+      expect(share).toBeGreaterThan(0.95);
+    }
+  }
+});

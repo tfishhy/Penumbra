@@ -216,7 +216,8 @@ import { Depth, DepthProvider } from "penumbra-light/react";
 
 | Export | |
 |---|---|
-| `<DepthProvider {...SceneOptions}>` | Owns one scene while mounted. `lights`, `light`, `theme`, `quality`, `bounce`, `night` and `grounded` follow prop changes (compared by value, so inline arrays are fine). Other options are read at mount. |
+| `<DepthProvider {...SceneOptions}>` | Owns one scene while mounted. `lights`, `light`, `preset`, `theme`, `quality`, `bounce`, `night`, `grounded` and `floor` follow prop changes (compared by value, so inline arrays are fine). Other options are read at mount. |
+| `<DepthProvider transition={ms}>` | Changes to `lights` and `night` ease over `ms` instead of switching at once (`setLights`/`setNight` with a duration; the first render is never eased). Default 0. |
 | `<Depth z material? emission? animated? as?>` | Renders `as` (default `div`) with `data-depth`, `data-material`, `data-emission` and `data-depth-animated`. All other props go to the element. |
 | `useScene()` | The nearest provider's `Scene`, or `null` (outside a provider, during server rendering, or before mount). |
 

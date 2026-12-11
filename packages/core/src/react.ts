@@ -32,14 +32,25 @@ export function useScene(): Scene | null {
 
 export interface DepthProviderProps extends SceneOptions {
   children?: ReactNode;
+  /**
+   * Ease changes to `lights` and `night` over this many milliseconds
+   * (Scene.setLights / setNight with a duration) instead of switching at
+   * once. Default 0. Reduced motion and the CSS fallback switch at once.
+   */
+  transition?: number;
 }
 
 /**
  * Lights the `[data-depth]` elements in the page (or `root`) while mounted.
- * `lights`, `light`, `preset`, `theme`, `quality` and `bounce` can change at any time;
+ * `lights`, `light`, `preset`, `theme`, `quality`, `bounce`, `night`, `grounded` and
+ * `floor` can change at any time (`lights` and `night` eased over `transition` ms);
  * the other options are read once, when the scene is created.
  */
-export function DepthProvider({ children, ...options }: DepthProviderProps): ReactNode {
+export function DepthProvider({
+  children,
+  transition = 0,
+  ...options
+}: DepthProviderProps): ReactNode {
   const [scene, setScene] = useState<Scene | null>(null);
   // The options as of mount; later changes go through the setters below.
   const initial = useRef(options);
@@ -58,9 +69,22 @@ export function DepthProvider({ children, ...options }: DepthProviderProps): Rea
   const lightsKey = options.lights ? JSON.stringify(options.lights) : null;
   const lightKey = options.light ? JSON.stringify(options.light) : null;
   const bounceKey = JSON.stringify(options.bounce ?? null);
+  const floorKey = JSON.stringify(options.floor ?? null);
+  // Read when a change arrives, not a reason to re-send: changing only the
+  // duration eases nothing.
+  const ease = useRef(transition);
+  ease.current = transition;
+  // The first send (at mount, or a scene re-created by StrictMode) is never
+  // eased: the page starts in the state it was given.
+  const settled = useRef<Scene | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: keyed by value
   useEffect(() => {
-    if (scene && options.lights) scene.setLights(options.lights);
+    if (scene && options.lights) {
+      scene.setLights(
+        options.lights,
+        settled.current === scene ? { duration: ease.current } : undefined,
+      );
+    }
   }, [scene, lightsKey]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: keyed by value
   useEffect(() => {
@@ -85,8 +109,21 @@ export function DepthProvider({ children, ...options }: DepthProviderProps): Rea
     if (scene && options.bounce !== undefined) scene.setBounce(options.bounce);
   }, [scene, bounceKey]);
   useEffect(() => {
-    if (scene && options.night !== undefined) scene.setNight(options.night);
+    if (scene && options.night !== undefined) {
+      scene.setNight(
+        options.night,
+        settled.current === scene ? { duration: ease.current } : undefined,
+      );
+    }
   }, [scene, options.night]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed by value
+  useEffect(() => {
+    if (scene && options.floor !== undefined) scene.setFloor(options.floor);
+  }, [scene, floorKey]);
+  // Declared last: runs after the effects above on the scene's first render.
+  useEffect(() => {
+    settled.current = scene;
+  }, [scene]);
   useEffect(() => {
     if (scene && options.grounded !== undefined) scene.setGrounded(options.grounded);
   }, [scene, options.grounded]);

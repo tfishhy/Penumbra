@@ -20,10 +20,14 @@ function Status() {
   );
 }
 
+// ?transition=ms: <DepthProvider transition> eases night (roadmap 13.3).
+const transition = Number(new URLSearchParams(location.search).get("transition") ?? 0);
+
 function App() {
   const [lit, setLit] = useState(true);
   const [z, setZ] = useState(8);
   const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [night, setNight] = useState(0);
   const page = h(
     "main",
     { className: "grid" },
@@ -67,8 +71,14 @@ function App() {
         },
         `Theme: ${theme}`,
       ),
+      " ",
+      h(
+        "button",
+        { type: "button", id: "night", onClick: () => setNight(night === 0 ? 1 : 0) },
+        night ? "Day" : "Night",
+      ),
     ),
-    lit ? h(DepthProvider, { theme }, h(Status), page) : page,
+    lit ? h(DepthProvider, { theme, night, transition }, h(Status), page) : page,
   );
 }
 
