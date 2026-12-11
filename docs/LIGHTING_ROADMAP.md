@@ -756,13 +756,25 @@ decision: room first, as in Phase 10, because nothing else fits without it; the 
   - **Done:** the bench's `--effects=2` (page `effects=2`) is the effects scene plus the Phase 12–13 effects: every fourth heading casts its letters' shadow, every fifth badge is backlit, a fixed canvas lights the page (a media light, painted once so the idle and ticker stages stay at 0 engine frames), and the floor is glossy (0.6). `--new=gloss,backlight,letters,screen` picks some of them, to cost each alone. The effects runs get 60 s more before the harness gives up (a frame a second or slower in software). GPU p50, software, n=100, medium, 8 s of scrolling: effects 1022 ms; + gloss and letters 1061 (+4%); + the screen light 1343 (+31%); + 7 backlit badges 1418 (+39%; binning 18 → 43 ms); all four 1464 (+43%). Gloss and letters are close to free; a light costs in proportion to the page it reaches, since each lit pixel runs one more shadow loop over its tile's elements: the screen's light reaches 500 px, and seven backlights about 90 px each. Not optimised here: binning walks every light for every element in every tile (`influenceBox`), which per-element boxes computed once per frame would fix; noted for later. (Short runs were noisy: 3 s runs read 2455 ms for the screen alone while lazy shaders compiled.)
   - **Test:** the bench harness itself (both runs finish, idle frames 0, ticker drawn 0/10); `pnpm --filter @penumbra/bench test` unchanged. No engine change. Image: `images/roadmap/13.5-effect-costs.png`.
 
+## Phase 14 — Faster binning, lamps on gloss, and the new attributes everywhere
+
+Plan: 13.5 found that binning walks every light for every element in every tile, so a page with a few backlights doubles its binning time; 14.1 computes each element's box of influence once per frame instead. Then realism: on a glossy page a lamp should show its own sheen, a soft hotspot where its light reflects toward the viewer (14.2). The fallback gets the floor too, as a soft downward box-shadow in each element's colour (14.3). React's `<Depth>` learns the Phase 12–13 attributes (14.4). And the docs get recipes: how to compose a mood from the tools, each with an image (14.5).
+
+decision: performance first because it is a measured cost the new effects made worse; then the floor's most visible missing piece; the fallback and React so every mode and binding has what the engine has; recipes because the product is tools composed into moods, and nothing yet shows how to compose them.
+
+- [ ] **14.1 Bin once per element.** A compute pass writes each slab's influence box once per frame; binning reads it instead of recomputing it per tile. Target: binning in the bench's `--effects=2` scene at most 60% of its 13.5 time, identical images.
+- [ ] **14.2 Lamps on a glossy page.** On a glossy page a positioned light adds a soft specular hotspot on the page where its reflection would be seen, in its colour, wider for larger lamps. Off (gloss 0): no cost.
+- [ ] **14.3 Gloss in the fallback.** With `floor.gloss`, the CSS renderer adds each element's reflection as one more box-shadow (its colour, dropped and blurred by its height), so glossy pages read as glossy without WebGPU.
+- [ ] **14.4 The new attributes in React.** `<Depth>` takes `backlight`, `shape` ("box" | "alpha" | "text"), `light`, `hover` and `press`, mapped to their data attributes, typed.
+- [ ] **14.5 Recipes.** `docs/recipes.md`: five moods built from the tools (a desk at night, a gallery wall, a screen-lit room, a sunny morning, a polished showroom), each with its code and a screenshot, linked from the README and api.md.
+
 ## Later (not this run)
 
 - **M6 site** (`apps/site`, Astro draft):
   - Finish the docs and benchmarks pages, and make the landing show the new lights.
   - The brief's Monaco editor became CodeMirror (mobile support, size), and server-stored share links became links in the URL. Both are recorded in `docs/plans/M6-site.md`.
   - Don't deploy: the owner decides about Cloudflare and domains.
-- **M7 AI layer:** Claude skill, `llms.txt`, MCP before/after screenshots.
+- **M7 AI layer:** done as code (skill 11.4, `llms.txt` 11.3, MCP server 13.4). Publishing the MCP server and the skill is the owner's call.
 - **M8 launch:** the owner decides.
 
 ---
@@ -784,6 +796,7 @@ decision: room first, as in Phase 10, because nothing else fits without it; the 
 - After Phase 10: on a real display, open `/scenarios.html?s=stage` and move the pointer around (does the follow-spot feel like a stage light?), then `/lab.html?light=spot&dust=0.7` (do the motes read as dust, not noise or sparkles?), and compare Candlelight and Lamp-lit room before and after (`docs/images/roadmap/10.4-night-vision.png`, `10.5-lit-bounce.png`): is the dark too blue, or the lift around the candle too much? On a real GPU, `scene.stats()` with dust on.
 - After Phase 11: in a browser without WebGPU (or `?renderer=css`), open `/lab.html?light=lamp&renderer=css&theme=dark` and say whether the lit edges read as light or as a border. Open `/skill.html?example=dashboard`, `modal` and `landing` and say whether the heights feel right; try the skill (`packages/skill/penumbra-depth`) on a real app and say what it got wrong.
 - After Phase 12: on a real display, open `/lab.html?light=backlight&theme=dark` (does the halo read as light behind the orb?), `/lab.html?light=screen` and repaint it from the console (`paintScreen("#ff3030")`), `/letters.html` (do the letter shadows read as the heading standing off the poster, and are they sharp enough?), and try `penumbra.setNight(1, { duration: 3000 })` on any page: is the fade smooth on a real GPU? Without WebGPU, `/lab.html?light=lamp&renderer=css` then `penumbra.setNight(0.9)`: does the pool read as lamplight?
+- After Phase 13: on a real display, open `/lab.html?light=lamp&haze=0&theme=dark&gloss=1` (and `&theme=light`) and say whether the reflections under the glass tiles read as a polished surface or as smudges, and what gloss you'd use. On a real GPU, run the bench with `--effects=1,2` and paste both lines. If you use an MCP client, try `packages/mcp` (README) on one of your pages.
 
 ## Log
 
@@ -901,4 +914,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-11 · 13.2 reflective floor · b507277 · decision: reflections go over the shadows (specular), and use the element's albedo, so white on white shows nothing; a reflection drop of 0.75 × height reads as a desk seen from the front. Core 29.50 KB.
 - 2026-12-11 · 13.3 React transitions · 45dc4ec · decision: never ease the first render, so a page loads in the state it was given, and StrictMode's second mount doesn't fade in.
 - 2026-12-11 · 13.4 MCP screenshots · 569c98d · decision: serve the bundle by request interception on the page's own origin rather than a local server, so https pages and CSPs don't block it; mark heights by role only on pages with none.
-- 2026-12-11 · 13.5 effect costs · (this commit) · Gloss + letters +4%, a screen light +31%, 7 backlights +39%, all +43% (software). decision: no optimisation in this item; per-element influence boxes go on the next phase's list.
+- 2026-12-11 · 13.5 effect costs · 3b88a2a · Gloss + letters +4%, a screen light +31%, 7 backlights +39%, all +43% (software). decision: no optimisation in this item; per-element influence boxes go on the next phase's list.
+- 2026-12-11 · checkpoint: phase 13 · (this commit) · Unit 249/249 (+12 mcp, +8 bench), e2e 170/170 (full run at 13.3), lint and types clean, core 29.50 KB gzip (lazy chunks: mask-registry 0.95, emboss-dom 0.59, night 0.59, reflect 0.45). HOW_IT_WORKS "Room again, a glossy floor, and previews (Phase 13)"; ADR 0026; README and REBRIEF updated; changesets room-again, glossy-floor, react-transition; docs screenshots re-run (unchanged). Owner check added. Phase 14 written: binning once per element, lamps on gloss, gloss in the fallback, the new attributes in React, recipes.

@@ -279,3 +279,14 @@ A preset is a function from a name and the viewport size to a light list, plus a
 **Easing.** With a duration, `setLights` and `setNight` hand their change to the scene's frame loop, which sends a blend each frame: smoothstep in time, lights paired by position, same-type pairs mixing every number and colour, others cross-fading by strength and intensity. Nothing changes on the GPU.
 
 **Night in the fallback.** One rule for a fixed `html::after` layer in a deep blue-black, as opaque as the night less the sky's and moonlight's fill, masked by "the whole layer minus the union of the pools" (`mask-composite: subtract` over `add`), each pool a radial gradient around a lamp in viewport px; the sheet is rewritten as the page scrolls.
+
+## Room again, a glossy floor, and previews (Phase 13)
+
+**Room.** Three pieces of code only some pages use now load the first time a page needs them: the mask registry (alpha and letter shapes; dom-sync imports it when an element first wants a mask), embossed text's DOM side (the scene imports it once the page has a `[data-depth-text]`), and night's shading (`night.wgsl`, a shader extra with a stub, selected when night goes above 0; every use was already behind `u.night > 0`).
+
+**A glossy floor.** With `floor: { gloss }`, the last step of shading a pixel loops over its tile's slabs once more. For each slab higher than the surface seen there, by a gap g, it asks whether the point whose mirror image lands on this pixel, q = p − (0, 0.75 g), is inside the slab, with an edge as soft as 1 + 0.35 g px. If so it lays the slab's own colour over the pixel at gloss × 0.45 × cover × opacity / (1 + g / 64): nearer things reflect sharper and stronger. It goes over the overlay's shadows, since a reflection is light from the element, not from the lamp. Tile binning widens each slab's box by its reflection's reach while the page is glossy.
+
+**Easing in React.** `<DepthProvider transition={ms}>` passes the duration to `setLights` and `setNight` when its props change, but never on a scene's first render.
+
+**Previews for assistants.** `packages/mcp` is an MCP server whose one tool loads a page in Chromium, gives it heights by role if it has none, screenshots it, imports penumbra-light into it (answering `/__penumbra__/` requests on the page's own origin from the built bundle), and screenshots it again.
+
