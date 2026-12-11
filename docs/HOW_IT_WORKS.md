@@ -290,3 +290,13 @@ A preset is a function from a name and the viewport size to a light list, plus a
 
 **Previews for assistants.** `packages/mcp` is an MCP server whose one tool loads a page in Chromium, gives it heights by role if it has none, screenshots it, imports penumbra-light into it (answering `/__penumbra__/` requests on the page's own origin from the built bundle), and screenshots it again.
 
+## Binning once, lamps on gloss, and recipes (Phase 14)
+
+**Binning once.** Each frame a compute entry (`box_main`, one thread per slab) writes the box an element can affect (its own box widened by its shadow's reach from every light, and by its reflection on a glossy page) into a storage buffer. Binning (`bin_main`, one workgroup per tile) then only tests those boxes against its tile, instead of walking every light for every element in every tile.
+
+**Lamps on a glossy page.** A lamp h px over a polished surface has a mirror image h px under it; seen from the front and a little above, that image shows 0.75 h below where the lamp hangs. The shader adds it as a Gaussian patch in the lamp's colour, σ = max(size/2, 6) + 0.35 h, as strong as gloss × 0.35 × intensity, after the elements' reflections. A text- or alpha-shaped element's reflection reads its shape mask, blurred as much as its edge would be.
+
+**Gloss in the fallback.** The CSS renderer adds `--penumbra-reflection` first in each element's box-shadow list: its background colour, dropped 0.75 × its height and blurred with it, as faint as on the GPU.
+
+**Recipes.** `docs/recipes.md` composes five moods from plain options and attributes on one page (`apps/dev/recipes.html`).
+
