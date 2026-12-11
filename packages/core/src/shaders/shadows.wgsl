@@ -484,6 +484,16 @@ const NIGHT_SKY = 1.2;
 // NIGHT_DARK.y to NIGHT_DARK.x, so light pages are unchanged.
 const NIGHT_ADD = 0.25;
 const NIGHT_DARK = vec2f(0.15, 0.5);
+// By day the same holds on a dark page (roadmap 18.1): a lamp's pool, a
+// spotlight's cone or the cursor's circle can't show by darkening a page
+// that is already near black (on a light page the pool reads because the
+// page away from it dims, POOL_SHARE; on a dark page that is a few levels
+// of nothing). So each lamp's light where it lands, colour × i × pool ×
+// visibility (a spot's cone and its shadows included), is added on the same
+// exposure curve, up to DAY_ADD, a third of the night's: by day the room is lit
+// too, so a lamp stands out less. Blended out as night (which adds its own)
+// rises; light pages are unchanged (the same NIGHT_DARK fade).
+const DAY_ADD = 0.08;
 
 // Warm falloff (roadmap 9.5): an incandescent lamp dimmed, or the edge of
 // its pool in a photo, is redder than its core: less of the light reaches,
@@ -723,6 +733,7 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   var poolSum = 0.0;       // day: Σ i over the lamps (i = min(intensity, 1))
   var poolMiss = 0.0;      //   Σ i·(1 − E·v): their light missing here
   var poolPeak = 0.0;      //   the brightest lamp's i
+  var dayLit = vec3f(0.0); // day, dark pages: Σ colour × i × pool × visibility
   var look = Look(1.0, 1.0, 1.0, 0.0);
   var m: Material;
   var surf = Surface(vec3f(0.0, 0.0, 1.0), 0.0);
@@ -826,6 +837,7 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       poolSum += i;
       poolMiss += i * (1.0 - pool * max(vc.r, max(vc.g, vc.b)));
       poolPeak = max(poolPeak, i);
+      dayLit += l.color.rgb * (i * pool) * vc;
     }
     if (u.night > 0.0) {
       if (lightKind(l) == KIND_POSITIONED) {
@@ -986,6 +998,8 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   let kDay = (1.0 - lost / (1.0 + weights)) * dim;
   let rest = occlusion * rimK * inner;
   var k = max(kDay * rest, vec3f(u.shadowFloor));
+  // How dark the page is: 1 on a dark theme's page, 0 on a light one.
+  let dark = 1.0 - smoothstep(NIGHT_DARK.x, NIGHT_DARK.y, dot(u.pageColor, vec3f(0.2126, 0.7152, 0.0722)));
   // Emitters are light sources: the dark room doesn't dim them.
   if (u.night > 0.0 && !(index >= 0 && m.b.w > 0.0)) {
     // One shadow, not two. At night a light's shadow is already in `lamps`:
@@ -1019,12 +1033,15 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     fresnel *= 1.0 - u.night + u.night * max(mirrored.r, max(mirrored.g, mirrored.b));
     let lit = room - (1.0 - u.night) * (1.0 - kDay);
     k = nightVision(max(rest, vec3f(u.shadowFloor)) * lit, room);
-    let dark = 1.0 - smoothstep(NIGHT_DARK.x, NIGHT_DARK.y, dot(u.pageColor, vec3f(0.2126, 0.7152, 0.0722)));
     if (dark > 0.0) {
       // The sky's fill isn't added: it keeps the dark readable (via k), it
       // isn't a light falling on the page.
       glow += (1.0 - exp(-(lamps - fill) * NIGHT_GAIN)) * (NIGHT_ADD * u.night * dark);
     }
+  }
+  if (dark > 0.0 && u.night < 1.0 && !(index >= 0 && m.b.w > 0.0)) {
+    // By day on a dark page, the lamps' light where it lands (DAY_ADD).
+    glow += (1.0 - exp(-dayLit * NIGHT_GAIN)) * (DAY_ADD * (1.0 - u.night) * dark);
   }
   glow += vec3f(fresnel);
   // Raised tops only (the page is the reference), not emitters (they are
