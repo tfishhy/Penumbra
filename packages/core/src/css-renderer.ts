@@ -227,6 +227,33 @@ const depthOf = (el: Element) => {
   return NUMBER.test(raw) ? raw : null;
 };
 
+/** A reflection's opacity at gloss 1, touching the surface (REFLECT_MAX in reflect.wgsl). */
+const REFLECT_MAX = 0.45;
+/** px of height at which a reflection is half as strong (REFLECT_FADE). */
+const REFLECT_FADE = 64;
+/** How far below, and how blurred, per px of height (REFLECT_DROP, REFLECT_BLUR). */
+const REFLECT_DROP = 0.75;
+const REFLECT_BLUR = 0.35;
+
+/**
+ * A glossy page without WebGPU (roadmap 14.3): an element's reflection as
+ * one more box-shadow, in its own background colour, dropped 0.75 × its
+ * height and blurred with it, as faint as on the GPU (gloss × 0.45 / (1 +
+ * gap / 64)). A box-shadow is drawn only outside its box, so like the GPU's
+ * reflection it shows below the element, not under it. Null for an element
+ * with no background (nothing to reflect) or a flat one.
+ */
+export function cssReflection(gap: number, gloss: number, background: string): string | null {
+  // Computed colours are rgb()/rgba(); another space (oklch…) is skipped.
+  const c = /^rgba?\(/.test(background) ? (background.match(/[\d.]+/g)?.map(Number) ?? []) : [];
+  const [r = 0, g = 0, b = 0] = c;
+  const alpha = c.length >= 4 ? (c[3] ?? 1) : 1;
+  const a = (gloss * REFLECT_MAX * alpha) / (1 + gap / REFLECT_FADE);
+  if (!(gap > 0) || c.length < 3 || a < 0.005) return null;
+  const blur = 2 * (1 + REFLECT_BLUR * gap);
+  return `0 ${round(REFLECT_DROP * gap)}px ${round(blur)}px rgb(${r} ${g} ${b} / ${Math.round(a * 1000) / 1000})`;
+}
+
 /** Materials that let light through: their shadows need their own rules. */
 const TRANSMISSIVE = MATERIAL_NAMES.filter((name) => lightThrough(MATERIALS[name]) > 0);
 
@@ -240,13 +267,19 @@ export function fallbackStylesheet(
   pairs: Iterable<readonly [depth: string, material: string]>,
   lights: readonly Light[],
   glow: number,
+  glossy = false,
 ): string {
-  // With lamps on, each element's own lamp shadow goes first in its list.
-  const lamp = lights.some(isLamp) ? `var(--penumbra-lamp, ${NO_SHADOW}), ` : "";
+  // With lamps on, each element's own lamp shadow goes first in its list;
+  // on a glossy page its reflection (cssReflection) goes over everything,
+  // as on the GPU: a reflection isn't dimmed by the element's shadow.
+  const lamp =
+    (glossy ? `var(--penumbra-reflection, ${NO_SHADOW}), ` : "") +
+    (lights.some(isLamp) ? `var(--penumbra-lamp, ${NO_SHADOW}), ` : "");
   const rules = [
     // Not inherited: a lit element's shadow must not leak to its children.
     '@property --penumbra-shadow { syntax: "*"; inherits: false; }',
     '@property --penumbra-lamp { syntax: "*"; inherits: false; }',
+    ...(glossy ? ['@property --penumbra-reflection { syntax: "*"; inherits: false; }'] : []),
     `:where([data-depth]) { box-shadow: ${lamp}var(--penumbra-shadow, ${NO_SHADOW}); }`,
   ];
   const depths = new Set<string>();
@@ -348,6 +381,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   let lights: readonly Light[] = [];
   let pointer: { x: number; y: number } | null = null;
   let glow = 1;
+  let gloss = 0;
+  const reflecting = new Set<HTMLElement>();
   let count = 0;
   let pairs = new Map<string, readonly [string, string]>();
   const glowing = new Set<HTMLElement>();
@@ -377,7 +412,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
 
   // Only a changed stylesheet is written (a cursor move re-sends equal lights).
   const write = () => {
-    const text = fallbackStylesheet(pairs.values(), lights, glow);
+    const text = fallbackStylesheet(pairs.values(), lights, glow, gloss > 0);
     if (style.textContent !== text) style.textContent = text;
   };
 
@@ -462,6 +497,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     count = elements.length;
     const next = new Map<string, readonly [string, string]>();
     const nowGlowing = new Set<HTMLElement>();
+    const nowReflecting = new Set<HTMLElement>();
     const heights = new Map<Element, number>();
     const before = new Map(lit.map((e) => [e.el, e]));
     lit = [];
@@ -484,6 +520,19 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       const old = before.get(el);
       before.delete(el);
       lit.push({ el, z, receiverZ, opacity, box: null, shadow: old?.shadow ?? "" });
+      if (gloss > 0) {
+        // A style read, not a layout read, as for the glow colour below.
+        const reflection = cssReflection(
+          Number(depth),
+          gloss,
+          getComputedStyle(el).backgroundColor,
+        );
+        if (reflection) {
+          nowReflecting.add(el);
+          if (el.style.getPropertyValue("--penumbra-reflection") !== reflection)
+            el.style.setProperty("--penumbra-reflection", reflection);
+        }
+      }
       if (material === "emissive") {
         nowGlowing.add(el);
         const color = el.dataset.emission || getComputedStyle(el).backgroundColor;
@@ -495,6 +544,10 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     for (const el of glowing) if (!nowGlowing.has(el)) el.style.removeProperty("--penumbra-glow");
     glowing.clear();
     for (const el of nowGlowing) glowing.add(el);
+    for (const el of reflecting)
+      if (!nowReflecting.has(el)) el.style.removeProperty("--penumbra-reflection");
+    reflecting.clear();
+    for (const el of nowReflecting) reflecting.add(el);
     const changed = next.size !== pairs.size || [...next.keys()].some((key) => !pairs.has(key));
     pairs = next;
     if (changed) write();
@@ -531,8 +584,12 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     setGrounded() {
       // CSS box-shadows stay plates.
     },
-    setGloss() {
-      // No reflections in the fallback: a page without WebGPU stays matte.
+    setGloss(next) {
+      const was = gloss;
+      gloss = Math.min(Math.max(next, 0), 1) || 0;
+      if (gloss === was) return;
+      scan(); // sets or clears each element's reflection
+      write();
     },
     setNight(next) {
       night = next;
@@ -566,6 +623,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       nightStyle.remove();
       for (const el of glowing) el.style.removeProperty("--penumbra-glow");
       glowing.clear();
+      for (const el of reflecting) el.style.removeProperty("--penumbra-reflection");
+      reflecting.clear();
       for (const e of lit) e.el.style.removeProperty("--penumbra-lamp");
       lit = [];
     },

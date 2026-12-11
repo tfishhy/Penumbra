@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CSS_NIGHT_DARK,
+  cssReflection,
   cssShadow,
   EDGE_LIGHT,
   edgeLight,
@@ -277,5 +278,38 @@ describe("nightLayer (roadmap 12.5)", () => {
     const cursor = resolveLight({ type: "cursor" });
     expect(nightLayer([cursor], 1, view, null)).not.toContain("radial-gradient");
     expect(nightLayer([cursor], 1, view, { x: 50, y: 60 })).toContain("at 50px 60px");
+  });
+});
+
+describe("cssReflection (roadmap 14.3)", () => {
+  it("drops and blurs a reflection with height, in the element's colour", () => {
+    expect(cssReflection(8, 1, "rgb(232, 100, 60)")).toBe("0 6px 7.6px rgb(232 100 60 / 0.4)");
+    expect(cssReflection(24, 1, "rgb(232, 100, 60)")).toBe("0 18px 18.8px rgb(232 100 60 / 0.327)");
+  });
+
+  it("is fainter on a less glossy page and through a translucent background", () => {
+    expect(cssReflection(8, 0.5, "rgb(0, 0, 0)")).toBe("0 6px 7.6px rgb(0 0 0 / 0.2)");
+    expect(cssReflection(8, 1, "rgba(0, 0, 0, 0.5)")).toBe("0 6px 7.6px rgb(0 0 0 / 0.2)");
+  });
+
+  it("is nothing without gloss, a background, a height or an rgb colour", () => {
+    expect(cssReflection(8, 0, "rgb(0, 0, 0)")).toBeNull();
+    expect(cssReflection(8, 1, "rgba(0, 0, 0, 0)")).toBeNull();
+    expect(cssReflection(0, 1, "rgb(0, 0, 0)")).toBeNull();
+    expect(cssReflection(8, 1, "oklch(0.7 0.1 40)")).toBeNull();
+  });
+});
+
+describe("fallbackStylesheet on a glossy page", () => {
+  it("puts each element's reflection first in its box-shadow list", () => {
+    const sheet = fallbackStylesheet([["8", ""]], [], 0, true);
+    expect(sheet).toMatch(/@property --penumbra-reflection/);
+    expect(sheet).toMatch(
+      /box-shadow: var\(--penumbra-reflection, [^)]*\), var\(--penumbra-shadow/,
+    );
+  });
+
+  it("adds nothing on a matte page", () => {
+    expect(fallbackStylesheet([["8", ""]], [], 0)).not.toMatch(/reflection/);
   });
 });

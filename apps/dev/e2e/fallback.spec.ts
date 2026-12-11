@@ -213,3 +213,39 @@ test("at night the fallback darkens the room around its lamps' pools", async ({ 
     await page.evaluate(() => document.querySelector("style[data-penumbra-night]")?.textContent),
   ).toBe("");
 });
+
+// Roadmap 14.3: floor.gloss without WebGPU: each element's reflection is one
+// more box-shadow in its own colour, dropped and blurred with its height.
+test("a glossy page without WebGPU reflects elements in their colour", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=sun&haze=0&theme=dark&renderer=css");
+  const red = ".glass.red";
+  const b = await box(page, red);
+  const below: [number, number] = [Math.round(b.x + b.width * 0.5), Math.round(b.bottom + 22)];
+  const matte = await shadowOf(page, red);
+  const [matteBelow = []] = await samplePixels(page, [below]);
+  await page.evaluate(() => {
+    (window as unknown as { penumbra: { setFloor(f: object): void } }).penumbra.setFloor({
+      gloss: 1,
+    });
+  });
+  const glossy = await shadowOf(page, red);
+  const [glossBelow = []] = await samplePixels(page, [below]);
+  test.info().annotations.push({
+    type: "fallback gloss",
+    description: `below ${matteBelow.join(",")} → ${glossBelow.join(",")}; ${glossy.slice(0, 80)}`,
+  });
+  // Red glass (36 px up): its reflection, first in the list, 27 px down.
+  expect(matte).not.toMatch(/0px 27px/);
+  expect(glossy).toMatch(/^rgba\(2\d\d, \d+, \d+, [\d.]+\) 0px 27px/);
+  // The page below it turns toward red.
+  expect((glossBelow[0] ?? 0) - (glossBelow[2] ?? 0)).toBeGreaterThan(
+    (matteBelow[0] ?? 0) - (matteBelow[2] ?? 0) + 4,
+  );
+  // Matte again: gone.
+  await page.evaluate(() => {
+    (window as unknown as { penumbra: { setFloor(f: object): void } }).penumbra.setFloor({
+      gloss: 0,
+    });
+  });
+  expect(await shadowOf(page, red)).toBe(matte);
+});
