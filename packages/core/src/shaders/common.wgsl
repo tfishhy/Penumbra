@@ -365,19 +365,6 @@ fn lightPoint(l: Light, index: u32, p: vec2f) -> vec2f {
   return q;
 }
 
-// A lamp's pool on the page: the inverse-square, cosine-weighted light of a
-// point h above it (h = its height over the surface at z). The irradiance
-// from a point source is I·cosθ / r², with r² = h² + d² and cosθ = h / r,
-// so relative to the spot straight below it is h³ / r³ = (1 + d²/h²)^(-3/2):
-// 1 under the lamp, ⅓ at d = h, a tenth at d = 2h. Used by night (the
-// lamps' pools in the dark room) and by day (dayPool, roadmap 16.1).
-fn poolAt(l: Light, p: vec2f, z: f32, lp: vec2f) -> f32 {
-  let h = max(l.geom.z - z, 1.0);
-  let d = p - lp;
-  let q = 1.0 + dot(d, d) / (h * h);
-  return 1.0 / (q * sqrt(q));
-}
-
 // How much of light l reaches point p (document px): 1, or for a positioned
 // light with a reach radius, a smooth (1 − d²/r²)² window that is exactly 0
 // at the radius, d measured from lp, the light's point for p (lightPoint).

@@ -615,8 +615,11 @@ const TINT_MAX = 0.3; // caps the veil, so text under it keeps its contrast
 // By day a lamp shares the page with the sun and the sky, and its colour
 // shows where it supplies much of the light: its share,
 //   share = E_lamp / (E_sky + E_sun + E_lamp),
-// E_lamp = intensity × reach × poolAt (the inverse-square pool), E_sun the
-// suns' intensities, E_sky = DAY_SKY. The veil's weight for a positioned
+// E_lamp = intensity × reach × (1 + d²/h²)^(-3/2), E_sun the suns'
+// intensities, E_sky = DAY_SKY. The last factor is a lamp's pool: a point
+// source h above the page gives I·cosθ / r², r² = h² + d², cosθ = h / r,
+// which relative to the spot straight below is h³ / r³ (as nightPool): 1
+// under the lamp, ⅓ at d = h, a tenth at d = 2h. The veil's weight for a positioned
 // light is TINT_POOL × its share: warm under the lamp, a third of that a
 // lamp's height away, nothing far off. (Before: TINT_GAIN × its reach, which
 // spans the whole radius, so a warm lamp tinted the whole page peach.)
@@ -625,6 +628,7 @@ const TINT_MAX = 0.3; // caps the veil, so text under it keeps its contrast
 // darker around the pool would change the page past the lamp's radius.
 const DAY_SKY = 0.5;
 const TINT_POOL = 0.5;
+const POOL_MIN_HEIGHT = 64.0;
 
 // --- Energy: how several lights' shadows combine ----------------------------
 //
@@ -810,7 +814,12 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
         var w = saturate(TINT_GAIN * l.color.w * reach * lit);
         if (lightKind(l) == KIND_POSITIONED) {
           // A lamp tints its pool, not its whole radius (see TINT_POOL).
-          let e = l.color.w * reach * poolAt(l, p, z, lp);
+          // A glow hung just above the page (a backlight, 9 px up) isn't a
+          // point: its light leaves the element's whole rim and spreads.
+          // Its pool is taken as at least POOL_MIN_HEIGHT wide.
+          let h = max(l.geom.z - z, POOL_MIN_HEIGHT);
+          let q = 1.0 + dot(p - lp, p - lp) / max(h * h, 1.0);
+          let e = l.color.w * reach / (q * sqrt(q));
           w = saturate(TINT_POOL * e / (DAY_SKY + sunE + e) * lit);
         }
         // Coloured lights add: sum their chromas (colour over its brightest
