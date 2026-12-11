@@ -111,6 +111,16 @@ body {
   background: var(--card);
 }
 
+/* "screen" mode: a canvas that lights the room in its picture's colour. */
+.screen {
+  position: absolute;
+  left: 40px;
+  top: 400px;
+  width: 160px;
+  height: 100px;
+  border-radius: 6px;
+}
+
 /* Low chips around the orb in "element" mode: they show its shadows. */
 .chip {
   position: absolute;

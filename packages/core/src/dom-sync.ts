@@ -1,7 +1,14 @@
 import { glowCap } from "./contrast.ts";
 import { createMaskRegistry, type MaskImage, wantsMask } from "./mask.ts";
 import { type MaterialKnobs, materialId, parseColor } from "./material.ts";
+import type { MediaWatcher } from "./media-light.ts";
 import type { Slab } from "./slab.ts";
+
+type Media = HTMLVideoElement | HTMLImageElement | HTMLCanvasElement;
+const isMedia = (el: Element): el is Media =>
+  el instanceof HTMLVideoElement ||
+  el instanceof HTMLImageElement ||
+  el instanceof HTMLCanvasElement;
 
 /**
  * Keeps a list of slabs in sync with the `[data-depth]` elements under a root.
@@ -95,6 +102,11 @@ interface Entry {
   light: [number, number, number] | null;
   /** data-backlight: the light hides under the element instead of over it. */
   lightBehind: boolean;
+  /**
+   * A <video>, <img> or <canvas> with a bare data-light: it shines in the
+   * average colour of what it shows (media-light.ts), re-sampled while live.
+   */
+  media: Media | null;
   /** data-glare / data-warmth on a light (0..1), else 0. */
   lightGlare: number;
   lightWarmth: number;
@@ -231,6 +243,21 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
   };
   // A shape that finishes rasterising changes its slab (box → mask).
   const maskRegistry = masks ? createMaskRegistry(markDirty) : null;
+
+  // Media lights (roadmap 12.2): media-light.ts, loaded the first time a
+  // page has one, samples their colours and marks dirty when one moves.
+  let mediaEntries: Entry[] = [];
+  let media: MediaWatcher | undefined;
+  const watchMedia = (next: Entry[]) => {
+    mediaEntries = next;
+    if (media) media.watch(next);
+    else if (next.length > 0) {
+      void import("./media-light.ts").then((m) => {
+        media ??= m.createMediaWatcher(markDirty);
+        media.watch(mediaEntries);
+      });
+    }
+  };
 
   // --- Triggers: each only marks dirty --------------------------------------
 
@@ -525,6 +552,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         frame: frameOf(style),
         light: null,
         lightBehind: false,
+        media: null,
         lightGlare: 0,
         lightWarmth: 0,
         knobs: knobsOf(el),
@@ -539,6 +567,10 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         const value = behind ? el.dataset.backlight : el.dataset.light;
         entry.light = parseColor(value ?? "") ?? entry.albedo;
         entry.lightBehind = behind;
+        if (!value && isMedia(el)) {
+          // Its own colour until the first sample (media-light.ts).
+          entry.media = el;
+        }
         entry.lightGlare = unitOf(el.dataset.glare);
         entry.lightWarmth = unitOf(el.dataset.warmth);
       }
@@ -572,6 +604,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
 
     entries = next;
     animatedCount = next.filter((e) => e.animated).length;
+    watchMedia(next.filter((e) => e.media !== null));
     pageColor = backgroundOf(document.body) ?? backgroundOf(document.documentElement) ?? [1, 1, 1];
     // Glow caps for new entries (reused ones keep theirs: a page colour
     // change restyles the body, whose subtree is then rescanned). A
@@ -746,6 +779,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     },
 
     destroy() {
+      media?.watch([]);
       mutations.disconnect();
       resizes.disconnect();
       window.removeEventListener("resize", markDirty);

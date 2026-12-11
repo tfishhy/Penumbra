@@ -8,7 +8,7 @@ import {
 } from "penumbra-light";
 
 // Light lab: the newest lighting effects on one page.
-// URL (also &parallax=0..1 with sun, &materials=1, &lift=1): ?light=cursor|lamp|area|spot|tube|element|sky|backlight|time|candle|rgb|sun|overhead|edge&side=left|right|top|bottom&haze=0..1&theme=dark|light&gradient=0..1 (sky mode) (the toolbar edits them).
+// URL (also &parallax=0..1 with sun, &materials=1, &lift=1): ?light=cursor|lamp|area|spot|tube|element|sky|backlight|screen|time|candle|rgb|sun|overhead|edge&side=left|right|top|bottom&haze=0..1&theme=dark|light&gradient=0..1 (sky mode) (the toolbar edits them).
 
 type Mode =
   | "cursor"
@@ -18,6 +18,7 @@ type Mode =
   | "tube"
   | "element"
   | "backlight"
+  | "screen"
   | "sky"
   | "time"
   | "candle"
@@ -91,6 +92,7 @@ function modeLights(): LightInput[] {
       ];
     case "element":
     case "backlight":
+    case "screen":
       // The orange orb is itself the light (data-light, set below): a dim
       // sun and the sky, so its own light shows.
       return [{ type: "directional", angle: 135, strength: 0.15, intensity: 0.3 }, sky];
@@ -234,6 +236,30 @@ function showElementLight() {
 }
 showElementLight();
 
+// In "screen" mode (roadmap 12.2) a canvas is the light (a bare
+// data-light): it shines in the average colour of what it shows, and
+// re-samples a few times a second, so repainting it (?screen=#hex, or
+// window.paintScreen) changes the room's light.
+const screen = document.createElement("canvas");
+screen.className = "screen";
+screen.width = 160;
+screen.height = 100;
+screen.dataset.depth = "12";
+screen.dataset.light = "";
+const paintScreen = (color: string) => {
+  const ctx = screen.getContext("2d");
+  if (!ctx) return;
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, screen.width, screen.height);
+};
+paintScreen(params.get("screen") ?? "#2f7bff");
+(window as unknown as { paintScreen: typeof paintScreen }).paintScreen = paintScreen;
+function showScreen() {
+  if (mode === "screen" && !screen.isConnected) orb?.after(screen);
+  if (mode !== "screen") screen.remove();
+}
+showScreen();
+
 // ?materials=1: a strip of material tiles along the bottom (roadmap Phase
 // 3), each [material, colour, knobs?]. They share one kraft colour, so each
 // one can be compared with the matte tile. The last ones are matte with
@@ -280,6 +306,7 @@ if (params.get("materials") === "1") {
 
 function update() {
   showElementLight();
+  showScreen();
   document.documentElement.dataset.theme = theme;
   scene.setTheme(theme);
   scene.setLights(lights());

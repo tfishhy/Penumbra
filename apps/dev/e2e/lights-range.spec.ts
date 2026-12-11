@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { type Rgb, samplePixels, waitForScene } from "./pixels.ts";
+import { box, type Rgb, samplePixels, waitForScene } from "./pixels.ts";
 
 // Roadmap Phase 2: types of light, in the light lab (lab.html, 1280×800).
 // The Tall card spans x 154..413, y 159..292 and stands 48 px up.
@@ -225,6 +225,34 @@ test("light from behind: a data-backlight element glows around its edges, not on
   }
   expect(Math.abs(luma(top?.on ?? [0, 0, 0]) - luma(top?.off ?? [0, 0, 0]))).toBeLessThan(4);
   expect(Math.abs(luma(far?.on ?? [0, 0, 0]) - luma(far?.off ?? [0, 0, 0]))).toBeLessThan(3);
+});
+
+test("media as light: a canvas with data-light shines in what it shows, and follows it", async ({
+  page,
+}) => {
+  // "screen" mode (roadmap 12.2): a 160 × 100 canvas, 12 px up, with a bare
+  // data-light. Dark theme. Painted red, then blue without touching the DOM:
+  // the page beside it follows within a few samples (250 ms each).
+  await waitForScene(page, "/lab.html?light=screen&haze=0&theme=dark&screen=%23ff2020");
+  await page.waitForTimeout(1200);
+  const b = await box(page, ".screen");
+  const points: [number, number][] = [
+    [b.right + 14, b.cy],
+    [b.cx, b.bottom + 14],
+  ];
+  const red = await samplePixels(page, points);
+  await page.evaluate(() =>
+    (window as unknown as { paintScreen(c: string): void }).paintScreen("#2050ff"),
+  );
+  await page.waitForTimeout(1200);
+  const blue = await samplePixels(page, points);
+  test.info().annotations.push({ type: "screen", description: JSON.stringify({ red, blue }) });
+  for (let i = 0; i < points.length; i++) {
+    const [rr = 0, , rb = 0] = red[i] ?? [];
+    const [br = 0, , bb = 0] = blue[i] ?? [];
+    expect(rr - rb).toBeGreaterThan(25); // lit red by the red picture
+    expect(bb - br).toBeGreaterThan(25); // then blue by the blue one
+  }
 });
 
 test("sky gradient: brighter above, so shadows slide down and undersides darken", async ({
