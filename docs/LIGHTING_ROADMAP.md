@@ -801,7 +801,7 @@ decision: reach first (bindings, assistants, a tutorial), because the product is
   - **Done:** screenshots of every scenario, recipe and lab mode showed one recurring flaw: at night, the floor beside a lamp-lit card came out darker than the room's corners the lamp never reached, and each spotlight darkened the others' pools. Cause: at night a light's shadow was counted twice: its light was already left out of the room where it is blocked (the night room adds colour × E × visibility per light), and the day-time shadow factor was multiplied on top, so a full shadow of strength s came out (1 − s) × the room with no lamp at all. Now k = room − (1 − n)(1 − k_day): the day share keeps its shadows, the night share takes its own, each once; at n = 1 a shadow is exactly the room with that light off; contact shadows, rims and glass still multiply. A few ALU ops in the existing shading, no new pass. Ranked list for Phase 16, from the same screenshots: a warm lamp plus the default sun tints a light page peach while its shadows barely show (tutorial step 5); the cursor light is hard to see on light pages; a faint outline below glass toasts at night.
   - **Test:** `e2e/night.spec.ts` "a lamp's shadow is the room without that lamp, never darker": a low lamp left of the hero card at night 1 with a 0.3 fill; the gap right of the card is in full umbra and must be at least as bright as with the lamp off (fails before: 55 vs 89 luminance). `lit-bounce.spec.ts` adjusted for the brighter shadows. Full e2e 203/203. Bench (software, n=100, medium, 8 s) gpu p50 432.7 ms, unchanged. Image: `images/roadmap/15.5-night-shadow-once.png` (lamp and gallery scenarios, before/after).
 
-Handoff (2026-12-11): 17.5 done; the same session runs the Phase 17 checkpoint.
+Handoff (2026-12-11): Phase 17 and its checkpoint are done; Phase 18 is planned and this session continues with 18.1. Whoever picks this up next: start at the first unchecked 18.x item and work through the whole phase and its checkpoint.
 
 ## Phase 16 — Lamps that read on light pages, and the fallback catching up
 
@@ -844,6 +844,18 @@ decision: the fallback first (it is the next priority after realism, and pools a
   - **Done:** `desk-at-noon` on the recipes page and in `docs/recipes.md` (six recipes now): `sunAt(12.5)`, a sky at 0.3, a warm desk lamp over the left card (height 200, radius 460, warmth 0.3) and the cursor. The text explains why a lamp's pool shows by day as the page away from it dimming (the overlay can't make a white page whiter) and how `radius` sets its spread. With the pointer in, the two pools share the one 7 % dim, so each reads at about half strength, as two lamps would in a real room. decision: a radius on the lamp rather than the inverse-square default, so its pool is as wide as stated (16.1's finding).
   - **Test:** `e2e/recipes.spec.ts`: the recipe runs on WebGPU and lights the page; "a desk at noon: the lamp's pool and the cursor's both read": above the left card is > 8 brighter than the far corner (15.5), and the page under the pointer brightens by > 4 when it arrives (7.3); fails before (no such recipe: the page is unlit). Image: `images/recipes/desk-at-noon.png`.
 
+## Phase 18 — Light on dark pages, readable night scenes, and room in the core
+
+Plan: 17.3's dark-page sheets ranked what still looks wrong. By day on a dark page a spotlight shows no pool at all, while on a light page it throws a bright one (18.1). The night scenes that rely on the pointer (stage, flashlight, fire) are near-black and unreadable until the pointer arrives (18.2). The "screen" scenario greys the whole page and its text loses contrast (18.3). The core is 0.17 KB under its 30 KB budget after 17.4, and every later effect needs room (18.4). And 17.4's finding applies to the other per-light loops: haze and the glossy floor's reflections still walk every light (18.5).
+
+decision: realism first, from the ranked list, because dark pages are half of what developers ship; then the room the next phases need; then the same culling for the remaining light loops, measured the same way.
+
+- [ ] **18.1 A spotlight's pool on a dark page.** By day in the dark theme, a spot's cone reads as a pool of its light (lab `?light=spot&theme=dark`), as it does on a light page, without greying text. Test: the cone's centre brighter than outside the cone by > 10 luma (before: ~0).
+- [ ] **18.2 Night before the pointer.** A cursor-only night scene (scenarios stage, flashlight) keeps its text readable before the pointer arrives: the cursor rests somewhere sensible, or the room keeps a floor. Test: text contrast ≥ 3:1 at load.
+- [ ] **18.3 A screen-lit room keeps its contrast.** The "screen" scenario's text keeps at least the contrast it has with the screen light off. Test: contrast of the hero text, before/after.
+- [ ] **18.4 Room in the core.** Back to ≤ 29.4 KB gzip with no feature or API change (more code behind first use; the inline worker's duplicate shader).
+- [ ] **18.5 Culling for haze and reflections.** The haze march and the glossy floor's lamp patches walk only the tile's lights. Measure with bench `--haze` and `--new=gloss`; images within 2.
+
 ## Later (not this run)
 
 - **M6 site** (`apps/site`, Astro draft):
@@ -857,6 +869,7 @@ decision: the fallback first (it is the next priority after realism, and pools a
 
 ## Owner checks (needs real hardware or eyes)
 
+- After Phase 17: on a real GPU, compare `bench --effects=2 --new=backlight` with and without `--backlights=0` (17.4 cut 7 backlights from +37 % to +3 % in software, where loop trips were the cost; real GPUs skipped out-of-reach work more cheaply already, so the gain there should be smaller). And look at `/tutorial.html?step=5&sun=1&renderer=css`: the fallback's pool layer should read like the WebGPU one.
 - After Phase 16: look at `/tutorial.html?step=5&sun=1` and `/lab.html?light=cursor&theme=light`. The page away from a lamp or the cursor now dims up to 7 %, grey, so the pool reads. Say if that is too much (POOL_SHARE in shadows.wgsl).
 
 - Run `pnpm --filter @penumbra/bench bench` on a real GPU and paste the JSON. The budget is ≤ 4 ms GPU at medium on integrated graphics.
@@ -1018,3 +1031,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-11 · 17.2 the tutorial keeps the sun · (this commit) · decision: api.md already explained the pool, so the teaching went into the tutorial's step 5 and a troubleshooting section keyed to the symptom ("greyer when I add a lamp"), not a third copy in api.md. Also: a concurrent session finished 17.1 (2a2c0c1, 8fd5f28) while this one did; this one's overlapping commit (762dad2) is reverted in 5701b19.
 - 2026-12-11 · 17.3 realism pass on dark pages: caustics only where the beam reaches · fca222b · decision: a spotlight's cone and a gobo are directions from the lamp, so one `beam` factor at the receiver gates the caustic as well as the shadow; the spot's missing pool on dark pages by day is ranked first for later. Full e2e 214/214, gpu p50 439.6 ms.
 - 2026-12-11 · 17.4 cheaper backlights: tiled light culling · 338c998 · decision: cull per tile by reach only element lights (lamps keep their day pool everywhere, all lights stay at night), and walk set bits so the loop trip count drops, since in software early exits inside the loop saved nothing. 7 backlights 1455 → 1105 ms, images within 2; core 29.83 KB (0.17 KB headroom). Full e2e 214/214.
+- 2026-12-11 · 17.5 a desk at noon · 34363bb · decision: the lamp gets a radius so its pool is as wide as stated; with the pointer in, the lamp and cursor share one 7 % dim, as two lamps share a room.

@@ -318,3 +318,11 @@ A preset is a function from a name and the viewport size to a light list, plus a
 
 **Long lights in CSS.** On the GPU each pixel is lit from the nearest point of the tube or panel, a per-axis clamp, so the shadow is the element's extent mapped per axis: x ↦ x over the shape, ±(H + (|x| − H)·s) past its edge. Because f(x) − x never decreases, that is the box translated over a rectangle of offsets; CSS draws it as a spread for the short side and a few translated box-shadows for the long side.
 
+## Pools without WebGPU, light only where it lands, and tiled light culling (Phase 17)
+
+**Pools in the fallback.** The CSS renderer draws the GPU's day pool as one fixed grey layer, POOL_SHARE · i_max · (1 − night) opaque, with each positioned light's pool cut out of it at alpha (i / Σ i)·E: the full layer minus the union of the pools (`mask-composite: subtract` over `add`). E is the reach window (1 − d²/R²)² with a radius, else the inverse-square law 1 / (1 + d²/h²)^{3/2}, written as gradient stops.
+
+**Caustics in the beam.** Glass focuses only light that reaches it. A spotlight's cone and a gobo are directions from the lamp, so one factor at the receiver, `beam`, gates the light's visibility and the caustic ring together.
+
+**Tiled light culling.** Binning stores, above each tile's slab count, one bit per light its pixels need; shading walks the set bits (`firstTrailingBit`, then clear it), one loop trip per light. An element light whose reach (its panel's box widened by its radius) misses a tile is left out of it. In software the loop's trips were the cost: SwiftShader runs a loop body masked off for every trip, so skipping inside the loop saved nothing, and 7 backlights cost 37 % until the trips themselves went (3 % after).
+
