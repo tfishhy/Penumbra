@@ -197,8 +197,10 @@ function knobsOf(el: HTMLElement): MaterialKnobs | undefined {
 }
 
 /**
- * `masks`: rasterise `data-depth-shape="alpha"` shapes (needs a renderer that
- * uploads them; the worker path doesn't yet, so it casts box shadows).
+ * `masks`: rasterise `data-depth-shape` shapes (alpha and text) for the
+ * renderer to upload (takeMasks): the main-thread renderer uploads them
+ * directly, the worker renderer sends them over as bitmaps. Without it,
+ * shaped elements cast their box's shadow.
  */
 export function createDomSync(root: Element, onDirty: () => void, masks = false): DomSync {
   let entries: Entry[] = [];

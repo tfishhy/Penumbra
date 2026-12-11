@@ -93,8 +93,12 @@ async function init(message: Extract<ToWorker, { type: "init" }>) {
     dirty = true;
     draw();
   });
+  // On "destroy" the device is released and set to null first; any other
+  // loss is unexpected: the main thread falls back to CSS.
   device.lost.then((info) => {
-    if (info.reason !== "destroyed") console.warn(`[penumbra] GPU device lost: ${info.message}`);
+    if (!device) return;
+    console.warn(`[penumbra] GPU device lost: ${info.message}`);
+    post({ type: "lost" });
   });
   post({ type: "ready", format, maxTextureDimension: device.limits.maxTextureDimension2D });
 }

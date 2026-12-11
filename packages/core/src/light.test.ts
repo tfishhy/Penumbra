@@ -204,6 +204,15 @@ describe("packLights", () => {
     const many = Array.from({ length: MAX_LIGHTS + 3 }, () => resolveLight({}));
     expect(packLights(many, null).count).toBe(MAX_LIGHTS);
   });
+
+  it("reports how many lights it dropped past the cap (an unplaced cursor isn't dropped)", () => {
+    const many = Array.from({ length: MAX_LIGHTS + 3 }, () => resolveLight({}));
+    expect(packLights(many, null).dropped).toBe(3);
+    const cursor = resolveLight({ type: "cursor" });
+    const fits = [cursor, ...many.slice(0, MAX_LIGHTS)];
+    expect(packLights(fits, null)).toMatchObject({ count: MAX_LIGHTS, dropped: 0 });
+    expect(packLights([cursor], null).dropped).toBe(0);
+  });
 });
 
 describe("lightPoint", () => {

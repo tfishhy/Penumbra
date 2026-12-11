@@ -120,3 +120,23 @@ test("auto in the worker spreads its draws out", async ({ page }) => {
   expect(posted).toBeGreaterThan(0);
   expect(posted).toBeLessThanOrEqual(Math.ceil(rafs / 2) + 1);
 });
+
+// A strict Content-Security-Policy without `worker-src blob:` makes the
+// Worker constructor throw. The scene must render on the main thread
+// instead (ADR 0007), not reject `ready` and stay "starting".
+test("a worker the page may not start falls back to the main thread", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.Worker = class {
+      constructor() {
+        throw new DOMException("Refused to create a worker (CSP)", "SecurityError");
+      }
+    } as unknown as typeof Worker;
+  });
+  await waitForScene(page, "/?theme=light&worker");
+  const state = await page.evaluate(() => {
+    const s = (window as unknown as { penumbra: { mode: string; gpu: object | null } }).penumbra;
+    return { mode: s.mode, mainThread: s.gpu !== null };
+  });
+  expect(state).toEqual({ mode: "webgpu", mainThread: true });
+  await expect(page.locator("canvas[data-penumbra-overlay]")).toHaveCount(1);
+});

@@ -126,6 +126,7 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
   document.addEventListener("scroll", onScroll, { capture: true, passive: true });
 
   return {
+    lost: overlay.lost,
     setLights(lights, pointer) {
       shadows.setLights(lights, pointer);
       changed();

@@ -47,6 +47,8 @@ export type ToWorker =
 export type FromWorker =
   | { type: "ready"; format: GPUTextureFormat; maxTextureDimension: number }
   | { type: "failed"; reason: string }
+  /** The GPU device was lost (not by "destroy"). */
+  | { type: "lost" }
   /** Sent after each frame the worker drew. */
   | {
       type: "stats";

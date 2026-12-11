@@ -8,7 +8,8 @@
  *    text selection go straight through to the real HTML underneath.
  *  - Never affect accessibility: `aria-hidden`, so screen readers skip it.
  *  - Never break the page: if WebGPU is missing or fails, return `null` and
- *    let the caller fall back (the CSS fallback arrives in M5).
+ *    let the caller fall back to CSS; if the device is lost later, `lost`
+ *    tells the caller to do the same.
  *
  * Rendering is on demand: nothing runs per frame until `invalidate()` is
  * called, and several invalidations in one frame coalesce into one render.
@@ -79,6 +80,11 @@ export interface Overlay {
   readonly lastFrameMs: number;
   /** Ask for a frame. Calls within one animation frame coalesce into one render. */
   invalidate(): void;
+  /**
+   * Resolves true if the device is lost while in use (the canvas is then
+   * already removed), false once destroy() releases it.
+   */
+  readonly lost: Promise<boolean>;
   /** Remove the canvas, stop observers and release the GPU device. */
   destroy(): void;
 }
@@ -183,14 +189,14 @@ export async function createOverlay(options: OverlayOptions = {}): Promise<Overl
     },
   );
 
-  device.lost.then((info) => {
-    // "destroyed" means we called device.destroy() ourselves. Anything else
-    // (driver reset, GPU process crash) is unexpected. Recovering by
-    // re-creating the device is future work; for now, get out of the way.
-    if (info.reason !== "destroyed") {
-      console.warn(`[penumbra] GPU device lost: ${info.message}`);
-      overlay.destroy();
-    }
+  // Our own destroy() sets `destroyed` first; any other loss (driver reset,
+  // GPU process crash, someone calling device.destroy()) is unexpected:
+  // get out of the way and tell the scene, which falls back to CSS.
+  const lost = device.lost.then((info) => {
+    if (destroyed) return false;
+    console.warn(`[penumbra] GPU device lost: ${info.message}`);
+    overlay.destroy();
+    return true;
   });
 
   const overlay: Overlay = {
@@ -199,6 +205,7 @@ export async function createOverlay(options: OverlayOptions = {}): Promise<Overl
     context,
     format,
     invalidate,
+    lost,
     get frames() {
       return frames;
     },

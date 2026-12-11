@@ -242,6 +242,21 @@ const saturation = (l: Light) => {
   return peak > 0 ? 1 - Math.min(...c) / peak : 0;
 };
 
+/**
+ * Warns, once, that lights past MAX_LIGHTS were dropped (scene lights come
+ * first, then data-light and data-backlight elements). One per shadow pass,
+ * so once per scene: lights are re-packed on every change.
+ */
+export function dropWarner(): (dropped: number) => void {
+  let warned = false;
+  return (dropped) => {
+    if (dropped > 0 && !warned) {
+      warned = true;
+      console.warn(`[penumbra] ${dropped} light(s) dropped: at most ${MAX_LIGHTS} per scene`);
+    }
+  };
+}
+
 export function createShadowPass(
   device: GPUDevice,
   format: GPUTextureFormat,
@@ -483,6 +498,7 @@ export function createShadowPass(
   });
   device.queue.writeBuffer(materialsBuffer, 0, materialData);
   let lightCount = 0;
+  const warnDropped = dropWarner();
   let slabCount = 0;
   // What the GPU buffer currently holds, and a scratch array for the next
   // version. They swap after each upload, so nothing is allocated per frame.
@@ -768,6 +784,7 @@ export function createShadowPass(
     shapeData = packed.shapes;
     device.queue.writeBuffer(lightShapesBuffer, 0, shapeData);
     lightCount = packed.count;
+    warnDropped(packed.dropped);
     device.queue.writeBuffer(lightsBuffer, 0, lightData);
     hazeWanted = lights.some((l) => (l.haze ?? 0) > 0 && l.type !== "ambient");
     const dust = beamDust(lights);
