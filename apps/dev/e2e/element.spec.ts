@@ -65,5 +65,7 @@ test("removing the element destroys the scene; putting it back makes a new one",
     const el = (window as unknown as { kept: Element }).kept;
     document.body.append(el);
   });
-  await expect(page.locator(overlay)).toHaveCount(1);
+  // A fresh scene sets up WebGPU again (adapter, device, shaders): seconds
+  // on a loaded software renderer.
+  await expect(page.locator(overlay)).toHaveCount(1, { timeout: 30_000 });
 });
