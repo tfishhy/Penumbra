@@ -10,6 +10,8 @@ Install: `npm i penumbra-light`. The engine never changes layout, hit-testing, f
 
 This is the frozen public API. Everything not listed here is internal. Decisions: [ADR 0006](https://github.com/tfishhy/Penumbra/blob/main/docs/decisions/0006-public-api-and-css-fallback.md).
 
+New to Penumbra? [The tutorial](https://github.com/tfishhy/Penumbra/blob/main/docs/tutorial.md) lights a page step by step with the tools below.
+
 ```ts
 import { createScene } from "penumbra-light";
 const scene = createScene(); // lights every [data-depth] element under <body>
