@@ -126,3 +126,49 @@ test("glare: a lamp glows where it hangs, and nowhere else", async ({ page }) =>
   expect(lum(core)).toBeGreaterThan(lum(near));
   expect(Math.abs(lum(far) - lum(far0))).toBeLessThan(4);
 });
+
+test("night: a lamp's shadow is the room without that lamp, never darker", async ({ page }) => {
+  // At night a lamp's shadow is where its light doesn't arrive: the spot is
+  // lit by everything else (the fill), exactly as if the lamp were off. The
+  // shadow used to be counted twice (the lamp's light taken out of the room
+  // *and* the day-time shadow multiplied on top), so a full shadow came out
+  // (1 − strength) × as bright as the room with no lamp at all.
+  test.setTimeout(90_000);
+  await waitForScene(page, "/scenarios.html?s=day");
+  await page.waitForTimeout(800);
+  // The page in the gap right of the hero card (24 px high), with a low lamp
+  // left of the card at its middle: the card's shadow, scaled by
+  // 80 / (80 − 24) ≈ 1.4 about the lamp, covers the gap in full umbra.
+  const r = await page.evaluate(() => {
+    const b = document.querySelector(".intro")?.getBoundingClientRect();
+    return { x: b?.x ?? 0, right: b?.right ?? 0, cy: (b?.y ?? 0) + (b?.height ?? 0) / 2 };
+  });
+  const at: [number, number] = [r.right + 20, r.cy];
+  const fill = { type: "ambient", strength: 0.3 };
+  const lamp = {
+    type: "point",
+    x: r.x - 100,
+    y: r.cy,
+    height: 80,
+    size: 10,
+    radius: 3000,
+    strength: 0.5,
+  };
+  const light = async (lights: object[]) => {
+    await page.evaluate((ls) => {
+      const scene = (window as unknown as { penumbra: Scene }).penumbra;
+      scene.setLights(ls);
+      scene.setNight(1);
+    }, lights);
+    await page.waitForTimeout(800);
+    return (await samplePixels(page, [at]))[0] ?? [];
+  };
+  const off = await light([fill]);
+  const shadowed = await light([fill, lamp]);
+  test.info().annotations.push({
+    type: "night shadow",
+    description: `lamp off ${off.join(",")}; in its shadow ${shadowed.join(",")}`,
+  });
+  // The lamp's bounce off the floor may lift it a little; never darken it.
+  expect(lum(shadowed)).toBeGreaterThanOrEqual(lum(off) - 1.5);
+});

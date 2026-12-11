@@ -26,7 +26,11 @@ test("a candle's pool lights the room around it", async ({ page }) => {
   // Without the bounce: near 45,37,32 (38.3), far 38,32,29 (33.1). With it
   // the page beside the pool is lighter and warmer (its own cream × the
   // candle's orange), while the far corner, 1000 px off, stays as dark.
+  // That corner lies in the photo card's shadow from the low candle; since
+  // a night shadow is no longer counted twice (shadows.wgsl, "One shadow,
+  // not two") it reads as the fill alone, 43,36,33 (37.3), not darker.
   expect(lum(near)).toBeGreaterThan(41);
   expect((near[0] ?? 0) - (near[2] ?? 0)).toBeGreaterThan(17);
-  expect(lum(far)).toBeLessThan(36);
+  expect(lum(far)).toBeLessThan(40);
+  expect(lum(near) - lum(far)).toBeGreaterThan(6);
 });

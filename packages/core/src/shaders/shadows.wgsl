@@ -959,11 +959,31 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   if (HAZE) {
     glow += hazeAt(p, z); // every hazy light's air light, from fs_haze
   }
-  var k = max((1.0 - lost / (1.0 + weights)) * occlusion * rimK * inner, vec3f(u.shadowFloor));
+  let kDay = 1.0 - lost / (1.0 + weights); // the direct lights' shadows (day)
+  let rest = occlusion * rimK * inner;
+  var k = max(kDay * rest, vec3f(u.shadowFloor));
   // Emitters are light sources: the dark room doesn't dim them.
   if (u.night > 0.0 && !(index >= 0 && m.b.w > 0.0)) {
+    // One shadow, not two. At night a light's shadow is already in `lamps`:
+    // each light adds colour × E × vc there, so where it is blocked (vc = 0)
+    // it adds nothing, and the spot keeps only what else reaches it (the
+    // fill, other lamps, the bounce): the room with that one light off,
+    // which is all a real shadow is. Multiplying the day shadows on top
+    // (k_day × room, as before) counted the blocked light twice: a full
+    // shadow of strength s came out (1 − s) × as bright as the room with
+    // no lamp at all, so the floor beside a lamp-lit card was darker than
+    // the corners the lamp never reached (half as bright at s = ½).
+    //
+    // The two models are blended by night n, as the room is: with
+    // room = nightRoom(lamps) = (1 − n) + n·R (R the night room alone),
+    //   k = (1 − n)·k_day + n·R = room − (1 − n)·(1 − k_day),
+    // so the day share keeps its shadows and the night share takes its own,
+    // each once. n = 1 leaves R alone; with no shadow (k_day = 1) this is
+    // exactly the old room. Contact shadows, rims and glass (`rest`) are
+    // surface effects, not a light's share, and still multiply.
     let room = nightRoom(lamps);
-    k = nightVision(k * room, room);
+    let lit = room - (1.0 - u.night) * (1.0 - kDay);
+    k = nightVision(max(rest, vec3f(u.shadowFloor)) * lit, room);
     let dark = 1.0 - smoothstep(NIGHT_DARK.x, NIGHT_DARK.y, dot(u.pageColor, vec3f(0.2126, 0.7152, 0.0722)));
     if (dark > 0.0) {
       // The sky's fill isn't added: it keeps the dark readable (via k), it
