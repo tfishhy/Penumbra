@@ -286,6 +286,13 @@ export function createShadowPass(
       .join("");
   let shadeModule = device.createShaderModule({ label: "penumbra shade", code: shadeCode() });
 
+  // Each slab's influence box, once per frame (bin.wgsl, box_main), then
+  // each tile's list from those boxes (bin_main).
+  const boxPipeline = device.createComputePipeline({
+    label: "penumbra boxes",
+    layout: "auto",
+    compute: { module: binModule, entryPoint: "box_main" },
+  });
   const binPipeline = device.createComputePipeline({
     label: "penumbra bin",
     layout: "auto",
@@ -482,6 +489,7 @@ export function createShadowPass(
   // Buffers that get re-created when they must grow. Bind groups reference
   // buffers, so they're rebuilt (lazily, at the next frame) whenever one is.
   let slabBuffer: GPUBuffer | null = null;
+  let boxBuffer: GPUBuffer | null = null; // one vec4f per slab (bin.wgsl)
   let slabCapacity = 0;
   let tileCountsBuffer: GPUBuffer | null = null;
   let tileSlabsBuffer: GPUBuffer | null = null;
@@ -499,6 +507,7 @@ export function createShadowPass(
   });
   let bindGroups: {
     shared: GPUBindGroupEntry[];
+    boxes: GPUBindGroup;
     bin: GPUBindGroup;
     direct: GPUBindGroup;
     lowres: GPUBindGroup;
@@ -622,6 +631,12 @@ export function createShadowPass(
       size: slabCapacity * SLAB_BYTES,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     });
+    boxBuffer?.destroy();
+    boxBuffer = device.createBuffer({
+      label: "penumbra slab boxes",
+      size: slabCapacity * 16,
+      usage: GPUBufferUsage.STORAGE,
+    });
     bindGroups = null;
   };
 
@@ -668,7 +683,9 @@ export function createShadowPass(
   };
 
   const getBindGroups = () => {
-    if (!slabBuffer || !tileCountsBuffer || !tileSlabsBuffer) throw new Error("buffers missing");
+    if (!slabBuffer || !boxBuffer || !tileCountsBuffer || !tileSlabsBuffer) {
+      throw new Error("buffers missing");
+    }
     // "auto" layouts contain exactly the bindings each pipeline's shaders
     // use, and a bind group must match its layout: the bin pass doesn't
     // read materials, and only the composite reads the lighting textures.
@@ -693,7 +710,16 @@ export function createShadowPass(
       device.createBindGroup({ label, layout: pipeline.getBindGroupLayout(0), entries: list });
     bindGroups ??= {
       shared,
-      bin: group("penumbra bin", binPipeline, entries),
+      // "auto" layouts: the box pass reads the slabs and lights, the bin
+      // pass only the boxes and the tile lists.
+      boxes: group("penumbra boxes", boxPipeline, [
+        ...entries.filter((e) => e.binding !== 2 && e.binding !== 3),
+        { binding: 4, resource: { buffer: boxBuffer } },
+      ]),
+      bin: group("penumbra bin", binPipeline, [
+        ...entries.filter((e) => e.binding === 0 || e.binding === 2 || e.binding === 3),
+        { binding: 4, resource: { buffer: boxBuffer } },
+      ]),
       direct: group("penumbra shade (direct)", pipelines.direct, shading),
       lowres: group("penumbra shade (low-res)", pipelines.lowres, shading),
       composite: null,
@@ -987,6 +1013,10 @@ export function createShadowPass(
 
       const groups = getBindGroups();
       const cp = encoder.beginComputePass({ label: "penumbra bin", ...timer?.writes(PASS_BIN) });
+      // Boxes first: each dispatch sees the storage writes of the one before.
+      cp.setPipeline(boxPipeline);
+      cp.setBindGroup(0, groups.boxes);
+      cp.dispatchWorkgroups(Math.ceil(slabCount / 64));
       cp.setPipeline(binPipeline);
       cp.setBindGroup(0, groups.bin);
       cp.dispatchWorkgroups(Math.ceil(tilesX / 8), Math.ceil(tilesY / 8)); // 8×8 tiles per group
@@ -1098,6 +1128,7 @@ export function createShadowPass(
 
     destroy() {
       slabBuffer?.destroy();
+      boxBuffer?.destroy();
       tileCountsBuffer?.destroy();
       tileSlabsBuffer?.destroy();
       lightingTexture?.destroy();
