@@ -1,0 +1,160 @@
+import { readFile } from "node:fs/promises";
+import { extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium, type LaunchOptions, type Page } from "playwright";
+import { annotate, depthRules } from "./annotate.ts";
+
+export interface PreviewInput {
+  /** The page to light: an http(s) URL… */
+  url?: string;
+  /** …or a whole HTML document (or fragment). */
+  html?: string;
+  /** Viewport, CSS px. Default 1280 × 800. */
+  width?: number;
+  height?: number;
+  /** Options for createScene (lights, theme, night, floor…), as JSON. */
+  options?: Record<string, unknown>;
+  /**
+   * Heights to set, CSS selector → px (data-depth). Without it, a page with
+   * no data-depth yet gets heights by role (see AUTO_DEPTH).
+   */
+  depth?: Record<string, number>;
+  /** How long to let the scene settle before the second screenshot, ms. Default 1200. */
+  settle?: number;
+  /** Software WebGPU (SwiftShader), for machines without a GPU. */
+  software?: boolean;
+}
+
+export interface PreviewResult {
+  /** PNG of the page as it is. */
+  before: Buffer;
+  /** PNG of the page lit by Penumbra. */
+  after: Buffer;
+  /** The scene's renderer: "webgpu", "css" (no WebGPU: the CSS fallback) or "none". */
+  mode: string;
+  /** How many elements cast light and shadow. */
+  slabs: number;
+  /** How many elements were given a height by this preview. */
+  marked: number;
+}
+
+/** Where penumbra-light's built bundle is: PENUMBRA_DIST, else this workspace's. */
+export const distDir = (): string =>
+  process.env.PENUMBRA_DIST ?? fileURLToPath(new URL("../../core/dist/", import.meta.url));
+
+// The bundle and the HTML are served on the page's own origin, under this
+// path, by intercepting requests: no server to start, no port, and pages
+// served over https don't block it as mixed content.
+const BUNDLE = "/__penumbra__/";
+// An HTML string is served from this origin: https, because WebGPU needs a
+// secure context (and an http one so the bundle's module imports resolve).
+const HTML_ORIGIN = "https://penumbra.preview";
+
+const TYPES: Record<string, string> = {
+  ".js": "text/javascript",
+  ".map": "application/json",
+  ".wgsl": "text/plain",
+};
+
+/** The file under `dist` for a bundle request path, or null if it would leave it. */
+export function bundleFile(dist: string, pathname: string): string | null {
+  const at = pathname.indexOf(BUNDLE);
+  if (at < 0) return null;
+  const rel = normalize(pathname.slice(at + BUNDLE.length));
+  if (rel.startsWith("..") || rel.includes("\0") || rel === "." || rel === "") return null;
+  return join(dist, rel);
+}
+
+/** A fragment becomes a document; a document is left as it is. */
+export function asDocument(html: string): string {
+  return /<html[\s>]/i.test(html)
+    ? html
+    : `<!doctype html><html><head><meta charset="utf-8"></head><body>${html}</body></html>`;
+}
+
+/**
+ * Chromium switches for WebGPU: SwiftShader's software adapter if asked,
+ * and an http page's origin treated as secure (WebGPU is https-only, and
+ * a dev server on a LAN address is plain http).
+ */
+export function launchOptions(software: boolean, url?: string): LaunchOptions {
+  const args = ["--enable-unsafe-webgpu"];
+  if (url?.startsWith("http:")) {
+    args.push(`--unsafely-treat-insecure-origin-as-secure=${new URL(url).origin}`);
+  }
+  if (software) {
+    args.push(
+      "--enable-features=Vulkan",
+      "--use-angle=vulkan",
+      "--use-vulkan=swiftshader",
+      "--use-webgpu-adapter=swiftshader",
+    );
+  }
+  return { args };
+}
+
+async function light(
+  page: Page,
+  options: Record<string, unknown>,
+  settle: number,
+): Promise<{ mode: string; slabs: number }> {
+  const base = `${new URL(page.url()).origin}${BUNDLE}`;
+  // A string, not a function: a function's import() would be rewritten by
+  // whatever compiled this file (a test runner's module loader, a bundler).
+  const script = `(async () => {
+    const m = await import(${JSON.stringify(`${base}index.js`)});
+    const scene = m.createScene(${JSON.stringify(options)});
+    const mode = await scene.ready;
+    await new Promise((done) => setTimeout(done, ${Number(settle) || 0}));
+    return { mode, slabs: scene.stats().slabs };
+  })()`;
+  return page.evaluate(script) as Promise<{ mode: string; slabs: number }>;
+}
+
+/** Render a page twice, as it is and lit by Penumbra, and return both screenshots. */
+export async function renderPreview(input: PreviewInput): Promise<PreviewResult> {
+  if (!input.url === !input.html) throw new Error("Give exactly one of url or html.");
+  if (input.url && !/^https?:\/\//i.test(input.url)) {
+    throw new Error("url must be http(s); pass a local page's HTML as html instead.");
+  }
+  const dist = distDir();
+  const browser = await chromium.launch(launchOptions(input.software ?? false, input.url));
+  try {
+    const context = await browser.newContext({
+      viewport: { width: input.width ?? 1280, height: input.height ?? 800 },
+      // The bundle is injected as a module: a page's CSP must not stop it.
+      bypassCSP: true,
+    });
+    const page = await context.newPage();
+    await page.route(`**${BUNDLE}**`, async (route) => {
+      const file = bundleFile(dist, new URL(route.request().url()).pathname);
+      const body = file ? await readFile(file).catch(() => null) : null;
+      if (!file || !body) return route.fulfill({ status: 404, body: "" });
+      return route.fulfill({
+        status: 200,
+        body,
+        contentType: TYPES[extname(file)] ?? "application/octet-stream",
+        headers: { "access-control-allow-origin": "*" },
+      });
+    });
+    let target = input.url ?? "";
+    if (input.html !== undefined) {
+      const html = asDocument(input.html);
+      target = `${HTML_ORIGIN}/`;
+      await page.route(target, (route) =>
+        route.fulfill({ status: 200, body: html, contentType: "text/html" }),
+      );
+    }
+    await page.goto(target, { waitUntil: "load" });
+    const marked = await page.evaluate(annotate, {
+      rules: depthRules(input.depth),
+      onlyIfBare: !input.depth,
+    });
+    const before = await page.screenshot();
+    const { mode, slabs } = await light(page, input.options ?? {}, input.settle ?? 1200);
+    const after = await page.screenshot();
+    return { before, after, mode, slabs, marked };
+  } finally {
+    await browser.close();
+  }
+}

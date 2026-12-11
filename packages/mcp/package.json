@@ -1,0 +1,26 @@
+{
+  "name": "@penumbra/mcp",
+  "version": "0.0.0",
+  "private": true,
+  "description": "An MCP server that renders a page with and without Penumbra and returns both screenshots.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "penumbra-mcp": "./src/server.ts"
+  },
+  "scripts": {
+    "start": "node src/server.ts",
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "playwright": "1.63.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "penumbra-light": "workspace:*",
+    "vitest": "^5.1.2"
+  }
+}
