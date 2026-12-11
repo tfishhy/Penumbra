@@ -267,3 +267,15 @@ A preset is a function from a name and the viewport size to a light list, plus a
 **`llms.txt`.** One reference, two readers: `scripts/llms-text.ts` turns `docs/api.md` into plain text (the picture column and image asides dropped, links made absolute, headings one level down under an llmstxt.org title and summary). A unit test regenerates it and compares, so an edit to the reference without rerunning `pnpm --filter penumbra-light llms` fails.
 
 **A skill that adds depth by role.** `packages/skill/penumbra-depth` gives an AI the decisions a designer makes: how high each role sits (relative to its lit ancestor, three or four levels a screen), what it is made of, which controls rise and sink, and to start with no lights. Its examples are HTML fragments with their own `createScene` call; the dev page runs them as written, replacing only the import, and a unit test checks that every material, attribute and light type the skill names exists.
+
+## Light from behind, from media, and over time (Phase 12)
+
+**Light from behind.** `data-backlight` reuses the element light: an area light over the element's box, but hung at half its height and shrunk by its corner radius, with a short reach (60 px plus a quarter of its size, plus the radius). Falloff is measured from the panel's nearest point, so the shrunk panel plus the radius gives a halo that follows the rounded outline. A rule in the shader makes it work: a positioned light below a surface's height doesn't reach that surface at all, so the element's own top stays unlit while the page around it glows.
+
+**Media as light.** A `<video>`, `<img>` or `<canvas>` with a bare `data-light` is drawn into an 8 × 8 canvas and averaged (weighted by alpha) for its light's colour. A lazy watcher re-samples live ones four times a second and marks the scene dirty only when a channel moves by more than 1/64, so a playing video re-packs the lights a few times a second at most and a still page does nothing.
+
+**Letters that cast shadows.** `data-depth-shape="text"` sends the element through the alpha-shape path with a new source: its text drawn again, character by character, with its computed font at the box a Range gives each character (baseline = the box's bottom less the font's descent). Wrapping, alignment and letter-spacing come from the browser's own layout; the engine still never reads the page's pixels.
+
+**Easing.** With a duration, `setLights` and `setNight` hand their change to the scene's frame loop, which sends a blend each frame: smoothstep in time, lights paired by position, same-type pairs mixing every number and colour, others cross-fading by strength and intensity. Nothing changes on the GPU.
+
+**Night in the fallback.** One rule for a fixed `html::after` layer in a deep blue-black, as opaque as the night less the sky's and moonlight's fill, masked by "the whole layer minus the union of the pools" (`mask-composite: subtract` over `add`), each pool a radial gradient around a lamp in viewport px; the sheet is rewritten as the page scrolls.
