@@ -610,25 +610,48 @@ fn liftAt(z: f32) -> f32 {
 const TINT_GAIN = 0.22;
 const TINT_MAX = 0.3; // caps the veil, so text under it keeps its contrast
 
-// --- A lamp's tint by day (roadmap 16.1) -----------------------------------
+// --- A lamp's pool by day ----------------------------------------------------
 //
-// By day a lamp shares the page with the sun and the sky, and its colour
-// shows where it supplies much of the light: its share,
-//   share = E_lamp / (E_sky + E_sun + E_lamp),
-// E_lamp = intensity × reach × (1 + d²/h²)^(-3/2), E_sun the suns'
-// intensities, E_sky = DAY_SKY. The last factor is a lamp's pool: a point
-// source h above the page gives I·cosθ / r², r² = h² + d², cosθ = h / r,
-// which relative to the spot straight below is h³ / r³ (as nightPool): 1
-// under the lamp, ⅓ at d = h, a tenth at d = 2h. The veil's weight for a positioned
-// light is TINT_POOL × its share: warm under the lamp, a third of that a
-// lamp's height away, nothing far off. (Before: TINT_GAIN × its reach, which
-// spans the whole radius, so a warm lamp tinted the whole page peach.)
-// Its brightness can't follow the same way on a light page: screening light
-// onto near-white lifts text more than the page, and exposing the room
-// darker around the pool would change the page past the lamp's radius.
-const DAY_SKY = 0.5;
-const TINT_POOL = 0.5;
-const POOL_MIN_HEIGHT = 64.0;
+// A lamp reads as a local light only because the page under it is brighter
+// than the page away from it. The overlay can't brighten a near-white page
+// (and screening light over it would grey its text), so the page's colour is
+// taken as the brightest it gets, straight under the lamp, and away from the
+// pool the lamp's share of the light is missing: the page there is dimmed by
+//   POOL_SHARE · i · (1 − E·v),   i = min(intensity, 1),
+// E the pool (below) and v how much of the lamp reaches the point (0 in its
+// shadow, so a lamp's shadow loses its share even in the middle of the pool,
+// where the other lights would otherwise fill it to near nothing).
+// Several lamps share the one POOL_SHARE: the missing part is their
+// intensity-weighted mean, Σ i·(1 − E·v) / Σ i, times the brightest i, so
+// three lamps lighting a spot together leave it as bright as one would,
+// and the far page dims as much as under one lamp, not three times.
+// The pool is the inverse-square, cosine-weighted light of a point h above
+// the surface (h = the lamp's height above it): with q = 1 + d²/h²,
+//   E = 1 / q^(3/2),
+// 1 straight below, ½ at d ≈ 0.77 h, 0.09 at d = 2h: a high lamp throws a
+// wide pool, a low one a tight bright spot. The same law lights the pools
+// at night (nightPool). A lamp given a `radius` has said how far its light
+// reaches, so its pool is its reach window instead, (1 − d²/R²)²: also 1
+// below and smooth to 0 at R, and as wide as the developer asked (the
+// inverse-square pool of a low lamp with a wide radius lit a patch a third
+// of the size, and the page mostly just dimmed);
+// by day the dim is small (the far page loses POOL_SHARE at most, staying
+// near its own colour, and keeps its hue: the dim is grey) and night's own
+// room takes over as night rises (kDay is blended out). Every positioned
+// light the scene lists has a pool: lamps, spots, panels, tubes, the
+// overhead and edge bars (the page dims away from the window), and the
+// cursor (it fades in and out with the pointer, scene.ts, so the page
+// doesn't jump when the pointer arrives). Left out: element lights
+// (backlights, glows: they have an owner; they are part of the page) and
+// a sun with parallax (packed as a lamp, but still a sun). CPU reference:
+// lampPool, poolDim in src/shadow.ts.
+const POOL_SHARE = 0.07;
+fn dayPool(l: Light, p: vec2f, z: f32, lp: vec2f) -> f32 {
+  let h = max(l.geom.z - z, 1.0);
+  let d = p - lp;
+  let q = 1.0 + dot(d, d) / (h * h);
+  return 1.0 / (q * sqrt(q));
+}
 
 // --- Energy: how several lights' shadows combine ----------------------------
 //
@@ -697,15 +720,9 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   var lamps = vec3f(0.0);  // night: Σ colour × intensity × pool × visibility
   var fill = vec3f(0.0);   // night: the sky's share of lamps (not added on dark pages)
   var glint = vec3f(0.0);  // small, sharp highlights: not held by the text cap
-  var sunE = 0.0;          // Σ the suns' intensities (a lamp's tint, 16.1)
-  if (HUE) {
-    // Needed before the main loop, which meets lights in any order.
-    for (var li = 0u; li < u.lightCount; li++) {
-      if (lightKind(lights[li]) == KIND_DIRECTIONAL) {
-        sunE += lights[li].color.w;
-      }
-    }
-  }
+  var poolSum = 0.0;       // day: Σ i over the lamps (i = min(intensity, 1))
+  var poolMiss = 0.0;      //   Σ i·(1 − E·v): their light missing here
+  var poolPeak = 0.0;      //   the brightest lamp's i
   var look = Look(1.0, 1.0, 1.0, 0.0);
   var m: Material;
   var surf = Surface(vec3f(0.0, 0.0, 1.0), 0.0);
@@ -740,8 +757,26 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     // element, or a low lamp beside a taller one) can't reach its top.
     let below = lightKind(l) == KIND_POSITIONED && l.geom.z < z;
     let reach = select(lightFalloff(l, p, lp), 0.0, below);
+    // How much of this light's direct light lands here, 1 straight below a
+    // lamp (its pool: its reach window, or dayPool with no radius). 1 for
+    // suns and skies.
+    var pool = reach;
+    // A sun with parallax is packed as a positioned light (params.x = 1.25):
+    // still a sun, so no pool.
+    let lamp = lightKind(l) == KIND_POSITIONED && fract(l.params.x) < 0.1 && lightOwner(li) < 0;
+    if (lamp) {
+      pool = reach * select(dayPool(l, p, z, lp), 1.0, l.params.w > 0.0);
+    }
     if (reach <= 0.0) {
-      continue; // out of this light's range: no shadow, no highlight
+      // Out of this light's range: no shadow, no highlight, but by day its
+      // pool's light is missing here.
+      if (lamp) {
+        let i = min(l.color.w, 1.0);
+        poolSum += i;
+        poolMiss += i;
+        poolPeak = max(poolPeak, i);
+      }
+      continue;
     }
     if (GLARE && lightKind(l) == KIND_POSITIONED) {
       let g = glareAt(l, p, lp);
@@ -769,6 +804,13 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     }
     if (GOBO && lightKind(l) != KIND_AMBIENT) {
       vc *= goboAt(l, li, p, z, lp);
+    }
+    if (lamp) {
+      // Outside its pool, or in its shadow, the lamp's share is missing.
+      let i = min(l.color.w, 1.0);
+      poolSum += i;
+      poolMiss += i * (1.0 - pool * max(vc.r, max(vc.g, vc.b)));
+      poolPeak = max(poolPeak, i);
     }
     if (u.night > 0.0) {
       if (lightKind(l) == KIND_POSITIONED) {
@@ -811,17 +853,8 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       let saturation = 1.0 - min(l.color.r, min(l.color.g, l.color.b)) / max(peak, 1e-4);
       if (saturation > 0.01) {
         let lit = max(vc.r, max(vc.g, vc.b));
-        var w = saturate(TINT_GAIN * l.color.w * reach * lit);
-        if (lightKind(l) == KIND_POSITIONED) {
-          // A lamp tints its pool, not its whole radius (see TINT_POOL).
-          // A glow hung just above the page (a backlight, 9 px up) isn't a
-          // point: its light leaves the element's whole rim and spreads.
-          // Its pool is taken as at least POOL_MIN_HEIGHT wide.
-          let h = max(l.geom.z - z, POOL_MIN_HEIGHT);
-          let q = 1.0 + dot(p - lp, p - lp) / max(h * h, 1.0);
-          let e = l.color.w * reach / (q * sqrt(q));
-          w = saturate(TINT_POOL * e / (DAY_SKY + sunE + e) * lit);
-        }
+        // Where its light lands: a lamp warms its pool, not its whole reach.
+        let w = saturate(TINT_GAIN * l.color.w * pool * lit);
         // Coloured lights add: sum their chromas (colour over its brightest
         // channel), each weighted by how strongly it tints here.
         hueSum += l.color.rgb / peak * w;
@@ -888,8 +921,10 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       glow += c * specTint * (sheen * spec);
     }
   }
+  // Fresnel rim: added after the night room is known (below).
+  var fresnel = 0.0;
   if (highlights) {
-    glow += vec3f(m.b.z * surf.steepness * surf.steepness); // Fresnel rim
+    fresnel = m.b.z * surf.steepness * surf.steepness;
   }
   // Edges facing a glowing element catch its light (emitters don't; an
   // alpha shape has no outline to light).
@@ -931,7 +966,9 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   if (HAZE) {
     glow += hazeAt(p, z); // every hazy light's air light, from fs_haze
   }
-  let kDay = 1.0 - lost / (1.0 + weights); // the direct lights' shadows (day)
+  // The direct lights' shadows (day), and the lamps' pools.
+  let dim = 1.0 - POOL_SHARE * poolPeak * poolMiss / max(poolSum, 1e-4);
+  let kDay = (1.0 - lost / (1.0 + weights)) * dim;
   let rest = occlusion * rimK * inner;
   var k = max(kDay * rest, vec3f(u.shadowFloor));
   // Emitters are light sources: the dark room doesn't dim them.
@@ -954,6 +991,17 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     // exactly the old room. Contact shadows, rims and glass (`rest`) are
     // surface effects, not a light's share, and still multiply.
     let room = nightRoom(lamps);
+    // A Fresnel rim is the bright surroundings mirrored at a grazing angle
+    // (by day, the sky or a lit ceiling). In a dark room the only bright
+    // things are the lamps' light: the rim keeps the day's share (1 − n)
+    // and, of the night's, as much as the lamps' light reaching here, on
+    // the same curve as the room, 1 − exp(−E·NIGHT_GAIN), without the sky's
+    // fill or the room's floor (they keep the dark readable; a dim, even
+    // surround mirrored at a grazing angle is darker than the page). As a
+    // constant it outlined glass in a light line ~5× the brightness of the
+    // night page around it, far from any lamp (roadmap 16.3).
+    let mirrored = 1.0 - exp(-(lamps - fill) * NIGHT_GAIN);
+    fresnel *= 1.0 - u.night + u.night * max(mirrored.r, max(mirrored.g, mirrored.b));
     let lit = room - (1.0 - u.night) * (1.0 - kDay);
     k = nightVision(max(rest, vec3f(u.shadowFloor)) * lit, room);
     let dark = 1.0 - smoothstep(NIGHT_DARK.x, NIGHT_DARK.y, dot(u.pageColor, vec3f(0.2126, 0.7152, 0.0722)));
@@ -963,6 +1011,7 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       glow += (1.0 - exp(-(lamps - fill) * NIGHT_GAIN)) * (NIGHT_ADD * u.night * dark);
     }
   }
+  glow += vec3f(fresnel);
   // Raised tops only (the page is the reference), not emitters (they are
   // their own light; their opacity is 0 anyway). Shadows on the top take its
   // lift away with them: a card in a taller card's shadow is darker *and*

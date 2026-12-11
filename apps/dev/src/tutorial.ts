@@ -62,9 +62,14 @@ if (step >= 5) {
   options.lights =
     step >= 6
       ? [{ type: "ambient", strength: 0.3 }, lamp(), { type: "cursor" }]
-      : [{ type: "ambient" }, lamp(), { type: "cursor" }];
-  // ?sun=1 keeps the default sun beside the lamp (roadmap 16.1's test).
-  if (params.get("sun") === "1") options.lights = [{ type: "directional" }, ...options.lights];
+      : [
+          // ?sun=1 keeps the default sun beside the lamp (roadmap 16.1's test).
+          ...(params.get("sun") === "1" ? [{ type: "directional" } as LightInput] : []),
+          { type: "ambient" },
+          // ?lamp=0 leaves only the cursor (roadmap 16.2's test).
+          ...(params.get("lamp") === "0" ? [] : [lamp()]),
+          { type: "cursor" },
+        ];
 }
 if (step >= 6) {
   options.theme = "dark";

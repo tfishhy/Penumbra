@@ -48,3 +48,15 @@ export function over(
     src[2] + dst[2] * (1 - src[3]),
   ];
 }
+
+/**
+ * How much of a glass's Fresnel rim shows at `night` (0..1), given the lamps'
+ * light `lamps` reaching the point (without the sky's fill): the day's share
+ * plus, of the night's, what the lamps light, on the night room's curve
+ * (NIGHT_GAIN 2): (1 − n) + n · (1 − exp(−2·E)). The `fresnel` scale in
+ * shadows.wgsl (roadmap 16.3).
+ */
+export function fresnelAtNight(night: number, lamps: number): number {
+  const n = Math.min(Math.max(night, 0), 1);
+  return 1 - n + n * (1 - Math.exp(-2 * Math.max(lamps, 0)));
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bevelNormal, compose, over } from "./highlight.ts";
+import { bevelNormal, compose, fresnelAtNight, over } from "./highlight.ts";
 import { sdgRoundedBox, sdRoundedBox } from "./sdf.ts";
 
 describe("sdgRoundedBox", () => {
@@ -86,5 +86,14 @@ describe("compose", () => {
     // Error vs. exact screen on the weakest channel: page·k·(max L − L).
     const exactBlue = 0 + 1 * 0.5 * (1 - 0);
     expect(exactBlue - (out[2] ?? 0)).toBeCloseTo(1 * 0.5 * (0.4 - 0));
+  });
+});
+
+describe("fresnelAtNight (roadmap 16.3)", () => {
+  it("keeps the rim by day, drops it in the dark, keeps it in a lamp's pool", () => {
+    expect(fresnelAtNight(0, 0)).toBe(1);
+    expect(fresnelAtNight(1, 0)).toBe(0);
+    expect(fresnelAtNight(1, 2)).toBeGreaterThan(0.98);
+    expect(fresnelAtNight(0.6, 0)).toBeCloseTo(0.4, 9);
   });
 });

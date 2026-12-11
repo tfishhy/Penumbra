@@ -485,7 +485,8 @@ describe("parallax sun (roadmap 4.7)", () => {
     const h = 800 / 0.5;
     expect(data[2]).toBeCloseTo(h);
     expect(data[3]).toBe(1); // viewport px
-    expect(data[4]).toBe(LIGHT_KIND.positioned);
+    // Positioned, + 0.25: no day pool (it is still a sun).
+    expect(data[4]).toBe(LIGHT_KIND.positioned + 0.25);
     expect(data[0]).toBeCloseTo(500 - sx * h);
     expect(data[1]).toBeCloseTo(400 - sy * h);
     expect(data[6]).toBeCloseTo(0.1 * h);

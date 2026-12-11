@@ -1044,7 +1044,8 @@ export function packLights(
           viewport.height / 2 - sy * h,
           h,
           1,
-          LIGHT_KIND.positioned,
+          // + 0.25: a sun, though packed as a lamp: no day pool (shadows.wgsl).
+          LIGHT_KIND.positioned + 0.25,
           strength,
           Math.max(light.softness, 0) * h,
           0,

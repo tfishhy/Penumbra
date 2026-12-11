@@ -378,8 +378,9 @@ test("red, green and blue lamps: coloured shadows, and white where all three rea
     description: JSON.stringify({ open, noGreen, noBlue, noRed, greenOnly }),
   });
   // Red + green + blue is white light: the page keeps its own colour (the
-  // stacked hue veils used to grey it to ~205).
-  expect(luma(open)).toBeGreaterThan(230);
+  // stacked hue veils used to grey it to ~205). This corner is outside the
+  // lamps' pools, so by day it dims a little, grey (16.1: ~226).
+  expect(luma(open)).toBeGreaterThan(220);
   expect(Math.max(...open) - Math.min(...open)).toBeLessThan(20);
   const lacks = (c: Rgb, i: number) => Math.min(...c.filter((_, j) => j !== i)) - (c[i] ?? 0);
   expect(lacks(noGreen, 1)).toBeGreaterThan(40);
