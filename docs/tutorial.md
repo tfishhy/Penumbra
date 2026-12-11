@@ -209,7 +209,7 @@ setInterval(() => console.log(scene.stats()), 1000);
 - **`floor: { gloss }`** makes the page reflective: raised elements show a faint, blurred mirror image just below them, in their own colour. Its shader loads only when gloss is above 0.
 - **`haze`** on a light makes its light visible in the air, with dark shafts behind raised elements. It costs one extra pass per pixel while any light has it.
 
-One catch: the floor mirrors each element's *box*, not its letters, so a heading with `data-depth-shape="text"` would show a plate in its reflection. This page takes the heading's `data-depth` off when the floor is glossy.
+A heading with `data-depth-shape="text"` mirrors its letters, as it casts them; an element with a background mirrors its box.
 
 **Checking the cost.** `scene.stats()` returns `slabs` (lit elements), `level` (the lighting resolution in use), `lightingSize` (the lighting buffer in pixels), and `gpu`, the GPU time per pass in ms (`totalMs`, `hazeMs`, `shadeMs`…) where the browser supports timestamp queries. The default `quality: "auto"` measures this itself and keeps the engine under 4 ms a frame: it lowers the resolution first, then drops bounce light and haze (`stats().effectsOff` says which), and comes back when there is room. An idle page draws nothing and costs nothing.
 

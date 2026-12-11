@@ -4,7 +4,7 @@ import { waitForScene } from "./pixels.ts";
 // docs/tutorial.md: every step of the tutorial's page (tutorial.html?step=N)
 // starts the WebGPU renderer and runs without a page error, and each step
 // lights the elements the doc has raised by then.
-const RAISED = [4, 15, 15, 16, 16, 16, 15];
+const RAISED = [4, 15, 15, 16, 16, 16, 16];
 
 for (let step = 1; step <= 7; step++) {
   test(`tutorial step ${step} lights up`, async ({ page }) => {

@@ -69,10 +69,8 @@ if (step >= 6) {
   options.night = 0.6;
 }
 if (step >= 7) {
+  // A text-shaped heading mirrors its letters, as it casts them.
   options.floor = { gloss: 0.3 };
-  // The floor mirrors an element's box, not its letters: a text-shaped
-  // heading would show a plate in it, so the heading gives up its depth.
-  document.querySelector("h1")?.removeAttribute("data-depth");
 }
 
 const scene = createScene(options);
