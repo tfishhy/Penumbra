@@ -300,3 +300,13 @@ A preset is a function from a name and the viewport size to a light list, plus a
 
 **Recipes.** `docs/recipes.md` composes five moods from plain options and attributes on one page (`apps/dev/recipes.html`).
 
+## Every framework, assistants that lint, and one shadow at night (Phase 15)
+
+**Bindings.** Each framework entry is a thin layer over `createScene`: the custom element maps attributes to setters and destroys its scene on disconnect; the Vue provider watches props by value and eases lights and night; the Svelte actions compare options by value in `update`. They share the scene chunk, so none adds to the core.
+
+**Assistant tools.** `packages/mcp` tokenises HTML text, matches simple selectors against the height ladder and inserts attributes into the original text; the lint rules are a list of ids, severities and checks; `scene_options` builds lights from `sunAt` and a described mood.
+
+**Fallbacks.** The overlay tells the scene when the GPU device is lost (not destroyed by us); the scene then loads the CSS renderer and re-applies its settings.
+
+**One shadow at night.** With night n, the room is (1 − n) + n·R, where R adds each light's colour × its visibility. A blocked light is already missing from R, so the day shadow k_day must not multiply it again: k = room − (1 − n)(1 − k_day). At n = 1 a shadow is the room with that light off.
+
