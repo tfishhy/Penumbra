@@ -1039,8 +1039,10 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       glow += (1.0 - exp(-(lamps - fill) * NIGHT_GAIN)) * (NIGHT_ADD * u.night * dark);
     }
   }
-  if (dark > 0.0 && u.night < 1.0 && !(index >= 0 && m.b.w > 0.0)) {
-    // By day on a dark page, the lamps' light where it lands (DAY_ADD).
+  if (dark > 0.0 && u.night < 1.0 && index < 0) {
+    // By day on a dark page, the lamps' light where it lands (DAY_ADD), on
+    // the page only: raised tops carry labels, and light added over them
+    // took muted text below AA contrast (they get the sky's lift instead).
     glow += (1.0 - exp(-dayLit * NIGHT_GAIN)) * (DAY_ADD * (1.0 - u.night) * dark);
   }
   glow += vec3f(fresnel);
