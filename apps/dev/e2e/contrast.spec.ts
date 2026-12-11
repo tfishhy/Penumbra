@@ -63,3 +63,47 @@ for (const { theme, ink, min } of CASES) {
     }
   });
 }
+
+// Roadmap 11.2: labels on tinted glass and frosted panels (?glass=1). Some
+// of these tints fail AA on their own in the light theme (red, blue and teal
+// glass over a light page: the page's colours, not the light). So each
+// label is measured with the lights and again with the scene destroyed:
+// the lights may not take a label below AA that was above it (9.1's cap
+// guarantees AA, so a label far above it can lose more), and keep at least
+// 88 % of the contrast of one already below it (about 90 % in practice).
+for (const theme of ["light", "dark"]) {
+  test(`labels on tinted glass keep their contrast (${theme})`, async ({ page }) => {
+    test.setTimeout(60_000);
+    await waitForScene(page, `/contrast.html?theme=${theme}&glass=1`);
+    await page.waitForTimeout(500);
+    const points = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>(".label")].flatMap((card) => {
+        const ink = card.querySelector(".ink")?.getBoundingClientRect();
+        const [x, y] = [ink?.x ?? 0, ink?.y ?? 0];
+        return [
+          [x + 30, y + 7],
+          [x + 100, y + 7],
+        ] as [number, number][];
+      }),
+    );
+    const ratios = (px: Rgb[]) =>
+      Array.from({ length: px.length / 2 }, (_, i) =>
+        contrast(px[2 * i] ?? [0, 0, 0], px[2 * i + 1] ?? [0, 0, 0]),
+      );
+    const lit = ratios(await samplePixels(page, points));
+    await page.evaluate(() =>
+      (window as unknown as { penumbra: { destroy(): void } }).penumbra.destroy(),
+    );
+    await page.waitForTimeout(300);
+    const bare = ratios(await samplePixels(page, points));
+    test.info().annotations.push({
+      type: "glass contrast",
+      description: lit.map((r, i) => `${r.toFixed(2)} (bare ${bare[i]?.toFixed(2)})`).join(", "),
+    });
+    for (const [i, r] of lit.entries()) {
+      const own = bare[i] ?? 0;
+      if (own >= 4.5) expect(r, `label ${i} stays AA`).toBeGreaterThanOrEqual(4.5);
+      else expect(r, `label ${i} keeps its contrast`).toBeGreaterThanOrEqual(0.88 * own);
+    }
+  });
+}
