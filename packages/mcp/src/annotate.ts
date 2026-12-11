@@ -54,3 +54,52 @@ export function annotate(input: {
   for (const [el, z] of set) el.setAttribute("data-depth", String(z));
   return set.size;
 }
+
+// ---------------------------------------------------------------------------
+// For the browserless tools (annotate_depth, lint_depth): more of the
+// penumbra-depth skill's guidance, as data.
+
+/** The ladder's range, px: past ~40 an element looks like it is flying, past 64 it reads as lost. */
+export const DEPTH_RANGE = { min: 0, max: 64 } as const;
+
+/**
+ * Materials that are obvious from the role alone (the skill's "Materials by
+ * role"): overlays over content are frosted. Everything else keeps the
+ * default, matte, which is right for most surfaces; a button's material is a
+ * design choice (plastic or gloss), so it is left to the author.
+ */
+export const AUTO_MATERIAL: Readonly<Record<number, string>> = {
+  16: "frosted", // popovers, dropdowns, menus, toasts
+  24: "frosted", // dialogs, modals
+};
+
+/** Hover and press heights for things you click (the skill's primary button: 4, hover 10, press 1). */
+export const AUTO_INTERACTION = { hover: 10, press: 1 } as const;
+
+/**
+ * Elements that are text: given a data-depth they cast the shadow of their
+ * box, a grey rectangle around letters that have no box of their own. The
+ * skill gives them no depth; `data-depth-shape="text"` (large headings) or
+ * a background of their own (a chip) are the ways out.
+ */
+export const TEXT_TAGS: ReadonlySet<string> = new Set([
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "p",
+  "span",
+  "label",
+  "strong",
+  "em",
+  "b",
+  "i",
+  "small",
+  "code",
+  "blockquote",
+]);
+
+/** Form fields: they sit in the surface, so the skill leaves them flat. */
+export const FIELD_TAGS: ReadonlySet<string> = new Set(["input", "select", "textarea"]);
