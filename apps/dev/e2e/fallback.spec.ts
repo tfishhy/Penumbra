@@ -173,3 +173,43 @@ test("each element's edge facing the light catches it (roadmap 11.1)", async ({ 
   expect(lum(litEdge) - lum(litIn)).toBeGreaterThan(8);
   expect(lum(farEdge) - lum(farIn)).toBeLessThan(3);
 });
+
+test("at night the fallback darkens the room around its lamps' pools", async ({ page }) => {
+  // Roadmap 12.5: night without WebGPU. The lab's lamp, then setNight(1):
+  // the far corner goes dark, the page under the lamp stays lit, and the
+  // layer takes no clicks. Scrolling keeps the pool under the lamp.
+  await waitForScene(page, "/lab.html?light=lamp&renderer=css&theme=light");
+  const lamp = await page.evaluate(() => {
+    const l = (
+      window as unknown as { penumbra: { lights: { type: string; x: number; y: number }[] } }
+    ).penumbra.lights.find((x) => x.type === "point");
+    return { x: l?.x ?? 0, y: (l?.y ?? 0) - window.scrollY, w: innerWidth, h: innerHeight };
+  });
+  const lum = ([r, g, b]: [number, number, number]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const points: [number, number][] = [
+    [lamp.w - 40, lamp.h - 40], // far corner
+    [lamp.x + 30, lamp.y + 30], // in the pool
+  ];
+  const day = (await samplePixels(page, points)).map(lum);
+  await page.evaluate(() =>
+    (window as unknown as { penumbra: { setNight(n: number): void } }).penumbra.setNight(1),
+  );
+  await page.waitForTimeout(300);
+  const night = (await samplePixels(page, points)).map(lum);
+  test.info().annotations.push({ type: "night", description: `${day} → ${night}` });
+  expect(night[0] ?? 0).toBeLessThan((day[0] ?? 0) * 0.35);
+  expect(night[1] ?? 0).toBeGreaterThan((day[1] ?? 0) * 0.75);
+  // The layer is over everything but takes no pointer events.
+  const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName ?? "", [
+    lamp.x + 30,
+    lamp.y + 30,
+  ] as [number, number]);
+  expect(hit).not.toBe("HTML");
+  await page.evaluate(() =>
+    (window as unknown as { penumbra: { setNight(n: number): void } }).penumbra.setNight(0),
+  );
+  await page.waitForTimeout(300);
+  expect(
+    await page.evaluate(() => document.querySelector("style[data-penumbra-night]")?.textContent),
+  ).toBe("");
+});

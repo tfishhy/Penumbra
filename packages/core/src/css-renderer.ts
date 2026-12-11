@@ -279,6 +279,63 @@ export function fallbackStylesheet(
   return rules.join("\n");
 }
 
+/** How dark a night room gets without WebGPU, at night 1 with no fill. */
+export const CSS_NIGHT_DARK = 0.88;
+
+/**
+ * Night without WebGPU (roadmap 12.5): one rule for a fixed layer over the
+ * page (`html::after`, no pointer events) in a deep blue-black, as opaque as
+ * the room is dark, with each lamp's pool cut out of it. The pools are
+ * radial gradients in a mask: the full layer minus the union of the pools
+ * (mask-composite: subtract over add). Sky (ambient) and moonlight
+ * (directional) fill the room, so the layer is thinner where they are
+ * strong, as on the GPU. Pools are in viewport px (`view`), so the rule is
+ * rewritten when the page scrolls. Overhead and edge bars cut no pool.
+ * Empty when night is 0.
+ */
+export function nightLayer(
+  lights: readonly Light[],
+  night: number,
+  view: LampView,
+  pointer: { x: number; y: number } | null,
+): string {
+  if (!(night > 0)) return "";
+  let fill = 0;
+  const pools: string[] = [];
+  for (const l of lights) {
+    if (l.type === "ambient") fill += l.strength * 0.6;
+    else if (l.type === "directional") fill += l.intensity * l.strength * 0.5;
+    let x: number;
+    let y: number;
+    let r: number;
+    if (l.type === "point") [x, y, r] = [l.x, l.y, l.height * 1.3];
+    else if (l.type === "spot") {
+      const t = typeof l.target === "object" ? l.target : { x: l.x, y: l.y };
+      [x, y, r] = [t.x, t.y, l.height * Math.tan((Math.min(l.cone, 80) * Math.PI) / 180) * 1.2];
+    } else if (l.type === "area") [x, y, r] = [l.x, l.y, (l.width + l.depth) / 2 + l.height * 0.6];
+    else if (l.type === "tube")
+      [x, y, r] = [
+        (l.x1 + l.x2) / 2,
+        (l.y1 + l.y2) / 2,
+        Math.hypot(l.x2 - l.x1, l.y2 - l.y1) / 2 + l.height * 1.3,
+      ];
+    else if (l.type === "cursor" && pointer)
+      [x, y, r] = [pointer.x + view.scrollX, pointer.y + view.scrollY, l.height * 1.3];
+    else continue;
+    if (l.radius > 0) r = Math.min(r, l.radius);
+    const a = Math.min(Math.max(l.intensity, 0), 1);
+    const at = `${round(x - view.scrollX)}px ${round(y - view.scrollY)}px`;
+    pools.push(
+      `radial-gradient(circle ${round(r)}px at ${at}, rgb(0 0 0 / ${round(a)}) 0, rgb(0 0 0 / ${round(a * 0.85)}) 30%, rgb(0 0 0 / ${round(a * 0.4)}) 65%, transparent)`,
+    );
+  }
+  const dark = round(CSS_NIGHT_DARK * Math.min(night, 1) * (1 - Math.min(fill, 0.85)) * 100) / 100;
+  const mask = pools.length
+    ? ` mask-image: linear-gradient(#000, #000), ${pools.join(", ")}; mask-composite: subtract${", add".repeat(pools.length)};`
+    : "";
+  return `:where(html)::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2147483647; background: rgb(6 8 16 / ${dark});${mask} }`;
+}
+
 export interface CssRendererOptions {
   root: Element;
   quality: Quality;
@@ -298,6 +355,25 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   const style = document.createElement("style");
   style.dataset.penumbraFallback = "";
   document.head.append(style);
+  // Night (nightLayer): a sheet of its own, rewritten as the page scrolls.
+  let night = 0;
+  const nightStyle = document.createElement("style");
+  nightStyle.dataset.penumbraNight = "";
+  const writeNight = () => {
+    const text = nightLayer(
+      lights,
+      night,
+      {
+        scrollX: window.scrollX,
+        scrollY: window.scrollY,
+        width: document.documentElement.clientWidth,
+        height: document.documentElement.clientHeight,
+      },
+      pointer,
+    );
+    if (nightStyle.textContent !== text) nightStyle.textContent = text;
+    if (text && !nightStyle.isConnected) document.head.append(nightStyle);
+  };
 
   // Only a changed stylesheet is written (a cursor move re-sends equal lights).
   const write = () => {
@@ -341,6 +417,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   };
   const paint = () => {
     frame = 0;
+    if (night > 0) writeNight();
     const view: LampView = {
       scrollX: window.scrollX,
       scrollY: window.scrollY,
@@ -367,7 +444,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   // A cursor or a bar is fixed to the viewport: it lands elsewhere on the
   // page when it scrolls.
   const onScroll = () => {
-    if (lights.some(followsViewport)) schedule();
+    if (lights.some(followsViewport) || night > 0) schedule();
   };
   const resizes = new ResizeObserver(relayout);
   resizes.observe(root);
@@ -442,7 +519,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       lampsOn = lights.some(isLamp);
       write();
       if (lampsOn && !hadLamps) measure();
-      if (lampsOn || hadLamps) schedule();
+      if (lampsOn || hadLamps || night > 0) schedule();
     },
     setQuality(next) {
       quality = next; // nothing to scale: the browser draws the shadows
@@ -454,8 +531,9 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     setGrounded() {
       // CSS box-shadows stay plates.
     },
-    setNight() {
-      // Not yet in CSS: the room stays lit (roadmap 9.2 follow-up).
+    setNight(next) {
+      night = next;
+      writeNight();
     },
     setSlabs() {
       // Manual mode needs WebGPU: CSS can only light elements.
@@ -482,6 +560,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       window.removeEventListener("scroll", onScroll);
       if (frame) cancelAnimationFrame(frame);
       style.remove();
+      nightStyle.remove();
       for (const el of glowing) el.style.removeProperty("--penumbra-glow");
       glowing.clear();
       for (const e of lit) e.el.style.removeProperty("--penumbra-lamp");

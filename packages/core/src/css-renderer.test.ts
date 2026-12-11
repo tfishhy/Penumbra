@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  CSS_NIGHT_DARK,
   cssShadow,
   EDGE_LIGHT,
   edgeLight,
   fallbackStylesheet,
   type LampBox,
   lampShadow,
+  nightLayer,
 } from "./css-renderer.ts";
 import { type Light, resolveLight, shadowStep } from "./light.ts";
 import { MATERIALS } from "./material.ts";
@@ -242,5 +244,38 @@ describe("edgeLight (the fallback's lit edge, roadmap 11.1)", () => {
     const [sx, sy] = shadowStep(sun as Extract<Light, { type: "directional" }>);
     expect(list.endsWith(edgeLight(sx, sy, 0.4) ?? "none")).toBe(true);
     expect(cssShadow(0, 1, [sun])).not.toContain("inset");
+  });
+});
+
+describe("nightLayer (roadmap 12.5)", () => {
+  const view = { scrollX: 0, scrollY: 100, width: 1000, height: 800 };
+  const lamp = resolveLight({ type: "point", x: 300, y: 400, height: 200 });
+
+  it("is nothing by day", () => {
+    expect(nightLayer([lamp], 0, view, null)).toBe("");
+  });
+
+  it("darkens the page with a fixed layer, a pool cut out around each lamp, in viewport px", () => {
+    const css = nightLayer([lamp], 1, view, null);
+    expect(css).toContain(":where(html)::after");
+    expect(css).toContain("position: fixed");
+    expect(css).toContain("pointer-events: none");
+    expect(css).toContain(`background: rgb(6 8 16 / ${CSS_NIGHT_DARK})`);
+    // The lamp at document (300, 400) is at (300, 300) in the viewport.
+    expect(css).toContain("circle 260px at 300px 300px");
+    expect(css).toContain("mask-composite: subtract, add;");
+  });
+
+  it("is thinner under a sky or moonlight that fills the room", () => {
+    const sky = resolveLight({ type: "ambient", strength: 0.5 });
+    const dark = (css: string) => Number(/rgb\(6 8 16 \/ ([\d.]+)\)/.exec(css)?.[1]);
+    expect(dark(nightLayer([lamp, sky], 1, view, null))).toBeLessThan(CSS_NIGHT_DARK);
+    expect(dark(nightLayer([lamp], 0.5, view, null))).toBeCloseTo(CSS_NIGHT_DARK / 2);
+  });
+
+  it("follows the cursor, and leaves it out before the pointer arrives", () => {
+    const cursor = resolveLight({ type: "cursor" });
+    expect(nightLayer([cursor], 1, view, null)).not.toContain("radial-gradient");
+    expect(nightLayer([cursor], 1, view, { x: 50, y: 60 })).toContain("at 50px 60px");
   });
 });
