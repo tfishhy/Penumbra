@@ -110,7 +110,7 @@ createScene({
     { type: "directional", ...sunAt(12.5) },   // noon: a high sun, short shadows
     { type: "ambient", strength: 0.3 },
     { type: "point", x: 170, y: 150, height: 200, size: 34, radius: 460,
-      color: "#ffe0b8", warmth: 0.3 },        // the lamp's pool: 460 px across its reach
+      color: "#ffe0b8", warmth: 0.3 },        // its pool reaches 460 px
     { type: "cursor" },                        // a pool that follows the pointer
   ],
 });

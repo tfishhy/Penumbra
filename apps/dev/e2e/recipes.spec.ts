@@ -6,7 +6,14 @@ import { samplePixels } from "./pixels.ts";
 
 test.use({ viewport: { width: 1000, height: 720 } });
 
-const RECIPES = ["desk-at-night", "screen-lit-room", "morning-blinds", "showroom", "neon-street"];
+const RECIPES = [
+  "desk-at-night",
+  "screen-lit-room",
+  "morning-blinds",
+  "showroom",
+  "neon-street",
+  "desk-at-noon",
+];
 // Open page, the card faces and the space below the cards.
 const POINTS: [number, number][] = [
   [170, 250],
@@ -51,3 +58,24 @@ for (const r of RECIPES) {
     expect(errors).toEqual([]);
   });
 }
+
+// Roadmap 17.5: a desk at noon. Beside a high sun, the desk lamp's pool and
+// the cursor's both read: the page just above the left card (under the
+// lamp) is brighter than the far corner, and the page under the pointer
+// brightens when the pointer arrives.
+test("a desk at noon: the lamp's pool and the cursor's both read", async ({ page }) => {
+  test.setTimeout(90_000);
+  const luma = ([r, g, b]: number[]) => 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
+  await open(page, "desk-at-noon");
+  const POOL: [number, number] = [170, 175];
+  const FAR: [number, number] = [960, 690];
+  const UNDER: [number, number] = [820, 620];
+  const [pool, far, before] = (await samplePixels(page, [POOL, FAR, UNDER])).map(luma);
+  test.info().annotations.push({ type: "lamp", description: `${pool} vs far ${far}` });
+  expect((pool ?? 0) - (far ?? 0)).toBeGreaterThan(8);
+  await page.mouse.move(820, 560);
+  await expect(async () => {
+    const [after] = (await samplePixels(page, [UNDER])).map(luma);
+    expect((after ?? 0) - (before ?? 0)).toBeGreaterThan(4);
+  }).toPass({ timeout: 10_000 });
+});
