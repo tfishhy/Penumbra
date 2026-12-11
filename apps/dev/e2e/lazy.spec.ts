@@ -2,13 +2,14 @@ import { expect, type Page, test } from "@playwright/test";
 import { waitForScene } from "./pixels.ts";
 
 // Room again (roadmap 13.1). Code only some pages use is loaded on first
-// use: element shapes (the mask registry), embossed text's DOM side, and
-// night's shading. A plain page fetches none of it; a page that asks for
-// one fetches that chunk, and only then.
+// use: element shapes (the mask registry), embossed text's DOM side,
+// night's shading, the extended materials' shading (matx) and the worker
+// renderer's main-thread side. A plain page fetches none of it; a page that
+// asks for one fetches that chunk, and only then.
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
-const LAZY = /\/(mask-registry|emboss-dom|night)[^/]*\.js/;
+const LAZY = /\/(mask-registry|emboss-dom|night|matx|worker-renderer)[^/]*\.js/;
 
 const chunks = (page: Page) => {
   const seen = new Set<string>();
@@ -19,7 +20,7 @@ const chunks = (page: Page) => {
   return seen;
 };
 
-test("a plain page loads no shape, emboss or night code", async ({ page }) => {
+test("a plain page loads no shape, emboss, night, material or worker code", async ({ page }) => {
   const seen = chunks(page);
   await waitForScene(page, "/lab.html?light=lamp&haze=0&theme=light");
   await page.waitForTimeout(800);
@@ -48,4 +49,27 @@ test("shapes and embossed text load their code", async ({ page }) => {
   await waitForScene(page, "/presets.html");
   await expect.poll(() => seen.has("emboss-dom"), { timeout: 10_000 }).toBe(true);
   test.info().annotations.push({ type: "shapes", description: [...seen].join(",") });
+});
+
+test("extended materials load their shading", async ({ page }) => {
+  test.setTimeout(60_000);
+  const seen = chunks(page);
+  await waitForScene(page, "/lab.html?light=lamp&haze=0&theme=light");
+  await page.waitForTimeout(500);
+  expect(seen.has("matx")).toBe(false);
+  // The strip has a tile per material: paper, acrylic, velvet… among them.
+  await waitForScene(page, "/lab.html?light=lamp&haze=0&theme=light&materials=1");
+  await expect.poll(() => seen.has("matx"), { timeout: 10_000 }).toBe(true);
+  test.info().annotations.push({ type: "materials", description: [...seen].join(",") });
+});
+
+test("the worker renderer loads only with the worker option", async ({ page }) => {
+  test.setTimeout(60_000);
+  const seen = chunks(page);
+  await waitForScene(page, "/?theme=light");
+  await page.waitForTimeout(500);
+  expect(seen.has("worker-renderer")).toBe(false);
+  await waitForScene(page, "/?theme=light&worker");
+  await expect.poll(() => seen.has("worker-renderer"), { timeout: 10_000 }).toBe(true);
+  test.info().annotations.push({ type: "worker", description: [...seen].join(",") });
 });

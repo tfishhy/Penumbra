@@ -22,6 +22,7 @@ const LAZY = [
   "rim",
   "night",
   "reflect",
+  "matx",
 ];
 
 describe("shader code loaded on demand", () => {
@@ -33,6 +34,9 @@ describe("shader code loaded on demand", () => {
     }
     expect(core).not.toMatch(/fn glassEdgeAt\(/);
     expect(core).not.toMatch(/fn withKnobs\(/);
+    for (const fn of ["throughGlow", "filmTint", "materialGlow"]) {
+      expect(core).not.toMatch(new RegExp(`fn ${fn}\\(`));
+    }
     for (const fn of ["nightPool", "litBounce", "nightRoom", "nightVision"]) {
       expect(core).not.toMatch(new RegExp(`fn ${fn}\\(`));
     }

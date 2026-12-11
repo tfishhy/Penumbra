@@ -26,7 +26,6 @@ import {
   type ThemeOption,
   watchPreferences,
 } from "./theme.ts";
-import { createWorkerRenderer } from "./worker-renderer.ts";
 
 export type { FrameStats, SceneStats } from "./renderer.ts";
 
@@ -394,6 +393,8 @@ export function createScene(options: SceneOptions = {}): Scene {
     let next: Renderer | null = null;
     let nextMode: SceneMode = "none";
     if (want !== "css" && options.worker) {
+      // Loaded only where it's used: pages without `worker` never fetch it.
+      const { createWorkerRenderer } = await import("./worker-renderer.ts");
       next = await createWorkerRenderer({
         root,
         ...(slabs && { slabs }),
