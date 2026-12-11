@@ -132,13 +132,14 @@ The full list (paper, metal, chrome, frosted, velvet…) and the fine-grained kn
 
 ## Step 5: a lamp and the cursor light
 
-The default sun suits most apps. When the design has a reason for one, place your own lights. `lights` **replaces** the default rig, so list everything you want:
+The default sun suits most apps. When the design has a reason for more, place your own lights. `lights` **replaces** the default rig, so list everything you want, the sun included:
 
 ```js
 const grid = document.querySelector(".grid").getBoundingClientRect();
 
 const scene = createScene({
   lights: [
+    { type: "directional" },                          // the default sun, kept
     { type: "ambient" },                              // the sky: contact shadows
     {
       type: "point",                                  // a lamp
@@ -155,9 +156,16 @@ const scene = createScene({
 
 A `point` light hangs over a point of the document (`x`, `y` are document px, so it scrolls with the page). Shadows radiate away from it and lengthen with distance: here the lamp is over the middle of the grid, so each card's shadow points away from the centre. `temperature` colours it like a bulb (2700 is a household bulb, 6500 daylight); `color: "#ffd9a0"` works too. If your layout moves, compute the position again and call `scene.setLights([...])`; `scene.setLights(lights, { duration: 400 })` eases from the old lights to the new.
 
-`cursor` is a small lamp at the pointer. It turns itself off under `prefers-reduced-motion`.
+`cursor` is a small lamp at the pointer. It fades in when the pointer arrives, out when it leaves, and turns itself off under `prefers-reduced-motion`.
 
-![Step 5: shadows fan out from a warm lamp over the middle of the card grid; the left cards' shadows fall left, the right cards' fall right](images/tutorial/step-5.png)
+**Why the page away from the lamp looks a little greyer.** A white page has no room to get brighter, and brightening it would wash out the text. So a lamp shows its pool the other way round: the page under it keeps its own colour, and the page away from it, or in its shadow, dims by up to 7 % (grey, so hues don't shift). Two fields set the pool:
+
+- `radius` is how far the lamp reaches. With a radius the pool spans it (here 600 px from the lamp, fading toward the edge); without one, the pool falls off with distance as a real bulb's does, half as bright at about 0.77 × `height` away, so a higher lamp lights a wider pool.
+- `intensity` (default 1) scales the dim: `intensity: 0.5` gives a pool half as marked. Several lamps share one dim (the page is only as dark as the place no lamp reaches), so adding lamps doesn't darken the page further.
+
+Beside the sun, each card now casts two shadows: the sun's, falling to the lower right as in step 1, and the lamp's, pointing away from the lamp. The CSS fallback draws the same pool with one fixed gradient layer.
+
+![Step 5: the default sun and a warm lamp over the middle of the card grid; each card casts the sun's shadow to the lower right and a softer one away from the lamp, and the page is brightest under the lamp](images/tutorial/step-5.png)
 
 Up to 8 lights per scene. There are also spotlights, softboxes, neon tubes, window and ceiling lights, and six ready rigs (`createScene({ preset: "desk-lamp" })`); see [Lights](api.md#lights).
 

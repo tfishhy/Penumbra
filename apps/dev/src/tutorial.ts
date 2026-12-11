@@ -67,8 +67,9 @@ if (step >= 5) {
     step >= 6
       ? [{ type: "ambient", strength: 0.3 }, lamp(), { type: "cursor" }]
       : [
-          // ?sun=1 keeps the default sun beside the lamp (roadmap 16.1's test).
-          ...(params.get("sun") === "1" ? [{ type: "directional" } as LightInput] : []),
+          // The default sun stays beside the lamp (roadmap 17.2); ?sun=0
+          // drops it, the way step 5 looked before.
+          ...(params.get("sun") === "0" ? [] : [{ type: "directional" } as LightInput]),
           { type: "ambient" },
           // ?lamp=0 leaves only the cursor (roadmap 16.2's test).
           ...(params.get("lamp") === "0" ? [] : [lamp()]),
