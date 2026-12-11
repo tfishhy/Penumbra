@@ -387,6 +387,23 @@ function stretchedLayers(
     box.receiverZ,
     alpha,
   );
+  // On the GPU a shadow is weighted by the light's reach where it lands,
+  // so a long shadow fades toward its far end as it leaves the light's
+  // radius (roadmap 17.1: hidden until the pools dimmed the page around
+  // it). Each layer takes the reach where it lands instead of the
+  // element's: at its point nearest the light (a layer is a translated
+  // box, and its near side lands where the shadow is strongest).
+  if (layers && l.radius > 0)
+    for (const layer of layers) {
+      const cx = local.cx + layer.dx;
+      const cy = local.cy + layer.dy;
+      const [lx, ly] = lightPoint(shape, [cx, cy]);
+      const nx = Math.min(Math.max(lx, cx - local.halfW), cx + local.halfW);
+      const ny = Math.min(Math.max(ly, cy - local.halfH), cy + local.halfH);
+      const [qx2, qy2] = lightPoint(shape, [nx, ny]);
+      const at = falloff(Math.hypot(nx - qx2, ny - qy2), l.radius);
+      layer.alpha = Math.min(layer.alpha * (at / reach), 0.999);
+    }
   return { layers: layers ?? [], reach };
 }
 
