@@ -8,6 +8,7 @@ import {
   edgeBar,
   falloff,
   type Light,
+  type LightShape,
   lightPoint,
   type OverheadLight,
   type PointLight,
@@ -177,14 +178,18 @@ export function lampShadow(
     if (!isLamp(l)) continue;
     let at: readonly [number, number];
     let size = l.size;
+    let bar: LightShape | null = null; // a tube or a panel: lit across it
     if (l.type === "cursor") {
       if (!pointer) continue;
       at = pointer;
     } else if (l.type === "area") {
-      at = lightPoint(areaShape(l), centre);
+      bar = areaShape(l);
+      at = lightPoint(bar, centre);
       size = areaSize(l);
-    } else if (l.type === "tube") at = lightPoint(tubeShape(l), centre);
-    else if (l.type === "overhead" || l.type === "edge") {
+    } else if (l.type === "tube") {
+      bar = tubeShape(l);
+      at = lightPoint(bar, centre);
+    } else if (l.type === "overhead" || l.type === "edge") {
       const bar = view && edgeBar(l.type === "overhead" ? "top" : l.side, l.offset, view);
       if (!view || !bar) continue;
       const [x, y] = lightPoint({ ...bar, halfWidth: 0 }, [
@@ -208,16 +213,74 @@ export function lampShadow(
     if (l.type === "spot") reach *= spotReach(l, box.cx, box.cy, box.receiverZ);
     const alpha = round(Math.min(l.strength * box.opacity * reach, 1) * 100) / 100;
     if (alpha <= 0) continue;
+    const [r, g, b] = (parseColor(l.shadowColor) ?? [0, 0, 0]).map((c) => Math.round(c * 255));
+    const across = bar && acrossBar(bar, centre, at, box, cast.halfW / Math.max(box.halfW, 1e-3));
+    if (across) {
+      // Lit across a bar (see acrossBar): the shadow runs straight away
+      // from it, as long as the far edge's cast, and doesn't grow along the
+      // bar. One box-shadow can't stretch one way, so N copies step out to
+      // it, each sharper near the element and softer at the far end (the
+      // penumbra grows with distance), each 1 − (1 − α)^(1/N) dark so the
+      // part they all cover is α dark and the far end fades.
+      const { ux, uy, length } = across;
+      const a = round((1 - (1 - alpha) ** (1 / BAR_STEPS)) * 100) / 100;
+      // Each copy is blurred at least as far as the step between copies,
+      // so they blend into one smear rather than show as a stack of cards.
+      const step = length / BAR_STEPS;
+      for (let k = 1; k <= BAR_STEPS; k++) {
+        const t = k / BAR_STEPS;
+        const blur = Math.max(cast.sigma * BLUR_PER_SIGMA * t, step);
+        layers.push(
+          `${round(ux * length * t)}px ${round(uy * length * t)}px ${round(blur)}px 0px rgb(${r} ${g} ${b} / ${a})`,
+        );
+      }
+      const edge = edgeLight(ux * length, uy * length, l.strength * reach);
+      if (edge) edges.push(edge);
+      continue;
+    }
     const spread = Math.max(Math.min(cast.halfW - box.halfW, cast.halfH - box.halfH), 0);
     const edge = edgeLight(cast.cx - box.cx, cast.cy - box.cy, l.strength * reach);
     if (edge) edges.push(edge);
-    const [r, g, b] = (parseColor(l.shadowColor) ?? [0, 0, 0]).map((c) => Math.round(c * 255));
     layers.push(
       `${round(cast.cx - box.cx)}px ${round(cast.cy - box.cy)}px ${round(cast.sigma * BLUR_PER_SIGMA)}px ${round(spread)}px rgb(${r} ${g} ${b} / ${alpha})`,
     );
   }
   layers.push(...edges);
   return layers.length ? layers.join(", ") : NO_SHADOW;
+}
+
+/** Box-shadow copies per shadow cast across a tube or panel (lampShadow). */
+const BAR_STEPS = 6;
+
+/**
+ * On the GPU each pixel is lit from its own nearest point of a tube or
+ * panel (lightPoint), so beside a bar every pixel sees the light straight
+ * across it: an element's shadow is pushed straight away from the bar, by
+ * the scale s of its distance (pointShadow's similar triangles), and isn't
+ * magnified along it. Null when the element's centre lies past the bar's
+ * ends (it is then lit from an end, like a lamp) or under it.
+ * Returns the unit direction away from the bar and how far the far edge's
+ * shadow lands past the far edge: b(s − 1), b the far edge's distance.
+ */
+export function acrossBar(
+  bar: LightShape,
+  centre: readonly [number, number],
+  at: readonly [number, number],
+  box: { halfW: number; halfH: number },
+  scale: number,
+): { ux: number; uy: number; length: number } | null {
+  const [ax, ay] = bar.along;
+  const len2 = ax * ax + ay * ay;
+  const t = len2 > 0 ? ((centre[0] - bar.c[0]) * ax + (centre[1] - bar.c[1]) * ay) / len2 : 1;
+  if (Math.abs(t) >= 1) return null; // past an end: lit from it, as a lamp
+  const dx = centre[0] - at[0];
+  const dy = centre[1] - at[1];
+  const d = Math.hypot(dx, dy);
+  if (d < 1) return null; // under the bar
+  const ux = dx / d;
+  const uy = dy / d;
+  const far = d + box.halfW * Math.abs(ux) + box.halfH * Math.abs(uy);
+  return { ux, uy, length: far * Math.max(scale - 1, 0) };
 }
 
 /** A depth value as written in the attribute, if it is a plain number. */

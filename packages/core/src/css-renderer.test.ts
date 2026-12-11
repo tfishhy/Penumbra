@@ -168,6 +168,25 @@ describe("lampShadow", () => {
     expect(parse(lampShadow(card, [area], null))[1]).toBeLessThan(0);
   });
 
+  it("casts straight away from a tube, as long as the far edge's cast, not grown along it", () => {
+    // Tube along y = 100, 220 px up; the card's centre is 200 px below it.
+    // s = 220 / 200 = 1.1; the far edge is 230 px away, so its shadow lands
+    // 23 px further: copies step straight down (x 0) to y 23, spread 0.
+    const tube = resolveLight({ type: "tube", x1: 0, y1: 100, x2: 1000, y2: 100, height: 220 });
+    const layers = lampShadow(card, [tube], null)
+      .split("), ")
+      .filter((l) => !l.startsWith("inset")); // the lit edge
+    expect(layers).toHaveLength(6);
+    const last = parse(layers[5] ?? "");
+    expect(last[0]).toBe(0);
+    expect(last[1]).toBeCloseTo(23, 0);
+    expect(last[3]).toBe(0);
+    // Past the tube's end it is lit from that end, as a lamp: one layer.
+    const short = resolveLight({ type: "tube", x1: 0, y1: 100, x2: 200, y2: 100, height: 220 });
+    const lamp1 = lampShadow(card, [short], null).split("), ");
+    expect(lamp1.filter((l) => !l.startsWith("inset"))).toHaveLength(1);
+  });
+
   it("scales by the material and ignores directional and ambient lights", () => {
     expect(lampShadow({ ...card, opacity: 0.5 }, [lamp(300, 300)], null)).toContain("/ 0.3)");
     expect(lampShadow(card, [sun, sky], null)).toBe("0 0 #0000");
