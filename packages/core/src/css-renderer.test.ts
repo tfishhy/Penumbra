@@ -9,8 +9,9 @@ import {
   type LampBox,
   lampShadow,
   nightLayer,
+  stretchedShadow,
 } from "./css-renderer.ts";
-import { type Light, resolveLight, shadowStep } from "./light.ts";
+import { type Light, pointShadow, resolveLight, shadowStep } from "./light.ts";
 import { MATERIALS } from "./material.ts";
 
 const sun = resolveLight({
@@ -330,5 +331,72 @@ describe("fallbackStylesheet on a glossy page", () => {
 
   it("adds nothing on a matte page", () => {
     expect(fallbackStylesheet([["8", ""]], [], 0)).not.toMatch(/reflection/);
+  });
+});
+
+describe("stretchedShadow (roadmap 16.4: tubes and panels in the fallback)", () => {
+  // A vertical tube at x = 0 from y = −100 to 100, 120 px up; a 40 px box
+  // 48 px up... here 40, so s = 120 / 80 = 1.5.
+  const tube = { c: [0, 0] as const, along: [0, 100] as const, halfWidth: 0 };
+  const box = { cx: 100, cy: 0, halfW: 20, halfH: 20 };
+
+  it("stretches only past a panel's edge when an element straddles it", () => {
+    // Panel x ∈ [−160, 160]; the box x ∈ [120, 200], inside it on y.
+    const panel = { c: [0, 0] as const, along: [160, 0] as const, halfWidth: 80 };
+    const layers =
+      stretchedShadow(panel, 240, 40, { cx: 160, cy: 0, halfW: 40, halfH: 20 }, 40, 0, 0.5) ?? [];
+    const s = 240 / 200;
+    const xs = layers.flatMap((l) => [l.dx - l.spread + 120, l.dx + l.spread + 200]);
+    expect(Math.min(...xs)).toBeCloseTo(120, 6); // over the panel: lit from above
+    expect(Math.max(...xs)).toBeCloseTo(160 + 40 * s, 6); // past it: scaled about the edge
+    for (const l of layers) expect(l.dy).toBeCloseTo(0, 9);
+  });
+
+  it("stretches away from a tube, not along it", () => {
+    const layers = stretchedShadow(tube, 120, 8, box, 40, 0, 0.5) ?? [];
+    expect(layers.length).toBeGreaterThan(1);
+    for (const l of layers) {
+      expect(l.dy).toBeCloseTo(0, 9); // no growth along the tube
+      expect(l.spread).toBe(0);
+    }
+    // The translated boxes cover x from 80·1.5 to 120·1.5: the box stretched
+    // by s about the tube's line.
+    const dx = layers.map((l) => l.dx);
+    expect(Math.min(...dx) + box.cx - box.halfW).toBeCloseTo(120, 6);
+    expect(Math.max(...dx) + box.cx + box.halfW).toBeCloseTo(180, 6);
+  });
+
+  it("keeps the overlapping darkness at the light's strength", () => {
+    const layers = stretchedShadow(tube, 120, 8, box, 40, 0, 0.5) ?? [];
+    const gap = Math.abs((layers[1]?.dx ?? 0) - (layers[0]?.dx ?? 0));
+    const m = Math.min(layers.length, Math.floor(40 / gap) + 1);
+    expect(1 - (1 - (layers[0]?.alpha ?? 0)) ** m).toBeCloseTo(0.5, 6);
+  });
+
+  it("lies under an element over a panel, and is a point light off its corner", () => {
+    const panel = { c: [0, 0] as const, along: [160, 0] as const, halfWidth: 80 };
+    expect(stretchedShadow(panel, 300, 60, { ...box, cx: 50, cy: 20 }, 40, 0, 0.5)).toEqual([
+      { dx: 0, dy: 0, sigma: expect.any(Number), spread: 0, alpha: 0.5 },
+    ]);
+    // Off the corner (160, 80): the box scaled by s about it, like a lamp
+    // there (pointShadow): the layers' union spans its x and y range.
+    const wide = { cx: 300, cy: 200, halfW: 40, halfH: 20 };
+    const corner = stretchedShadow(panel, 300, 60, wide, 40, 0, 0.5) ?? [];
+    const lamp = pointShadow(
+      { lx: 160, ly: 80, height: 300, size: 60 },
+      { ...wide, radius: 0 },
+      40,
+      0,
+    );
+    const xs = corner.flatMap((l) => [l.dx - l.spread - 40, l.dx + l.spread + 40]);
+    const ys = corner.flatMap((l) => [l.dy - l.spread - 20, l.dy + l.spread + 20]);
+    expect(Math.min(...xs) + 300).toBeCloseTo((lamp?.cx ?? 0) - (lamp?.halfW ?? 0), 6);
+    expect(Math.max(...xs) + 300).toBeCloseTo((lamp?.cx ?? 0) + (lamp?.halfW ?? 0), 6);
+    expect(Math.min(...ys) + 200).toBeCloseTo((lamp?.cy ?? 0) - (lamp?.halfH ?? 0), 6);
+    expect(Math.max(...ys) + 200).toBeCloseTo((lamp?.cy ?? 0) + (lamp?.halfH ?? 0), 6);
+  });
+
+  it("casts nothing from a light below the element", () => {
+    expect(stretchedShadow(tube, 30, 8, box, 40, 0, 0.5)).toBeNull();
   });
 });

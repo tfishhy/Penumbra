@@ -10,6 +10,7 @@ import {
   type Light,
   type LightShape,
   lightPoint,
+  MAX_SHADOW_SCALE,
   type OverheadLight,
   type PointLight,
   pointShadow,
@@ -173,31 +174,34 @@ export function lampShadow(
   if (!(box.z > box.receiverZ) || box.opacity <= 0) return NO_SHADOW;
   const layers: string[] = [];
   const edges: string[] = []; // lit edges, after the shadows
-  const centre = [box.cx, box.cy] as const;
   for (const l of lights) {
     if (!isLamp(l)) continue;
+    const extended = stretchedLayers(l, box, view);
+    if (extended) {
+      const [r, g, b] = (parseColor(l.shadowColor) ?? [0, 0, 0]).map((c) => Math.round(c * 255));
+      let mx = 0;
+      let my = 0;
+      for (const layer of extended.layers) {
+        const a = round(layer.alpha * 100) / 100;
+        mx += layer.dx / extended.layers.length;
+        my += layer.dy / extended.layers.length;
+        if (a <= 0) continue;
+        layers.push(
+          `${round(layer.dx)}px ${round(layer.dy)}px ${round(layer.sigma * BLUR_PER_SIGMA)}px ${round(layer.spread)}px rgb(${r} ${g} ${b} / ${a})`,
+        );
+      }
+      const edge = edgeLight(mx, my, l.strength * extended.reach);
+      if (edge) edges.push(edge);
+      continue;
+    }
+    // Lamps, spots and the cursor: a point light.
     let at: readonly [number, number];
-    let size = l.size;
-    let bar: LightShape | null = null; // a tube or a panel: lit across it
     if (l.type === "cursor") {
       if (!pointer) continue;
       at = pointer;
-    } else if (l.type === "area") {
-      bar = areaShape(l);
-      at = lightPoint(bar, centre);
-      size = areaSize(l);
-    } else if (l.type === "tube") {
-      bar = tubeShape(l);
-      at = lightPoint(bar, centre);
-    } else if (l.type === "overhead" || l.type === "edge") {
-      const bar = view && edgeBar(l.type === "overhead" ? "top" : l.side, l.offset, view);
-      if (!view || !bar) continue;
-      const [x, y] = lightPoint({ ...bar, halfWidth: 0 }, [
-        box.cx - view.scrollX,
-        box.cy - view.scrollY,
-      ]);
-      at = [x + view.scrollX, y + view.scrollY];
-    } else at = [l.x, l.y];
+    } else if (l.type === "point" || l.type === "spot") at = [l.x, l.y];
+    else continue;
+    const size = l.size;
     const cast = pointShadow(
       { lx: at[0], ly: at[1], height: l.height, size },
       { ...box, radius: 0 },
@@ -249,38 +253,167 @@ export function lampShadow(
   return layers.length ? layers.join(", ") : NO_SHADOW;
 }
 
-/** Box-shadow copies per shadow cast across a tube or panel (lampShadow). */
-const BAR_STEPS = 6;
+/** One box-shadow layer, relative to the element: offset, blur σ, spread, opacity share. */
+export interface ShadowLayer {
+  dx: number;
+  dy: number;
+  sigma: number;
+  spread: number;
+  alpha: number;
+}
+
+/** Layers in a stretched shadow, at most (each is one more box-shadow). */
+const STRETCH_LAYERS = 6;
 
 /**
- * On the GPU each pixel is lit from its own nearest point of a tube or
- * panel (lightPoint), so beside a bar every pixel sees the light straight
- * across it: an element's shadow is pushed straight away from the bar, by
- * the scale s of its distance (pointShadow's similar triangles), and isn't
- * magnified along it. Null when the element's centre lies past the bar's
- * ends (it is then lit from an end, like a lamp) or under it.
- * Returns the unit direction away from the bar and how far the far edge's
- * shadow lands past the far edge: b(s − 1), b the far edge's distance.
+ * The shadow of an element under a light with extent (a tube, a panel, an
+ * overhead or edge bar) as the GPU draws it (roadmap 16.4). There each
+ * receiver point p is lit from the point of the shape nearest to it
+ * (lightPoint), which clamps p to the shape *per axis* of the shape's frame
+ * (u along it, v across). Whether p is shadowed (the ray to that point
+ * crosses the element's top) is then a separate test per axis, so the
+ * shadow is the element's extent mapped axis by axis by
+ *   f(x) = x                       over the shape (|x| ≤ H: lit from straight above),
+ *   f(x) = ±(H + (|x| − H)·s)      beyond its edge (scaled by s about it),
+ * s = (h − z_r)/(h − z), H the shape's half extent on that axis (0 across a
+ * tube). Beside a tube that stretches a shadow away from it and not along
+ * it; off a panel's corner it is a point light at the corner; an element
+ * straddling a panel's edge stretches only past the edge.
+ * Since f(x) − x never decreases, the mapped interval [f(a), f(b)] is the
+ * box's [a, b] shifted by every t in [f(a) − a, f(b) − b]: the shadow is
+ * the box translated over a rectangle of offsets. CSS spread is the same on
+ * all sides, so it covers that rectangle's shorter side (half its length
+ * all round, then the box centred on the rectangle), and the rest is a few
+ * layers translated along the longer side, spaced at most two blurs apart.
+ * Each layer takes 1 − (1 − α)^(1/m) of the darkness, m the layers over a
+ * point of the shadow's width, so where they overlap the total is α, as on
+ * the GPU (fewer overlap at the ends, which fade a little, as a long soft
+ * shadow does). For a shape turned off the screen's axes the offsets are
+ * taken along its own axes, an approximation. Null when the light can't
+ * cast one here.
  */
-export function acrossBar(
-  bar: LightShape,
-  centre: readonly [number, number],
-  at: readonly [number, number],
-  box: { halfW: number; halfH: number },
-  scale: number,
-): { ux: number; uy: number; length: number } | null {
-  const [ax, ay] = bar.along;
-  const len2 = ax * ax + ay * ay;
-  const t = len2 > 0 ? ((centre[0] - bar.c[0]) * ax + (centre[1] - bar.c[1]) * ay) / len2 : 1;
-  if (Math.abs(t) >= 1) return null; // past an end: lit from it, as a lamp
-  const dx = centre[0] - at[0];
-  const dy = centre[1] - at[1];
-  const d = Math.hypot(dx, dy);
-  if (d < 1) return null; // under the bar
-  const ux = dx / d;
-  const uy = dy / d;
-  const far = d + box.halfW * Math.abs(ux) + box.halfH * Math.abs(uy);
-  return { ux, uy, length: far * Math.max(scale - 1, 0) };
+export function stretchedShadow(
+  shape: LightShape,
+  height: number,
+  size: number,
+  box: { cx: number; cy: number; halfW: number; halfH: number },
+  z: number,
+  receiverZ: number,
+  alpha: number,
+): ShadowLayer[] | null {
+  if (height <= z || z <= receiverZ) return null;
+  const [ax, ay] = shape.along;
+  const len = Math.hypot(ax, ay);
+  const ux = len > 0 ? ax / len : 1;
+  const uy = len > 0 ? ay / len : 0;
+  const [vx, vy] = [-uy, ux];
+  const denom = Math.max(height - z, height / MAX_SHADOW_SCALE);
+  const s = (height - receiverZ) / denom;
+  const sigma = Math.max((size * (z - receiverZ)) / denom, 0.5);
+  const map = (x: number, half: number) =>
+    Math.abs(x) <= half ? x : Math.sign(x) * (half + (Math.abs(x) - half) * s);
+  // The offsets on one axis: [f(a) − a, f(b) − b] for the box's extent there.
+  const offsets = (c: number, e: number, half: number) =>
+    [map(c - e, half) - (c - e), map(c + e, half) - (c + e)] as const;
+  const rx = box.cx - shape.c[0];
+  const ry = box.cy - shape.c[1];
+  const [u0, u1] = offsets(
+    rx * ux + ry * uy,
+    Math.abs(box.halfW * ux) + Math.abs(box.halfH * uy),
+    len,
+  );
+  const [v0, v1] = offsets(
+    rx * vx + ry * vy,
+    Math.abs(box.halfW * vx) + Math.abs(box.halfH * vy),
+    shape.halfWidth,
+  );
+  // The offsets' rectangle: centre, and its two sides along a and b.
+  const mu = (u0 + u1) / 2;
+  const mv = (v0 + v1) / 2;
+  let [dx, dy] = [ux * mu + vx * mv, uy * mu + vy * mv];
+  let a1 = [ux, uy] as const;
+  let a2 = [vx, vy] as const;
+  let l1 = u1 - u0;
+  let l2 = v1 - v0;
+  if (Math.abs(ux) > 0.999 || Math.abs(uy) > 0.999) {
+    // On the screen's axes: x and y (a unit along ±x or ±y keeps its length).
+    a1 = [1, 0];
+    a2 = [0, 1];
+    [l1, l2] = Math.abs(ux) > 0.999 ? [u1 - u0, v1 - v0] : [v1 - v0, u1 - u0];
+  }
+  const spread = Math.min(l1, l2) / 2;
+  const [n, rest, width] =
+    l1 >= l2
+      ? [a1, l1 - l2, 2 * (Math.abs(box.halfW * a1[0]) + Math.abs(box.halfH * a1[1])) + l2]
+      : [a2, l2 - l1, 2 * (Math.abs(box.halfW * a2[0]) + Math.abs(box.halfH * a2[1])) + l1];
+  const step = Math.max(2 * sigma * BLUR_PER_SIGMA, 4);
+  const k = Math.min(Math.max(Math.ceil(rest / step) + 1, 1), STRETCH_LAYERS);
+  const gap = k > 1 ? rest / (k - 1) : 0;
+  const m = gap > 0 ? Math.min(k, Math.floor(width / gap) + 1) : 1;
+  const share = 1 - (1 - Math.min(alpha, 0.999)) ** (1 / m);
+  const layers: ShadowLayer[] = [];
+  dx -= (n[0] * rest) / 2;
+  dy -= (n[1] * rest) / 2;
+  for (let i = 0; i < k; i++) {
+    layers.push({
+      dx: dx + n[0] * gap * i,
+      dy: dy + n[1] * gap * i,
+      sigma,
+      spread,
+      alpha: k > 1 ? share : alpha,
+    });
+  }
+  return layers;
+}
+
+/**
+ * A light with extent's shadow layers for `lampShadow` (stretchedShadow),
+ * with the light's reach at the element; null for lights without extent
+ * (lamps, spots, the cursor), which keep the point model. Overhead and edge
+ * bars sit in viewport px, so the element is taken there too (needs `view`).
+ */
+function stretchedLayers(
+  l: Light,
+  box: LampBox,
+  view: LampView | null,
+): { layers: ShadowLayer[]; reach: number } | null {
+  let shape: LightShape;
+  let size: number;
+  let height: number;
+  let ox = 0; // document → shape coordinates
+  let oy = 0;
+  if (l.type === "area") {
+    shape = areaShape(l);
+    size = areaSize(l);
+    height = l.height;
+  } else if (l.type === "tube") {
+    shape = tubeShape(l);
+    size = l.size;
+    height = l.height;
+  } else if (l.type === "overhead" || l.type === "edge") {
+    const bar = view && edgeBar(l.type === "overhead" ? "top" : l.side, l.offset, view);
+    if (!view || !bar) return { layers: [], reach: 0 };
+    shape = { ...bar, halfWidth: 0 };
+    size = l.size;
+    height = l.height;
+    ox = view.scrollX;
+    oy = view.scrollY;
+  } else return null;
+  const local = { cx: box.cx - ox, cy: box.cy - oy, halfW: box.halfW, halfH: box.halfH };
+  const [qx, qy] = lightPoint(shape, [local.cx, local.cy]);
+  const reach = falloff(Math.hypot(local.cx - qx, local.cy - qy), l.radius);
+  const alpha = Math.min(l.strength * box.opacity * reach, 1);
+  if (alpha <= 0) return { layers: [], reach };
+  const layers = stretchedShadow(
+    shape,
+    Math.max(height, 1),
+    Math.max(size, 0),
+    local,
+    box.z,
+    box.receiverZ,
+    alpha,
+  );
+  return { layers: layers ?? [], reach };
 }
 
 /** A depth value as written in the attribute, if it is a plain number. */
