@@ -1,0 +1,254 @@
+# Penumbra (penumbra-light)
+
+> Real lighting for web UI: WebGPU shadows, ambient occlusion, highlights and bounce light drawn over live HTML, with a CSS box-shadow fallback. Mark elements with `data-depth` (height in px), optionally `data-material`, and call `createScene()`.
+
+This file is generated from docs/api.md by `pnpm --filter penumbra-light llms`; edit that file, not this one.
+
+Install: `npm i penumbra-light`. The engine never changes layout, hit-testing, focus order or the accessibility tree.
+
+## API reference
+
+This is the frozen public API. Everything not listed here is internal. Decisions: [ADR 0006](https://github.com/tfishhy/Penumbra/blob/main/docs/decisions/0006-public-api-and-css-fallback.md).
+
+```ts
+import { createScene } from "penumbra-light";
+const scene = createScene(); // lights every [data-depth] element under <body>
+```
+
+### At a glance
+
+Every light, material and effect. Details follow in the sections below.
+
+#### Lights
+
+| Light |  |
+| --- | --- |
+| `directional` | A sun: parallel shadows, all one length per height. |
+| `point` | A lamp: shadows radiate away from it and lengthen with distance. |
+| `cursor` | A lamp that follows the pointer. |
+| `overhead` | A ceiling bar: shadows fall straight down, longer further down the page. |
+| `edge` | A window along one side: long grazing shadows. |
+| `area` | A softbox: contact-hardening shadows. |
+| `spot` | A spotlight: a pool of light, the rest in its shadow. |
+| `tube` | A neon tube: shadows fall away on both sides, its colour on the page. |
+| `ambient` | Sky light: contact shadows; `gradient` brightens the top. |
+| `data-light` | An element that glows as a real light. |
+| `sunAt(time)` | The sun at a time of day. |
+| `flicker`, `pulse` | Candle flicker and breathing neon. |
+| `pattern` | Light through a window, blinds, leaves or water. |
+| coloured lights | Red, green and blue lamps mix to white and cast cyan, magenta and yellow shadows. |
+| `preset` | Six tuned rigs: studio, desk-lamp, sunset, neon-night, overcast, gallery. |
+
+#### Materials (`data-material`)
+
+| Material |  |
+| --- | --- |
+| `matte` | The default: a faint rim, no glint. |
+| `gloss` | A crisp rim and a sheen that follows the light. |
+| `metal` | Highlights in the element's own colour. |
+| `brushed` | Glints stretched into streaks along the grain. |
+| `paper` | Matte, with edges that glow where light seeps through. |
+| `plastic` | Satin: a broad, soft highlight. |
+| `chrome` | A mirror: small, sharp reflections of the lights. |
+| `acrylic` | Dyed glass whose cut edges glow in its colour. |
+| `velvet` | Sheen toward the silhouette. |
+| `iridescent` | The highlight's hue shifts with the light's angle. |
+| `translucent` | Wax or jade: a lighter, coloured shadow and a glow from low light. |
+| `glass` | Pale shadows, a bright refracted edge. |
+| `frosted` | Glass that scatters: softer edges. |
+| `emissive` | Glows and tints its neighbours (bounce light). |
+| `knobs` | `data-roughness`, `data-metalness`, `data-transmission`. |
+
+#### Effects
+
+| Effect | Turned on by |  |
+| --- | --- | --- |
+| Haze | `haze` on a light | Visible light and dark shafts behind raised elements. |
+| Dust | `dust` on a hazy light | Motes drifting through the beam. |
+| Stained glass | coloured `glass` | Light through coloured glass takes its hue. |
+| Caustics | `glass` under a direct light | A bright ring where glass focuses the light. |
+| Reflections | `gloss`, `metal`, `chrome` | Glossy surfaces mirror nearby glows. |
+| Bloom | sharp highlights | A halo around blinding highlights. |
+| Light leaks | close elements | Thin lines of light through gaps. |
+| Embossed text | `data-depth-text` | Text highlights and shades that follow the light. |
+| Hover and press | `data-depth-hover`, `data-depth-press` | The shadow rises and sinks with interaction. |
+| Parallax | `parallax` on a sun | Shadows fan out and turn as the page scrolls. |
+| Bounce light | `emissive`, `bounce` | Glows tint their surroundings, with glow shadows. |
+| Shapes | `data-depth-shape="alpha"` | Icons and images cast the shadow of their shape. |
+| Transforms | CSS `transform`, `rotate`, `scale` | Rotated elements cast rotated shadows. |
+| Corners | `border-radius` | Shadows follow uneven corners. |
+| Dark pages | `theme: "dark"` | Height shows as lift; shadows keep text readable. |
+| Coloured ground | a coloured light | A warm lamp warms what it lights, not its shadows. |
+| Stacking | overlapping elements | Shadows never pile up to black. |
+
+### Markup
+
+| Attribute | Meaning |
+|---|---|
+| `data-depth="8"` | Height in CSS px above the nearest lit ancestor (or the page). `0` casts nothing. |
+| `data-material="gloss"` | `matte` (default), `gloss`, `metal`, `brushed` (brushed metal: glints stretch into horizontal streaks over fine brushing lines), `paper` (matte, with edges that glow softly where light seeps through), `plastic` (satin: a broad, soft highlight), `chrome` (a mirror: small, sharp reflections of the lights), `acrylic` (thick dyed glass whose cut edges glow in its colour), `velvet` (fabric: a soft sheen toward its silhouette on every side), `iridescent` (holographic: the highlight's hue shifts with the light's angle), `translucent` (wax or jade: a lighter shadow in its colour, and a glow from low light, capped so body text on it keeps 4.5:1 contrast), `glass`, `frosted` or `emissive`. Metals reflect nearby glowing elements more strongly. |
+| `data-roughness="0.3"`, `data-metalness="1"`, `data-transmission="0.5"` | Fine control over the element's material, each 0..1 (or a percentage); an unset one keeps the material's value. Roughness 0 gives a mirror-sharp highlight and 1 none; metalness tints highlights with the element's colour and mirrors nearby glows; transmission lets light through like glass (a lighter shadow, tinted by a coloured element). WebGPU; the CSS fallback honours `data-transmission` only through the material. In manual mode, a slab takes `knobs: { roughness, metalness, transmission }`. |
+| `data-emission="#7c5cff"` | Glow colour of an emissive element. Default: its background colour. |
+| `data-depth-shape="alpha"` | On an `<img>` or inline `<svg>`: cast the shadow of its shape (its alpha) instead of its box. Up to 8 shapes per page; a cross-origin image without CORS keeps its box shadow. Works in worker mode too (shapes are rasterised on the main thread and sent as bitmaps). |
+| `data-light="#ff8a1f"` | The element is a real light: it lights its neighbours in that colour (no value: its own background or `data-emission` colour) and lower ones cast shadows away from it. It shines from 40 px above its top, reaches about 200 px past its own size, and never shadows itself. Counts toward the 8 lights, after the app's own. `data-glare` and `data-warmth` (0–1; bare means 1) give it a light's `glare` (the element blooms into a soft halo) and `warmth`. WebGPU only. In manual mode, a slab takes `light: [r, g, b]` (0..1). |
+| `data-depth-text` | Embossed text: the element's text gets a 1 px highlight on the side facing the scene's key light (the strongest sun, lamp or cursor) and a 1 px shade on the far side, turning as the light moves. `data-depth-text="engraved"` swaps them, for text cut into the surface. It sets `text-shadow` (from the custom properties `--penumbra-emboss` and `--penumbra-engrave` on the root), so it works with the CSS fallback too, and overrides any text-shadow of the element's own. |
+| `data-depth-hover="20"`, `data-depth-press="2"` | The depth the element rises to while hovered (or keyboard-focused, `:focus-visible`) and sinks to while pressed (`:active`). Its shadow eases there in about 0.2 s (instantly under reduced motion), and its lit descendants move with it. The element itself doesn't move; only its light does. |
+| `data-depth-animated` | Re-read this element (and its lit descendants) every frame, for CSS animations and transitions that move it. |
+
+Rotated and scaled elements (CSS `transform`, or the `rotate` and `scale` properties) cast shadows of their real shape and angle. Only the element's own transform counts: children of a rotated container are lit as unrotated boxes. Skew and 3D transforms are approximated by their 2D rotation and scale. In manual mode, a slab takes `rotation` (radians, clockwise).
+
+Corners follow `border-radius`, including different radii per corner (`border-radius: 4px 48px`). Elliptical corners (`10px / 20px`) use their first value, and `clip-path` is ignored. In manual mode, a slab takes `radii: [topLeft, topRight, bottomRight, bottomLeft]`.
+
+**Real pages.** What the engine handles, and where it stops (see `/robust.html` on the dev server):
+- `position: fixed` elements and their lit descendants stay put on screen; `position: sticky` ones are re-read as the page scrolls.
+- Elements inside an ancestor with `overflow` other than `visible` (`hidden`, `clip`, `auto`, `scroll`) are cut to what it shows: content scrolled out of a scroll box, or hidden by an `overflow: hidden` parent, casts no shadow. Elements inside scroll boxes are re-read when the box scrolls. A rotated or alpha-shaped element that is only partly hidden keeps its whole shape. The visible part's shadow can reach a little past the clipping box's edge, since the page beyond it is lit too.
+- Many elements: 1200 lit elements each get a shadow. A full rescan (after lit elements are added, removed or restyled) reads about 10 ms of layout at that size; scrolling and idle frames read nothing.
+- `z-index` and stacking contexts don't change lighting: heights come from `data-depth` only. Where an element paints over a taller one, give it the greater depth.
+- Content inside an `<iframe>` isn't lit by the parent page's scene: create a scene inside the frame (the presets gallery does this).
+
+The engine never changes layout, hit-testing, focus order or the accessibility tree. With WebGPU it draws on a `pointer-events: none`, `aria-hidden` canvas over the page. Without WebGPU, the CSS fallback adds zero-specificity `box-shadow`s, so your own `box-shadow` always wins. Besides each element's shadows, the fallback lights the edge facing each sun and lamp with a faint inset highlight (its rim light; most visible on dark surfaces).
+
+### `createScene(options?): Scene`
+
+Returns at once. The renderer starts asynchronously, and every setting made before then is applied when it does.
+
+| Option | Type | Default | |
+|---|---|---|---|
+| `root` | `Element` | `document.body` | Lit elements are the `[data-depth]` descendants of this root. |
+| `lights` | `LightInput[]` | theme's sun + sky | Up to 8 lights (see below). |
+| `preset` | `PresetName` | — | A tuned light rig: `"studio"`, `"desk-lamp"`, `"sunset"`, `"neon-night"`, `"overcast"` or `"gallery"`. Used when no `lights` are given; neon-night also picks the dark theme unless `theme` is set. `presetLights(name, view)` returns the rig's lights, and `PRESET_NAMES` lists them. |
+| `light` | `Partial<DirectionalLight>` | — | Shorthand: tweak the theme's sun. Ignored when `lights` is given. |
+| `theme` | `"light" \| "dark" \| "auto"` | `"light"` | Which default light rig to use; `"auto"` follows `prefers-color-scheme`. On `"dark"`, raised surfaces are lifted (lighter with height), since a shadow on a near-black page can barely darken it. |
+| `quality` | `"low" \| "medium" \| "high" \| "auto"` | `"auto"` | Lighting resolution: ¼, ½ or full. `"auto"` starts at ½, then picks the highest resolution whose measured GPU frame time stays under 4 ms (see below). |
+| `bounce` | `false \| { strength?, reach? }` | `{ strength: 1, reach: 512 }` | Bounce light from emissive elements. |
+| `night` | `number` 0–1 | `0` | How dark the room is away from the lights. 0 is day (lights cast shadows on a lit page); 1 is night: the page is lit only by its positioned lights (point, cursor, spot, area, tube), each a pool that falls off by the inverse-square law, and falls to near-black outside them. Directional lights (moonlight) light it evenly by their colour × `intensity`, and sky (ambient) lights fill it by their `strength`, in their `color` (0.3 keeps muted text at 3:1 in the darkest parts; a warm fill reads as a lamp-lit room's bounced light), both where nothing blocks them. On a dark page (dark theme) the lights also add their light on top, in their colour, so a screen's glow, a lamp or the moon brighten it where they reach. As the eye does in a dim room, the darkest parts lose some colour and turn faintly blue (the Purkinje shift), while the lamps' pools keep theirs. Each lamp's pool also lights the room around it a little (light bounced off the lit floor, in the page's colour × the lamp's), so the dark near a lamp is never as dark as far from it. WebGPU only for now (the CSS fallback stays lit). |
+| `grounded` | `boolean` | `false` | Elements are solid blocks standing on the surface below them, not plates floating at their height. A block's shadow starts at its base, sharp, and grows softer toward its far end (contact hardening), so long shadows from a low sun or lamp stay attached and look real. A few more shadow evaluations per pixel while on. WebGPU only. |
+| `renderer` | `"auto" \| "webgpu" \| "css"` | `"auto"` | `"auto"`: WebGPU, else the CSS fallback. |
+| `worker` | `boolean` | `false` | Run the GPU work in a worker (OffscreenCanvas). Falls back to the main thread where unsupported. Strict CSPs need `worker-src blob:`. See [ADR 0007](https://github.com/tfishhy/Penumbra/blob/main/docs/decisions/0007-opt-in-worker-rendering.md). |
+| `slabs` | `Slab[]` | — | Manual mode: light these rectangles instead of the DOM (WebGPU only). |
+| `maxDpr` | `number` | `2` | Cap on the canvas's device-pixel ratio. |
+| `parent` | `HTMLElement` | `document.body` | Where the canvas is mounted. |
+| `clearColor` | `GPUColorDict` | transparent | Premultiplied canvas tint, for debugging. |
+| `onFrameStats` | `(stats: FrameStats) => void` | — | Called after every frame (WebGPU only). |
+
+#### `Scene`
+
+| Member | |
+|---|---|
+| `mode` | `"starting"`, then `"webgpu"`, `"css"` or `"none"` (`renderer: "webgpu"` without WebGPU, or destroyed). |
+| `ready` | `Promise<SceneMode>`: resolves once the renderer runs. |
+| `setLights(lights)` / `lights` | Replace all lights / the lights in effect. |
+| `setPreset(name)` | Replace the lights with a preset rig (and its theme, unless the app chose one). |
+| `setLight(partial)` / `light` | Update the first directional light / read it. |
+| `setTheme(theme)` / `theme` | Change the theme / the theme in effect (`"auto"` resolved). |
+| `setQuality(quality)` | Change the lighting resolution. |
+| `setBounce(false \| { strength?, reach? })` | Change the bounce light. |
+| `setNight(n)` | Change how dark the room is away from the lights (see `night`). |
+| `setGrounded(b)` | Elements as solid blocks or floating plates (see `grounded`). |
+| `setSlabs(slabs)` | Manual mode: replace all slabs. |
+| `refresh()` | Re-scan the whole DOM next frame, for changes no observer can see: rules added with `insertRule`, or sibling and `:has()` selectors restyling lit elements outside the changed subtree (a change re-reads only its own subtree). |
+| `stats()` | `{ frames, skippedFrames, slabs, quality, level, lightingSize, lastFrame, gpu }`; `level` is the resolution in use (what `"auto"` chose); `gpu` holds pass times in ms where the browser supports timestamp queries (`binMs`, `bounceMs`, `hazeMs`, `shadeMs`, `compositeMs`, `totalMs`). |
+| `gpu` | `{ device, format, canvas }` with WebGPU on the main thread, else `null` (also with `worker`). |
+| `destroy()` | Remove the canvas or stylesheet and stop all work. Safe to call at any time. |
+
+### Lights
+
+Every field is optional; the defaults are `DEFAULT_LIGHT`, `DEFAULT_POINT_LIGHT`, `DEFAULT_CURSOR_LIGHT`, `DEFAULT_OVERHEAD_LIGHT`, `DEFAULT_EDGE_LIGHT`, `DEFAULT_AREA_LIGHT`, `DEFAULT_SPOT_LIGHT`, `DEFAULT_TUBE_LIGHT` and `DEFAULT_AMBIENT_LIGHT`.
+
+| Type | Fields (defaults) |
+|---|---|
+| `directional` (a sun) | `angle` 135 (CSS degrees shadows fall toward, 0 = up), `elevation` 40, `softness` 0.6; `parallax` 0..1 (default 0) adds perspective: the sun becomes a light at a finite height over the viewport's centre, so shadows fan out from it and turn as elements scroll past (WebGPU only) |
+| `point` (a lamp) | `x`, `y` (document px), `height` 400, `size` 160 (bigger = softer), `radius` 0 (reach; 0 = unlimited) |
+| `cursor` | a point light at the pointer: `height` 300, `size` 100, `radius` 500. Off under `prefers-reduced-motion`. |
+| `overhead` (a ceiling bar) | a bar of light as wide as the screen, `offset` 0 px above the viewport's top edge and fixed to it: `height` 500, `size` 120, `radius` 1400 (how far down the page it reaches). Shadows fall straight down and lengthen further down the page. |
+| `edge` (a window) | a bar of light along one edge of the viewport, fixed to it: `side` `"left"` (or `"right"`, `"top"`, `"bottom"`), `offset` 0, `height` 160 (low, so light grazes the page), `size` 120, `radius` 1600. Shadows stretch far away from that edge and soften as they go. |
+| `area` (a softbox) | a rectangle of light in the document: `x`, `y` (its centre), `width` 320, `depth` 160, `angle` 0 (degrees), `height` 300, `size` 0 (auto: (width + depth) / 4), `strength` 0.45. Shadows are crisp where an element is low and soften with its height (contact-hardening). With `haze`, its shafts are soft-edged. |
+| `spot` (a spotlight) | a lamp at `x`, `y` (document px), `height` 400, aimed at `target` (`{ x, y }` on the page, or `"cursor"` for a follow-spot that turns to follow the pointer and keeps its aim when it leaves (under reduced motion it points straight down instead); default straight below): it lights a cone of half-angle `cone` 25° and leaves the rest of the page in its shadow, a pool of light. The pool's edge fades over the outer `feather` 0.3 of the cone; `size` 6 keeps shadows inside it hard. `strength` 0.5 is how dark the page outside the pool goes. |
+| `tube` (neon) | a tube of light from (`x1`, `y1`) to (`x2`, `y2`) in the document (default 200 px long), `height` 120, `size` 8, `radius` 600, `color` `#ff4fd8`. Each point is lit from the tube's nearest point: shadows fall straight away from it on either side, and its colour tints the page around it. |
+| `ambient` (sky) | `spread` 1: contact shadows whose blur grows with height. `lift` (0..1): how much lighter raised surfaces come out, more the higher they are; default from the theme (dark 1, light 0), also for your own `lights`. `gradient` (0..1, default 0): a sky brighter toward the top of the screen, as in a room lit from above; its shadows slide down (0.3 px per px of height at 1, also in the CSS fallback) and the bottom bevels of raised elements are shaded |
+
+**Coloured lights mix:** coloured lights' tints add up as light does, so red, green and blue lamps together light the page white. Give each its complement as `shadowColor` (red `#ff2a2a` with `#00ffff`, and so on) and every shadow loses only its own light's colour: where one light is blocked the other two show (cyan, magenta, yellow), where two are blocked the third (the lab's "Red, green and blue lamps").
+
+**Patterns:** any light but a sky light takes `pattern: { shape, size, distance, angle, motion }`: it shines through something on its way to the page. `shape` is `"window"` (panes crossed by the frame's bars), `"blinds"` (slats of light), `"leaves"` (dappled light through a canopy) or `"water"` (the net of light off a pool). `size` is one cell in px (a pane, a slat, a gap in the leaves, a ripple; defaults 160, 28, 70, 90), `distance` how far above the page the pattern hangs (default 300 px), `angle` turns it (degrees), and `motion` (0..1) makes leaves sway and water ripple. The pattern lands where the light's rays do: a sun throws it along its shadows, a lamp magnifies it, and it blurs with distance like any shadow (by the sun's `softness` or the lamp's `size`); raised elements catch it offset. Its dark parts are the light's shadow, in its shadow colour, filled by the other lights; at `night` only its open parts light the room. Motion holds still under `prefers-reduced-motion`. WebGPU only (the CSS fallback ignores it); pages without a pattern run none of its code.
+
+**Flicker and pulse:** every light also takes `flicker` (0..1: a candle's irregular waver of brightness and shadow, a few times a second; a flickering point or spot light's position also trembles by up to 3 px, so its shadows dance) and `pulse` (0..1: a slow breathing down by that share and back, once per `pulsePeriod` seconds, default 2, like a neon sign). While any light animates, the scene re-sends it each frame (WebGPU only); otherwise nothing runs. Under `prefers-reduced-motion` they hold still at full brightness.
+
+**Time of day:** `sunAt(time)` returns the sun's `angle`, `elevation`, `color`, `strength`, `intensity` and `softness` for a time: hours since midnight (`17.5`), `"HH:MM"` or a `Date` (local time). Use it as `scene.setLight(sunAt("18:30"))` or `{ type: "directional", ...sunAt(9) }`. The sun rises at 6:00 on the left of the screen (shadows fall right), is highest (65°) and white at noon (shadows fall down), and sets at 18:00 on the right (shadows fall left). Low suns are warm (dawn a little pinker, dusk more orange) with longer, softer, fainter shadows. At night a faint, cool moon stands in. A simple model of a day, not an astronomical one.
+
+Any light also takes `temperature` in kelvin instead of a `color`, as lighting people give it: 1800 a candle, 2700 a household bulb, 4000 a cool-white tube, 5500 midday sun, 6500 overcast daylight (white), 10000 blue sky (it wins over a `color` given too; see `kelvinColor`).
+
+All lights also take `strength` (how dark the light's full shadow is when it is the only light, 0–1), `intensity` (highlight brightness) and `color` (CSS hex or `rgb()`). A coloured light tints its highlights and the ground it lights (warm under a warm lamp, more where it is brighter; its shadows stay neutral). The tint grows with `intensity` and the colour's saturation; white lights add none. `shadowColor` is the colour the light's shadows go toward (a full shadow multiplies the page by it, ×`strength`); default: under a coloured sky (an `ambient` light with a `color`), the sky's colour, as outdoors where shade is lit by the sky alone (a blue evening sky with an orange sun gives warm light and cool shade); otherwise from the theme: a faint navy `#0a1226` on light pages, black on dark ones. Under `prefers-contrast: more`, shadows and highlights are halved.
+
+**Page colour.** The engine reads the page's background colour (the body's, else the root's, else white) to make coloured shadows exact on it. On dark pages shadows are capped (they keep at least 70% of the colour beneath on near-black pages), so light text in them stays readable; height shows through the sky lift instead.
+
+**How lights combine.** Direct lights (sun, lamps, cursor) share the page's light: a shadow from one is partly filled by the others, and where several are blocked the page darkens toward, never to, black (each light weighs `strength / (1 − strength)`; a point keeps `1 − Σ w·(1 − visible) / (1 + Σ w)`). One light alone darkens its full shadow to exactly `1 − strength`. Contact shadows (ambient lights) multiply on top, so elements stay grounded under any sun. Highlights from several lights roll off smoothly toward white instead of clipping.
+
+Directional, point, cursor, overhead, edge, area, spot and tube lights also take `haze` (0–1, default 0): hazy air that makes the light visible, with dark shafts behind raised elements ("god rays"). Costs one extra march per pixel while any light has it; pages without haze pay nothing. See [ADR 0008](https://github.com/tfishhy/Penumbra/blob/main/docs/decisions/0008-haze-and-tinted-glass.md). A hazy light also takes `dust` (0–1, default 0): motes drifting slowly through its beam, lit only where the beam reaches them and only as brightly as its air, so they show best in a dim room; one dust field serves the page (the most `dust` of any hazy light), and under reduced motion the motes hang still.
+
+Positioned lights (point, cursor, spot, area, tube, overhead, edge) also take:
+- `glare` (0–1, default 0): the light glows where it hangs, a soft halo with a bright core (half its `size` across, at least 6 px) and a long faint skirt, as a lamp does in a photo. In the light's colour × `intensity`. Pages without glare pay nothing.
+- `warmth` (0–1, default 0): its colour deepens toward amber as it fades, near-white at the lamp, orange, then red-brown at the edge of its pool, like dim incandescent light. Shows in night rooms and in glare.
+
+Glass and frosted elements with a coloured background cast coloured shadows (stained glass): the light through them takes their hue. Grey or near-grey glass stays neutral.
+
+### Renderers compared
+
+| | WebGPU | CSS fallback |
+|---|---|---|
+| Sun and sky shadows | ✓ on the real surface below | ✓ relative to the element's own depth |
+| Lamps, cursor, area, spot and tube lights | ✓ | ✓ a shadow per element, pointing away from the lamp, fading with its reach (and a spot's cone); measured on layout changes, so a cursor move costs no layout read |
+| Overhead and edge lights | ✓ | ✓ per element, cast from the bar's nearest point; repainted as the page scrolls (the bars are fixed to the viewport) |
+| Rim highlights, sheen, glass edges | ✓ | — |
+| Glass's pale shadows | ✓ | ✓ |
+| Bounce light | ✓ tints neighbours, glow shadows | a coloured glow around the emitter only |
+| Main-thread cost | ~0.3 ms per changed frame, 0 when idle | 0 per frame; a rescan on DOM changes; with lamps, one box read per element on layout changes, and a string per element per cursor frame |
+| Download | in the core bundle | a separate 2.7 KB chunk, fetched only without WebGPU |
+
+### React: `penumbra-light/react`
+
+```tsx
+import { Depth, DepthProvider } from "penumbra-light/react";
+
+<DepthProvider theme="auto" lights={[{ type: "directional", angle: 135 }, { type: "cursor" }]}>
+  <Depth z={8} material="gloss" className="card">
+    <Depth as="button" z={4} material="emissive" emission="#7c5cff">Buy</Depth>
+  </Depth>
+</DepthProvider>
+```
+
+| Export | |
+|---|---|
+| `<DepthProvider {...SceneOptions}>` | Owns one scene while mounted. `lights`, `light`, `theme`, `quality`, `bounce`, `night` and `grounded` follow prop changes (compared by value, so inline arrays are fine). Other options are read at mount. |
+| `<Depth z material? emission? animated? as?>` | Renders `as` (default `div`) with `data-depth`, `data-material`, `data-emission` and `data-depth-animated`. All other props go to the element. |
+| `useScene()` | The nearest provider's `Scene`, or `null` (outside a provider, during server rendering, or before mount). |
+
+The module is marked `"use client"`. Server rendering outputs plain markup, and the scene starts in the browser. React is an optional peer dependency (≥ 18.3). On React 18, `ref` isn't passed through `<Depth>`; React 19 passes it.
+
+### Quality "auto"
+
+`quality: "auto"` (the default) measures each drawn frame's GPU time and
+chooses between low, medium and high:
+
+- It measures with timestamp queries where the browser has them, otherwise
+  the time from submit until the GPU reports the frame done (an upper bound,
+  so it errs towards the lower resolution).
+- It decides on the median of 12 drawn frames, so one slow frame doesn't move it.
+- It steps down when the median is over 4 ms, and up only when it's under 1 ms
+  (a step up costs roughly 2.5–4× as much).
+- A level it had to leave twice is never chosen again, so a page near a
+  boundary settles instead of flip-flopping.
+- An idle page draws nothing, so nothing is measured and nothing changes.
+- Below low it degrades gracefully:
+  first bounce light turns off, then haze. Shadows, highlights and materials
+  stay. Effects come back by the same rule as resolution (under 1 ms, unless
+  that step was left twice).
+- At that floor, a page still over 4 ms is drawn only every Nth animation
+  frame (N = its frame time ÷ 4 ms, at most 8), so the engine's GPU share per
+  displayed frame stays near the budget and the page keeps 60 fps: lighting
+  updates less often, the page itself never stutters. In worker mode the
+  effects drop but every frame is still drawn.
+
+`stats().level` says which resolution is in use, `stats().effectsOff` which
+effects auto switched off (`"bounce"`, `"haze"`), and `stats().drawInterval`
+how often it draws (1: every frame). Pass a fixed preset to turn auto off;
+fixed presets never drop effects.

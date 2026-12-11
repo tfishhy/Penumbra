@@ -30,6 +30,8 @@ npm i penumbra-light
 
 `data-depth` is a height in CSS px, relative to the nearest lit ancestor. `data-material` is one of `matte` (default), `gloss`, `metal`, `brushed`, `paper`, `plastic`, `chrome`, `acrylic`, `velvet`, `iridescent`, `translucent`, `glass`, `frosted` or `emissive`.
 
+For AI tools, [`packages/core/llms.txt`](packages/core/llms.txt) (shipped in the npm package) is the same reference as plain text.
+
 React: `<DepthProvider>` creates the scene, and `<Depth z={12}>` raises an element (see [`docs/api.md`](docs/api.md#react-penumbra-lightreact)).
 
 An emissive element glows in its background colour, or in `data-emission="#00b4ff"`, and tints the surfaces around it. `createScene({ bounce: { strength: 1, reach: 512 } })` tunes this, and `bounce: false` turns it off. The bounce code is a separate chunk, loaded only once an emissive element appears.

@@ -27,7 +27,8 @@
   },
   "files": [
     "dist",
-    "README.md"
+    "README.md",
+    "llms.txt"
   ],
   "publishConfig": {
     "exports": {
@@ -47,7 +48,8 @@
     "build": "vite build && tsc -p tsconfig.build.json && node scripts/fix-dts.ts",
     "typecheck": "tsc -p .",
     "test": "vitest run",
-    "size": "node scripts/size.ts"
+    "size": "node scripts/size.ts",
+    "llms": "node scripts/llms.ts"
   },
   "peerDependencies": {
     "react": ">=18.3"
