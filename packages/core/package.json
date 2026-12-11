@@ -23,7 +23,8 @@
   "bugs": "https://github.com/tfishhy/Penumbra/issues",
   "exports": {
     ".": "./src/index.ts",
-    "./react": "./src/react.ts"
+    "./react": "./src/react.ts",
+    "./svelte": "./src/svelte.ts"
   },
   "files": [
     "dist",
@@ -39,6 +40,10 @@
       "./react": {
         "types": "./dist/react.d.ts",
         "import": "./dist/react.js"
+      },
+      "./svelte": {
+        "types": "./dist/svelte.d.ts",
+        "import": "./dist/svelte.js"
       }
     },
     "types": "./dist/index.d.ts",

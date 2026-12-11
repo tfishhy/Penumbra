@@ -223,6 +223,31 @@ import { Depth, DepthProvider } from "penumbra-light/react";
 
 The module is marked `"use client"`. Server rendering outputs plain markup, and the scene starts in the browser. React is an optional peer dependency (≥ 18.3). On React 18, `ref` isn't passed through `<Depth>`; React 19 passes it.
 
+## Svelte: `penumbra-light/svelte`
+
+```svelte
+<script>
+  import { depth, scene } from "penumbra-light/svelte";
+  let night = $state(0);
+  let penumbra = null; // the Scene, for anything the options don't cover
+</script>
+
+<main use:scene={{ theme: "auto", night, transition: 600, onscene: (s) => (penumbra = s) }}>
+  <div class="card" use:depth={{ z: 8, material: "gloss", hover: 12, press: 2 }}>…</div>
+  <h1 use:depth={{ z: 6, shape: "text" }}>Hello</h1>
+  <button use:depth={{ z: 4, backlight: "#ff3ea5" }} onclick={() => (night = night ? 0 : 1)}>Night</button>
+</main>
+```
+
+Two actions, plain functions with no Svelte import, so the package has no svelte dependency and needs no compiler step (they work on Svelte 3 to 5, and on any DOM node called by hand). Actions don't run during server rendering: SvelteKit renders the markup and the scene starts in the browser.
+
+| Export | |
+|---|---|
+| `use:scene={SceneOptions}` | Creates a scene rooted at the node (`root` is the node) on mount and destroys it on unmount. `lights`, `light`, `preset`, `theme`, `quality`, `bounce`, `night`, `grounded` and `floor` follow parameter changes (compared by value, so an inline `{{ … }}` is fine); other options are read at mount. |
+| `use:scene={{ transition: ms }}` | Changes to `lights` and `night` ease over `ms` (`setLights`/`setNight` with a duration); the state the scene is created with is never eased. Default 0. |
+| `use:scene={{ onscene }}` | `onscene(scene)` is called with the `Scene` on mount and with `null` on unmount: how a component reaches the scene (`stats()`, `refresh()`…). |
+| `use:depth={{ z, material?, emission?, animated?, hover?, press?, shape?, light?, backlight?, text? }}` | Sets `data-depth`, `data-material`, `data-emission`, `data-depth-animated`, `data-depth-hover`, `data-depth-press`, `data-depth-shape`, `data-light`, `data-backlight` and `data-depth-text`. `true` writes a bare attribute (`light: true` shines in the element's own colour), `false` or a missing option removes it; changes update the attributes, and unmounting removes them all. `use:depth={8}` is short for `{{ z: 8 }}`. |
+
 ## Quality "auto"
 
 `quality: "auto"` (the default) measures each drawn frame's GPU time and

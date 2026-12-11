@@ -26,6 +26,20 @@ import { Depth, DepthProvider } from "penumbra-light/react";
 </DepthProvider>
 ```
 
+## Svelte
+
+Two actions, no svelte dependency:
+
+```svelte
+<script>
+  import { depth, scene } from "penumbra-light/svelte";
+</script>
+
+<main use:scene={{ theme: "auto" }}>
+  <div class="card" use:depth={{ z: 8, material: "gloss" }}>Raised</div>
+</main>
+```
+
 ## What you get where
 
 - **With WebGPU:** the full engine, on one transparent canvas with `pointer-events: none`. Zero work while nothing moves.
