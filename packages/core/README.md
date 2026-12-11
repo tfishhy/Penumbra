@@ -26,6 +26,15 @@ import { Depth, DepthProvider } from "penumbra-light/react";
 </DepthProvider>
 ```
 
+## Custom element
+
+```html
+<script type="module">import "penumbra-light/element";</script>
+<penumbra-scene theme="dark" night="0.3" transition="800">
+  <div class="card" data-depth="8">Raised</div>
+</penumbra-scene>
+```
+
 ## What you get where
 
 - **With WebGPU:** the full engine, on one transparent canvas with `pointer-events: none`. Zero work while nothing moves.

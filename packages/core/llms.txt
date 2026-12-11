@@ -232,6 +232,34 @@ import { Depth, DepthProvider } from "penumbra-light/react";
 
 The module is marked `"use client"`. Server rendering outputs plain markup, and the scene starts in the browser. React is an optional peer dependency (≥ 18.3). On React 18, `ref` isn't passed through `<Depth>`; React 19 passes it.
 
+### Custom element: `penumbra-light/element`
+
+No framework needed: importing the module defines `<penumbra-scene>`, which owns one scene for the `[data-depth]` elements inside it.
+
+```html
+<script type="module">
+  import "penumbra-light/element";
+</script>
+
+<penumbra-scene theme="dark" quality="medium" night="0.3" gloss="0.4" transition="800">
+  <div class="card" data-depth="8">…</div>
+</penumbra-scene>
+```
+
+| Attribute / property | |
+|---|---|
+| `theme` | `"light"`, `"dark"` or `"auto"` (`setTheme`). Removed: `"light"`. |
+| `quality` | `"low"`, `"medium"`, `"high"` or `"auto"` (`setQuality`). Removed: `"auto"`. |
+| `night` | 0 to 1 (`setNight`); a bare `night` is 1. Removed: 0. Eased over `transition`. |
+| `preset` | A preset name (`setPreset`). Removing it keeps the preset's lights. |
+| `gloss` | The page's gloss, 0 to 1 (`setFloor({ gloss })`). Removed: 0. |
+| `transition` | Ease `night` and `lights` changes over this many ms. Default 0. Changing it alone changes nothing. |
+| `.lights` | An array of lights (`setLights`, eased over `transition`). Set before or after connection. |
+| `.scene` | The live `Scene` while connected, else `null`: everything else (`stats()`, `refresh()`, `setGrounded()`…). |
+| `define(tag?)` | Registers the element (default `"penumbra-scene"`) unless the name is taken. Importing calls it; safe to call again. |
+
+The scene is created with `root` set to the element when it is connected, and destroyed when it is disconnected (moving the element builds a fresh scene). Attribute changes go to the live scene. Unknown values are ignored. The element is `display: contents`, so it takes no part in layout. If the name is already defined (for example by a second copy of the library), the import leaves it alone. The entry is separate from the core and adds about 1 KB gzip. On the server it defines nothing.
+
 ### Quality "auto"
 
 `quality: "auto"` (the default) measures each drawn frame's GPU time and
