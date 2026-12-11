@@ -22,9 +22,6 @@ export const RECIPES: Record<string, Recipe> = {
   "desk-at-night": {
     title: "A desk at night",
     dark: true,
-    markup: () => {
-      $("#title").setAttribute("data-depth-shape", "text");
-    },
     options: {
       theme: "dark",
       night: 0.85,
@@ -86,9 +83,8 @@ export const RECIPES: Record<string, Recipe> = {
     title: "Neon on a wet street",
     dark: true,
     markup: () => {
-      const title = $("#title");
-      title.setAttribute("data-backlight", "#ff3fd0");
-      title.setAttribute("data-depth-shape", "text");
+      // A light hidden behind the button: a magenta halo round its edges.
+      $(".cta").setAttribute("data-backlight", "#ff3fd0");
     },
     options: {
       theme: "dark",

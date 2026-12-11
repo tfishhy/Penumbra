@@ -55,7 +55,13 @@ fn reflected(c: vec4f, p: vec2f, tile: u32, r: Receiver) -> vec4f {
     let local = toLocal(s, q - slabCenter(s));
     let sd = sdRoundedBox(local, s.rect.zw, cornerRadius(s, local));
     let blur = 1.0 + REFLECT_BLUR * gap;
-    let cover = 1.0 - smoothstep(-blur, blur, sd);
+    var cover = 1.0 - smoothstep(-blur, blur, sd);
+    if (FRAME && s.mask >= 0) {
+      // An alpha- or text-shaped element mirrors its shape, not its box:
+      // a heading leaves its letters, not a pale plate (the mask blurred
+      // as much as the box's edge would be).
+      cover = maskCover(s.mask, local, s.rect.zw, 0.5 * blur);
+    }
     if (cover <= 0.0) {
       continue;
     }

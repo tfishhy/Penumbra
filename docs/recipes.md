@@ -2,14 +2,17 @@
 
 Penumbra has no mood presets to pick from: it has tools (lights, materials, heights, gloss, night) that you compose into the mood your page needs. Here are five, each built from those tools on the same small page. Run them at `apps/dev/recipes.html?r=<name>` (`pnpm --filter @penumbra/dev dev`); `?r=off` shows the page unlit.
 
-Positions are in CSS px of the page; adjust them to where your lights should hang.
+Positions are in CSS px of the page; adjust them to where your lights should hang. The page's heading is text-shaped throughout (`data-depth-shape="text"`), so it casts and mirrors its letters rather than a box.
 
 ## A desk at night
 
-A dark room lit by one warm lamp: its pool, its glow where it hangs, the page's sheen under it, and the heading casting its letters' shadow.
+A dark room lit by one warm lamp: its pool, its glow where it hangs, the page's sheen under it, and the heading casting (and mirroring) its letters.
+
+```html
+<h1 data-depth="10" data-depth-shape="text">Studio</h1>
+```
 
 ```js
-heading.setAttribute("data-depth-shape", "text");
 createScene({
   theme: "dark",
   night: 0.85,                // the room away from the lamp falls dark
@@ -76,11 +79,13 @@ createScene({
 
 ## Neon on a wet street
 
-A cyan tube that breathes slowly, a magenta sign lit from behind, and a wet, mirror-like ground.
+A cyan tube that breathes slowly, a button lit from behind in magenta, and a wet, mirror-like ground.
+
+```html
+<button data-depth="4" data-backlight="#ff3fd0">New order</button>
+```
 
 ```js
-heading.setAttribute("data-backlight", "#ff3fd0");  // a halo behind the letters
-heading.setAttribute("data-depth-shape", "text");
 createScene({
   theme: "dark",
   night: 0.75,
