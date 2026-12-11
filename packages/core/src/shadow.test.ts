@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { combineShadows, erf, roundedBoxShadow } from "./shadow.ts";
+import { combineShadows, erf, lampPool, POOL_SHARE, poolDim, roundedBoxShadow } from "./shadow.ts";
 
 describe("erf", () => {
   it("matches known values within the approximation's error", () => {
@@ -73,5 +73,25 @@ describe("combineShadows", () => {
     // 1 / (1 + 8 · 2/3) = 0.158, where multiplying would give 0.6^8 = 0.017.
     expect(combineShadows(blocked)).toBeCloseTo(1 / (1 + 16 / 3));
     expect(combineShadows([{ strength: 1, visibility: 0 }])).toBeCloseTo(0.05);
+  });
+});
+
+describe("lampPool and poolDim (a lamp's pool by day)", () => {
+  it("is 1 under the lamp and falls with the cosine-weighted inverse square", () => {
+    expect(lampPool(0, 220)).toBe(1);
+    expect(lampPool(220, 220)).toBeCloseTo(2 ** -1.5, 6); // q = 2
+    expect(lampPool(440, 220)).toBeCloseTo(5 ** -1.5, 6); // ≈ 0.09
+    // A higher lamp throws a wider pool.
+    expect(lampPool(300, 400)).toBeGreaterThan(lampPool(300, 200));
+  });
+
+  it("keeps the page's colour under the lamp and dims it by POOL_SHARE far away", () => {
+    expect(poolDim([{ intensity: 1, pool: 1, visibility: 1 }])).toBe(1);
+    expect(poolDim([{ intensity: 1, pool: 0, visibility: 1 }])).toBeCloseTo(1 - POOL_SHARE, 9);
+    // In its shadow the lamp's share is missing even in the pool.
+    expect(poolDim([{ intensity: 1, pool: 1, visibility: 0 }])).toBeCloseTo(1 - POOL_SHARE, 9);
+    // Over-driven lamps don't dim more; no lamps, no dim.
+    expect(poolDim([{ intensity: 3, pool: 0, visibility: 1 }])).toBeCloseTo(1 - POOL_SHARE, 9);
+    expect(poolDim([])).toBe(1);
   });
 });

@@ -105,3 +105,33 @@ export function combineShadows(
 
 /** Strength cap, so weights stay finite (MAX_STRENGTH in shadows.wgsl). */
 export const MAX_SHADOW_STRENGTH = 0.95;
+
+/**
+ * A lamp's pool (dayPool and nightPool in the shaders): the inverse-square,
+ * cosine-weighted light of a point `height` px above the surface, at `d` px
+ * from the point straight below it: 1 / (1 + d²/h²)^(3/2).
+ */
+export function lampPool(d: number, height: number): number {
+  const h = Math.max(height, 1);
+  const q = 1 + (d * d) / (h * h);
+  return 1 / (q * Math.sqrt(q));
+}
+
+/** The page's share of a lamp's light by day (POOL_SHARE in shadows.wgsl). */
+export const POOL_SHARE = 0.07;
+
+/**
+ * By day, how much a point keeps of the page's colour given the lamps' pools
+ * (the `dim` factor in shadows.wgsl): each lamp of `intensity` whose pool is
+ * `pool` here (its reach window if it has a radius, else lampPool) and which
+ * reaches it unblocked by `visibility` takes away POOL_SHARE · min(intensity, 1) · (1 − pool · v).
+ */
+export function poolDim(
+  lamps: readonly { intensity: number; pool: number; visibility: number }[],
+): number {
+  let dim = 1;
+  for (const { intensity, pool, visibility } of lamps) {
+    dim *= 1 - POOL_SHARE * Math.min(Math.max(intensity, 0), 1) * (1 - pool * visibility);
+  }
+  return dim;
+}
