@@ -17,6 +17,7 @@ Read the brief fully, then `CLAUDE.md`, then `docs/REBRIEF.md` (what exists), th
 
 ## Rules for the session
 
+0. **Don't stop.** Work through the whole phase and its checkpoint in one session, item after item. Finishing one item is not a reason to end the session.
 1. **Pick the work.**
    - Take the **first unchecked item** in the current phase. Don't skip ahead a phase unless an item is blocked; if it is, mark it `[blocked: reason]` and move on.
    - If an item is too big for one session, split it in this file first.
@@ -800,7 +801,7 @@ decision: reach first (bindings, assistants, a tutorial), because the product is
   - **Done:** screenshots of every scenario, recipe and lab mode showed one recurring flaw: at night, the floor beside a lamp-lit card came out darker than the room's corners the lamp never reached, and each spotlight darkened the others' pools. Cause: at night a light's shadow was counted twice: its light was already left out of the room where it is blocked (the night room adds colour × E × visibility per light), and the day-time shadow factor was multiplied on top, so a full shadow of strength s came out (1 − s) × the room with no lamp at all. Now k = room − (1 − n)(1 − k_day): the day share keeps its shadows, the night share takes its own, each once; at n = 1 a shadow is exactly the room with that light off; contact shadows, rims and glass still multiply. A few ALU ops in the existing shading, no new pass. Ranked list for Phase 16, from the same screenshots: a warm lamp plus the default sun tints a light page peach while its shadows barely show (tutorial step 5); the cursor light is hard to see on light pages; a faint outline below glass toasts at night.
   - **Test:** `e2e/night.spec.ts` "a lamp's shadow is the room without that lamp, never darker": a low lamp left of the hero card at night 1 with a 0.3 fill; the gap right of the card is in full umbra and must be at least as bright as with the lamp off (fails before: 55 vs 89 luminance). `lit-bounce.spec.ts` adjusted for the brighter shadows. Full e2e 203/203. Bench (software, n=100, medium, 8 s) gpu p50 432.7 ms, unchanged. Image: `images/roadmap/15.5-night-shadow-once.png` (lamp and gallery scenarios, before/after).
 
-Handoff (2026-12-11): 17.1 done. Continue Phase 17 at 17.2 in a fresh session.
+Handoff (2026-12-11): 17.1 done; the same session continues with 17.2.
 
 ## Phase 16 — Lamps that read on light pages, and the fallback catching up
 
