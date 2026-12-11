@@ -1,16 +1,38 @@
 #!/usr/bin/env node
 import { fileURLToPath } from "node:url";
 /**
- * penumbra-mcp: an MCP server (stdio) with one tool, `preview_depth`, which
- * renders a page with and without Penumbra and returns both screenshots, so
- * an assistant adding depth to a UI can see what it did. Run it with
+ * penumbra-mcp: an MCP server (stdio) for assistants adding depth to a UI.
+ * Four tools:
+ * - `preview_depth` renders a page with and without Penumbra and returns
+ *   both screenshots, so the assistant can see what it did (Chromium);
+ * - `annotate_depth` adds data-depth (and obvious materials) to HTML by
+ *   each element's role, and says what it marked and why;
+ * - `lint_depth` warns about depth markup that reads badly once lit;
+ * - `scene_options` composes createScene options for a mood (time of day,
+ *   indoors or out, dark page, gloss, lamps) from the engine's controls.
+ * Only preview_depth needs a browser. Run it with
  * `node packages/mcp/src/server.ts` (Node 22.18+ runs the TypeScript
  * directly), after building penumbra-light (`pnpm --filter penumbra-light build`).
  */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
+import { annotateHtml, summarize } from "./annotate-html.ts";
+import { formatFindings, lintHtml, RULES } from "./lint.ts";
 import { renderPreview } from "./render.ts";
+import { composeScene } from "./scene-options.ts";
+
+/** Drop undefined fields (zod leaves them out, but exactOptionalPropertyTypes wants them gone). */
+const defined = <T extends object>(o: T) =>
+  Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as {
+    [K in keyof T]: Exclude<T[K], undefined>;
+  };
+
+/** A tool failure as a tool error, not a crash of the server. */
+const failure = (tool: string, error: unknown) => ({
+  isError: true,
+  content: [{ type: "text" as const, text: `${tool} failed: ${String(error)}` }],
+});
 
 export function createServer(): McpServer {
   const server = new McpServer({ name: "penumbra", version: "0.0.0" });
@@ -69,6 +91,143 @@ export function createServer(): McpServer {
           isError: true,
           content: [{ type: "text", text: `preview_depth failed: ${String(error)}` }],
         };
+      }
+    },
+  );
+
+  server.registerTool(
+    "annotate_depth",
+    {
+      title: "Annotate HTML with depth",
+      description:
+        "Add data-depth heights to an HTML string by each element's role, without a browser: header and " +
+        "nav 2, buttons 4 (hover 10, press 1), cards and panels 8, popovers, menus and toasts 16 (frosted), " +
+        "dialogs 24 (frosted). Heights are relative to the nearest lit ancestor, as the engine reads them " +
+        "(a button in a card gets 4, 12 above the page). Text and existing data-depth are left alone. " +
+        "Returns the annotated HTML, then a list of what was marked and why.",
+      inputSchema: {
+        html: z.string().describe("A whole HTML document or a fragment."),
+        depth: z
+          .record(z.string(), z.number())
+          .optional()
+          .describe(
+            "Your own heights instead of the roles: CSS selector → px. Simple selectors only (tag, " +
+              ".class, #id, [attr*=v i]); others are reported as skipped.",
+          ),
+        materials: z
+          .boolean()
+          .optional()
+          .describe("Add data-material where the role makes it obvious (default true)."),
+        interactive: z
+          .boolean()
+          .optional()
+          .describe("Add data-depth-hover/-press to buttons (default true)."),
+      },
+    },
+    async ({ html, ...rest }) => {
+      try {
+        const r = annotateHtml(html, defined(rest));
+        return {
+          content: [
+            { type: "text", text: r.html },
+            { type: "text", text: summarize(r) },
+          ],
+        };
+      } catch (error) {
+        return failure("annotate_depth", error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "lint_depth",
+    {
+      title: "Lint depth markup",
+      description:
+        "Check an HTML string's depth markup for what reads badly once lit, without a browser. Rules (by id): " +
+        RULES.map((r) => `${r.id} (${r.severity}): ${r.summary}`).join(" ") +
+        " Returns one line per finding: severity, rule id, line, element, advice.",
+      inputSchema: {
+        html: z.string().describe("A whole HTML document or a fragment."),
+        disable: z
+          .array(z.string())
+          .optional()
+          .describe('Rule ids to skip, e.g. ["interactive-no-hover"].'),
+        maxBacklights: z
+          .number()
+          .int()
+          .min(0)
+          .optional()
+          .describe("Backlights before the cost warning (default 3)."),
+        sceneLights: z
+          .number()
+          .int()
+          .min(0)
+          .max(8)
+          .optional()
+          .describe("Lights the scene already has; element lights count after them (default 2)."),
+        maxLevels: z
+          .number()
+          .int()
+          .min(1)
+          .optional()
+          .describe("Distinct heights before the hierarchy note (default 4)."),
+      },
+    },
+    async ({ html, ...rest }) => {
+      try {
+        const findings = lintHtml(html, defined(rest));
+        return { content: [{ type: "text", text: formatFindings(findings) }] };
+      } catch (error) {
+        return failure("lint_depth", error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "scene_options",
+    {
+      title: "Scene options for a mood",
+      description:
+        "Compose createScene options (JSON) for a mood from Penumbra's own controls, no presets: the time " +
+        "of day gives the sun (sunAt) outdoors or window light indoors, and how dark it is (night, a sky " +
+        "fill); lamps become warm point lights; dark gives the dark theme; gloss a glossy floor. Returns " +
+        "the options, then a note per choice. Pass them to createScene or to preview_depth's options.",
+      inputSchema: {
+        time: z.number().min(0).max(24).describe("Hours since midnight, 0–24 (17.5 = 17:30)."),
+        setting: z.enum(["indoor", "outdoor"]),
+        dark: z.boolean().optional().describe("A dark page (dark theme)."),
+        gloss: z.number().min(0).max(1).optional().describe("How polished the page is, 0–1."),
+        lamps: z
+          .array(
+            z.object({
+              x: z.number().describe("Document px."),
+              y: z.number().describe("Document px."),
+              temperature: z
+                .number()
+                .min(1000)
+                .max(40_000)
+                .optional()
+                .describe("Kelvin; default 2700 (a household bulb)."),
+              height: z.number().positive().optional().describe("px above the page; default 300."),
+            }),
+          )
+          .optional()
+          .describe("Lamps, where the light should be."),
+      },
+    },
+    async (args) => {
+      try {
+        const lamps = args.lamps?.map((l) => defined(l));
+        const { options, notes } = composeScene(defined({ ...args, lamps }));
+        return {
+          content: [
+            { type: "text", text: JSON.stringify(options, null, 2) },
+            { type: "text", text: notes.map((n) => `- ${n}`).join("\n") },
+          ],
+        };
+      } catch (error) {
+        return failure("scene_options", error);
       }
     },
   );

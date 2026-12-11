@@ -30,7 +30,7 @@ npm i penumbra-light
 
 `data-depth` is a height in CSS px, relative to the nearest lit ancestor. `data-material` is one of `matte` (default), `gloss`, `metal`, `brushed`, `paper`, `plastic`, `chrome`, `acrylic`, `velvet`, `iridescent`, `translucent`, `glass`, `frosted` or `emissive`.
 
-For AI tools, [`packages/core/llms.txt`](packages/core/llms.txt) (shipped in the npm package) is the same reference as plain text, [`packages/skill`](packages/skill) has a Claude skill that adds depth to a UI by each element's role, and [`packages/mcp`](packages/mcp) is an MCP server whose `preview_depth` tool returns before and after screenshots of a page.
+For AI tools, [`packages/core/llms.txt`](packages/core/llms.txt) (shipped in the npm package) is the same reference as plain text, [`packages/skill`](packages/skill) has a Claude skill that adds depth to a UI by each element's role, and [`packages/mcp`](packages/mcp) is an MCP server whose tools return before and after screenshots of a page (`preview_depth`), add depth to HTML by role (`annotate_depth`), lint depth markup (`lint_depth`) and compose scene options for a mood (`scene_options`).
 
 To compose a mood from these tools (a desk at night, a screen-lit room, morning blinds, a showroom, a wet neon street), see the [recipes](docs/recipes.md).
 

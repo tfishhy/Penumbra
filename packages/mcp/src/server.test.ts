@@ -11,10 +11,15 @@ describe("penumbra MCP server", () => {
     return client;
   };
 
-  it("offers preview_depth", async () => {
+  it("offers its four tools", async () => {
     const client = await connect();
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name)).toEqual(["preview_depth"]);
+    expect(tools.map((t) => t.name)).toEqual([
+      "preview_depth",
+      "annotate_depth",
+      "lint_depth",
+      "scene_options",
+    ]);
     const props = Object.keys(
       (tools[0]?.inputSchema as { properties?: object } | undefined)?.properties ?? {},
     );
@@ -26,5 +31,45 @@ describe("penumbra MCP server", () => {
     const r = await client.callTool({ name: "preview_depth", arguments: {} });
     expect(r.isError).toBe(true);
     expect(JSON.stringify(r.content)).toMatch(/exactly one of url or html/);
+  });
+
+  it("annotates HTML and lists what it did", async () => {
+    const client = await connect();
+    const r = await client.callTool({
+      name: "annotate_depth",
+      arguments: { html: '<div class="card"><button>Buy</button></div>' },
+    });
+    expect(r.isError).toBeFalsy();
+    const [html, summary] = r.content as { type: string; text: string }[];
+    expect(html?.text).toBe(
+      '<div class="card" data-depth="8"><button data-depth="4" data-depth-hover="10" data-depth-press="1">Buy</button></div>',
+    );
+    expect(summary?.text).toMatch(/Annotated 2 elements/);
+  });
+
+  it("lints HTML", async () => {
+    const client = await connect();
+    const r = await client.callTool({
+      name: "lint_depth",
+      arguments: { html: '<h1 data-depth="90">Hi</h1>', disable: ["text-box-shadow"] },
+    });
+    const text = JSON.stringify(r.content);
+    expect(text).toMatch(/depth-off-ladder/);
+    expect(text).not.toMatch(/text-box-shadow line/);
+  });
+
+  it("composes scene options as JSON, and validates its input", async () => {
+    const client = await connect();
+    const r = await client.callTool({
+      name: "scene_options",
+      arguments: { time: 21, setting: "indoor", lamps: [{ x: 10, y: 20 }] },
+    });
+    const [json, notes] = r.content as { type: string; text: string }[];
+    const options = JSON.parse(json?.text ?? "{}");
+    expect(options.night).toBe(0.75);
+    expect(options.lights.at(-1)).toMatchObject({ type: "point", x: 10, y: 20 });
+    expect(notes?.text).toMatch(/^- /);
+    const bad = await client.callTool({ name: "scene_options", arguments: { time: 30 } });
+    expect(bad.isError).toBe(true);
   });
 });
