@@ -19,3 +19,11 @@ Real-time WebGPU lighting (shadows, AO, highlights, bounce light) over live HTML
 - The engine never affects layout, hit-testing, focus order or accessibility (overlay canvas, `pointer-events: none`).
 - Never require cross-origin isolation (SharedArrayBuffer is an optional fast path only).
 - Budgets: ≤ 4 ms GPU at "medium" on integrated graphics; ≤ 1 ms main-thread JS when idle; core ≤ ~30 KB gzip.
+
+## Using the owner's usage well (owner's standing instruction)
+
+- **No subagents/helpers** unless the owner asks: each one re-reads the repo cold (~120–210k tokens). One session, one item at a time.
+- **One session per phase.** Start a fresh session for each phase instead of growing one conversation; leave a handoff note in the roadmap.
+- **Few screenshots, short logs.** Look at an image only when judging visuals; pipe test/build output through `tail`/`grep`; don't dump merge conflicts or whole files.
+- **Effort medium** by default. E2E runs, builds and benches cost machine time, not usage: waiting on them is cheap.
+- Simple, short status messages to the owner.
