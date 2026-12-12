@@ -58,6 +58,9 @@ function draw() {
       width: view.width,
       height: view.height,
       pxPerCss: view.pxPerCss,
+      // The worker's canvas stays fixed over the viewport.
+      originX: view.scrollX,
+      originY: view.scrollY,
     },
     view.scrollX,
     view.scrollY,

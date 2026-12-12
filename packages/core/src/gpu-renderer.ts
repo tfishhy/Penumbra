@@ -74,8 +74,10 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
       width: frame.width,
       height: frame.height,
       pxPerCss: frame.pxPerCss,
-      scrollX: window.scrollX,
-      scrollY: window.scrollY,
+      // The canvas's place in the document this frame (overlay.ts anchors
+      // it to the page, a margin above the viewport).
+      scrollX: frame.originX,
+      scrollY: frame.originY,
     };
     if (!sceneDirty && sameView(view, shown)) {
       lastFrame = {
@@ -99,7 +101,7 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
     sinceDraw = 0;
     sceneDirty = false;
     shown = view;
-    shadows.encode(encoder, frame, view.scrollX, view.scrollY);
+    shadows.encode(encoder, frame, view.scrollX, view.scrollY, frame.viewport);
 
     return () => {
       shadows.afterSubmit();

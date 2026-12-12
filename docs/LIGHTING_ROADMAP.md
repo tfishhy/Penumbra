@@ -911,14 +911,15 @@ decision: realism where most people will see it first, then the fallback, then e
 
 ## Phase 21 — Touch, the fallback's colour done right, room, and a guide for phones
 
-Plan: Phase 20 looked at phones for the first time and found the resting cursor off screen; touch itself hasn't been looked at: a finger that drags should carry the cursor light (and a follow-spot), and lifting it should hand back to the resting point at night (21.1). The fallback's new tint is coloured over shadows too and stacks lamps instead of mixing them; a coloured sun tints nothing there (21.2). The core missed 29.0 KB by 0.10 KB (21.3). The scenarios page itself overflows on phones, which is how 20.1 was found; real pages do this too, so the docs should say what happens and what to do (21.4).
+Plan: the owner, on an iPhone (Safari), saw the lighting slide down while scrolling and snap back when the page stopped: Safari scrolls the page ahead of the page's frames, and the canvas was fixed to the viewport (21.1, done first at the owner's request). Phase 20 looked at phones for the first time and found the resting cursor off screen; touch itself hasn't been looked at: a finger that drags should carry the cursor light (and a follow-spot), and lifting it should hand back to the resting point at night (21.2). The fallback's new tint is coloured over shadows too and stacks lamps instead of mixing them; a coloured sun tints nothing there (21.3). The core missed 29.0 KB by 0.10 KB (21.4). The scenarios page itself overflows on phones, which is how 20.1 was found; real pages do this too, so the docs should say what happens and what to do (21.5).
 
 decision: realism where people touch rather than point, then the fallback's parity, then room the next effects need, then the docs a phone developer will look for.
 
-- [ ] **21.1 Touch.** On a touch screen (390 × 844, `hasTouch`), dragging a finger moves the cursor light and an aimed follow-spot with it; lifting it fades back to the rest point at night (and to nothing by day). Test: a touch drag on the flashlight scenario lights where the finger is, then the middle after it lifts.
-- [ ] **21.2 The fallback's colour, closer to the GPU.** A coloured sun tints the fallback's page evenly (the GPU's veil with E = 1); lamps' shadows stay neutral where their box-shadows fall (or document why not). Test: CSS vs GPU b − r under a warm `sunAt(18.5)` within 6.
-- [ ] **21.3 Room in the core, again.** ≤ 29.0 KB gzip with no feature or API change (candidates: glass and coloured-light shader branches as lazy extras with stubs).
-- [ ] **21.4 A guide for phones.** `docs/phones.md`: layout vs visual viewport, touch and the resting cursor, `maxDpr` and quality on phones, what to check; linked from troubleshooting and performance. Fix the scenarios page's overflow at 390 px.
+- [ ] **21.1 Shadows stay on their elements while scrolling (iOS Safari).** The canvas scrolls with the page between frames instead of staying fixed, with a margin drawn above and below the viewport; the page doesn't grow. Test: right after a scroll and before a frame, the canvas has moved with the page.
+- [ ] **21.2 Touch.** On a touch screen (390 × 844, `hasTouch`), dragging a finger moves the cursor light and an aimed follow-spot with it; lifting it fades back to the rest point at night (and to nothing by day). Test: a touch drag on the flashlight scenario lights where the finger is, then the middle after it lifts.
+- [ ] **21.3 The fallback's colour, closer to the GPU.** A coloured sun tints the fallback's page evenly (the GPU's veil with E = 1); lamps' shadows stay neutral where their box-shadows fall (or document why not). Test: CSS vs GPU b − r under a warm `sunAt(18.5)` within 6.
+- [ ] **21.4 Room in the core, again.** ≤ 29.0 KB gzip with no feature or API change (candidates: glass and coloured-light shader branches as lazy extras with stubs).
+- [ ] **21.5 A guide for phones.** `docs/phones.md`: layout vs visual viewport, touch and the resting cursor, `maxDpr` and quality on phones, what to check; linked from troubleshooting and performance. Fix the scenarios page's overflow at 390 px.
 
 ## Later (not this run)
 

@@ -48,6 +48,11 @@ export interface FrameInfo {
   height: number;
   /** Canvas pixels per CSS pixel (device pixel ratio, after the maxDpr cap). */
   pxPerCss: number;
+  /** Document position (CSS px) of the canvas's top-left corner this frame. */
+  originX: number;
+  originY: number;
+  /** The viewport's rectangle in the document (CSS px) this frame. */
+  viewport?: { x: number; y: number; width: number; height: number };
 }
 
 /**
@@ -104,7 +109,11 @@ export async function createOverlay(options: OverlayOptions = {}): Promise<Overl
   const maxDpr = options.maxDpr ?? 2;
   const clearColor = options.clearColor ?? TRANSPARENT;
 
+  // With the default parent the canvas is anchored to the document (see
+  // anchorCanvas); a custom parent keeps the plain fixed canvas.
+  const anchored = !options.parent;
   const canvas = createOverlayCanvas();
+  const anchor = anchored ? anchorCanvas(canvas) : null;
   const context = canvas.getContext("webgpu");
   if (!context) {
     device.destroy();
@@ -139,6 +148,7 @@ export async function createOverlay(options: OverlayOptions = {}): Promise<Overl
       view ??= context.getCurrentTexture().createView();
       return view;
     };
+    const place = anchor?.next() ?? fixedPlace();
     if (onFrame) {
       afterSubmit = onFrame(encoder, {
         get view() {
@@ -148,6 +158,9 @@ export async function createOverlay(options: OverlayOptions = {}): Promise<Overl
         width: canvas.width,
         height: canvas.height,
         pxPerCss,
+        originX: place.originX,
+        originY: place.originY,
+        viewport: place.view,
       });
       if (afterSubmit === false) {
         skippedFrames++;
@@ -166,6 +179,9 @@ export async function createOverlay(options: OverlayOptions = {}): Promise<Overl
     }
     frames++;
     device.queue.submit([encoder.finish()]);
+    // Moved in the same task as the frame that was drawn for it, so the
+    // browser shows the new image at the new place together.
+    anchor?.apply(place);
     if (afterSubmit) afterSubmit();
     lastFrameMs = performance.now() - start;
   };
@@ -176,7 +192,8 @@ export async function createOverlay(options: OverlayOptions = {}): Promise<Overl
     requestAnimationFrame(render);
   };
 
-  parent.append(canvas);
+  if (anchor) anchor.mount();
+  else parent.append(canvas);
   const stopObserving = observeCanvasSize(
     canvas,
     maxDpr,
@@ -223,6 +240,7 @@ export async function createOverlay(options: OverlayOptions = {}): Promise<Overl
       if (destroyed) return;
       destroyed = true;
       stopObserving();
+      anchor?.destroy();
       canvas.remove();
       device.destroy();
     },
@@ -268,6 +286,122 @@ export function createOverlayCanvas(): HTMLCanvasElement {
     zIndex: "2147483647",
   } satisfies Partial<CSSStyleDeclaration>);
   return canvas;
+}
+
+/** Where a fixed canvas is: the viewport. */
+function fixedPlace(): Place {
+  const view = {
+    x: window.scrollX,
+    y: window.scrollY,
+    width: document.documentElement.clientWidth,
+    height: document.documentElement.clientHeight,
+  };
+  return { originX: view.x, originY: view.y, view };
+}
+
+interface Place {
+  originX: number;
+  originY: number;
+  view: { x: number; y: number; width: number; height: number };
+}
+
+/**
+ * How far the anchored canvas reaches above and below the viewport, CSS px:
+ * lighting already drawn for the strip the page scrolls into before the next
+ * frame (one or two frames of a fast flick). It costs that much more drawing
+ * area (~11 % on a phone).
+ */
+export const ANCHOR_MARGIN = 48;
+
+/**
+ * Anchors the overlay canvas to the document instead of the viewport
+ * (roadmap 21.1). A fixed canvas stays put while the browser scrolls the
+ * page on its own thread (iOS Safari above all) until the next frame
+ * redraws it, so the shadows slid off their elements and snapped back. An
+ * absolutely positioned canvas scrolls with the page between frames; each
+ * drawn frame moves it to the current scroll offset (minus ANCHOR_MARGIN)
+ * in the same task as its image.
+ *
+ * It lives in a wrapper as large as the document with `overflow: hidden`
+ * (in <html>, after <body>, so a positioned body doesn't move it): the
+ * canvas reaching past the page's end (or above its top) is clipped and
+ * never makes the page scrollable further. The wrapper's size is the
+ * document's measured without it, re-measured when the page resizes and
+ * whenever the viewport reaches past it.
+ */
+function anchorCanvas(canvas: HTMLCanvasElement) {
+  const html = document.documentElement;
+  const wrapper = document.createElement("div");
+  wrapper.setAttribute("aria-hidden", "true");
+  wrapper.dataset.penumbraOverlayAnchor = "";
+  Object.assign(wrapper.style, {
+    position: "absolute",
+    top: "0",
+    left: "0",
+    width: "0",
+    height: "0",
+    overflow: "hidden",
+    pointerEvents: "none",
+    zIndex: "2147483647",
+  } satisfies Partial<CSSStyleDeclaration>);
+  Object.assign(canvas.style, {
+    position: "absolute",
+    inset: "auto",
+    top: "0",
+    left: "0",
+    willChange: "transform",
+  } satisfies Partial<CSSStyleDeclaration>);
+  wrapper.append(canvas);
+  let docW = 0;
+  let docH = 0;
+  const measure = () => {
+    wrapper.style.width = "0";
+    wrapper.style.height = "0";
+    docW = Math.max(html.scrollWidth, html.clientWidth);
+    docH = Math.max(html.scrollHeight, html.clientHeight);
+    wrapper.style.width = `${docW}px`;
+    wrapper.style.height = `${docH}px`;
+  };
+  const size = () => {
+    // innerWidth/innerHeight: the layout viewport, which on a phone page
+    // wider than the screen is the widened one (a fixed canvas covered it).
+    canvas.style.width = `${window.innerWidth}px`;
+    canvas.style.height = `${window.innerHeight + 2 * ANCHOR_MARGIN}px`;
+    measure();
+  };
+  const resizes = new ResizeObserver(() => measure());
+  let placed = "";
+  return {
+    mount() {
+      html.append(wrapper);
+      size();
+      resizes.observe(html);
+      if (document.body) resizes.observe(document.body);
+      window.addEventListener("resize", size);
+    },
+    next(): Place {
+      const view = {
+        x: window.scrollX,
+        y: window.scrollY,
+        width: html.clientWidth,
+        height: html.clientHeight,
+      };
+      // The page grew without a resize we saw (content outside <body>'s
+      // box, say): measure again before drawing past the wrapper.
+      if (view.x + view.width > docW || view.y + view.height > docH) measure();
+      return { originX: view.x, originY: view.y - ANCHOR_MARGIN, view };
+    },
+    apply(place: Place) {
+      const t = `translate(${place.originX}px, ${place.originY}px)`;
+      if (t !== placed) canvas.style.transform = t;
+      placed = t;
+    },
+    destroy() {
+      resizes.disconnect();
+      window.removeEventListener("resize", size);
+      wrapper.remove();
+    },
+  };
 }
 
 /**

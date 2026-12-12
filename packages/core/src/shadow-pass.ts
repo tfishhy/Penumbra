@@ -89,7 +89,19 @@ export interface ShadowPass {
    * no pointer position yet they're left out.
    */
   setLights(lights: readonly Light[], pointer: { x: number; y: number } | null): void;
-  encode(encoder: GPUCommandEncoder, frame: FrameInfo, scrollX: number, scrollY: number): void;
+  /**
+   * `scrollX`/`scrollY`: the document position of the canvas's top-left
+   * corner. `view`: the viewport's rectangle in the document (fixed
+   * elements and viewport-fixed lights are placed against it); defaults to
+   * the canvas itself.
+   */
+  encode(
+    encoder: GPUCommandEncoder,
+    frame: FrameInfo,
+    scrollX: number,
+    scrollY: number,
+    view?: { x: number; y: number; width: number; height: number },
+  ): void;
   /** Run after the frame was submitted (starts the GPU timing readback). */
   afterSubmit(): void;
   /** Latest GPU pass times in ms, or null without timestamp-query support. */
@@ -155,7 +167,7 @@ const HAZE_FORMAT: GPUTextureFormat = "rgba16float";
  *   byte 72  dustTime    f32          byte 76  (padding to 80)
  * (pxPerCss is *lighting* pixels per CSS px.)
  */
-const UNIFORM_BYTES = 80; // struct Uniforms in common.wgsl, padded to 16
+const UNIFORM_BYTES = 96; // struct Uniforms in common.wgsl, padded to 16
 /**
  * Veil gain per unit of strength: opacity = 1 − exp(−gain × luminance of
  * the fluence). Tuned so a white button's light tints the card beside it
@@ -930,10 +942,10 @@ export function createShadowPass(
       loadBounce();
     },
 
-    encode(encoder, frame, scrollX, scrollY) {
+    encode(encoder, frame, scrollX, scrollY, view) {
       const viewport = {
-        width: frame.width / frame.pxPerCss,
-        height: frame.height / frame.pxPerCss,
+        width: view?.width ?? frame.width / frame.pxPerCss,
+        height: view?.height ?? frame.height / frame.pxPerCss,
       };
       if (
         !packedViewport ||
@@ -985,6 +997,8 @@ export function createShadowPass(
 
       uniformF32[0] = scrollX;
       uniformF32[1] = scrollY;
+      uniformF32[20] = view?.x ?? scrollX;
+      uniformF32[21] = view?.y ?? scrollY;
       uniformF32[2] = frame.pxPerCss * scale; // lighting px per CSS px
       uniformF32[3] = scale;
       uniformU32[4] = slabCount;
