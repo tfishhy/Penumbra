@@ -324,11 +324,8 @@ const STRETCH_LAYERS = 6;
  * the box translated over a rectangle of offsets. CSS spread is the same on
  * all sides, so it covers that rectangle's shorter side (half its length
  * all round, then the box centred on the rectangle), and the rest is a few
- * layers translated along the longer side, spaced at most two blurs apart.
- * Each layer takes 1 − (1 − α)^(1/m) of the darkness, m the layers over a
- * point of the shadow's width, so where they overlap the total is α, as on
- * the GPU (fewer overlap at the ends, which fade a little, as a long soft
- * shadow does). For a shape turned off the screen's axes the offsets are
+ * copies of the box tiled along the longer side, end to end, each at the
+ * full darkness (see "Tiling" below). For a shape turned off the screen's axes the offsets are
  * taken along its own axes, an approximation. Null when the light can't
  * cast one here.
  */
@@ -370,7 +367,7 @@ export function stretchedShadow(
   // The offsets' rectangle: centre, and its two sides along a and b.
   const mu = (u0 + u1) / 2;
   const mv = (v0 + v1) / 2;
-  let [dx, dy] = [ux * mu + vx * mv, uy * mu + vy * mv];
+  const [dx, dy] = [ux * mu + vx * mv, uy * mu + vy * mv];
   let a1 = [ux, uy] as const;
   let a2 = [vx, vy] as const;
   let l1 = u1 - u0;
@@ -386,18 +383,64 @@ export function stretchedShadow(
     l1 >= l2
       ? [a1, l1 - l2, 2 * (Math.abs(box.halfW * a1[0]) + Math.abs(box.halfH * a1[1])) + l2]
       : [a2, l2 - l1, 2 * (Math.abs(box.halfW * a2[0]) + Math.abs(box.halfH * a2[1])) + l1];
+  // The offsets' two ends; the far one is farther from the element.
+  const ends = [-rest / 2, rest / 2].map((t) => [dx + n[0] * t, dy + n[1] * t] as const);
+  const [near, far] =
+    Math.hypot(...(ends[0] ?? [0, 0])) > Math.hypot(...(ends[1] ?? [0, 0]))
+      ? [ends[1], ends[0]]
+      : [ends[0], ends[1]];
+  const [fx, fy] = far ?? [0, 0];
+  const [nx0, ny0] = near ?? [0, 0];
+  const sweep = Math.hypot(nx0 - fx, ny0 - fy);
+  const [tx, ty] = sweep > 0 ? [(nx0 - fx) / sweep, (ny0 - fy) / sweep] : [0, 0];
+  const a = Math.min(alpha, 0.999);
+  const layers: ShadowLayer[] = [];
+  // Tiling (roadmap 24.2), for the common case: an element beside a tube or
+  // past a panel's edge, whose shadow runs straight away from it with no
+  // spread. The union of the box swept over `rest` must be one even
+  // darkness α, as on the GPU. Overlapping layers that share α can't give
+  // that: a point near the shadow's far end is under fewer of them than
+  // one near its middle, so the shadow fades and bands. Abutting copies
+  // can: tile the sweep with copies of the shadow box one box length
+  // apart, from the far end back toward the element, each at the full α.
+  // The last copy keeps that step past the near end, as far as the element
+  // itself (offset 0): that part lies under the element, where CSS never
+  // paints a box-shadow, so it overlaps its neighbour as little as it can
+  // (an overlap shows as a band twice as dark). Neighbours overlap by α·σ
+  // so their blurred edges sum to about α at the seam (each gives α·Φ(α/2)
+  // there, and 1 − (1 − α·Φ(α/2))² ≈ α). If a long sweep needs more copies
+  // than STRETCH_LAYERS, they spread out and blur more to close the gaps.
+  const inline = spread < 0.5 && Math.abs(ny0 * tx - nx0 * ty) < 0.5;
+  if (inline) {
+    const tile = Math.max(width - a * sigma, 1);
+    const k = Math.min(Math.ceil(rest / tile - 1e-6) + 1, STRETCH_LAYERS);
+    // Uncapped, rest / (k − 1) ≤ tile and copies sit a tile apart.
+    const spacing = k > 1 ? Math.max(tile, rest / (k - 1)) : 0;
+    const blurred = sigma + (spacing - tile) / BLUR_PER_SIGMA;
+    const hidden = Math.max(-(nx0 * tx + ny0 * ty), 0);
+    const last = Math.max(Math.min((k - 1) * spacing, sweep + hidden), sweep);
+    for (let i = 0; i < k; i++) {
+      const t = i === k - 1 ? last : spacing * i;
+      layers.push({ dx: fx + tx * t, dy: fy + ty * t, sigma: blurred, spread, alpha: a });
+    }
+    return layers;
+  }
+  // Otherwise (off a panel's corner, past a tube's end: a spread, or a
+  // sweep that passes beside the element) a copy moved under the element
+  // would show beside it, so tiling would leave a dark overlap band in
+  // view. There the layers overlap, spaced at most two blurs apart, and
+  // each takes 1 − (1 − α)^(1/m) of the darkness, m the layers over a
+  // point of the shadow's width, so where they overlap the total is α
+  // (the far end fades a little, as a long soft shadow does).
   const step = Math.max(2 * sigma * BLUR_PER_SIGMA, 4);
   const k = Math.min(Math.max(Math.ceil(rest / step) + 1, 1), STRETCH_LAYERS);
   const gap = k > 1 ? rest / (k - 1) : 0;
   const m = gap > 0 ? Math.min(k, Math.floor(width / gap) + 1) : 1;
-  const share = 1 - (1 - Math.min(alpha, 0.999)) ** (1 / m);
-  const layers: ShadowLayer[] = [];
-  dx -= (n[0] * rest) / 2;
-  dy -= (n[1] * rest) / 2;
+  const share = 1 - (1 - a) ** (1 / m);
   for (let i = 0; i < k; i++) {
     layers.push({
-      dx: dx + n[0] * gap * i,
-      dy: dy + n[1] * gap * i,
+      dx: fx + tx * gap * i,
+      dy: fy + ty * gap * i,
       sigma,
       spread,
       alpha: k > 1 ? share : alpha,
@@ -456,18 +499,22 @@ function stretchedLayers(
   // On the GPU a shadow is weighted by the light's reach where it lands,
   // so a long shadow fades toward its far end as it leaves the light's
   // radius (roadmap 17.1: hidden until the pools dimmed the page around
-  // it). Each layer takes the reach where it lands instead of the
-  // element's: at its point nearest the light (a layer is a translated
-  // box, and its near side lands where the shadow is strongest).
+  // it). Each layer takes the reach where it shows instead of the
+  // element's: at the middle of its visible part, along its offset from
+  // the element (the part under the element is never painted, 24.2). Its
+  // darkness is then the GPU's there, about half a layer's change off at
+  // its two ends.
   if (layers && l.radius > 0)
     for (const layer of layers) {
-      const cx = local.cx + layer.dx;
-      const cy = local.cy + layer.dy;
-      const [lx, ly] = lightPoint(shape, [cx, cy]);
-      const nx = Math.min(Math.max(lx, cx - local.halfW), cx + local.halfW);
-      const ny = Math.min(Math.max(ly, cy - local.halfH), cy + local.halfH);
-      const [qx2, qy2] = lightPoint(shape, [nx, ny]);
-      const at = falloff(Math.hypot(nx - qx2, ny - qy2), l.radius);
+      const d = Math.hypot(layer.dx, layer.dy);
+      const [ux, uy] = d > 0 ? [layer.dx / d, layer.dy / d] : [0, 0];
+      const e = Math.abs(local.halfW * ux) + Math.abs(local.halfH * uy);
+      const lo = Math.max(d - e - layer.spread, Math.min(e, d + e + layer.spread));
+      const mid = (lo + d + e + layer.spread) / 2;
+      const px = local.cx + ux * mid;
+      const py = local.cy + uy * mid;
+      const [qx2, qy2] = lightPoint(shape, [px, py]);
+      const at = falloff(Math.hypot(px - qx2, py - qy2), l.radius);
       layer.alpha = Math.min(layer.alpha * (at / reach), 0.999);
     }
   return { layers: layers ?? [], reach };

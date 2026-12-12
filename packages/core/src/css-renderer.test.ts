@@ -185,7 +185,7 @@ describe("lampShadow", () => {
     const alphas = [...lampShadow(tall, [tube], null).matchAll(/rgb\([\d ]+\/ ([\d.]+)\)/g)]
       .map((m) => Number(m[1]))
       .slice(0, -1); // the last is the lit edge
-    expect(alphas.length).toBeGreaterThan(2);
+    expect(alphas.length).toBeGreaterThanOrEqual(2);
     // Layers run from the farthest offset to the nearest: fainter far away.
     expect(alphas[0]).toBeLessThan((alphas.at(-1) ?? 0) * 0.8); // before: all equal
   });
@@ -379,17 +379,34 @@ describe("stretchedShadow (roadmap 16.4: tubes and panels in the fallback)", () 
       expect(l.spread).toBe(0);
     }
     // The translated boxes cover x from 80·1.5 to 120·1.5: the box stretched
-    // by s about the tube's line.
+    // by s about the tube's line. Short of 120 the last copy only reaches
+    // under the element (x < 120), where CSS paints no shadow (24.2).
     const dx = layers.map((l) => l.dx);
-    expect(Math.min(...dx) + box.cx - box.halfW).toBeCloseTo(120, 6);
+    expect(Math.min(...dx) + box.cx - box.halfW).toBeLessThanOrEqual(120 + 1e-6);
+    expect(Math.min(...dx)).toBeGreaterThanOrEqual(0);
     expect(Math.max(...dx) + box.cx + box.halfW).toBeCloseTo(180, 6);
   });
 
-  it("keeps the overlapping darkness at the light's strength", () => {
+  it("tiles the sweep end to end at the light's strength, from the far end (24.2)", () => {
+    // A 40 px box swept over offsets 40..60 px from the tube, and a 10 px
+    // one far from a low tube: the union must be one even α, so the copies
+    // don't share it (that ramps and bands): each is at α, no more than a
+    // box length apart, overlapping by α·σ at the seams.
     const layers = stretchedShadow(tube, 120, 8, box, 40, 0, 0.5) ?? [];
-    const gap = Math.abs((layers[1]?.dx ?? 0) - (layers[0]?.dx ?? 0));
-    const m = Math.min(layers.length, Math.floor(40 / gap) + 1);
-    expect(1 - (1 - (layers[0]?.alpha ?? 0)) ** m).toBeCloseTo(0.5, 6);
+    expect(layers.length).toBe(2);
+    for (const l of layers) expect(l.alpha).toBeCloseTo(0.5, 9);
+    const dx = layers.map((l) => l.dx);
+    expect(dx[0]).toBeCloseTo(60, 6); // the far end first
+    // The near end last, a tile from the far one: the 2 px it reaches past
+    // offset 40 lie under the element, so the copies abut and don't overlap.
+    expect(dx.at(-1)).toBeCloseTo(60 - (40 - 0.5 * 4), 6);
+    for (let i = 1; i < dx.length; i++)
+      expect((dx[i - 1] ?? 0) - (dx[i] ?? 0)).toBeLessThanOrEqual(40);
+    // A long sweep past the cap spreads the copies and blurs them to fill the gaps.
+    const long = stretchedShadow(tube, 50, 8, { ...box, halfW: 5, halfH: 5 }, 40, 0, 0.5) ?? [];
+    expect(long.length).toBe(6);
+    const gap = Math.abs((long[0]?.dx ?? 0) - (long[1]?.dx ?? 0)) - 10;
+    expect(2 * (long[0]?.sigma ?? 0)).toBeGreaterThanOrEqual(gap);
   });
 
   it("lies under an element over a panel, and is a point light off its corner", () => {
