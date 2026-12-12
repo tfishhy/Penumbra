@@ -86,7 +86,9 @@ test("the fallback's night is lit in the middle before the pointer arrives", asy
 test.describe("on a phone page wider than the screen", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   test("the resting cursor is in the middle of the screen", async ({ page }) => {
-    await waitForScene(page, "/scenarios.html?s=flashlight");
+    // ?wide: the scenarios page's desktop layout, which overflows a phone
+    // (its own phone layout fits since roadmap 21.4).
+    await waitForScene(page, "/scenarios.html?s=flashlight&wide");
     await page.evaluate(() =>
       document.documentElement.dispatchEvent(new PointerEvent("pointerleave")),
     );

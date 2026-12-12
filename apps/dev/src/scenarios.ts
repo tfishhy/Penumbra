@@ -6,6 +6,9 @@ import { createScene, type LightInput, type Quality } from "penumbra-light";
 //   ?s=<scenario>  ?off (Penumbra off: the page as it is)  ?quality=…
 
 const params = new URLSearchParams(location.search);
+// ?wide: the desktop layout on a phone too (a page wider than the screen,
+// roadmap 20.1/21.4).
+if (params.has("wide")) document.documentElement.classList.add("wide");
 const W = innerWidth;
 const H = innerHeight;
 

@@ -183,7 +183,7 @@ Page parameters: `n`, `quality` (default `auto`), `duration`, `emissive`, `haze`
 - [ ] Add haze only where it shows (0.2–0.4), on as few lights as possible.
 - [ ] Only mark an element `data-depth-animated` while it actually moves. Remove the attribute afterwards.
 - [ ] Keep `flicker`, `pulse`, pattern `motion` and `dust` to scenes that need them: they redraw every frame.
-- [ ] Keep `maxDpr` at 2 or below.
+- [ ] Keep `maxDpr` at 2 or below. On phones, see [Penumbra on phones](phones.md#quality-and-maxdpr).
 - [ ] Batch DOM changes to lit elements. Call `refresh()` only for changes no observer sees (`insertRule`, sibling selectors).
 - [ ] Check `stats()` on a weak device: `level`, `effectsOff` and `drawInterval` show what auto had to give up.
 - [ ] Verify idle: `stats().frames` shouldn't move while nothing on the page moves.

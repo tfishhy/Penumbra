@@ -253,6 +253,10 @@ createScene({ quality: "low", bounce: false });  // the cheapest fixed setup
 scene.setQuality("auto");                        // or let auto decide (the default)
 ```
 
+## On a phone
+
+The light sits in a corner, a finger doesn't move it, or the page is slow on a phone: see [Penumbra on phones](phones.md) (two viewports, touch and the resting cursor, `maxDpr` and quality).
+
 ## Notes: where the code and docs disagree
 
 Found while writing this page (as of this commit):

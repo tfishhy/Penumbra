@@ -122,3 +122,31 @@ button.primary {
   margin: 0;
   color: var(--muted);
 }
+
+/* Phones (roadmap 21.4): one column, so the page is no wider than the
+   screen. Before, the card row and the hero's 380 px photo made a 390 px
+   phone widen its layout viewport to ~760 px (roadmap 20.1). ?wide keeps
+   the old layout, for the tests of pages wider than the screen. */
+@media (max-width: 640px) {
+  :root:not(.wide) .bar {
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    margin: 8px 12px;
+  }
+  :root:not(.wide) .hero {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    padding: 24px 16px;
+  }
+  :root:not(.wide) .intro {
+    padding: 24px;
+  }
+  :root:not(.wide) .photo {
+    min-height: 180px;
+  }
+  :root:not(.wide) .cards {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+    padding: 0 16px 32px;
+  }
+}

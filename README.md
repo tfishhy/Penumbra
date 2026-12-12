@@ -34,7 +34,7 @@ npm i penumbra-light
 
 For AI tools, [`packages/core/llms.txt`](packages/core/llms.txt) (shipped in the npm package) is the same reference as plain text, [`packages/skill`](packages/skill) has a Claude skill that adds depth to a UI by each element's role, and [`packages/mcp`](packages/mcp) is an MCP server whose tools return before and after screenshots of a page (`preview_depth`), add depth to HTML by role (`annotate_depth`), lint depth markup (`lint_depth`) and compose scene options for a mood (`scene_options`).
 
-To compose a mood from these tools (a desk at night, a screen-lit room, morning blinds, a showroom, a wet neon street), see the [recipes](docs/recipes.md). For how light reads on dark themes (lift, shadow floors, day and night light, contrast), see [Light on dark themes](docs/dark-themes.md).
+To compose a mood from these tools (a desk at night, a screen-lit room, morning blinds, a showroom, a wet neon street), see the [recipes](docs/recipes.md). For how light reads on dark themes (lift, shadow floors, day and night light, contrast), see [Light on dark themes](docs/dark-themes.md); for phones (two viewports, touch, quality), [Penumbra on phones](docs/phones.md).
 
 Something not working, or too slow? See [troubleshooting](docs/troubleshooting.md) and [performance](docs/performance.md).
 
