@@ -28,6 +28,32 @@ const defined = <T extends object>(o: T) =>
     [K in keyof T]: Exclude<T[K], undefined>;
   };
 
+/**
+ * What a client shows its model about the server as a whole (MCP
+ * `instructions`): how the tools fit together, and how to wire the result
+ * into the page's framework, since the tools return HTML attributes and
+ * createScene options, not framework code (roadmap 24.4).
+ */
+// Lit's binding syntax, written out as text (not a template literal).
+// biome-ignore lint/suspicious/noTemplateCurlyInString: Lit's syntax, as text
+const LIT = "night=${…} and .lights=${…}";
+export const INSTRUCTIONS = [
+  "Penumbra lights a web page from heights: each element gets data-depth (CSS px above its lit " +
+    "parent) and optionally data-material, and the scene's lights do the rest. Typical flow: " +
+    "annotate_depth adds heights by role, lint_depth checks them, scene_options picks lights for " +
+    "a mood, preview_depth shows the page unlit and lit.",
+  "Wiring the scene into an app: plain script, createScene(options) from penumbra-light. React, " +
+    "Vue and Svelte have bindings (penumbra-light/react, /vue, /svelte). Angular, Solid, Lit and " +
+    "plain HTML use the custom element <penumbra-scene> (import 'penumbra-light/element') around " +
+    "the lit part: its options are attributes (theme, quality, night, preset, gloss, transition) " +
+    "and lights is a property (an array). Bind them explicitly, since some frameworks set " +
+    "properties on custom elements and a night property does nothing: Angular [attr.night] and " +
+    "[lights] (with CUSTOM_ELEMENTS_SCHEMA), Solid attr:night and prop:lights, Lit " +
+    LIT +
+    ' (render into the light DOM), plain HTML night="0.6" and el.lights = [...] in a ' +
+    "script. Recipes: docs/frameworks.md in the Penumbra repository.",
+].join("\n\n");
+
 /** A tool failure as a tool error, not a crash of the server. */
 const failure = (tool: string, error: unknown) => ({
   isError: true,
@@ -35,7 +61,10 @@ const failure = (tool: string, error: unknown) => ({
 });
 
 export function createServer(): McpServer {
-  const server = new McpServer({ name: "penumbra", version: "0.0.0" });
+  const server = new McpServer(
+    { name: "penumbra", version: "0.0.0" },
+    { instructions: INSTRUCTIONS },
+  );
   server.registerTool(
     "preview_depth",
     {
@@ -206,7 +235,8 @@ export function createServer(): McpServer {
         "Compose createScene options (JSON) for a mood from Penumbra's own controls, no presets: the time " +
         "of day gives the sun (sunAt) outdoors or window light indoors, and how dark it is (night, a sky " +
         "fill); lamps become warm point lights; dark gives the dark theme; gloss a glossy floor. Returns " +
-        "the options, then a note per choice. Pass them to createScene or to preview_depth's options.",
+        "the options, then a note per choice. Pass them to createScene, to <penumbra-scene> (as attributes, " +
+        "and lights as its property) or to preview_depth's options.",
       inputSchema: {
         time: z.number().min(0).max(24).describe("Hours since midnight, 0–24 (17.5 = 17:30)."),
         setting: z.enum(["indoor", "outdoor"]),

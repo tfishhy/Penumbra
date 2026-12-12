@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { PenumbraSceneElement } from "./element.ts";
 import { MATERIAL_NAMES } from "./material.ts";
 
 // The penumbra-depth skill (packages/skill) must only teach what the engine
@@ -12,6 +13,7 @@ const examples = readdirSync(join(dir, "examples")).map((f) => ({
   text: readFileSync(join(dir, "examples", f), "utf8"),
 }));
 const apiMd = readFileSync(join(import.meta.dirname, "..", "..", "..", "docs", "api.md"), "utf8");
+const observed: readonly string[] = PenumbraSceneElement.observedAttributes;
 const all = [skill, ...examples.map((e) => e.text)].join("\n");
 
 describe("penumbra-depth skill", () => {
@@ -20,6 +22,33 @@ describe("penumbra-depth skill", () => {
     expect(front?.[1]).toBe("penumbra-depth");
     expect(front?.[2]?.length).toBeGreaterThan(80);
     expect(front?.[2]?.length).toBeLessThanOrEqual(1024);
+  });
+
+  it("wires the scene into every framework: bindings or <penumbra-scene> (24.4)", () => {
+    for (const binding of ["penumbra-light/react", "penumbra-light/vue", "penumbra-light/svelte"])
+      expect(skill, binding).toContain(binding);
+    expect(skill).toContain("<penumbra-scene>");
+    expect(skill).toContain('import "penumbra-light/element"');
+    expect(skill).toMatch(/`lights` is a \*\*property\*\*/);
+    const table = skill.split("| attribute (`night`")[1]?.split("\n\n")[0] ?? "";
+    for (const [name, attr, prop] of [
+      ["Angular", "[attr.night]", "[lights]"],
+      ["Solid", "attr:night", "prop:lights"],
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: Lit's syntax, as text
+      ["Lit", "night=${night}", ".lights=${lights}"],
+      ["plain HTML", 'night="0.6"', "el.lights"],
+    ] as const) {
+      const row = table.split("\n").find((r) => r.startsWith(`| ${name}`)) ?? "";
+      expect(row, name).toContain(attr);
+      expect(row, name).toContain(prop);
+    }
+    expect(skill).toContain("CUSTOM_ELEMENTS_SCHEMA");
+    expect(skill).toContain("docs/frameworks.md");
+    // The element's attributes named in the skill are ones it observes.
+    const attrs = skill.match(/are \*\*attributes\*\* \(([^)]*)\)/)?.[1] ?? "";
+    const names = [...attrs.matchAll(/`([a-z]+)`/g)].map((m) => m[1]);
+    expect(names.length).toBe(6);
+    for (const n of names) expect(observed, n).toContain(n);
   });
 
   it("names only real materials", () => {

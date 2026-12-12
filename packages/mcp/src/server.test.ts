@@ -26,6 +26,21 @@ describe("penumbra MCP server", () => {
     expect(props).toEqual(expect.arrayContaining(["url", "html", "options", "depth"]));
   });
 
+  it("tells assistants how to wire the scene into any framework (24.4)", async () => {
+    const client = await connect();
+    const text = client.getInstructions() ?? "";
+    expect(text).toContain("<penumbra-scene>");
+    expect(text).toContain("penumbra-light/element");
+    expect(text).toMatch(/lights is a property/);
+    for (const name of ["React", "Vue", "Svelte", "Angular", "Solid", "Lit", "plain HTML"])
+      expect(text, name).toContain(name);
+    // Each framework's explicit attribute and property syntax.
+    for (const syntax of ["[attr.night]", "[lights]", "attr:night", "prop:lights", ".lights="])
+      expect(text, syntax).toContain(syntax);
+    expect(text).toContain("CUSTOM_ELEMENTS_SCHEMA");
+    expect(text).toContain("docs/frameworks.md");
+  });
+
   it("reports a bad call as a tool error, not a crash", async () => {
     const client = await connect();
     const r = await client.callTool({ name: "preview_depth", arguments: {} });

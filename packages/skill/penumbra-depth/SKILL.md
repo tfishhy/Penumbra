@@ -12,7 +12,18 @@ import { createScene } from "penumbra-light";
 createScene({ theme: "auto" }); // lights every [data-depth] element under <body>
 ```
 
-React (`penumbra-light/react`): `<DepthProvider theme="auto">` around the app, and `<Depth z={8} material="plastic">` instead of the attributes (other attributes such as `data-depth-hover` pass straight through).
+React (`penumbra-light/react`): `<DepthProvider theme="auto">` around the app, and `<Depth z={8} material="plastic">` instead of the attributes (other attributes such as `data-depth-hover` pass straight through). Vue (`penumbra-light/vue`) and Svelte (`penumbra-light/svelte`) have bindings of their own (`docs/api.md`).
+
+**Any other framework (Angular, Solid, Lit) or plain HTML:** wrap the lit part in the custom element `<penumbra-scene>` (`import "penumbra-light/element"`), which owns one scene for the `[data-depth]` elements inside it. Its options are **attributes** (`theme`, `quality`, `night`, `preset`, `gloss`, `transition`); `lights` is a **property** (an array, which attributes can't carry). Some frameworks bind custom elements as properties by default, and a `night` property does nothing, so say which:
+
+| | attribute (`night`, `preset`…) | property (`lights`) |
+|---|---|---|
+| Angular (add `CUSTOM_ELEMENTS_SCHEMA`) | `[attr.night]="night()"` | `[lights]="lights()"` |
+| Solid | `attr:night={night()}` | `prop:lights={lights()}` |
+| Lit (render into the light DOM) | `night=${night}` | `.lights=${lights}` |
+| plain HTML | `night="0.6"` | `el.lights = [...]` in a script |
+
+Full recipes: `docs/frameworks.md` in the repo.
 
 ## Steps
 
