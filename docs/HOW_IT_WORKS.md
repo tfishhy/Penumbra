@@ -346,3 +346,11 @@ A preset is a function from a name and the viewport size to a light list, plus a
 
 **Code that loads with its first use.** Hover and press lifts (`lift.ts`) join the shader extras, shapes, embossed text and the worker: a scan that finds the first `data-depth-hover` or `data-depth-press` element imports the chunk, which then adds its pointer and focus listeners.
 
+## Touch, a coloured sun without WebGPU, and room (Phase 21)
+
+**A finger is not a pointer.** On a touch screen, the browser hands a drag to scrolling at the first pan and cancels the finger's pointer (`pointercancel`): no more `pointermove`s. Touch events keep firing while the page scrolls, so the scene also listens to them (passive, so they never hold up scrolling) and takes `touches[0]`, whose `clientX`/`clientY` are the same layout-viewport px as a pointer's. When the last finger lifts at night, the cursor glides back to the resting point over 300 ms (smoothstep in position, and its strength eases to the resting `night`), then rests from there: no light going out under the finger and popping back on in the middle. A follow-spot keeps its aim, as for a pointer that leaves.
+
+**A coloured sun in CSS.** The GPU's veil for a directional light has E = 1 everywhere it isn't shadowed, so the fallback paints it as one flat gradient in the sun's chroma, β = min(0.22 · intensity · saturation, 0.3) × (1 − night), under the lamps' pools on the same tint element.
+
+**What a core module keeps.** A bundler splits by module, not by export: if the core imports `light.ts`, every export of it that any chunk uses is in the core chunk, including functions only the lazily loaded fallback calls. Moving those (`lightPoint`, `pointShadow`) into `shadow.ts`, which only the fallback imports, took 0.28 KB out of the core.
+
