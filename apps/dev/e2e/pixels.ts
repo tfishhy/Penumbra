@@ -15,12 +15,19 @@ export async function samplePixels(page: Page, points: [number, number][]): Prom
       const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d");
       if (!ctx) throw new Error("no 2d context");
       ctx.drawImage(bitmap, 0, 0);
-      const scale = bitmap.width / window.innerWidth; // screenshot px per CSS px
+      // The screenshot is what is on screen (the visual viewport) in device
+      // px. Not bitmap.width / innerWidth: on a phone page wider than the
+      // screen innerWidth is the widened layout viewport (760 on a 390 px
+      // screen), and visualViewport.width leaves out a desktop scrollbar.
+      const v = window.visualViewport;
+      const scale = window.devicePixelRatio * (v?.scale ?? 1); // screenshot px per CSS px
+      const ox = v?.offsetLeft ?? 0;
+      const oy = v?.offsetTop ?? 0;
       // One getImageData for the whole image, then index into it: per-point
       // calls are far too slow for dense grids.
       const data = ctx.getImageData(0, 0, bitmap.width, bitmap.height).data;
       return points.map(([x, y]) => {
-        const i = (Math.floor(y * scale) * bitmap.width + Math.floor(x * scale)) * 4;
+        const i = (Math.floor((y - oy) * scale) * bitmap.width + Math.floor((x - ox) * scale)) * 4;
         return [data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0] as [number, number, number];
       });
     },

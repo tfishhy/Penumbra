@@ -78,3 +78,37 @@ test("the fallback's night is lit in the middle before the pointer arrives", asy
   test.info().annotations.push({ type: "css", description: `${middle} vs ${corner}` });
   expect((middle ?? 0) - (corner ?? 0)).toBeGreaterThan(3);
 });
+
+// Roadmap 20.1: on a phone page wider than the screen, mobile browsers widen
+// the layout viewport (innerWidth 760 on a 390 px screen), so resting at its
+// centre put the flashlight in the screen's bottom-right corner. It rests at
+// the visual viewport's centre: what is actually on screen.
+test.describe("on a phone page wider than the screen", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  test("the resting cursor is in the middle of the screen", async ({ page }) => {
+    await waitForScene(page, "/scenarios.html?s=flashlight");
+    await page.evaluate(() =>
+      document.documentElement.dispatchEvent(new PointerEvent("pointerleave")),
+    );
+    await page.waitForTimeout(800);
+    const view = await page.evaluate(() => ({
+      iw: innerWidth,
+      vw: visualViewport?.width ?? innerWidth,
+    }));
+    // The premise: this page is wider than the screen.
+    expect(view.iw).toBeGreaterThan(view.vw + 100);
+    // Median luminance of a small patch at the screen's middle and at its
+    // bottom-right corner (both on cards, so text doesn't decide it).
+    const patch = async (cx: number, cy: number) => {
+      const pts: [number, number][] = [];
+      for (let i = -2; i <= 2; i++)
+        for (let j = -2; j <= 2; j++) pts.push([cx + i * 6, cy + j * 6]);
+      const l = (await samplePixels(page, pts)).map((c) => lum(c) * 255).sort((a, b) => a - b);
+      return l[Math.floor(l.length / 2)] ?? 0;
+    };
+    const middle = await patch(195, 422);
+    const corner = await patch(360, 815);
+    test.info().annotations.push({ type: "phone", description: `${middle} vs ${corner}` });
+    expect(middle - corner).toBeGreaterThan(5);
+  });
+});

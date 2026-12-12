@@ -231,7 +231,12 @@ export function createScene(options: SceneOptions = {}): Scene {
     const view =
       typeof window === "undefined"
         ? { width: 1280, height: 800 }
-        : { width: window.innerWidth, height: window.innerHeight };
+        : {
+            // What is on screen (see restPoint): on a phone page wider than
+            // the screen, innerWidth is the widened layout viewport.
+            width: window.visualViewport?.width ?? window.innerWidth,
+            height: window.visualViewport?.height ?? window.innerHeight,
+          };
     const preset = presetLights(name, view);
     explicit = preset.lights.map(resolveLight);
     if (!themeChosen) themeOption = preset.theme ?? "light";
@@ -301,7 +306,17 @@ export function createScene(options: SceneOptions = {}): Scene {
   // is dark (by day, nothing: 16.2's behaviour), and a follow-spot aims
   // there (roadmap 18.2).
   const resting = () => pointer === null && night > 0 && typeof window !== "undefined";
-  const restPoint = () => ({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
+  // The centre of what is on screen: the visual viewport, in the layout
+  // viewport's px (where pointer events and lights live). On a phone page
+  // wider than the screen, mobile browsers widen the layout viewport
+  // (innerWidth 760 on a 390 px screen), so its centre is off screen
+  // (roadmap 20.1); the visual viewport also follows a pinch-zoom.
+  const restPoint = () => {
+    const v = window.visualViewport;
+    return v
+      ? { x: v.offsetLeft + v.width / 2, y: v.offsetTop + v.height / 2 }
+      : { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+  };
   const sentPointer = () => pointer ?? (resting() ? restPoint() : null);
   const withPresence = (lights: Light[]) => {
     const p = resting() ? Math.min(night, 1) : presence;
@@ -328,6 +343,10 @@ export function createScene(options: SceneOptions = {}): Scene {
     fadeCursor(0);
     applyLights(true);
   };
+  // A pan or pinch moves what is on screen, and the resting cursor with it.
+  const onViewport = () => {
+    if (resting()) applyLights(true);
+  };
   let tracking = false;
   const trackPointer = (on: boolean) => {
     if (on === tracking) return;
@@ -336,9 +355,13 @@ export function createScene(options: SceneOptions = {}): Scene {
     if (on) {
       window.addEventListener("pointermove", onPointerMove, { passive: true });
       html.addEventListener("pointerleave", onPointerLeave);
+      window.visualViewport?.addEventListener("scroll", onViewport, { passive: true });
+      window.visualViewport?.addEventListener("resize", onViewport, { passive: true });
     } else {
       window.removeEventListener("pointermove", onPointerMove);
       html.removeEventListener("pointerleave", onPointerLeave);
+      window.visualViewport?.removeEventListener("scroll", onViewport);
+      window.visualViewport?.removeEventListener("resize", onViewport);
     }
   };
   let following = false;
