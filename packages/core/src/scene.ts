@@ -146,8 +146,18 @@ export const DEFAULT_BOUNCE: Required<BounceOptions> = { strength: 1, reach: 512
 export interface Scene {
   /** The renderer in use (see SceneMode). */
   readonly mode: SceneMode;
-  /** Resolves with the mode once the renderer is chosen and running. */
+  /**
+   * Resolves with the mode once the renderer is chosen and running, and
+   * (WebGPU) its shaders for the lights and options set have compiled.
+   */
   readonly ready: Promise<SceneMode>;
+  /**
+   * Resolves once everything set so far can be drawn: WebGPU compiles its
+   * shaders off the page's thread, so a change that turns on a new effect
+   * (night, haze, glass…) shows a moment later. For screenshots and tests
+   * that sample right after a change. Resolves at once without WebGPU.
+   */
+  settled(): Promise<void>;
   /** The WebGPU device and canvas, for diagnostics; null in other modes and with `worker`. */
   readonly gpu: { device: GPUDevice; format: GPUTextureFormat; canvas: HTMLCanvasElement } | null;
   /** Manual mode: replace all slabs. (In DOM mode, edit the DOM instead.) WebGPU only. */
@@ -606,9 +616,10 @@ export function createScene(options: SceneOptions = {}): Scene {
       nextMode = "css";
     }
     const adopted = adopt(next, nextMode);
-    // Ready means the first frame is lit: the GPU's pipelines for what was
-    // set (adopt applied it all) have compiled, off the page's thread.
-    await renderer?.settled?.();
+    // Ready means the GPU's pipelines for what was set (adopt applied it
+    // all) have compiled, off the page's thread. Not for the page's
+    // elements: that needs a frame, and a hidden tab draws none.
+    await renderer?.settled?.(false);
     return adopted;
   };
   // Loaded only where it's used: pages with WebGPU never fetch it.
@@ -651,6 +662,10 @@ export function createScene(options: SceneOptions = {}): Scene {
       return mode;
     },
     ready,
+    async settled() {
+      await ready;
+      await renderer?.settled?.();
+    },
     get gpu() {
       return gpu;
     },

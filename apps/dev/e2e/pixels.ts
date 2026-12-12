@@ -47,6 +47,13 @@ export async function waitForScene(page: Page, path = "/"): Promise<void> {
   if (!/[?&]quality=/.test(path)) path += `${path.includes("?") ? "&" : "?"}quality=medium`;
   await page.goto(path);
   await page.locator("#status[data-state='ready']").waitFor();
+  // WebGPU compiles the shaders the page's elements need (glass,
+  // materials) in the background once a frame has read them: sample the
+  // finished look, not the first frames.
+  await page.evaluate(async () => {
+    const scene = (window as unknown as { penumbra?: { settled?(): Promise<void> } }).penumbra;
+    await scene?.settled?.();
+  });
 }
 
 /** Bounding box of a selector, as plain numbers. */
@@ -75,6 +82,9 @@ export async function box(page: Page, selector: string) {
  */
 export async function waitForStillScene(page: Page, path = "/"): Promise<void> {
   await page.clock.install();
+  // Held by an earlier call: let the new page run until it has settled
+  // (its first frames read the page and start its shaders' compiles).
+  await page.clock.resume();
   await waitForScene(page, path);
   const now = await page.evaluate(() => Date.now());
   await page.clock.pauseAt(now + 100);

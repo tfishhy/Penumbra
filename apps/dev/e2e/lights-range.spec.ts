@@ -318,7 +318,7 @@ test("flicker: a candle's light and shadows waver, and hold still under reduced 
 }) => {
   // Up to 12 screenshots: slower than the default 30 s allows under a busy
   // software rasteriser.
-  test.setTimeout(90_000);
+  test.setTimeout(150_000);
   // A warm lamp at (461, 336), 160 px up, flicker 0.6. Points in and around
   // Tall's shadow and on the lit page near the lamp.
   const points: [number, number][] = [

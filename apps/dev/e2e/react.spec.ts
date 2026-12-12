@@ -64,6 +64,12 @@ test("transition eases a change of night; without it the change is immediate", a
     // The ease chunk loads in real time; 500 ms was too little under a
     // loaded run (25.4).
     await page.waitForTimeout(2000);
+    // The fade's first frame asks for its effect (night, a hue), whose
+    // shaders compile in the background: draw it, then wait until they can.
+    await advance(page, 32);
+    await page.evaluate(() =>
+      (window as unknown as { penumbra: { settled(): Promise<void> } }).penumbra.settled(),
+    );
     await advance(page, 2_500);
     const [mid = []] = await samplePixels(page, [far]);
     const midAt = 2_500;

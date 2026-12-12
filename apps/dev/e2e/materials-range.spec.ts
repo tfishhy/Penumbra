@@ -301,6 +301,11 @@ test("caustics: glass focuses a lamp's light into a bright band just inside its 
     ]);
   });
   await page.waitForTimeout(800);
+  // The glass's caustics compile in the background once a frame has read it.
+  await page.evaluate(() =>
+    (window as unknown as { penumbra: { settled(): Promise<void> } }).penumbra.settled(),
+  );
+  await page.waitForTimeout(800);
   const xs = Array.from({ length: 20 }, (_, i) => 742 + i);
   const px = await samplePixels(
     page,

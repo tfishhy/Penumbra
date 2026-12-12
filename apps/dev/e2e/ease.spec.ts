@@ -26,6 +26,12 @@ test("setNight with a duration dims the room gradually", async ({ page }) => {
   // The ease chunk loads in real time; 500 ms was too little under a
   // loaded run (25.4).
   await page.waitForTimeout(2000);
+  // The fade's first frame asks for its effect (night, a hue), whose
+  // shaders compile in the background: draw it, then wait until they can.
+  await advance(page, 32);
+  await page.evaluate(() =>
+    (window as unknown as { penumbra: { settled(): Promise<void> } }).penumbra.settled(),
+  );
   await advance(page, 3000); // 30 % of the way: smoothstep 0.22
   const [mid = 0] = (await samplePixels(page, far)).map(luma);
   await advance(page, 10000);
@@ -47,6 +53,10 @@ test("setLights with a duration shifts a lamp's colour through the colours betwe
     p.setLights(lights);
     return lights;
   });
+  // The coloured lamp's shaders compile in the background.
+  await page.evaluate(() =>
+    (window as unknown as { penumbra: { settled(): Promise<void> } }).penumbra.settled(),
+  );
   await advance(page, 800);
   // Just beside the lamp, where its colour shows most.
   const at: [number, number][] = await page.evaluate(() => {
@@ -71,6 +81,12 @@ test("setLights with a duration shifts a lamp's colour through the colours betwe
   // The ease chunk loads in real time; 500 ms was too little under a
   // loaded run (25.4).
   await page.waitForTimeout(2000);
+  // The fade's first frame asks for its effect (night, a hue), whose
+  // shaders compile in the background: draw it, then wait until they can.
+  await advance(page, 32);
+  await page.evaluate(() =>
+    (window as unknown as { penumbra: { settled(): Promise<void> } }).penumbra.settled(),
+  );
   await advance(page, 3000); // 30 % of the way: smoothstep 0.22
   const [mid = 0] = (await samplePixels(page, at)).map(warmth);
   await advance(page, 10000);

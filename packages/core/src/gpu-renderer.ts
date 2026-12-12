@@ -52,6 +52,18 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
     sync = createDomSync(options.root, () => overlay.invalidate(), true);
   }
 
+  // The page read once (its elements decide some shader features: glass,
+  // materials): `settled` waits for it, then for the compiles it started.
+  let readOnce = () => {};
+  const firstRead: Promise<void> = sync
+    ? new Promise((resolve) => {
+        readOnce = () => {
+          readOnce = () => {};
+          resolve();
+        };
+      })
+    : Promise.resolve();
+
   overlay.setFrameCallback((encoder, frame) => {
     const start = performance.now();
     let readMs = 0;
@@ -59,6 +71,7 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
     // Read phase first (layout reads, no DOM writes), then GPU work.
     if (sync) {
       const slabs = sync.read();
+      readOnce();
       readMs = performance.now() - start;
       // Shapes rasterised since last frame go up before the slabs that
       // point at them are drawn.
@@ -142,7 +155,13 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
 
   return {
     lost: overlay.lost,
-    settled: () => shadows.settled(),
+    settled: async (afterRead = true) => {
+      // Features the page's elements decide (glass, materials) are known
+      // after a frame has read them. `ready` doesn't wait for that frame:
+      // a hidden tab (or a test's held clock) draws none.
+      if (afterRead) await firstRead;
+      await shadows.settled();
+    },
     setLights(lights, pointer) {
       shadows.setLights(lights, pointer);
       changed();

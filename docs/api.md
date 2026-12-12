@@ -137,7 +137,8 @@ Returns at once. The renderer starts asynchronously, and every setting made befo
 | Member | |
 |---|---|
 | `mode` | `"starting"`, then `"webgpu"`, `"css"` or `"none"` (`renderer: "webgpu"` without WebGPU, or destroyed). A `"webgpu"` scene whose GPU device is lost (not by `destroy()`) switches to `"css"`, keeping its settings (`"none"` with `renderer: "webgpu"`); `ready` has already resolved by then. |
-| `ready` | `Promise<SceneMode>`: resolves once the renderer runs. |
+| `ready` | `Promise<SceneMode>`: resolves once the renderer runs and, with WebGPU, its shaders for the lights and options set have compiled (off the page's thread). |
+| `settled()` | `Promise<void>`: resolves once everything set so far can be drawn, including what the page's elements need (after a frame has read them). WebGPU compiles a newly needed effect (night, haze, glass…) in the background, so it shows a moment after the change; await this before a screenshot. Resolves at once without WebGPU. |
 | `setLights(lights, { duration }?)` / `lights` | Replace all lights / the lights in effect. With `duration` (ms), ease from the lights shown to the new ones: lights paired by position and of one type move (positions, angles, colours, strengths in between: a lamp slides, a sun turns, a colour shifts), others fade out as the new ones fade in. Instant under reduced motion and in the CSS fallback. A change during a fade starts from where it is. |
 | `setPreset(name, { duration? })` | Replace the lights with a preset rig (and its theme, unless the app chose one); with `duration` (ms), ease there, as `setLights` does. |
 | `setLight(partial)` / `light` | Update the first directional light / read it. |
