@@ -119,3 +119,27 @@ test("a warm lamp's shadows stay neutral in the fallback as on the GPU", async (
   expect(cssWarm.open - cssWhite.open).toBeLessThan(-8);
   expect(Math.abs(css - gpu)).toBeLessThanOrEqual(4);
 });
+
+// Roadmap 23.1: on a dark page the fallback's pool layer leaves each raised
+// element's box unlit (19.1), and those holes were square: outside a rounded
+// card's corner a dark notch of unlit page showed. The lab candle, dark
+// theme: 2 px outside the tall card's top-right corner along its diagonal,
+// against the page just right of the card at the same height. Before 23.1:
+// 14 darker; after: within 1.
+test("the fallback's dark-page pool holes follow rounded corners", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=candle&flicker=0&haze=0&theme=dark&renderer=css");
+  await page.waitForTimeout(800);
+  const card = await page.locator(".card.tall").boundingBox();
+  if (!card) throw new Error("no tall card");
+  const radius = 18;
+  const d = (radius + 2) * Math.SQRT1_2;
+  const right = card.x + card.width;
+  const corner: [number, number] = [
+    Math.round(right - radius + d),
+    Math.round(card.y + radius - d),
+  ];
+  const beside: [number, number] = [Math.round(right + 4), corner[1]];
+  const [notch, open] = (await samplePixels(page, [corner, beside])).map(luma);
+  test.info().annotations.push({ type: "luma", description: `corner ${notch} beside ${open}` });
+  expect(Math.abs((open ?? 0) - (notch ?? 0))).toBeLessThan(4);
+});

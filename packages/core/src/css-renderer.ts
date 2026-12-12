@@ -148,6 +148,8 @@ export interface LampBox {
   receiverZ: number;
   /** How much light its material blocks, 0..1. */
   opacity: number;
+  /** Its corner radius in px (the top-left one), 0 or absent for square. */
+  radius?: number;
 }
 
 /**
@@ -706,7 +708,7 @@ export function poolLayer(
   view: LampView,
   pointer: { x: number; y: number } | null,
   dark = 0,
-  holes: readonly { x: number; y: number; w: number; h: number }[] = [],
+  holes: readonly ViewRect[] = [],
 ): string {
   const scale = 1 - Math.min(Math.max(night, 0), 1);
   if (!(scale > 0)) return "";
@@ -722,9 +724,9 @@ export function poolLayer(
     const images = pools.map((p) =>
       p.make((e) => `rgb(${p.rgb} / ${a3(k * (1 - Math.exp(-2 * p.i * e)))})`),
     );
-    const mask = holes.length
-      ? ` mask-image: linear-gradient(#000, #000)${", linear-gradient(#000 0 0)".repeat(holes.length)}; mask-position: 0 0, ${holes.map((h) => `${round(h.x)}px ${round(h.y)}px`).join(", ")}; mask-size: 100% 100%, ${holes.map((h) => `${round(h.w)}px ${round(h.h)}px`).join(", ")}; mask-repeat: no-repeat; mask-composite: subtract${", add".repeat(holes.length)};`
-      : "";
+    // Each hole is the element's own rounded box (maskRect), so no square
+    // notch of unlit page shows outside a rounded card's corners (23.1).
+    const mask = holes.length ? maskLayers([FULL_MASK, ...holes.map(maskRect)], 0) : "";
     return `:where(html)::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2147483646; mix-blend-mode: screen; background-image: ${images.join(", ")};${mask} }`;
   }
   let sum = 0;
@@ -762,24 +764,55 @@ export const CSS_TINT_MAX = 0.3;
  * room carries the lamps' colour instead. A coloured sun (directional
  * light) tints the whole page evenly, E = 1 (roadmap 21.2).
  */
-/** A rectangle in viewport px, its edges softened by a Gaussian of σ `blur`. */
+/**
+ * A rectangle in viewport px, its edges softened by a Gaussian of σ `blur`,
+ * its corners rounded by `radius` px.
+ */
 export interface ViewRect {
   x: number;
   y: number;
   w: number;
   h: number;
   blur?: number;
+  radius?: number;
+}
+
+interface MaskLayer {
+  image: string;
+  position: string;
+  size: string;
+}
+
+/** A mask layer covering the whole element. */
+const FULL_MASK: MaskLayer = {
+  image: "linear-gradient(#000, #000)",
+  position: "0 0",
+  size: "100% 100%",
+};
+
+/**
+ * The mask declarations for a list of layers, top to bottom. mask-composite
+ * works from the bottom up, each layer onto the result below it: the layer
+ * at index `subtract` takes away what lies below it, every other one adds.
+ */
+function maskLayers(layers: readonly MaskLayer[], subtract: number): string {
+  const list = (k: keyof MaskLayer) => layers.map((l) => l[k]).join(", ");
+  const ops = layers.map((_, i) => (i === subtract ? "subtract" : "add")).join(", ");
+  return ` mask-image: ${list("image")}; mask-position: ${list("position")}; mask-size: ${list("size")}; mask-repeat: no-repeat; mask-composite: ${ops};`;
 }
 
 /**
- * A mask layer for one rectangle: a hard one is a solid gradient sized and
- * placed on it; a soft one is an SVG image of the rectangle through a
- * Gaussian blur (feGaussianBlur, σ = blur), with 3σ of room on every side
- * for the fade, placed so the rectangle lands where it belongs.
+ * A mask layer for one rectangle: a hard square one is a solid gradient
+ * sized and placed on it; otherwise an SVG image of the rectangle, its
+ * corners rounded (`rect rx`, the element's own border radius, roadmap
+ * 23.1), through a Gaussian blur when soft (feGaussianBlur, σ = blur), with
+ * 3σ of room on every side for the fade, placed so the rectangle lands
+ * where it belongs.
  */
-function maskRect(r: ViewRect): { image: string; position: string; size: string } {
+function maskRect(r: ViewRect): MaskLayer {
   const b = round(r.blur ?? 0);
-  if (!(b > 0)) {
+  const rx = round(Math.min(Math.max(r.radius ?? 0, 0), r.w / 2, r.h / 2));
+  if (!(b > 0) && !(rx > 0)) {
     return {
       image: "linear-gradient(#000 0 0)",
       position: `${round(r.x)}px ${round(r.y)}px`,
@@ -789,12 +822,29 @@ function maskRect(r: ViewRect): { image: string; position: string; size: string 
   const pad = 3 * b;
   const w = round(r.w + 2 * pad);
   const h = round(r.h + 2 * pad);
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'><filter id='b' x='-1' y='-1' width='3' height='3'><feGaussianBlur stdDeviation='${b}'/></filter><rect x='${pad}' y='${pad}' width='${round(r.w)}' height='${round(r.h)}' filter='url(%23b)'/></svg>`;
+  const filter =
+    b > 0
+      ? `<filter id='b' x='-1' y='-1' width='3' height='3'><feGaussianBlur stdDeviation='${b}'/></filter>`
+      : "";
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'>${filter}<rect x='${pad}' y='${pad}' width='${round(r.w)}' height='${round(r.h)}'${rx > 0 ? ` rx='${rx}'` : ""}${b > 0 ? " filter='url(%23b)'" : ""}/></svg>`;
   return {
     image: `url("data:image/svg+xml,${svg}")`,
     position: `${round(r.x - pad)}px ${round(r.y - pad)}px`,
     size: `${w}px ${h}px`,
   };
+}
+
+/**
+ * A computed border radius ("18px", "50%", or "18px 10px" for an ellipse)
+ * as one radius in px for a w × h box: the first value, a percentage of the
+ * smaller side, at most half of it.
+ */
+export function cornerRadius(value: string, w: number, h: number): number {
+  const first = value.trim().split(/\s+/)[0] ?? "";
+  const n = Number.parseFloat(first);
+  if (!(n > 0)) return 0;
+  const px = first.endsWith("%") ? (n / 100) * Math.min(w, h) : n;
+  return Math.min(px, w / 2, h / 2);
 }
 
 /** A shadow lighter than this keeps the tint (cutting it would show a step). */
@@ -862,6 +912,8 @@ export function tintCuts(
         w: 2 * (box.halfW + spread),
         h: 2 * (box.halfH + spread),
         blur: (cast.sigma * BLUR_PER_SIGMA) / 2,
+        // CSS grows a box-shadow's corner radius by its spread.
+        radius: (box.radius ?? 0) + spread,
       });
       keeps.add(box);
     }
@@ -873,6 +925,7 @@ export function tintCuts(
       y: b.cy - b.halfH - view.scrollY,
       w: 2 * b.halfW,
       h: 2 * b.halfH,
+      radius: b.radius ?? 0,
     })),
   };
 }
@@ -916,13 +969,12 @@ export function tintLayer(
   // layer onto the result below it: the cuts add into their union, the full
   // layer subtracts it (full minus the shadows), and each kept box adds back
   // its caster's face.
-  let mask = "";
-  if (holes.cuts.length) {
-    const full = { image: "linear-gradient(#000, #000)", position: "0 0", size: "100% 100%" };
-    const layers = [...holes.keeps.map(maskRect), full, ...holes.cuts.map(maskRect)];
-    const list = (k: "image" | "position" | "size") => layers.map((l) => l[k]).join(", ");
-    mask = ` mask-image: ${list("image")}; mask-position: ${list("position")}; mask-size: ${list("size")}; mask-repeat: no-repeat; mask-composite: ${layers.map((l) => (l === full ? "subtract" : "add")).join(", ")};`;
-  }
+  const mask = holes.cuts.length
+    ? maskLayers(
+        [...holes.keeps.map(maskRect), FULL_MASK, ...holes.cuts.map(maskRect)],
+        holes.keeps.length,
+      )
+    : "";
   return `[data-penumbra-tint] { position: fixed; inset: 0; pointer-events: none; z-index: 2147483646; background-image: ${images.join(", ")};${mask} }`;
 }
 
@@ -972,6 +1024,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
             y: (box?.cy ?? 0) - (box?.halfH ?? 0) - view.scrollY,
             w: 2 * (box?.halfW ?? 0),
             h: 2 * (box?.halfH ?? 0),
+            radius: box?.radius ?? 0,
           }))
       : [];
     const tint = tintLayer(
@@ -1044,10 +1097,13 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     const x = window.scrollX;
     const y = window.scrollY;
     const rects = lit.map((e) => e.el.getBoundingClientRect()); // reads, then no writes
+    // Corner radii (a style read): the cut-outs follow rounded corners.
+    const radii = lit.map((e) => getComputedStyle(e.el).borderTopLeftRadius);
     lit.forEach((e, i) => {
       const r = rects[i];
       e.box = r
         ? {
+            radius: cornerRadius(radii[i] ?? "", r.width, r.height),
             cx: r.left + r.width / 2 + x,
             cy: r.top + r.height / 2 + y,
             halfW: r.width / 2,

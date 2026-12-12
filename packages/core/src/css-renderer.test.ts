@@ -4,6 +4,7 @@ import {
   CSS_NIGHT_DARK,
   CSS_TINT_GAIN,
   CSS_TINT_MAX,
+  cornerRadius,
   cssReflection,
   cssShadow,
   EDGE_LIGHT,
@@ -584,7 +585,7 @@ describe("tintCuts (roadmap 22.2)", () => {
     expect(cuts[0]?.w).toBeCloseTo(100 + 2 * half);
     expect(cuts[0]?.blur).toBeCloseTo(c.sigma); // blur radius 2σ is a Gaussian of σ
     expect((cuts[0]?.x ?? 0) + (cuts[0]?.w ?? 0) / 2).toBeLessThan(200); // pushed away from the lamp
-    expect(keeps).toEqual([{ x: 150, y: 270, w: 100, h: 60 }]);
+    expect(keeps).toEqual([{ x: 150, y: 270, w: 100, h: 60, radius: 0 }]);
   });
 
   it("cuts nothing for white light, a flat element or one far past the lamp's reach", () => {
@@ -611,5 +612,41 @@ describe("tintCuts (roadmap 22.2)", () => {
     expect(css).toContain("150px 270px"); // the kept face's position
     expect(css).toContain("feGaussianBlur"); // the cut is soft
     expect(tintLayer([warm], 0, view, null)).not.toContain("mask");
+  });
+
+  // Roadmap 23.1: rounded cards cut rounded holes.
+  it("rounds the cuts and kept faces by the element's radius, the cuts grown by the spread", () => {
+    const { cuts, keeps } = tintCuts([{ ...card, radius: 18 }], [warm], null, view);
+    const spread = ((cuts[0]?.w ?? 0) - 100) / 2;
+    expect(spread).toBeGreaterThan(0);
+    expect(cuts[0]?.radius).toBeCloseTo(18 + spread);
+    expect(keeps[0]?.radius).toBe(18);
+    const css = tintLayer([warm], 0, view, null, { cuts, keeps });
+    expect(css).toContain("rx='18'");
+  });
+});
+
+describe("rounded cut-outs (roadmap 23.1)", () => {
+  it("reads a computed border radius as px, clamped to half the smaller side", () => {
+    expect(cornerRadius("18px", 200, 100)).toBe(18);
+    expect(cornerRadius("50%", 70, 70)).toBe(35);
+    expect(cornerRadius("12px 30px", 200, 100)).toBe(12);
+    expect(cornerRadius("999px", 26, 160)).toBe(13);
+    expect(cornerRadius("0px", 100, 100)).toBe(0);
+    expect(cornerRadius("", 100, 100)).toBe(0);
+  });
+
+  it("cuts a dark page's pool holes as rounded SVG rectangles, square ones as gradients", () => {
+    const view = { scrollX: 0, scrollY: 0, width: 1000, height: 800 };
+    const lamp = resolveLight({ type: "point", x: 500, y: 400, height: 200 });
+    const round = poolLayer([lamp], 0, view, null, 1, [
+      { x: 10, y: 20, w: 100, h: 60, radius: 16 },
+    ]);
+    expect(round).toContain("rx='16'");
+    expect(round).not.toContain("feGaussianBlur"); // a hard edge, as the GPU's
+    expect(round).toContain("mask-composite: subtract, add;");
+    const square = poolLayer([lamp], 0, view, null, 1, [{ x: 10, y: 20, w: 100, h: 60 }]);
+    expect(square).not.toContain("svg");
+    expect(square).toContain("10px 20px");
   });
 });
