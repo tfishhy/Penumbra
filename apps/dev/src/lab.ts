@@ -108,7 +108,16 @@ function modeLights(): LightInput[] {
       ];
     case "time":
       // The sun at ?time= (hours, default 17.5: late afternoon), see sunAt.
-      return [{ type: "directional", ...sunAt(Number(params.get("time") ?? 17.5)), haze }, sky];
+      // ?color= overrides the sun's colour (roadmap 23.2's test: warm vs white).
+      return [
+        {
+          type: "directional",
+          ...sunAt(Number(params.get("time") ?? 17.5)),
+          ...(params.get("color") ? { color: params.get("color") ?? "" } : {}),
+          haze,
+        },
+        sky,
+      ];
     case "candle":
       // A warm, low lamp that flickers (click to move it): its light and
       // shadows waver. Still under prefers-reduced-motion.

@@ -758,9 +758,9 @@ export const CSS_TINT_MAX = 0.3;
  * element (`[data-penumbra-tint]`, no pointer events, hidden from
  * assistive technology), each lamp a gradient in its own colour; several
  * lamps go over each other rather than summing their chromas as the GPU
- * does (red, green and blue overlapping come out a mix, not neutral). Its
- * shadows aren't cut out of it (on the GPU the colour goes with the light,
- * so they stay neutral). Night fades it out, as on the GPU, whose night
+ * does (red, green and blue overlapping come out a mix, not neutral). The
+ * coloured lights' shadows are cut out of it (tintCuts), as on the GPU the
+ * colour goes with the light. Night fades it out, as on the GPU, whose night
  * room carries the lamps' colour instead. A coloured sun (directional
  * light) tints the whole page evenly, E = 1 (roadmap 21.2).
  */
@@ -852,25 +852,37 @@ const TINT_CUT_ALPHA = 0.2;
 /** At most this many cut-outs: each is a mask layer, redrawn on every scroll. */
 const TINT_CUTS_MAX = 48;
 
+/** Whether a light's colour tints the page (its saturation is above 1 %). */
+export function tints(l: Light): boolean {
+  if (!(l.intensity > 0)) return false;
+  const [r, g, b] = parseColor(l.color) ?? [1, 1, 1];
+  const peak = Math.max(r, g, b);
+  return peak > 0 && 1 - Math.min(r, g, b) / peak > 0.01;
+}
+
 /**
- * Where the tint veil must leave the page neutral (roadmap 22.2): the
- * shadows that coloured lamps cast. On the GPU the hue veil goes with the
+ * Where the tint veil must leave the page neutral (roadmap 22.2, 23.2): the
+ * shadows that coloured lights cast. On the GPU the hue veil goes with the
  * light, so where an element blocks a warm lamp its shadow is the page's
  * own colour darkened, not warmed. The fallback's veil is one element over
  * the page, so it cuts holes in its mask instead:
- *  - `cuts`: each raised element's shadow box under each coloured point
- *    light (point, spot, cursor), the same box as its box-shadow (lampShadow:
- *    the cast's centre, the caster grown by the spread) with its blur,
- *    where that shadow is at least TINT_CUT_ALPHA dark;
+ *  - `cuts`: each raised element's shadow box under each coloured light,
+ *    with its blur and rounded corners, where that shadow is at least
+ *    TINT_CUT_ALPHA dark. The box is the one its box-shadow draws:
+ *      point, spot, cursor (lampShadow): the cast's centre, the caster
+ *        grown by the spread;
+ *      tube, panel, bar (stretchedShadow): the union of its translated
+ *        layers, each grown by the spread;
+ *      a sun (cssShadow): the caster moved by shadowStep × its height.
  *  - `keeps`: the casting elements' own boxes, added back, since a shadow's
- *    box lies partly under its caster, whose face the lamp lights (and
+ *    box lies partly under its caster, whose face the light lights (and
  *    tints).
- * Approximate: a cut removes every lamp's
- * tint there rather than only the blocked lamp's, and lights with extent
- * (tubes, panels, bars) and the sun don't cut. Only elements resting on
- * the page: a nested element's shadow lies on its parent's kept face.
- * `pointer` is the cursor in document px; boxes are in document px; the
- * result is in viewport px.
+ * Approximate: a cut removes every light's tint there rather than only the
+ * blocked light's, and a stretched shadow's box is its bounding box (a
+ * tube's diagonal shadow cuts a little more than it covers). Only elements
+ * resting on the page: a nested element's shadow lies on its parent's kept
+ * face. `pointer` is the cursor in document px; boxes are in document px;
+ * the result is in viewport px.
  */
 export function tintCuts(
   boxes: readonly LampBox[],
@@ -880,15 +892,69 @@ export function tintCuts(
 ): { cuts: ViewRect[]; keeps: ViewRect[] } {
   const cuts: ViewRect[] = [];
   const keeps = new Set<LampBox>();
+  // A cut: the caster's box moved by (dx, dy), `wider` and `taller` in all,
+  // and grown by `spread` on every side (CSS grows the corners with it),
+  // softened by σ.
+  const cut = (
+    box: LampBox,
+    dx: number,
+    dy: number,
+    spread: number,
+    sigma: number,
+    wider = 0,
+    taller = 0,
+  ) => {
+    const hw = box.halfW + wider / 2 + spread;
+    const hh = box.halfH + taller / 2 + spread;
+    cuts.push({
+      x: box.cx + dx - hw - view.scrollX,
+      y: box.cy + dy - hh - view.scrollY,
+      w: 2 * hw,
+      h: 2 * hh,
+      blur: sigma,
+      radius: (box.radius ?? 0) + spread,
+    });
+    keeps.add(box);
+  };
   for (const l of lights) {
-    if (l.type !== "point" && l.type !== "spot" && l.type !== "cursor") continue;
-    const [r, g, b] = parseColor(l.color) ?? [1, 1, 1];
-    const peak = Math.max(r, g, b);
-    if (!(peak > 0) || 1 - Math.min(r, g, b) / peak <= 0.01) continue; // white: no tint
-    const at = l.type === "cursor" ? pointer : ([l.x, l.y] as const);
-    if (!at) continue;
+    if (!tints(l)) continue;
+    const at =
+      l.type === "cursor"
+        ? pointer
+        : l.type === "point" || l.type === "spot"
+          ? ([l.x, l.y] as const)
+          : null;
+    if (l.type === "cursor" && !at) continue;
     for (const box of boxes) {
+      if (cuts.length >= TINT_CUTS_MAX) break;
       if (box.receiverZ !== 0 || !(box.z > 0) || box.opacity <= 0) continue;
+      if (l.type === "directional") {
+        // The sun's shadow (cssShadow): the box offset by shadowStep × z,
+        // blur radius 2σ with σ = z × softness (at least 0.5 px).
+        if (l.strength * box.opacity < TINT_CUT_ALPHA) continue;
+        const [sx, sy] = shadowStep(l);
+        cut(box, sx * box.z, sy * box.z, 0, Math.max(box.z * l.softness, 0.5));
+        continue;
+      }
+      const extended = stretchedLayers(l, box, view);
+      if (extended) {
+        // A long light's shadow: the bounding box of its layers, each the
+        // caster translated by (dx, dy) and grown by the same spread.
+        const { layers, reach } = extended;
+        const first = layers[0];
+        if (!first || l.strength * box.opacity * reach < TINT_CUT_ALPHA) continue;
+        let [x0, x1, y0, y1] = [first.dx, first.dx, first.dy, first.dy];
+        for (const layer of layers) {
+          x0 = Math.min(x0, layer.dx);
+          x1 = Math.max(x1, layer.dx);
+          y0 = Math.min(y0, layer.dy);
+          y1 = Math.max(y1, layer.dy);
+        }
+        // The union: centred on the layers' middle, wider by their spacing.
+        cut(box, (x0 + x1) / 2, (y0 + y1) / 2, first.spread, first.sigma, x1 - x0, y1 - y0);
+        continue;
+      }
+      if (!at || (l.type !== "point" && l.type !== "spot" && l.type !== "cursor")) continue;
       const cast = pointShadow(
         { lx: at[0], ly: at[1], height: l.height, size: l.size },
         { ...box, radius: 0 },
@@ -900,22 +966,12 @@ export function tintCuts(
       let reach = falloff(Math.hypot(box.cx - at[0], box.cy - at[1]), l.radius);
       if (l.type === "spot") reach *= spotReach(l, box.cx, box.cy, 0);
       if (l.strength * box.opacity * reach < TINT_CUT_ALPHA) continue;
-      if (cuts.length >= TINT_CUTS_MAX) break;
       // The box-shadow's own box: the caster grown by its spread (the
       // smaller side's growth, so it can be narrower than the cast on one
       // axis), softened as the shadow is: a CSS blur radius B is a Gaussian
       // of σ = B / 2, so the cut fades out with the shadow's own σ.
       const spread = Math.max(Math.min(cast.halfW - box.halfW, cast.halfH - box.halfH), 0);
-      cuts.push({
-        x: cast.cx - box.halfW - spread - view.scrollX,
-        y: cast.cy - box.halfH - spread - view.scrollY,
-        w: 2 * (box.halfW + spread),
-        h: 2 * (box.halfH + spread),
-        blur: (cast.sigma * BLUR_PER_SIGMA) / 2,
-        // CSS grows a box-shadow's corner radius by its spread.
-        radius: (box.radius ?? 0) + spread,
-      });
-      keeps.add(box);
+      cut(box, cast.cx - box.cx, cast.cy - box.cy, spread, (cast.sigma * BLUR_PER_SIGMA) / 2);
     }
   }
   return {
@@ -1032,7 +1088,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       night,
       view,
       pointer,
-      lampsOn
+      tracking
         ? tintCuts(
             lit.flatMap((e) => (e.box ? [e.box] : [])),
             lights,
@@ -1092,6 +1148,10 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   }
   let lit: Lit[] = [];
   let lampsOn = false;
+  // Lamps or a coloured sun: the elements' boxes are measured and the
+  // layers repainted on scroll (the sun's shadow cut-outs, roadmap 23.2,
+  // sit in viewport px under a fixed tint layer).
+  let tracking = false;
   let frame = 0;
   const measure = () => {
     const x = window.scrollX;
@@ -1117,7 +1177,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   };
   const paint = () => {
     frame = 0;
-    if (night > 0 || lampsOn || nightStyle.textContent) writeNight();
+    if (night > 0 || tracking || nightStyle.textContent) writeNight();
     const view: LampView = {
       scrollX: window.scrollX,
       scrollY: window.scrollY,
@@ -1137,14 +1197,14 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     if (!frame) frame = requestAnimationFrame(paint);
   };
   const relayout = () => {
-    if (!lampsOn) return;
+    if (!tracking) return;
     measure();
     schedule();
   };
   // A cursor or a bar is fixed to the viewport: it lands elsewhere on the
   // page when it scrolls.
   const onScroll = () => {
-    if (lampsOn || night > 0) schedule();
+    if (tracking || night > 0) schedule();
   };
   const resizes = new ResizeObserver(relayout);
   resizes.observe(root);
@@ -1232,15 +1292,16 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   return {
     setLights(next, nextPointer) {
       const hadLamps = lampsOn;
+      const wasTracking = tracking;
       lights = next;
       pointer = nextPointer;
       lampsOn = lights.some(isLamp);
+      tracking = lampsOn || lights.some((l) => l.type === "directional" && tints(l));
       readPage();
       write();
-      if (lampsOn && !hadLamps) measure();
-      if (lampsOn || hadLamps || night > 0) schedule();
-      // Without lamps or night, only a coloured sun's flat tint can be
-      // there (roadmap 21.2): written now, as it doesn't move on scroll.
+      if (tracking && !wasTracking) measure();
+      if (tracking || hadLamps || wasTracking || night > 0) schedule();
+      // Otherwise nothing moves on scroll: written now.
       else writeNight();
     },
     setQuality(next) {

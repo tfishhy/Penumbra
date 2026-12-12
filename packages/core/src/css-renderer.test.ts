@@ -18,7 +18,7 @@ import {
   tintCuts,
   tintLayer,
 } from "./css-renderer.ts";
-import { type Light, resolveLight, shadowStep } from "./light.ts";
+import { type Light, resolveLight, shadowStep, tubeShape } from "./light.ts";
 import { MATERIALS } from "./material.ts";
 import { lampPool, POOL_SHARE, pointShadow } from "./shadow.ts";
 
@@ -623,6 +623,52 @@ describe("tintCuts (roadmap 22.2)", () => {
     expect(keeps[0]?.radius).toBe(18);
     const css = tintLayer([warm], 0, view, null, { cuts, keeps });
     expect(css).toContain("rx='18'");
+  });
+});
+
+describe("tintCuts for long lights and the sun (roadmap 23.2)", () => {
+  const view = { scrollX: 0, scrollY: 0, width: 1000, height: 800 };
+  const card = { cx: 300, cy: 300, halfW: 50, halfH: 30, z: 30, receiverZ: 0, opacity: 1 };
+
+  it("cuts a coloured sun's shadow: the caster moved by shadowStep × height", () => {
+    const sun = resolveLight({ type: "directional", angle: 45, elevation: 40, color: "#ffa050" });
+    if (sun.type !== "directional") throw new Error("not a sun");
+    const [sx, sy] = shadowStep(sun);
+    const { cuts, keeps } = tintCuts([card], [sun], null, view);
+    expect(cuts).toHaveLength(1);
+    expect(cuts[0]?.x).toBeCloseTo(250 + sx * 30);
+    expect(cuts[0]?.y).toBeCloseTo(270 + sy * 30);
+    expect(cuts[0]?.w).toBeCloseTo(100);
+    expect(cuts[0]?.blur).toBeCloseTo(Math.max(30 * sun.softness, 0.5));
+    expect(keeps).toHaveLength(1);
+    const white = resolveLight({ type: "directional", angle: 45, elevation: 40 });
+    expect(tintCuts([card], [white], null, view).cuts).toEqual([]);
+  });
+
+  it("cuts a coloured tube's shadow as the union of its layers", () => {
+    const tube = resolveLight({
+      type: "tube",
+      x1: 100,
+      y1: 150,
+      x2: 500,
+      y2: 150,
+      height: 120,
+      color: "#ff40a0",
+    });
+    if (tube.type !== "tube") throw new Error("not a tube");
+    const layers = stretchedShadow(tubeShape(tube), 120, tube.size, card, 30, 0, 1);
+    expect(layers?.length).toBeGreaterThan(0);
+    const { cuts } = tintCuts([card], [tube], null, view);
+    expect(cuts).toHaveLength(1);
+    const c = cuts[0] ?? { x: 0, y: 0, w: 0, h: 0 };
+    // It covers every layer's box (translated, grown by the spread).
+    for (const l of layers ?? []) {
+      expect(c.x).toBeLessThanOrEqual(250 + l.dx - l.spread + 1e-6);
+      expect(c.y).toBeLessThanOrEqual(270 + l.dy - l.spread + 1e-6);
+      expect(c.x + c.w).toBeGreaterThanOrEqual(350 + l.dx + l.spread - 1e-6);
+      expect(c.y + c.h).toBeGreaterThanOrEqual(330 + l.dy + l.spread - 1e-6);
+    }
+    expect((c.y ?? 0) + c.h / 2).toBeGreaterThan(300); // pushed away from the tube above
   });
 });
 
