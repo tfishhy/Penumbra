@@ -31,6 +31,7 @@ export default defineConfig({
         element: resolve(import.meta.dirname, "element.html"),
         svelte: resolve(import.meta.dirname, "svelte.html"),
         tutorial: resolve(import.meta.dirname, "tutorial.html"),
+        tour: resolve(import.meta.dirname, "tour.html"),
       },
     },
   },
