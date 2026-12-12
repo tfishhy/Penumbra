@@ -13,7 +13,7 @@ On a page with `<meta name="viewport" content="width=device-width">` that fits t
 
 What Penumbra does:
 
-- The overlay canvas is fixed and covers the layout viewport, as any fixed element does, so shadows land on their elements whatever the zoom.
+- The overlay canvas scrolls with the document (roadmap 21.1, ADR 0034): it sits in an anchor element sized to the page and is moved to the scroll position on each frame, so while a phone scrolls ahead of the page's frames the shadows stay on their elements. On touch screens it reaches 48 px above and below the viewport, so a fast flick shows an unlit strip at the edge for a frame at most. It covers the layout viewport's width, so shadows land on their elements whatever the zoom.
 - Lights given in **viewport px** (the cursor, `overhead`, `edge`, a sun's `parallax`) use the layout viewport, as pointer events do.
 - The **resting cursor** (below) sits at the centre of the **visual** viewport, `offsetLeft + width / 2`, `offsetTop + height / 2`, and follows a pan or pinch (roadmap 20.1).
 

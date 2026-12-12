@@ -1,4 +1,4 @@
-# 0034 · Touch, a coloured sun without WebGPU, room in the core, and a guide for phones
+# 0035 · Touch, a coloured sun without WebGPU, room in the core, and a guide for phones
 
 ## Context
 
@@ -23,5 +23,5 @@ Phase 20 looked at phones and moved the resting cursor to the visual viewport's 
 
 - On a 390 × 844 touch screen, a drag carries the cursor light and a follow-spot (under the finger +5 over where it started; before, the light stayed put); at night, after the lift, the middle of the screen is lit again (+5 over where the finger was).
 - Without WebGPU, a late-afternoon sun warms the page as on the GPU (b − r −20.25 vs −20.5; before −9, the page's own colour). Shadows under the fallback's veils are still tinted (documented in api.md: a mask per element, redrawn on scroll, would cost more than it shows).
-- Core 29.31 → 29.01 KB gzip with touch included (target 29.0, met at its one-decimal precision). The CSS chunk grows by what moved (6.63 → 6.82 KB, lazy).
+- Core 29.31 → 29.01 KB gzip with touch included (target 29.0, met at its one-decimal precision), then 29.59 KB once ADR 0034's anchored canvas (+0.58) merged: 0.41 KB of the 30 KB budget left. The CSS chunk grows by what moved (6.63 → 6.82 KB, lazy).
 - `docs/phones.md` explains the two viewports, touch, the resting cursor, `maxDpr` and quality on phones; the scenarios page has a one-column phone layout (`?wide` keeps the overflowing one for 20.1's test).

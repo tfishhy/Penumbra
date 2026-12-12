@@ -19,9 +19,9 @@ test("overlay is created and stays out of layout, hit-testing and a11y", async (
   await expect(canvas).toHaveCount(1);
   await expect(canvas).toHaveAttribute("aria-hidden", "true");
   await expect(canvas).toHaveCSS("pointer-events", "none");
-  await expect(canvas).toHaveCSS("position", "fixed");
-
-  // Covers the whole viewport.
+  // Anchored to the document (roadmap 21.1): absolutely positioned, it
+  // covers the viewport (with a mouse, no margin; see anchored.spec).
+  await expect(canvas).toHaveCSS("position", "absolute");
   const box = await canvas.boundingBox();
   expect(box).toEqual({ x: 0, y: 0, ...page.viewportSize() });
 
