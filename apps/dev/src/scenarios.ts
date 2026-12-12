@@ -402,6 +402,8 @@ if (params.has("off") || !scenario) {
   const scene = createScene({
     theme,
     quality: (params.get("quality") ?? "auto") as Quality,
+    // ?renderer=css: the CSS fallback (roadmap 19.2).
+    renderer: (params.get("renderer") ?? "auto") as "auto" | "webgpu" | "css",
     night: scenario.night ?? 0,
     // ?grounded=0|1 overrides the scenario's choice (for comparisons).
     grounded: params.has("grounded")

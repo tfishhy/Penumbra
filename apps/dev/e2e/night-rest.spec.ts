@@ -57,3 +57,24 @@ test("by day nothing rests: the cursor still waits for the pointer", async ({ pa
   ])) as [Rgb, Rgb];
   expect(Math.abs(lum(centre) - lum(corner)) * 255).toBeLessThan(4);
 });
+
+// Roadmap 19.2: the same without WebGPU. The scene sends the resting cursor
+// to whichever renderer it has, so the CSS fallback's night layer cuts its
+// pool at the middle of the screen before the pointer arrives.
+test("the fallback's night is lit in the middle before the pointer arrives", async ({ page }) => {
+  await waitForScene(page, "/scenarios.html?s=flashlight&renderer=css");
+  await page.evaluate(() =>
+    document.documentElement.dispatchEvent(new PointerEvent("pointerleave")),
+  );
+  await page.waitForTimeout(800);
+  expect(await page.locator("#status").getAttribute("data-mode")).toBe("css");
+  const { w, h } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
+  const [middle, corner] = (
+    await samplePixels(page, [
+      [Math.round(w / 2), Math.round(h / 2)],
+      [w - 20, h - 20],
+    ])
+  ).map((c) => lum(c) * 255);
+  test.info().annotations.push({ type: "css", description: `${middle} vs ${corner}` });
+  expect((middle ?? 0) - (corner ?? 0)).toBeGreaterThan(3);
+});
