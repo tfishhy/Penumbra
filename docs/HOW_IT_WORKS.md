@@ -326,3 +326,9 @@ A preset is a function from a name and the viewport size to a light list, plus a
 
 **Tiled light culling.** Binning stores, above each tile's slab count, one bit per light its pixels need; shading walks the set bits (`firstTrailingBit`, then clear it), one loop trip per light. An element light whose reach (its panel's box widened by its radius) misses a tile is left out of it. In software the loop's trips were the cost: SwiftShader runs a loop body masked off for every trip, so skipping inside the loop saved nothing, and 7 backlights cost 37 % until the trips themselves went (3 % after).
 
+## Light on dark pages by day, and a cursor that rests at night (Phase 18)
+
+**Dark pages by day.** A light can show by darkening what it doesn't reach, which reads on a light page and not on a near-black one. So on dark pages the lamps' light is also added to the page where it lands: DAY_ADD · (1 − e^{−2E}), E = Σ colour × min(i, 1) × pool × visibility, DAY_ADD = 0.08, a third of what night adds, faded in by the page's darkness and out by night. Raised tops are left out: light added under a label lowers its contrast, and tops already get the sky's lift.
+
+**A resting cursor.** At night a page lit only by the pointer would be black until it moves, and touch screens never hover. Until a pointer arrives, the cursor sits at the viewport's centre with strength × night (by day: nothing), and a follow-spot aims there.
+

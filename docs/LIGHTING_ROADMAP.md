@@ -801,7 +801,7 @@ decision: reach first (bindings, assistants, a tutorial), because the product is
   - **Done:** screenshots of every scenario, recipe and lab mode showed one recurring flaw: at night, the floor beside a lamp-lit card came out darker than the room's corners the lamp never reached, and each spotlight darkened the others' pools. Cause: at night a light's shadow was counted twice: its light was already left out of the room where it is blocked (the night room adds colour × E × visibility per light), and the day-time shadow factor was multiplied on top, so a full shadow of strength s came out (1 − s) × the room with no lamp at all. Now k = room − (1 − n)(1 − k_day): the day share keeps its shadows, the night share takes its own, each once; at n = 1 a shadow is exactly the room with that light off; contact shadows, rims and glass still multiply. A few ALU ops in the existing shading, no new pass. Ranked list for Phase 16, from the same screenshots: a warm lamp plus the default sun tints a light page peach while its shadows barely show (tutorial step 5); the cursor light is hard to see on light pages; a faint outline below glass toasts at night.
   - **Test:** `e2e/night.spec.ts` "a lamp's shadow is the room without that lamp, never darker": a low lamp left of the hero card at night 1 with a 0.3 fill; the gap right of the card is in full umbra and must be at least as bright as with the lamp off (fails before: 55 vs 89 luminance). `lit-bounce.spec.ts` adjusted for the brighter shadows. Full e2e 203/203. Bench (software, n=100, medium, 8 s) gpu p50 432.7 ms, unchanged. Image: `images/roadmap/15.5-night-shadow-once.png` (lamp and gallery scenarios, before/after).
 
-Handoff (2026-12-11): Phase 17 and its checkpoint are done; Phase 18 is planned and this session continues with 18.1. Whoever picks this up next: start at the first unchecked 18.x item and work through the whole phase and its checkpoint.
+Handoff (2026-12-12): Phase 18 and its checkpoint are done; Phase 19 is planned. Start at the first unchecked 19.x item and work through the whole phase and its checkpoint in one session.
 
 ## Phase 16 — Lamps that read on light pages, and the fallback catching up
 
@@ -865,6 +865,18 @@ decision: realism first, from the ranked list, because dark pages are half of wh
 - [x] **18.5 Culling for haze and reflections.** The haze march and the glossy floor's lamp patches walk only the tile's lights. Measure with bench `--haze` and `--new=gloss`; images within 2.
   - **Done (dropped after reading the code; no change):** the tile mask (17.4) culls only element lights out of their reach. The haze march already skips any light whose reach is 0 at the cell, and its lights are lamps and suns (element lights rarely have haze; the bench's `--haze` scene has none), so the mask would remove no loop trips there. The glossy floor's lamp patch is not limited by reach (a light's mirror image shows past its pool), so culling there would clip an element light's patch and change images. decision: no code for no measured gain; revisit if element lights gain haze.
 
+## Phase 19 — The fallback catches up on dark pages, a cheaper tint, and a guide to dark themes
+
+Plan: Phase 18 made positioned lights show on dark pages by day on the GPU; the CSS fallback has no such light (19.1). The resting cursor at night goes through the scene, so the fallback should already follow it: check and test it (19.2). 17.4 measured the coloured-light tint (the HUE variant) at +56 ms in the effects scene with one coloured backlight; measure where it goes and cut it without changing the image (19.3). A realism pass on partial nights (night 0.3–0.7), which no pass has looked at yet (19.4). And a short guide to dark themes: how light reads there (sky lift, the shadow floor, day and night light), with images (19.5).
+
+decision: the fallback first (it is the next priority after realism, and dark pages are half of what developers ship), then a measured performance item, then realism on the one range no pass has covered, then the docs that tie the dark-page work together.
+
+- [ ] **19.1 Light on dark pages without WebGPU.** The CSS renderer adds a lamp's light to a dark page where it lands (one fixed layer of radial gradients in its colour, `mix-blend-mode: screen`, under raised elements' boxes), as the GPU does by day. Test: on the lab's spot mode in CSS, dark, the cone's centre > 8 brighter than outside it (before: ~0).
+- [ ] **19.2 The resting cursor in the fallback.** At night with `renderer: "css"`, a cursor-only page lights its middle before the pointer arrives. Test: the flashlight scenario in CSS at load, the page's middle brighter than with night 0 and no pointer.
+- [ ] **19.3 A cheaper tint.** Measure the HUE variant's cost (bench `--effects=2 --new=backlight --backlights=1`, coloured vs white); cut it without changing the image (within 2).
+- [ ] **19.4 A realism pass on partial nights.** Screenshot every scenario and lab mode at night 0.3, 0.5 and 0.7; fix the most visibly wrong recurring thing with a test that fails without it.
+- [ ] **19.5 A guide to dark themes.** `docs/dark-themes.md`: how light reads on dark pages (lift, the shadow floor, light added by day and at night, contrast), with images and the options that tune each; linked from the README and api.md.
+
 ## Later (not this run)
 
 - **M6 site** (`apps/site`, Astro draft):
@@ -878,6 +890,7 @@ decision: realism first, from the ranked list, because dark pages are half of wh
 
 ## Owner checks (needs real hardware or eyes)
 
+- After Phase 18: in the dark theme, look at `/lab.html?light=spot&theme=dark` and `/lab.html?light=lamp&theme=dark`: by day a lamp now adds up to 8 % of its light to the page (DAY_ADD in shadows.wgsl). Say if the dark page lifts too much. And open `/scenarios.html?s=flashlight` on a phone: the flashlight should rest in the middle.
 - After Phase 17: on a real GPU, compare `bench --effects=2 --new=backlight` with and without `--backlights=0` (17.4 cut 7 backlights from +37 % to +3 % in software, where loop trips were the cost; real GPUs skipped out-of-reach work more cheaply already, so the gain there should be smaller). And look at `/tutorial.html?step=5&sun=1&renderer=css`: the fallback's pool layer should read like the WebGPU one.
 - After Phase 16: look at `/tutorial.html?step=5&sun=1` and `/lab.html?light=cursor&theme=light`. The page away from a lamp or the cursor now dims up to 7 %, grey, so the pool reads. Say if that is too much (POOL_SHARE in shadows.wgsl).
 
