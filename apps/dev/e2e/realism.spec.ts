@@ -214,8 +214,9 @@ for (const [where, query] of [
   });
 
 test("dark pages show height as lift: higher surfaces come out lighter", async ({ page }) => {
-  // Four lab loads and four screenshots: about 30 s on a slow container.
-  test.setTimeout(60_000);
+  // Four lab loads and four screenshots: 47–60 s on a slow container
+  // (measured in Phase 22, before and after it), so 60 s was the edge.
+  test.setTimeout(120_000);
   // The lab's own sun and sky, with the sky's lift left to the theme or
   // switched off; the same empty spot on the Tall (48 px) and Low (14 px)
   // cards each time.
@@ -347,6 +348,8 @@ test("several lights fill each other's shadows and never compound to black", asy
 test("rim highlights have the same width and brightness in CSS px at every DPR", async ({
   browser,
 }) => {
+  // Three contexts up to DPR 3: 47–54 s on a slow container (Phase 22).
+  test.setTimeout(120_000);
   // The dark gloss card's lit (left) edge: total extra brightness across
   // the rim, per CSS px, compared with the card's flat face.
   const rimAt = async (dpr: number) => {

@@ -165,8 +165,11 @@ export interface Scene {
   setLight(light: Partial<DirectionalLight>): void;
   /** The first directional light (or the default, if there is none). */
   readonly light: Readonly<DirectionalLight>;
-  /** Switch to a lighting preset (replacing the lights; see SceneOptions.preset). */
-  setPreset(preset: PresetName): void;
+  /**
+   * Switch to a lighting preset (replacing the lights; see
+   * SceneOptions.preset); with `duration` (ms), ease there, as setLights does.
+   */
+  setPreset(preset: PresetName, options?: TransitionOptions): void;
   /** Change the theme (see SceneOptions.theme). */
   setTheme(theme: ThemeOption): void;
   /** The theme in effect ("auto" resolved). */
@@ -488,6 +491,12 @@ export function createScene(options: SceneOptions = {}): Scene {
     if (!ease) void import("./ease.ts").then((m) => (ease = m));
     return true;
   };
+  // setLights/setPreset with a duration: ease from the lights now shown.
+  const fadeFrom = (options: TransitionOptions | undefined) => {
+    if (startEase(options?.duration)) {
+      fade = { from: sent, t0: performance.now(), ms: options?.duration ?? 0 };
+    }
+  };
   let motion: typeof import("./animate-light.ts") | undefined;
   const runAnimation = (on: boolean) => {
     if (on && !motion && shown.some(isAnimated))
@@ -645,9 +654,7 @@ export function createScene(options: SceneOptions = {}): Scene {
       return configuredLights();
     },
     setLights(next, options) {
-      if (startEase(options?.duration)) {
-        fade = { from: sent, t0: performance.now(), ms: options?.duration ?? 0 };
-      }
+      fadeFrom(options);
       explicit = next.map(resolveLight);
       applyLights();
     },
@@ -676,7 +683,8 @@ export function createScene(options: SceneOptions = {}): Scene {
     get theme() {
       return currentTheme();
     },
-    setPreset(next) {
+    setPreset(next, options) {
+      fadeFrom(options);
       loadPreset(next);
       applyLights();
     },

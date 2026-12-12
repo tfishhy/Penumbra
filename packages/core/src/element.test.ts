@@ -165,17 +165,19 @@ describe("attribute changes → scene setters", () => {
     el.setAttribute("night", "1");
     expect(scene.setTheme).toHaveBeenCalledWith("auto");
     expect(scene.setQuality).toHaveBeenCalledWith("low");
-    expect(scene.setPreset).toHaveBeenCalledWith("gallery");
+    expect(scene.setPreset).toHaveBeenCalledWith("gallery", { duration: 0 });
     expect(scene.setFloor).toHaveBeenCalledWith({ gloss: 0.25 });
     expect(scene.setNight).toHaveBeenCalledWith(1, { duration: 0 });
   });
 
-  it("eases night and lights over `transition` ms", () => {
+  it("eases night, presets and lights over `transition` ms", () => {
     const el = make({ transition: "800" });
     el.connectedCallback();
     const { scene } = last();
     el.setAttribute("night", "0.7");
     expect(scene.setNight).toHaveBeenCalledWith(0.7, { duration: 800 });
+    el.setAttribute("preset", "desk-lamp");
+    expect(scene.setPreset).toHaveBeenCalledWith("desk-lamp", { duration: 800 });
     const lights = [{ type: "ambient" as const }];
     el.lights = lights;
     expect(scene.setLights).toHaveBeenCalledWith(lights, { duration: 800 });

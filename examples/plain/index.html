@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en" data-mood="morning">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Penumbra: a plain HTML page, three moods</title>
+  <!--
+    No build step. The import map says where "penumbra-light/element" lives.
+    Here: the package built in this repository (pnpm --filter penumbra-light
+    build). In your own project, point it at node_modules/penumbra-light/
+    dist/element.js, or at wherever you serve that dist folder from. The
+    module's other files are loaded from beside it.
+  -->
+  <script type="importmap">
+    { "imports": { "penumbra-light/element": "../../packages/core/dist/element.js" } }
+  </script>
+  <script type="module">
+    // Defines <penumbra-scene>. That is the only script the lighting needs.
+    import "penumbra-light/element";
+
+    // The mood buttons: each one only sets attributes. The scene eases its
+    // lights and night over `transition` ms; the page's own colours follow
+    // data-mood in the CSS below.
+    const MOODS = {
+      morning: { preset: "studio", night: "0" },
+      lamp: { preset: "desk-lamp", night: "0.85" },
+      neon: { preset: "neon-night", night: "0.9" },
+    };
+    const scene = document.querySelector("penumbra-scene");
+    for (const button of document.querySelectorAll("[data-mood-button]")) {
+      button.addEventListener("click", () => {
+        const name = button.dataset.moodButton;
+        document.documentElement.dataset.mood = name;
+        scene.setAttribute("preset", MOODS[name].preset);
+        scene.setAttribute("night", MOODS[name].night);
+        for (const b of document.querySelectorAll("[data-mood-button]"))
+          b.setAttribute("aria-pressed", String(b === button));
+      });
+    }
+  </script>
+  <style>
+    :root {
+      --page: #f3f1ec;
+      --card: #ffffff;
+      --ink: #1d1f24;
+      --muted: #5d6270;
+      --accent: #3b5bdb;
+      color-scheme: light;
+    }
+    /* Penumbra's dark presets need a dark page: the engine lights the page
+       you draw, it doesn't repaint it. */
+    [data-mood="neon"] {
+      --page: #14161c;
+      --card: #20232c;
+      --ink: #eceef4;
+      --muted: #a3a8b8;
+      --accent: #46d5ff;
+      color-scheme: dark;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--page);
+      color: var(--ink);
+      font: 16px/1.5 system-ui, sans-serif;
+      transition: background 1.2s, color 1.2s;
+    }
+    main { max-width: 880px; margin: 0 auto; padding: 32px 16px 64px; }
+    h1 { font-size: 28px; margin: 0 0 4px; }
+    p { margin: 0 0 12px; color: var(--muted); }
+    .moods { display: flex; gap: 12px; flex-wrap: wrap; margin: 20px 0 32px; padding: 0; border: 0; }
+    .moods legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    button {
+      font: inherit;
+      padding: 8px 16px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--card);
+      color: var(--ink);
+      cursor: pointer;
+    }
+    button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px; }
+    .card { background: var(--card); border-radius: 16px; padding: 20px; transition: background 1.2s; }
+    .card h2 { font-size: 18px; margin: 0 0 8px; }
+    .badge {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <!-- The scene: lights everything with data-depth inside it. -->
+  <penumbra-scene preset="studio" night="0" transition="1200">
+    <main>
+      <h1>One page, three moods</h1>
+      <p>Plain HTML: a custom element, data attributes, and an import map. No build step.</p>
+      <fieldset class="moods">
+        <legend>Mood</legend>
+        <button type="button" data-mood-button="morning" data-depth="6" data-depth-hover="10" data-depth-press="1" aria-pressed="true">Morning</button>
+        <button type="button" data-mood-button="lamp" data-depth="6" data-depth-hover="10" data-depth-press="1" aria-pressed="false">Desk lamp</button>
+        <button type="button" data-mood-button="neon" data-depth="6" data-depth-hover="10" data-depth-press="1" aria-pressed="false">Neon night</button>
+      </fieldset>
+      <div class="grid">
+        <article class="card" data-depth="12">
+          <h2>Raised 12 px</h2>
+          <p>Each element says how high it stands with <code>data-depth</code>; its shadow comes from the lights.</p>
+          <span class="badge" data-depth="4">4 px more</span>
+        </article>
+        <article class="card" data-depth="24" data-material="gloss">
+          <h2>Glossy, 24 px</h2>
+          <p><code>data-material</code> picks how it takes the light: matte, gloss, metal, glass and more.</p>
+        </article>
+        <article class="card" data-depth="8" data-material="paper">
+          <h2>Paper, 8 px</h2>
+          <p>Switch the mood: the lights and the night ease over the scene's <code>transition</code>.</p>
+        </article>
+      </div>
+    </main>
+  </penumbra-scene>
+</body>
+</html>

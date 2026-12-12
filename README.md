@@ -44,6 +44,10 @@ React: `<DepthProvider>` creates the scene, and `<Depth z={12}>` raises an eleme
 
 [`apps/next/app/moods`](apps/next/app/moods/moods.jsx) is one page lit three ways (morning sun, a desk lamp at night, a neon street), switched at runtime: each mood is a set of `<DepthProvider>` props (`lights`, `night`, `theme`, `floor`), and `transition={1200}` eases the lights and the night from one to the next. It is a Next.js app, so it also shows the scene starting after hydration on a server-rendered page. Run it with `pnpm --filter @penumbra/next dev` and open `http://localhost:3100/moods`; `pnpm --filter @penumbra/next check` builds it and checks it in a browser.
 
+### Without a build step
+
+[`examples/plain/index.html`](examples/plain/index.html) is the same idea as one HTML file: `<penumbra-scene preset="studio" transition="1200">` around the page, `data-depth` and `data-material` on the elements, and an import map that says where `penumbra-light/element` lives (here the package built in this repository; in a project, `node_modules/penumbra-light/dist/element.js` or wherever that `dist` folder is served). Three buttons switch moods by setting the element's `preset` and `night` attributes, which ease over `transition`. Build the package (`pnpm --filter penumbra-light build`), serve the repository's root with any static server (`npx serve .`), and open `/examples/plain/`.
+
 An emissive element glows in its background colour, or in `data-emission="#00b4ff"`, and tints the surfaces around it. `createScene({ bounce: { strength: 1, reach: 512 } })` tunes this, and `bounce: false` turns it off. The bounce code is a separate chunk, loaded only once an emissive element appears.
 
 | Dark theme, cursor light | Lamp |

@@ -15,9 +15,9 @@
  *   theme       "light" | "dark" | "auto"            → setTheme
  *   quality     "low" | "medium" | "high" | "auto"   → setQuality
  *   night       0..1 (present but empty: 1)          → setNight (eased)
- *   preset      a preset name (presets.ts)           → setPreset
+ *   preset      a preset name (presets.ts)           → setPreset (eased)
  *   gloss       0..1, the page's gloss               → setFloor({ gloss })
- *   transition  ms: ease `night` and `lights` changes (default 0)
+ *   transition  ms: ease `night`, `preset` and `lights` changes (default 0)
  *
  * and the `lights` property (an array; attributes only carry strings) is
  * `setLights`, eased over `transition` too. `.scene` is the live Scene (null
@@ -168,7 +168,7 @@ export class PenumbraSceneElement extends Base {
       case "preset": {
         // Removing it leaves the lights the preset gave (as setLights would).
         const p = preset(value);
-        if (p) scene.setPreset(p);
+        if (p) scene.setPreset(p, this.#ease());
         break;
       }
       case "gloss": {
