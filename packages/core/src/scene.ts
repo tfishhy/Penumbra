@@ -605,7 +605,11 @@ export function createScene(options: SceneOptions = {}): Scene {
       next = await startCss();
       nextMode = "css";
     }
-    return adopt(next, nextMode);
+    const adopted = adopt(next, nextMode);
+    // Ready means the first frame is lit: the GPU's pipelines for what was
+    // set (adopt applied it all) have compiled, off the page's thread.
+    await renderer?.settled?.();
+    return adopted;
   };
   // Loaded only where it's used: pages with WebGPU never fetch it.
   const startCss = async () => {

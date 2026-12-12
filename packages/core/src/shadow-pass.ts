@@ -65,6 +65,11 @@ import { MAX_PER_TILE, TILE_SIZE } from "./tiles.ts";
  * Tiles are in lighting-texture pixels in both cases.
  */
 export interface ShadowPass {
+  /**
+   * Resolves once no pipeline is compiling and no shader part loading (the
+   * features set so far can be drawn).
+   */
+  settled(): Promise<void>;
   setQuality(quality: Quality): void;
   /** Bounce-light settings, or null to switch it off. */
   setBounce(bounce: BounceSettings | null): void;
@@ -316,18 +321,43 @@ export function createShadowPass(
       .join("");
   let shadeModule = device.createShaderModule({ label: "penumbra shade", code: shadeCode() });
 
+  // Every pipeline compiles asynchronously (owner report, 2026-12-12: the
+  // page froze while a WebGPU page loaded). A synchronous create blocks the
+  // page's thread where the browser compiles there (Safari), and elsewhere
+  // stalls the GPU process that draws the whole tab (Chrome on Windows
+  // compiles large shaders for seconds). Async, the page keeps running;
+  // until a set is ready the last one keeps drawing (nothing at first).
+  // `pending` is every compile and shader load in flight: `settled()`
+  // waits for them, so the scene's `ready` means its first frame is lit.
+  const pending = new Set<Promise<unknown>>();
+  const track = <T>(p: Promise<T>): Promise<T> => {
+    pending.add(p);
+    const done = () => pending.delete(p);
+    p.then(done, done);
+    return p;
+  };
+
   // Each slab's influence box, once per frame (bin.wgsl, box_main), then
   // each tile's list from those boxes (bin_main).
-  const boxPipeline = device.createComputePipeline({
-    label: "penumbra boxes",
-    layout: "auto",
-    compute: { module: binModule, entryPoint: "box_main" },
-  });
-  const binPipeline = device.createComputePipeline({
-    label: "penumbra bin",
-    layout: "auto",
-    compute: { module: binModule, entryPoint: "bin_main" },
-  });
+  let boxPipeline: GPUComputePipeline | null = null;
+  let binPipeline: GPUComputePipeline | null = null;
+  const compute = (label: string, entryPoint: string) =>
+    device.createComputePipelineAsync({
+      label,
+      layout: "auto",
+      compute: { module: binModule, entryPoint },
+    });
+  track(
+    Promise.all([compute("penumbra boxes", "box_main"), compute("penumbra bin", "bin_main")]),
+  ).then(
+    ([box, bin]) => {
+      boxPipeline = box;
+      binPipeline = bin;
+      bindGroups = null;
+      onChange?.();
+    },
+    (error: unknown) => console.warn("penumbra: the bin pipelines failed to compile", error),
+  );
 
   // Premultiplied "over": out = src + dst × (1 − srcAlpha). Composites the
   // shadows over whatever the canvas was cleared to (transparent, or the
@@ -342,7 +372,7 @@ export function createShadowPass(
   // override constants (HAZE, TINT, FRAME, HUE)
   // are fixed per pipeline, so a variant without a feature carries none of
   // its code (see shadows.wgsl).
-  const shadingPipelines = ({
+  const shadingPipelines = async ({
     haze,
     tint,
     frame,
@@ -374,30 +404,36 @@ export function createShadowPass(
       GROUNDED: grounded ? 1 : 0,
       GOBO: gobo ? 1 : 0,
     };
+    const module = shadeModule;
     const pipeline = (label: string, entryPoint: string, targets: GPUColorTargetState[]) =>
-      device.createRenderPipeline({
+      device.createRenderPipelineAsync({
         label,
         layout: "auto",
-        vertex: { module: shadeModule, entryPoint: "vs_main" },
-        fragment: { module: shadeModule, entryPoint, targets, constants },
+        vertex: { module, entryPoint: "vs_main" },
+        fragment: { module, entryPoint, targets, constants },
         primitive: { topology: "triangle-list" },
       });
-    return {
-      direct: pipeline("penumbra shade (direct)", "fs_main", [{ format, blend: over }]),
+    const [direct, lowres, composite, hazePipeline, hazeBlur] = await Promise.all([
+      pipeline("penumbra shade (direct)", "fs_main", [{ format, blend: over }]),
       // Two render targets, written (not blended): colour, and surface height.
-      lowres: pipeline("penumbra shade (low-res)", "fs_lowres", [
+      pipeline("penumbra shade (low-res)", "fs_lowres", [
         { format: LIGHTING_FORMAT },
         { format: SURFACE_FORMAT },
       ]),
-      composite: pipeline("penumbra composite", "fs_composite", [{ format, blend: over }]),
+      pipeline("penumbra composite", "fs_composite", [{ format, blend: over }]),
       // Only pages with haze compile the haze pass.
-      haze: haze ? pipeline("penumbra haze", "fs_haze", [{ format: HAZE_FORMAT }]) : null,
-      hazeBlur: haze
-        ? pipeline("penumbra haze blur", "fs_haze_blur", [{ format: HAZE_FORMAT }])
-        : null,
-    };
+      haze ? pipeline("penumbra haze", "fs_haze", [{ format: HAZE_FORMAT }]) : null,
+      haze ? pipeline("penumbra haze blur", "fs_haze_blur", [{ format: HAZE_FORMAT }]) : null,
+    ]);
+    return { direct, lowres, composite, haze: hazePipeline, hazeBlur };
   };
-  const variants = new Map<string, ReturnType<typeof shadingPipelines>>();
+  type Pipelines = Awaited<ReturnType<typeof shadingPipelines>>;
+  // Compiled variants by feature key, and those compiling. A rebuilt shade
+  // module (an extra's code arrived) starts a new generation: older
+  // compiles are dropped when they finish.
+  const variants = new Map<string, Pipelines>();
+  const compiling = new Set<string>();
+  let generation = 0;
   const features: Features = {
     haze: false,
     tint: false,
@@ -418,8 +454,30 @@ export function createShadowPass(
   };
   const featureKey = () =>
     `${features.haze},${features.tint},${features.frame},${features.hue},${features.glass},${features.shaped},${features.spot},${features.sky},${features.matx},${features.knobs},${features.bloom},${features.glare},${features.grounded},${features.gobo},${features.night},${features.reflect}`;
-  let pipelines = shadingPipelines(features);
-  variants.set(featureKey(), pipelines);
+  let pipelines: Pipelines | null = null;
+  const compile = (key: string) => {
+    if (compiling.has(key)) return;
+    compiling.add(key);
+    const gen = generation;
+    track(shadingPipelines({ ...features })).then(
+      (set) => {
+        if (destroyed || gen !== generation) return;
+        compiling.delete(key);
+        variants.set(key, set);
+        // Still the features wanted: draw with it from the next frame.
+        if (featureKey() === key) {
+          pipelines = set;
+          bindGroups = null;
+          onChange?.();
+        }
+      },
+      (error: unknown) => {
+        compiling.delete(key);
+        console.warn("penumbra: a shading pipeline failed to compile", error);
+      },
+    );
+  };
+  compile(featureKey());
   // Switch pipeline variants when a feature turns on or off. "auto"
   // layouts tie bind groups to their pipeline, so those are rebuilt too.
   const selectFeatures = (change: Partial<Features>) => {
@@ -436,12 +494,10 @@ export function createShadowPass(
     }
     Object.assign(features, change);
     const key = featureKey();
-    let next = variants.get(key);
-    if (!next) {
-      next = shadingPipelines(features);
-      variants.set(key, next);
-    }
-    if (next !== pipelines) {
+    const next = variants.get(key);
+    // Not compiled yet: the current set keeps drawing meanwhile.
+    if (!next) compile(key);
+    else if (next !== pipelines) {
       pipelines = next;
       bindGroups = null;
     }
@@ -451,12 +507,14 @@ export function createShadowPass(
     const extra = extras[name];
     if (extra.loading) return;
     extra.loading = true;
-    extra.load().then(
+    track(extra.load()).then(
       (m) => {
         if (destroyed) return;
         extra.code = m.default;
         shadeModule = device.createShaderModule({ label: "penumbra shade", code: shadeCode() });
+        generation++;
         variants.clear();
+        compiling.clear();
         selectFeatures(name === "rim" ? {} : { [name]: extra.wanted });
         onChange?.();
       },
@@ -643,10 +701,10 @@ export function createShadowPass(
   const loadBounce = () => {
     if (bounce || bounceLoading || !bounceSettings || !hasEmitters) return;
     bounceLoading = true;
-    import("./bounce.ts").then(
-      (m) => {
+    track(import("./bounce.ts").then((m) => m.createBounce(device))).then(
+      (created) => {
         if (destroyed) return;
-        bounce = m.createBounce(device);
+        bounce = created;
         loadExtra("rim"); // edges catching the glow
         onChange?.();
       },
@@ -721,6 +779,8 @@ export function createShadowPass(
   };
 
   const getBindGroups = () => {
+    const set = pipelines;
+    if (!set || !boxPipeline || !binPipeline) throw new Error("pipelines not compiled");
     if (!slabBuffer || !boxBuffer || !tileCountsBuffer || !tileSlabsBuffer) {
       throw new Error("buffers missing");
     }
@@ -759,26 +819,24 @@ export function createShadowPass(
         ...entries.filter((e) => e.binding !== 1),
         { binding: 4, resource: { buffer: boxBuffer } },
       ]),
-      direct: group("penumbra shade (direct)", pipelines.direct, shading),
-      lowres: group("penumbra shade (low-res)", pipelines.lowres, shading),
+      direct: group("penumbra shade (direct)", set.direct, shading),
+      lowres: group("penumbra shade (low-res)", set.lowres, shading),
       composite: null,
       // fs_haze reads the slabs, tiles, lights and masks; not the materials.
-      haze: pipelines.haze
-        ? group("penumbra haze", pipelines.haze, [
+      haze: set.haze
+        ? group("penumbra haze", set.haze, [
             ...entries,
             { binding: 20, resource: boundMask },
             { binding: 21, resource: maskSampler },
           ])
         : null,
       hazeBlur:
-        pipelines.hazeBlur && hazeRawView
-          ? group("penumbra haze blur", pipelines.hazeBlur, [
-              { binding: 11, resource: hazeRawView },
-            ])
+        set.hazeBlur && hazeRawView
+          ? group("penumbra haze blur", set.hazeBlur, [{ binding: 11, resource: hazeRawView }])
           : null,
     };
     if (!bindGroups.composite && lightingTexture && surfaceTexture) {
-      bindGroups.composite = group("penumbra composite", pipelines.composite, [
+      bindGroups.composite = group("penumbra composite", set.composite, [
         ...shading,
         { binding: 4, resource: lightingTexture.createView() },
         { binding: 8, resource: surfaceTexture.createView() },
@@ -933,6 +991,11 @@ export function createShadowPass(
       uploadLights();
     },
 
+    async settled() {
+      // A finished load may start a compile: wait until nothing is left.
+      while (pending.size > 0) await Promise.allSettled([...pending]);
+    },
+
     setQuality(quality) {
       applyQuality(quality);
     },
@@ -981,8 +1044,13 @@ export function createShadowPass(
       };
 
       const canvas = { view: frame.view, clearValue: frame.clearValue };
-      if (slabCount === 0 || (lightCount === 0 && !bounceActive())) {
-        fullScreenPass("penumbra clear", [canvas]); // nothing to light
+      // Not compiled yet (the first moments of a page): nothing to draw
+      // with. onChange redraws once they are.
+      const set = pipelines;
+      const box = boxPipeline;
+      const bin = binPipeline;
+      if (!set || !box || !bin || slabCount === 0 || (lightCount === 0 && !bounceActive())) {
+        fullScreenPass("penumbra clear", [canvas]); // nothing to light (yet)
         return;
       }
 
@@ -1025,7 +1093,7 @@ export function createShadowPass(
       }
       // Haze: one texel per HAZE_CELL² CSS px of the viewport.
       let hazeView = blankView;
-      if (pipelines.haze) {
+      if (set.haze) {
         const hw = Math.max(1, Math.ceil(frame.width / frame.pxPerCss / HAZE_CELL));
         const hh = Math.max(1, Math.ceil(frame.height / frame.pxPerCss / HAZE_CELL));
         if (!hazeTexture || hazeTexture.width !== hw || hazeTexture.height !== hh) {
@@ -1059,24 +1127,24 @@ export function createShadowPass(
       const groups = getBindGroups();
       const cp = encoder.beginComputePass({ label: "penumbra bin", ...timer?.writes(PASS_BIN) });
       // Boxes first: each dispatch sees the storage writes of the one before.
-      cp.setPipeline(boxPipeline);
+      cp.setPipeline(box);
       cp.setBindGroup(0, groups.boxes);
       cp.dispatchWorkgroups(Math.ceil(slabCount / 64));
-      cp.setPipeline(binPipeline);
+      cp.setPipeline(bin);
       cp.setBindGroup(0, groups.bin);
       cp.dispatchWorkgroups(Math.ceil(tilesX / 8), Math.ceil(tilesY / 8)); // 8×8 tiles per group
       cp.end();
       glow?.encode(encoder, groups.shared, timer?.writes(PASS_BOUNCE).timestampWrites);
-      if (pipelines.haze && pipelines.hazeBlur && groups.haze && groups.hazeBlur) {
+      if (set.haze && set.hazeBlur && groups.haze && groups.hazeBlur) {
         const none = { r: 0, g: 0, b: 0, a: 0 };
         if (!hazeRawView || !hazeTextureView) throw new Error("haze textures missing");
         fullScreenPass("penumbra haze", [{ view: hazeRawView, clearValue: none }], {
-          pipeline: pipelines.haze,
+          pipeline: set.haze,
           group: groups.haze,
           timing: PASS_HAZE,
         });
         fullScreenPass("penumbra haze blur", [{ view: hazeTextureView, clearValue: none }], {
-          pipeline: pipelines.hazeBlur,
+          pipeline: set.hazeBlur,
           group: groups.hazeBlur,
           timing: PASS_HAZE_BLUR,
         });
@@ -1084,7 +1152,7 @@ export function createShadowPass(
 
       if (!textures) {
         fullScreenPass("penumbra shade (direct)", [canvas], {
-          pipeline: pipelines.direct,
+          pipeline: set.direct,
           group: groups.direct,
           timing: PASS_SHADE,
         });
@@ -1099,7 +1167,7 @@ export function createShadowPass(
           { view: textures.surface.createView(), clearValue: none },
         ],
         {
-          pipeline: pipelines.lowres,
+          pipeline: set.lowres,
           group: groups.lowres,
           timing: PASS_SHADE,
         },
@@ -1107,7 +1175,7 @@ export function createShadowPass(
       const composite = groups.composite;
       if (!composite) throw new Error("composite bind group missing");
       fullScreenPass("penumbra composite", [canvas], {
-        pipeline: pipelines.composite,
+        pipeline: set.composite,
         group: composite,
         timing: PASS_COMPOSITE,
       });

@@ -142,6 +142,7 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
 
   return {
     lost: overlay.lost,
+    settled: () => shadows.settled(),
     setLights(lights, pointer) {
       shadows.setLights(lights, pointer);
       changed();

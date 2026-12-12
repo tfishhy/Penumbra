@@ -60,6 +60,11 @@ export interface SceneStats {
  * and hands the renderer final values.
  */
 export interface Renderer {
+  /**
+   * Resolves once what is set so far can be drawn (the WebGPU renderer's
+   * pipelines compile asynchronously). The scene's `ready` waits for it.
+   */
+  settled?(): Promise<void>;
   /** Lights after theme and preferences; cursor lights sit at `pointer`. */
   setLights(lights: readonly Light[], pointer: { x: number; y: number } | null): void;
   setQuality(quality: Quality): void;

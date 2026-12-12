@@ -62,22 +62,29 @@ const MAX_CASCADES = 16;
 
 const SCENE_FORMAT: GPUTextureFormat = "rgba16float";
 
-export function createBounce(device: GPUDevice): Bounce {
+/**
+ * Async: its pipelines compile off the page's thread (a synchronous
+ * compile froze the page, as for the shading pipelines in shadow-pass.ts).
+ */
+export async function createBounce(device: GPUDevice): Promise<Bounce> {
   const module = device.createShaderModule({
     label: "penumbra bounce",
     code: commonSource + bounceSource,
   });
   const pipeline = (entryPoint: string) =>
-    device.createComputePipeline({
+    device.createComputePipelineAsync({
       label: `penumbra ${entryPoint}`,
       layout: "auto",
       compute: { module, entryPoint },
     });
-  const scenePipeline = pipeline("gi_scene");
-  const cascadePipeline = pipeline("gi_cascade");
-  const finalPipeline = pipeline("gi_final");
-  const blurXPipeline = pipeline("gi_blur_x");
-  const blurYPipeline = pipeline("gi_blur_y");
+  const [scenePipeline, cascadePipeline, finalPipeline, blurXPipeline, blurYPipeline] =
+    await Promise.all([
+      pipeline("gi_scene"),
+      pipeline("gi_cascade"),
+      pipeline("gi_final"),
+      pipeline("gi_blur_x"),
+      pipeline("gi_blur_y"),
+    ]);
 
   const giData = new ArrayBuffer(MAX_CASCADES * GI_STRIDE);
   const giF32 = new Float32Array(giData);

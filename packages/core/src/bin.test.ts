@@ -21,8 +21,8 @@ describe("bin.wgsl", () => {
 
   it("dispatches the box pass before the bin pass", () => {
     const pass = readFileSync(new URL("shadow-pass.ts", import.meta.url), "utf8");
-    const boxes = pass.indexOf("cp.setPipeline(boxPipeline)");
-    const tiles = pass.indexOf("cp.setPipeline(binPipeline)");
+    const boxes = pass.indexOf("cp.setPipeline(box)");
+    const tiles = pass.indexOf("cp.setPipeline(bin)");
     expect(boxes).toBeGreaterThan(0);
     expect(tiles).toBeGreaterThan(boxes);
   });
