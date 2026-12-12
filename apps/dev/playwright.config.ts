@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = 4173;
+// PW_PORT lets a second checkout run its own preview next to a running suite.
+const PORT = Number(process.env.PW_PORT) || 4173;
 
 export default defineConfig({
   testDir: "e2e",

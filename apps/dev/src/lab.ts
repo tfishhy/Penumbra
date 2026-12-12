@@ -120,7 +120,8 @@ function modeLights(): LightInput[] {
           size: 12,
           radius: 700,
           strength: 0.75,
-          color: "#ffb46b",
+          // ?color= (roadmap 22.2's test compares warm and white).
+          color: params.get("color") ?? "#ffb46b",
           flicker: Number(params.get("flicker") ?? 0.6),
           haze,
         },

@@ -762,11 +762,127 @@ export const CSS_TINT_MAX = 0.3;
  * room carries the lamps' colour instead. A coloured sun (directional
  * light) tints the whole page evenly, E = 1 (roadmap 21.2).
  */
+/** A rectangle in viewport px, its edges softened by a Gaussian of σ `blur`. */
+export interface ViewRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  blur?: number;
+}
+
+/**
+ * A mask layer for one rectangle: a hard one is a solid gradient sized and
+ * placed on it; a soft one is an SVG image of the rectangle through a
+ * Gaussian blur (feGaussianBlur, σ = blur), with 3σ of room on every side
+ * for the fade, placed so the rectangle lands where it belongs.
+ */
+function maskRect(r: ViewRect): { image: string; position: string; size: string } {
+  const b = round(r.blur ?? 0);
+  if (!(b > 0)) {
+    return {
+      image: "linear-gradient(#000 0 0)",
+      position: `${round(r.x)}px ${round(r.y)}px`,
+      size: `${round(r.w)}px ${round(r.h)}px`,
+    };
+  }
+  const pad = 3 * b;
+  const w = round(r.w + 2 * pad);
+  const h = round(r.h + 2 * pad);
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'><filter id='b' x='-1' y='-1' width='3' height='3'><feGaussianBlur stdDeviation='${b}'/></filter><rect x='${pad}' y='${pad}' width='${round(r.w)}' height='${round(r.h)}' filter='url(%23b)'/></svg>`;
+  return {
+    image: `url("data:image/svg+xml,${svg}")`,
+    position: `${round(r.x - pad)}px ${round(r.y - pad)}px`,
+    size: `${w}px ${h}px`,
+  };
+}
+
+/** A shadow lighter than this keeps the tint (cutting it would show a step). */
+const TINT_CUT_ALPHA = 0.2;
+/** At most this many cut-outs: each is a mask layer, redrawn on every scroll. */
+const TINT_CUTS_MAX = 48;
+
+/**
+ * Where the tint veil must leave the page neutral (roadmap 22.2): the
+ * shadows that coloured lamps cast. On the GPU the hue veil goes with the
+ * light, so where an element blocks a warm lamp its shadow is the page's
+ * own colour darkened, not warmed. The fallback's veil is one element over
+ * the page, so it cuts holes in its mask instead:
+ *  - `cuts`: each raised element's shadow box under each coloured point
+ *    light (point, spot, cursor), the same box as its box-shadow (lampShadow:
+ *    the cast's centre, the caster grown by the spread) with its blur,
+ *    where that shadow is at least TINT_CUT_ALPHA dark;
+ *  - `keeps`: the casting elements' own boxes, added back, since a shadow's
+ *    box lies partly under its caster, whose face the lamp lights (and
+ *    tints).
+ * Approximate: a cut removes every lamp's
+ * tint there rather than only the blocked lamp's, and lights with extent
+ * (tubes, panels, bars) and the sun don't cut. Only elements resting on
+ * the page: a nested element's shadow lies on its parent's kept face.
+ * `pointer` is the cursor in document px; boxes are in document px; the
+ * result is in viewport px.
+ */
+export function tintCuts(
+  boxes: readonly LampBox[],
+  lights: readonly Light[],
+  pointer: readonly [number, number] | null,
+  view: LampView,
+): { cuts: ViewRect[]; keeps: ViewRect[] } {
+  const cuts: ViewRect[] = [];
+  const keeps = new Set<LampBox>();
+  for (const l of lights) {
+    if (l.type !== "point" && l.type !== "spot" && l.type !== "cursor") continue;
+    const [r, g, b] = parseColor(l.color) ?? [1, 1, 1];
+    const peak = Math.max(r, g, b);
+    if (!(peak > 0) || 1 - Math.min(r, g, b) / peak <= 0.01) continue; // white: no tint
+    const at = l.type === "cursor" ? pointer : ([l.x, l.y] as const);
+    if (!at) continue;
+    for (const box of boxes) {
+      if (box.receiverZ !== 0 || !(box.z > 0) || box.opacity <= 0) continue;
+      const cast = pointShadow(
+        { lx: at[0], ly: at[1], height: l.height, size: l.size },
+        { ...box, radius: 0 },
+        box.z,
+        0,
+      );
+      if (!cast) continue;
+      // The shadow's darkness as lampShadow gives it.
+      let reach = falloff(Math.hypot(box.cx - at[0], box.cy - at[1]), l.radius);
+      if (l.type === "spot") reach *= spotReach(l, box.cx, box.cy, 0);
+      if (l.strength * box.opacity * reach < TINT_CUT_ALPHA) continue;
+      if (cuts.length >= TINT_CUTS_MAX) break;
+      // The box-shadow's own box: the caster grown by its spread (the
+      // smaller side's growth, so it can be narrower than the cast on one
+      // axis), softened as the shadow is: a CSS blur radius B is a Gaussian
+      // of σ = B / 2, so the cut fades out with the shadow's own σ.
+      const spread = Math.max(Math.min(cast.halfW - box.halfW, cast.halfH - box.halfH), 0);
+      cuts.push({
+        x: cast.cx - box.halfW - spread - view.scrollX,
+        y: cast.cy - box.halfH - spread - view.scrollY,
+        w: 2 * (box.halfW + spread),
+        h: 2 * (box.halfH + spread),
+        blur: (cast.sigma * BLUR_PER_SIGMA) / 2,
+      });
+      keeps.add(box);
+    }
+  }
+  return {
+    cuts,
+    keeps: [...keeps].map((b) => ({
+      x: b.cx - b.halfW - view.scrollX,
+      y: b.cy - b.halfH - view.scrollY,
+      w: 2 * b.halfW,
+      h: 2 * b.halfH,
+    })),
+  };
+}
+
 export function tintLayer(
   lights: readonly Light[],
   night: number,
   view: LampView,
   pointer: { x: number; y: number } | null,
+  holes: { cuts: readonly ViewRect[]; keeps: readonly ViewRect[] } = { cuts: [], keeps: [] },
 ): string {
   const scale = 1 - Math.min(Math.max(night, 0), 1);
   if (!(scale > 0)) return "";
@@ -795,7 +911,19 @@ export function tintLayer(
     images.push(`linear-gradient(rgb(${chroma} / ${a}), rgb(${chroma} / ${a}))`);
   }
   if (!images.length) return "";
-  return `[data-penumbra-tint] { position: fixed; inset: 0; pointer-events: none; z-index: 2147483646; background-image: ${images.join(", ")}; }`;
+  // The mask (tintCuts): layers listed top to bottom are the kept boxes, the
+  // full layer, then the cuts. mask-composite works from the bottom up, each
+  // layer onto the result below it: the cuts add into their union, the full
+  // layer subtracts it (full minus the shadows), and each kept box adds back
+  // its caster's face.
+  let mask = "";
+  if (holes.cuts.length) {
+    const full = { image: "linear-gradient(#000, #000)", position: "0 0", size: "100% 100%" };
+    const layers = [...holes.keeps.map(maskRect), full, ...holes.cuts.map(maskRect)];
+    const list = (k: "image" | "position" | "size") => layers.map((l) => l[k]).join(", ");
+    mask = ` mask-image: ${list("image")}; mask-position: ${list("position")}; mask-size: ${list("size")}; mask-repeat: no-repeat; mask-composite: ${layers.map((l) => (l === full ? "subtract" : "add")).join(", ")};`;
+  }
+  return `[data-penumbra-tint] { position: fixed; inset: 0; pointer-events: none; z-index: 2147483646; background-image: ${images.join(", ")};${mask} }`;
 }
 
 export interface CssRendererOptions {
@@ -846,7 +974,20 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
             h: 2 * (box?.halfH ?? 0),
           }))
       : [];
-    const tint = tintLayer(lights, night, view, pointer);
+    const tint = tintLayer(
+      lights,
+      night,
+      view,
+      pointer,
+      lampsOn
+        ? tintCuts(
+            lit.flatMap((e) => (e.box ? [e.box] : [])),
+            lights,
+            pointer ? [pointer.x + view.scrollX, pointer.y + view.scrollY] : null,
+            view,
+          )
+        : undefined,
+    );
     const text = [
       nightLayer(lights, night, view, pointer),
       poolLayer(lights, night, view, pointer, pageDark, holes),

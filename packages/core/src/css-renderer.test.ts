@@ -14,6 +14,7 @@ import {
   nightLayer,
   poolLayer,
   stretchedShadow,
+  tintCuts,
   tintLayer,
 } from "./css-renderer.ts";
 import { type Light, resolveLight, shadowStep } from "./light.ts";
@@ -555,5 +556,53 @@ describe("tintLayer (roadmap 20.2)", () => {
     const day = stops(tintLayer([warm], 0, view, null))[0]?.a ?? 0;
     const dusk = stops(tintLayer([warm], 0.5, view, null))[0]?.a ?? 0;
     expect(dusk).toBeCloseTo(day / 2, 2);
+  });
+});
+
+describe("tintCuts (roadmap 22.2)", () => {
+  const view = { scrollX: 0, scrollY: 100, width: 1000, height: 800 };
+  const warm = resolveLight({ type: "point", x: 300, y: 400, height: 200, color: "#ff8c3c" });
+  // A card left of the lamp, 30 px up, resting on the page.
+  const card = { cx: 200, cy: 400, halfW: 50, halfH: 30, z: 30, receiverZ: 0, opacity: 1 };
+
+  it("cuts a coloured lamp's shadow box and keeps its caster's face", () => {
+    const { cuts, keeps } = tintCuts([card], [warm], null, view);
+    const cast = pointShadow(
+      { lx: 300, ly: 400, height: 200, size: warm.type === "point" ? warm.size : 0 },
+      { ...card, radius: 0 },
+      30,
+      0,
+    );
+    expect(cast).not.toBeNull();
+    expect(cuts).toHaveLength(1);
+    // Viewport px: the scroll is taken off.
+    // The box-shadow's box (caster + spread), inset by half its blur.
+    const c = cast ?? { cx: 0, cy: 0, halfW: 0, halfH: 0, sigma: 0 };
+    const half = Math.min(c.halfW - 50, c.halfH - 30);
+    expect(cuts[0]?.x).toBeCloseTo(c.cx - 50 - half);
+    expect(cuts[0]?.y).toBeCloseTo(c.cy - 30 - half - 100);
+    expect(cuts[0]?.w).toBeCloseTo(100 + 2 * half);
+    expect(cuts[0]?.blur).toBeCloseTo(c.sigma); // blur radius 2σ is a Gaussian of σ
+    expect((cuts[0]?.x ?? 0) + (cuts[0]?.w ?? 0) / 2).toBeLessThan(200); // pushed away from the lamp
+    expect(keeps).toEqual([{ x: 150, y: 270, w: 100, h: 60 }]);
+  });
+
+  it("cuts nothing for white light, a flat element or one far past the lamp's reach", () => {
+    const white = resolveLight({ type: "point", x: 300, y: 400, height: 200 });
+    expect(tintCuts([card], [white], null, view).cuts).toEqual([]);
+    expect(tintCuts([{ ...card, z: 0 }], [warm], null, view).cuts).toEqual([]);
+    const near = resolveLight({ type: "point", x: 300, y: 400, height: 200, color: "#ff8c3c", radius: 600 });
+    expect(tintCuts([card], [near], null, view).cuts).toHaveLength(1);
+    expect(tintCuts([{ ...card, cx: 5000 }], [near], null, view).cuts).toEqual([]);
+  });
+
+  it("masks the veil: full minus the cuts, plus the kept faces", () => {
+    const holes = tintCuts([card], [warm], null, view);
+    const css = tintLayer([warm], 0, view, null, holes);
+    expect(css).toContain("mask-composite: add, subtract, add;");
+    expect(css).toContain("mask-repeat: no-repeat");
+    expect(css).toContain("150px 270px"); // the kept face's position
+    expect(css).toContain("feGaussianBlur"); // the cut is soft
+    expect(tintLayer([warm], 0, view, null)).not.toContain("mask");
   });
 });

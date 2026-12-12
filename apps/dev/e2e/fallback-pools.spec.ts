@@ -81,3 +81,41 @@ test("a setting sun warms the fallback's page as it does the GPU's", async ({ pa
   expect(gpu - noon).toBeLessThan(-8); // the premise: the setting sun warms the GPU's page
   expect(Math.abs(css - gpu)).toBeLessThanOrEqual(6);
 });
+
+// Roadmap 22.2: on the GPU the hue veil goes with the light, so where a card
+// blocks a warm lamp its shadow is neutral (the warm lamp shadows it as a
+// white one would). Before 22.2 the fallback's veil covered the shadow too.
+// Lab candle (low, warm, hard shadows; no flicker or haze), light theme;
+// three points in the tall card's shadow (up-left of it, off the card).
+// Each renderer's warm − white shift of b − r there, so the two renderers'
+// different shadow colours don't count, only the tint.
+test("a warm lamp's shadows stay neutral in the fallback as on the GPU", async ({ page }) => {
+  const SHADOW: [number, number][] = [
+    [120, 200],
+    [200, 150],
+    [300, 140],
+  ];
+  const OPEN: [number, number] = [450, 330];
+  const read = async (q: string) => {
+    await waitForScene(page, `/lab.html?light=candle&flicker=0&haze=0&theme=light${q}`);
+    await page.waitForTimeout(800);
+    const s = await samplePixels(page, [...SHADOW, OPEN]);
+    const br = s.map(([r, , b]) => b - r);
+    return { shadow: ((br[0] ?? 0) + (br[1] ?? 0) + (br[2] ?? 0)) / 3, open: br[3] ?? 0 };
+  };
+  const gpuWarm = await read("");
+  const gpuWhite = await read("&color=%23ffffff");
+  const cssWarm = await read("&renderer=css");
+  const cssWhite = await read("&renderer=css&color=%23ffffff");
+  const gpu = gpuWarm.shadow - gpuWhite.shadow;
+  const css = cssWarm.shadow - cssWhite.shadow;
+  test.info().annotations.push({
+    type: "shadow b-r shift",
+    description: `gpu ${gpu.toFixed(1)} css ${css.toFixed(1)}; open gpu ${gpuWarm.open - gpuWhite.open} css ${cssWarm.open - cssWhite.open}`,
+  });
+  console.log(test.info().annotations.at(-1)?.description);
+  // The premise: the lamp warms the open page on both.
+  expect(gpuWarm.open - gpuWhite.open).toBeLessThan(-8);
+  expect(cssWarm.open - cssWhite.open).toBeLessThan(-8);
+  expect(Math.abs(css - gpu)).toBeLessThanOrEqual(4);
+});
