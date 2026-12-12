@@ -133,6 +133,9 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
       shadows.setLights(lights, pointer);
       changed();
     },
+    beforeFrame(step) {
+      overlay.setBeforeFrame(step);
+    },
     setQuality(next) {
       quality = next;
       shadows.setQuality(next);

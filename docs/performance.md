@@ -28,8 +28,8 @@ Work that does run while the page looks still:
 | What | Cost while it lasts |
 |---|---|
 | `data-depth-animated` elements | A layout read every frame, and a draw whenever they moved. Only while such elements exist. |
-| Lights with `flicker`, `pulse`, pattern `motion` or `dust` | A frame loop re-sends the lights, and the scene redraws every frame (`scene.ts`). They hold still, and stop costing, under `prefers-reduced-motion`. |
-| Easing (`setLights`/`setNight` with `duration`, `<DepthProvider transition>`) | A frame loop for the duration only. |
+| Lights with `flicker`, `pulse`, pattern `motion` or `dust` | The lights are re-sent and the scene redraws at most 30 times a second, whatever the screen's refresh rate (`MOTION_MS` in `scene.ts`); scrolling and the pointer still redraw at full rate. They hold still, and stop costing, under `prefers-reduced-motion`. |
+| Easing (`setLights`/`setNight` with `duration`, `<DepthProvider transition>`) | A draw every frame, for the duration only. |
 | Hover and press lifts | A frame per step while the depth eases (about 0.2 s), then nothing. |
 | Cursor lights and follow-spots | A pointer listener. A redraw per pointer move (and per scroll for follow-spots). |
 | Media lights (`data-light` on `<video>`, `<canvas>`, `<img>`) | Every 250 ms (`MEDIA_SAMPLE_MS`), live media is drawn into an 8 × 8 canvas and averaged. There's a redraw only if the colour moved. A paused video or a loaded image is sampled once. |
@@ -182,7 +182,7 @@ Page parameters: `n`, `quality` (default `auto`), `duration`, `emissive`, `haze`
 - [ ] Use emissive elements on purpose: one on the page turns on bounce light's whole-frame passes. If you don't need the tint, set `bounce: false`.
 - [ ] Add haze only where it shows (0.2–0.4), on as few lights as possible.
 - [ ] Only mark an element `data-depth-animated` while it actually moves. Remove the attribute afterwards.
-- [ ] Keep `flicker`, `pulse`, pattern `motion` and `dust` to scenes that need them: they redraw every frame.
+- [ ] Keep `flicker`, `pulse`, pattern `motion` and `dust` to scenes that need them: they redraw 30 times a second.
 - [ ] Keep `maxDpr` at 2 or below. On phones, see [Penumbra on phones](phones.md#quality-and-maxdpr).
 - [ ] Batch DOM changes to lit elements. Call `refresh()` only for changes no observer sees (`insertRule`, sibling selectors).
 - [ ] Check `stats()` on a weak device: `level`, `effectsOff` and `drawInterval` show what auto had to give up.

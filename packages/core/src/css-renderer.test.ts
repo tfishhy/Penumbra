@@ -591,7 +591,14 @@ describe("tintCuts (roadmap 22.2)", () => {
     const white = resolveLight({ type: "point", x: 300, y: 400, height: 200 });
     expect(tintCuts([card], [white], null, view).cuts).toEqual([]);
     expect(tintCuts([{ ...card, z: 0 }], [warm], null, view).cuts).toEqual([]);
-    const near = resolveLight({ type: "point", x: 300, y: 400, height: 200, color: "#ff8c3c", radius: 600 });
+    const near = resolveLight({
+      type: "point",
+      x: 300,
+      y: 400,
+      height: 200,
+      color: "#ff8c3c",
+      radius: 600,
+    });
     expect(tintCuts([card], [near], null, view).cuts).toHaveLength(1);
     expect(tintCuts([{ ...card, cx: 5000 }], [near], null, view).cuts).toEqual([]);
   });

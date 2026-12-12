@@ -128,7 +128,7 @@ Phase 2 added new kinds of light. Most of them share one GPU path; the rest are 
 - flicker: a sum of four sines at unrelated frequencies, so it never visibly repeats and needs no random state;
 - pulse: a raised cosine.
 
-A flickering lamp also sways by up to 3 px, so its shadows dance. The scene re-sends animated lights each frame and runs no loop otherwise. Reduced motion stills them.
+A flickering lamp also sways by up to 3 px, so its shadows dance. The scene re-sends animated lights at most 30 times a second, from inside the overlay's own frame so a change draws in the frame that made it, and runs no loop otherwise. Reduced motion stills them.
 
 **Coloured lights add.** A coloured light tints the ground with a veil of its hue. With several coloured lights, the veils used to stack as successive "over"s, so red, green and blue averaged to grey and greyed the page. Now their chromas add, each weighted by w = 0.22 · intensity · reach · visibility, and the veil's opacity is (1 − Π(1 − w)) × the saturation of the sum:
 - one light gives exactly the old veil;

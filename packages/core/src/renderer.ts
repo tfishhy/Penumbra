@@ -73,6 +73,12 @@ export interface Renderer {
   refresh(): void;
   destroy(): void;
   /**
+   * WebGPU on the main thread: run `step` at the start of every frame, in
+   * the frame's own task (Overlay.setBeforeFrame; null stops it). Without
+   * it (the worker, the CSS fallback) the scene runs its own frame loop.
+   */
+  beforeFrame?(step: ((now: number) => void) | null): void;
+  /**
    * WebGPU: resolves true if the GPU device is lost while in use (not by
    * destroy()); the scene then falls back to the CSS renderer.
    */

@@ -77,6 +77,14 @@ export interface Overlay {
   readonly format: GPUTextureFormat;
   /** Set (or clear, with null) what gets drawn each frame. */
   setFrameCallback(callback: FrameCallback | null): void;
+  /**
+   * Run `step` at the start of every frame, in the same task as the frame
+   * it feeds, and ask for a frame every animation frame while it is set
+   * (null stops it). The scene's animated and easing lights use it: a step
+   * that changes the scene draws in that same frame; one that changes
+   * nothing costs a skipped frame (roadmap 22.3).
+   */
+  setBeforeFrame(step: ((now: number) => void) | null): void;
   /** Frames rendered (submitted to the GPU) so far. */
   readonly frames: number;
   /** Frames the callback skipped because nothing had changed. */
@@ -129,14 +137,24 @@ export async function createOverlay(options: OverlayOptions = {}): Promise<Overl
   let destroyed = false;
   let frameRequested = false;
   let onFrame: FrameCallback | null = null;
+  let beforeFrame: ((now: number) => void) | null = null;
   let frames = 0;
   let skippedFrames = 0;
   let lastFrameMs = 0;
   let pxPerCss = 1;
 
-  const render = () => {
+  const render = (now: number) => {
     frameRequested = false;
-    if (destroyed || canvas.width === 0 || canvas.height === 0) return;
+    if (destroyed) return;
+    // Before anything is read: the step may change the lights this frame
+    // draws. Then the next frame is asked for, so the step runs every
+    // animation frame while it is set (it may unset itself).
+    const step = beforeFrame;
+    if (step) {
+      step(now);
+      if (beforeFrame === step) invalidate();
+    }
+    if (canvas.width === 0 || canvas.height === 0) return;
     const start = performance.now();
     let afterSubmit: false | undefined | (() => void);
 
@@ -235,6 +253,10 @@ export async function createOverlay(options: OverlayOptions = {}): Promise<Overl
     setFrameCallback(callback) {
       onFrame = callback;
       invalidate();
+    },
+    setBeforeFrame(step) {
+      beforeFrame = step;
+      if (step) invalidate();
     },
     destroy() {
       if (destroyed) return;

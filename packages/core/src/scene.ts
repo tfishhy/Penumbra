@@ -204,6 +204,11 @@ export interface Scene {
  */
 /** How long the cursor light takes to fade in or out (ms). */
 const CURSOR_FADE_MS = 300;
+/**
+ * Animation alone is sent at most this often (roadmap 22.3): 30 fps less a
+ * margin for frame-time jitter, so every 2nd frame at 60 Hz, every 4th at 120.
+ */
+const MOTION_MS = 1000 / 30 - 4;
 const TOUCH_EVENTS = ["touchstart", "touchmove", "touchend", "touchcancel"] as const;
 
 export function createScene(options: SceneOptions = {}): Scene {
@@ -403,6 +408,8 @@ export function createScene(options: SceneOptions = {}): Scene {
   // Nothing runs otherwise. Reduced motion stills them (adaptLights).
   let shown: Light[] = [];
   let animationFrame = 0;
+  let stepping: Renderer | null = null; // the renderer running step in its frames
+  let motionAt = Number.NEGATIVE_INFINITY; // when animation alone was last sent
   // Easing (setLights/setNight with a duration; ease.ts, loaded on first
   // use): the lights and night actually sent, and the fades under way.
   let sent: Light[] = [];
@@ -413,8 +420,21 @@ export function createScene(options: SceneOptions = {}): Scene {
   const easing = () => (fade || nightFade || presenceFade || glide) && mode !== "css" && !destroyed;
   const share = (f: { t0: number; ms: number }, now: number) =>
     ease ? ease.smooth((now - f.t0) / f.ms) : 0;
-  const animate = (now: number) => {
-    animationFrame = requestAnimationFrame(animate);
+  // One step of the frame loop: eases and animated lights as they are at
+  // `now`. With WebGPU on the main thread it runs inside the overlay's own
+  // frame (Renderer.beforeFrame), so what it changes draws in that frame.
+  // Before 22.3 it ran in a requestAnimationFrame of its own: its change
+  // asked for a frame, which came one animation frame later, and the next
+  // step's request was already taken, so the canvas drew every other frame
+  // (measured: 63 frames in 2 s of 125 animation frames), fades included.
+  const step = (now: number) => {
+    // Animation alone (dust, flicker, pulse, patterns' motion; no fade or
+    // glide under way) is sent at most every MOTION_MS: motes and flames
+    // read as continuous at 30 fps, and a 120 Hz screen would otherwise
+    // draw them 120 times a second. Fades and glides go every frame.
+    const changing = !!(nightFade || presenceFade || glide || fade);
+    if (!changing && now - motionAt < MOTION_MS && shown.some(isAnimated)) return;
+    motionAt = now;
     if (nightFade) {
       const t = share(nightFade, now);
       nightSent = nightFade.from + (night - nightFade.from) * t;
@@ -459,6 +479,10 @@ export function createScene(options: SceneOptions = {}): Scene {
     );
     if (!easing() && !shown.some(isAnimated)) runAnimation(false);
   };
+  const animate = (now: number) => {
+    animationFrame = requestAnimationFrame(animate);
+    step(now);
+  };
   const startEase = (ms: number | undefined) => {
     if (!(ms && ms > 0) || prefs.current.reducedMotion || mode === "css") return false;
     if (!ease) void import("./ease.ts").then((m) => (ease = m));
@@ -468,6 +492,22 @@ export function createScene(options: SceneOptions = {}): Scene {
   const runAnimation = (on: boolean) => {
     if (on && !motion && shown.some(isAnimated))
       void import("./animate-light.ts").then((m) => (motion = m));
+    // In the renderer's own frames where it offers them (the main thread's
+    // WebGPU), else a frame loop of its own (the worker).
+    if (stepping !== renderer) {
+      stepping?.beforeFrame?.(null);
+      stepping = null;
+    }
+    if (renderer?.beforeFrame) {
+      if (on && !stepping) {
+        stepping = renderer;
+        renderer.beforeFrame(step);
+      } else if (!on && stepping) {
+        stepping = null;
+        renderer.beforeFrame(null);
+      }
+      return;
+    }
     if (on && !animationFrame && typeof requestAnimationFrame === "function") {
       animationFrame = requestAnimationFrame(animate);
     } else if (!on && animationFrame) {
