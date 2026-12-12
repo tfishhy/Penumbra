@@ -33,6 +33,13 @@ async function textContrast(page: import("@playwright/test").Page, text: string)
 
 test("a night lit by the pointer is readable before it arrives", async ({ page }) => {
   await waitForScene(page, "/scenarios.html?s=flashlight");
+  // Headless Chromium sometimes sends a real pointermove at (0, 0) during
+  // load (the mouse's notional spot), which puts the flashlight in the
+  // corner. A pointerleave makes it the page without a pointer either way:
+  // the light fades out there and comes back to rest.
+  await page.evaluate(() =>
+    document.documentElement.dispatchEvent(new PointerEvent("pointerleave")),
+  );
   await page.waitForTimeout(800);
   const contrast = await textContrast(page, "Baked apples");
   test.info().annotations.push({ type: "contrast", description: contrast.toFixed(2) });
