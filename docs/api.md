@@ -12,7 +12,7 @@ const scene = createScene(); // lights every [data-depth] element under <body>
 
 ## At a glance
 
-Every light, material and effect, each with a picture rendered by the engine (click for full size). Details follow in the sections below. For how to combine them into a mood, see the [recipes](recipes.md).
+Every light, material and effect, each with a picture rendered by the engine (click for full size). Details follow in the sections below. For how to combine them into a mood, see the [recipes](recipes.md). For how light reads on dark pages, see [Light on dark themes](dark-themes.md).
 
 ### Lights
 
