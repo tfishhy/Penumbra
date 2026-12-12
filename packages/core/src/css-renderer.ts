@@ -21,7 +21,7 @@ import {
 } from "./light.ts";
 import { lightThrough, MATERIAL_NAMES, MATERIALS, parseColor } from "./material.ts";
 import type { Quality } from "./quality.ts";
-import type { Renderer } from "./renderer.ts";
+import type { FrameStats, Renderer } from "./renderer.ts";
 import { lampPool, lightPoint, POOL_SHARE, pointShadow } from "./shadow.ts";
 import type { BounceSettings } from "./shadow-pass.ts";
 
@@ -1176,13 +1176,17 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   const tintLayerEl = document.createElement("div");
   tintLayerEl.dataset.penumbraTint = "";
   tintLayerEl.setAttribute("aria-hidden", "true");
-  const writeNight = () => {
-    const view: LampView = {
-      scrollX: window.scrollX,
-      scrollY: window.scrollY,
-      width: document.documentElement.clientWidth,
-      height: document.documentElement.clientHeight,
-    };
+  // The viewport, read before any write: reading layout after the layers'
+  // stylesheet changed would force the browser to recompute style and
+  // layout there and then, and again at the frame (24.3: half of each
+  // scroll repaint's time).
+  const viewNow = (): LampView => ({
+    scrollX: window.scrollX,
+    scrollY: window.scrollY,
+    width: document.documentElement.clientWidth,
+    height: document.documentElement.clientHeight,
+  });
+  const writeNight = (view: LampView = viewNow()) => {
     // On a dark page the pool layer adds the lamps' light instead, around
     // the raised elements on the page (their boxes, in viewport px).
     const holes = pageDark
@@ -1310,15 +1314,16 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
         : null;
     });
   };
+  // Its own timing (stats().lastFrame, roadmap 24.3): the main-thread ms of
+  // the last repaint (the layers' stylesheet and each element's lamp
+  // shadow), so a page can check the fallback stays in budget on scroll.
+  let paints = 0;
+  let lastPaint: FrameStats | null = null;
   const paint = () => {
     frame = 0;
-    if (night > 0 || tracking || nightStyle.textContent) writeNight();
-    const view: LampView = {
-      scrollX: window.scrollX,
-      scrollY: window.scrollY,
-      width: document.documentElement.clientWidth,
-      height: document.documentElement.clientHeight,
-    };
+    const t0 = performance.now();
+    const view = viewNow();
+    if (night > 0 || tracking || nightStyle.textContent) writeNight(view);
     const at = pointer ? ([pointer.x + view.scrollX, pointer.y + view.scrollY] as const) : null;
     for (const e of lit) {
       const box = e.box && e.albedo ? { ...e.box, ...shadeOf(e) } : e.box;
@@ -1328,6 +1333,14 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       if (shadow) e.el.style.setProperty("--penumbra-lamp", shadow);
       else e.el.style.removeProperty("--penumbra-lamp");
     }
+    paints++;
+    lastPaint = {
+      frame: paints,
+      cpuMs: performance.now() - t0,
+      readMs: 0,
+      uploaded: 0,
+      drawn: true,
+    };
   };
   const schedule = () => {
     if (!frame) frame = requestAnimationFrame(paint);
@@ -1478,7 +1491,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
         lightingSize: [0, 0] as const,
         effectsOff: [],
         drawInterval: 1,
-        lastFrame: null,
+        lastFrame: lastPaint,
         gpu: null,
       };
     },

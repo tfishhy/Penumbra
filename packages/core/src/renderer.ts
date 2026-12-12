@@ -45,6 +45,10 @@ export interface SceneStats {
    * only every Nth animation frame, so the page keeps 60 fps. 1 otherwise.
    */
   drawInterval: number;
+  /**
+   * The last frame's timing. With the CSS renderer: its last repaint (on
+   * scroll, a cursor move or a light change), main-thread ms in `cpuMs`.
+   */
   lastFrame: FrameStats | null;
   /** Latest GPU pass times (a few frames old); null without timestamp-query. */
   gpu: GpuTimings | null;

@@ -157,7 +157,7 @@ Returns at once. The renderer starts asynchronously, and every setting made befo
 | `setFloor({ gloss })` | Change the page's surface (see `floor`). |
 | `setSlabs(slabs)` | Manual mode: replace all slabs. |
 | `refresh()` | Re-scan the whole DOM next frame, for changes no observer can see: rules added with `insertRule`, or sibling and `:has()` selectors restyling lit elements outside the changed subtree (a change re-reads only its own subtree). Also draws the letters of `data-depth-shape="text"` elements again. |
-| `stats()` | `{ frames, skippedFrames, slabs, quality, level, lightingSize, effectsOff, drawInterval, lastFrame, gpu }`; `level` is the resolution in use (what `"auto"` chose); `gpu` holds pass times in ms where the browser supports timestamp queries (`binMs`, `bounceMs`, `hazeMs`, `shadeMs`, `compositeMs`, `totalMs`). |
+| `stats()` | `{ frames, skippedFrames, slabs, quality, level, lightingSize, effectsOff, drawInterval, lastFrame, gpu }`; `level` is the resolution in use (what `"auto"` chose); `gpu` holds pass times in ms where the browser supports timestamp queries (`binMs`, `bounceMs`, `hazeMs`, `shadeMs`, `compositeMs`, `totalMs`). With the CSS fallback, `lastFrame` is its last repaint (on scroll, a cursor move or a light change), its main-thread ms in `cpuMs`. |
 | `gpu` | `{ device, format, canvas }` with WebGPU on the main thread, else `null` (also with `worker`). |
 | `destroy()` | Remove the canvas or stylesheet and stop all work. Safe to call at any time. |
 
