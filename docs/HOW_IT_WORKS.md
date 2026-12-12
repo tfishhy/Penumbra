@@ -332,3 +332,9 @@ A preset is a function from a name and the viewport size to a light list, plus a
 
 **A resting cursor.** At night a page lit only by the pointer would be black until it moves, and touch screens never hover. Until a pointer arrives, the cursor sits at the viewport's centre with strength × night (by day: nothing), and a follow-spot aims there.
 
+## Dark pages without WebGPU, and a sun that sets (Phase 19)
+
+**The fallback on dark pages.** The pool layer (one fixed `html::before`) shares its geometry between two paints: on a light page, grey alpha that dims the page away from the lights; on a dark page, each light's colour at 0.08 × (1 − e^{−2·i·E}), screened over the page, with the raised elements on it cut out of the mask so labels keep their contrast.
+
+**The default sun at night.** At night a directional light is moonlight at its own intensity. The theme's default sun now sets with night (× (1 − night)), so `night` alone dims a page that uses the default lights; a sun passed in `lights` stays as given.
+
