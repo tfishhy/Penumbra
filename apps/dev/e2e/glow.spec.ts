@@ -84,8 +84,8 @@ test("the glow is smooth: no rings or steps along a line out from the emitter", 
     // 30 s: the lab compiles several pipeline variants (haze, glass, frames)
     // plus the bounce chunk, and rebuilds the shader for each lazy shader
     // chunk; on SwiftShader under a parallel run that took over 20 s once
-    // (alone: ~5 s).
-  }).toPass({ timeout: 30_000 });
+    // (alone: ~5 s), and over 30 s once in Phase 22's runs (22.1).
+  }).toPass({ timeout: 60_000 });
   // Smooth light has small second differences (curvature). A ring or a
   // step makes a spike; measured on the red channel (the glow's own),
   // averaged over 3 px to see past the dither.
@@ -155,7 +155,9 @@ for (const theme of ["light", "dark"]) {
       ]);
       // Facing the glow: the edge is warmer than the top just inside it.
       expect(warmth(px[0] ?? [0, 0, 0]) - warmth(px[1] ?? [0, 0, 0])).toBeGreaterThan(15);
-    }).toPass({ timeout: 15_000 });
+      // 45 s: glow.html loads the bounce chunk after "ready" and rebuilds
+      // its shader; under a parallel software run that took over 15 s (22.1).
+    }).toPass({ timeout: 45_000 });
     test.info().annotations.push({
       type: `rim ${theme}`,
       description: `facing edge ${px[0]?.join(",")} vs inside ${px[1]?.join(",")}; far edge ${px[2]?.join(",")} vs inside ${px[3]?.join(",")}`,
