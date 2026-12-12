@@ -61,7 +61,15 @@ export function createServer(): McpServer {
           .record(z.string(), z.number())
           .optional()
           .describe('Heights to set: CSS selector → px, e.g. { ".card": 8, "dialog": 24 }.'),
-        settle: z.number().int().min(0).max(10_000).optional(),
+        settle: z
+          .number()
+          .int()
+          .min(0)
+          .max(10_000)
+          .optional()
+          .describe(
+            "ms to move the page's (held) clock on after the scene is ready. Default 1200.",
+          ),
         software: z.boolean().optional().describe("Use software WebGPU (no GPU on this machine)."),
       },
     },

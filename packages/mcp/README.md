@@ -40,7 +40,7 @@ On a machine without a GPU, pass `software: true` (SwiftShader). `PENUMBRA_DIST`
 | `width`, `height` | Viewport, CSS px (default 1280 × 800). |
 | `options` | `createScene` options as JSON: `{ "preset": "desk-lamp" }`, `{ "theme": "dark", "night": 0.8 }`… |
 | `depth` | Heights to set, CSS selector → px: `{ ".card": 8, "dialog": 24 }`. Without it, a page with no `data-depth` yet gets heights by role (header and nav 2, buttons 4, cards 8, popovers and toasts 16, dialogs 24), and a page that has some is left as it is. |
-| `settle` | ms to let the scene settle before the second screenshot (default 1200). |
+| `settle` | ms to move the page's clock on after the scene is ready, before the second screenshot (default 1200). The clock is held, so fades finish and animated lights (dust, flicker) show their state at that time without the preview waiting on every frame; the page's own timers are held too. |
 | `software` | Software WebGPU. |
 
 It returns a line of text (the renderer used, how many elements are lit and how many it gave heights) and two PNGs, before then after.

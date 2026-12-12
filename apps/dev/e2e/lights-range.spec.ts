@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { box, type Rgb, samplePixels, waitForScene } from "./pixels.ts";
+import { advance, box, type Rgb, samplePixels, waitForScene, waitForStillScene } from "./pixels.ts";
 
 // Roadmap Phase 2: types of light, in the light lab (lab.html, 1280×800).
 // The Tall card spans x 154..413, y 159..292 and stands 48 px up.
@@ -330,11 +330,13 @@ test("flicker: a candle's light and shadows waver, and hold still under reduced 
     [420, 300],
   ];
   // The largest change of any channel at any point across up to `count`
-  // frames 400 ms apart (software rendering can be slow: stop early once
-  // past `enough`).
+  // frames 400 ms apart on the page's held clock (roadmap 23.3: the candle
+  // redraws every frame, and in software a screenshot then waits behind the
+  // GPU; held, only the frames at the sampled times are drawn). Stop early
+  // once past `enough`.
   const variation = async (count: number, enough: number) => {
-    await waitForScene(page, "/lab.html?light=candle&haze=0&theme=light");
-    await page.waitForTimeout(800);
+    await waitForStillScene(page, "/lab.html?light=candle&haze=0&theme=light");
+    await advance(page, 800);
     const frames: Rgb[][] = [];
     let most = 0;
     for (let i = 0; i < count && most <= enough; i++) {
@@ -345,7 +347,7 @@ test("flicker: a candle's light and shadows waver, and hold still under reduced 
           most = Math.max(most, Math.max(...values) - Math.min(...values));
         }
       }
-      await page.waitForTimeout(400);
+      await advance(page, 400);
     }
     return most;
   };

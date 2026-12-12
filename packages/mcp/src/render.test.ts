@@ -72,8 +72,9 @@ describe("renderPreview", () => {
   // Roadmap 23.4: an animated light (dust in a spotlight, a flickering
   // lamp) asks for a frame every 33 ms, and a software frame takes about a
   // second, so a preview that let the clock run waited behind the GPU. The
-  // held clock draws only the frames it needs: the animated page's preview
-  // returns within 2× the still one's, and is still lit.
+  // held clock draws only the frames it needs. Measured at 1280 × 800 with
+  // a 4 s settle: before, the animated page took 1.9× the still one's time
+  // (8.3 s vs 4.4 s); held, 1.2×. Bound: 1.35×, and it is still lit.
   it.runIf(existsSync(join(distDir(), "index.js")))(
     "previews an animated page as fast as a still one",
     async () => {
@@ -85,9 +86,10 @@ describe("renderPreview", () => {
         const t = performance.now();
         const r = await renderPreview({
           html,
-          width: 640,
-          height: 360,
+          width: 1280,
+          height: 800,
           software: true,
+          settle: 4000,
           options: { lights },
         });
         return { ms: performance.now() - t, r };
@@ -99,7 +101,7 @@ describe("renderPreview", () => {
       ]);
       expect(moving.r.mode).toBe("webgpu");
       expect(moving.r.after.equals(moving.r.before)).toBe(false);
-      expect(moving.ms).toBeLessThan(2 * still.ms);
+      expect(moving.ms).toBeLessThan(1.35 * still.ms);
     },
     120_000,
   );
