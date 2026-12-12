@@ -10,7 +10,7 @@ From [`PROJECT_BRIEF.md`](../PROJECT_BRIEF.md) §8:
 |---|---|---|
 | GPU per lighting frame | ≤ **4 ms** at `"medium"` on integrated graphics. Never take the page below 60 fps on a mid laptop. | `AUTO_BUDGET_MS = 4` in `quality.ts` drives quality `"auto"` |
 | Main-thread JS per frame | ≤ **1 ms** when nothing changed. Idle is near-zero work. | The bench's software runs fail above 1 ms engine-CPU p50, on any idle frame, or on any frame drawn for a DOM change that moved nothing lit (`bench/run.ts`) |
-| Core bundle | ≤ **~30 KB gzip**, excluding chunks that load lazily | `pnpm --filter penumbra-light size`. 29.68 KB at the Phase 14 checkpoint |
+| Core bundle | ≤ **~30 KB gzip**, excluding chunks that load lazily | `pnpm --filter penumbra-light size`. 29.10 KB after Phase 20 (29.68 at the Phase 14 checkpoint) |
 
 **About the numbers below.** They come from the bench under SwiftShader (software WebGPU) in a cloud container. Software GPU times are hundreds of milliseconds and say nothing about real hardware ([ADR 0003](decisions/0003-live-sync-and-half-res-lighting.md)). What they're good for is *comparing features with each other* and measuring *main-thread* cost, which doesn't depend on the GPU. Real-hardware numbers are still pending. Run the bench on your machine for yours.
 
@@ -46,7 +46,7 @@ Work that does run while the page looks still:
 | Full rescan (lit elements added, removed or restyled) | About 10 ms at 1,200 elements (7.9–18 ms). A change rescans only its own subtree: one change read 11 styles instead of 2,431 | roadmap 6.2 and 7.4; HOW_IT_WORKS "Incremental rescans" |
 | A scroll box scrolling | 1.6 ms at 1,200 elements (it forces the browser's layout) | roadmap 6.2 |
 | `worker: true` | Saves about 0.1–0.2 ms per frame. Layout reads stay on the main thread. | [ADR 0007](decisions/0007-opt-in-worker-rendering.md) |
-| Bundle | Core ≤ 30 KB gzip. The CSS fallback (2.7 KB), bounce light, the worker, embossed text, presets and several shader parts are separate chunks, fetched only when a page uses them. | README, HOW_IT_WORKS, ADR 0007 |
+| Bundle | Core ≤ 30 KB gzip. The CSS fallback (2.7 KB), bounce light, the worker, embossed text, hover and press lifts, presets and several shader parts are separate chunks, fetched only when a page uses them. | README, HOW_IT_WORKS, ADR 0007 |
 
 ### GPU: the passes
 

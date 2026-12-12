@@ -518,9 +518,9 @@ describe("tintLayer (roadmap 20.2)", () => {
 
   it("is nothing for white light, without a lamp, or at full night", () => {
     expect(tintLayer([resolveLight({ type: "point", x: 1, y: 1 })], 0, view, null)).toBe("");
-    expect(tintLayer([resolveLight({ type: "directional", color: "#ff8c3c" })], 0, view, null)).toBe(
-      "",
-    );
+    expect(
+      tintLayer([resolveLight({ type: "directional", color: "#ff8c3c" })], 0, view, null),
+    ).toBe("");
     expect(tintLayer([warm], 1, view, null)).toBe("");
   });
 

@@ -4,12 +4,12 @@ import { waitForScene } from "./pixels.ts";
 // Room again (roadmap 13.1). Code only some pages use is loaded on first
 // use: element shapes (the mask registry), embossed text's DOM side,
 // night's shading, the extended materials' shading (matx) and the worker
-// renderer's main-thread side. A plain page fetches none of it; a page that
+// renderer's main-thread side. Since 20.4, hover and press lifts too. A plain page fetches none of it; a page that
 // asks for one fetches that chunk, and only then.
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
-const LAZY = /\/(mask-registry|emboss-dom|night|matx|worker-renderer|animate-light)[^/]*\.js/;
+const LAZY = /\/(mask-registry|emboss-dom|night|matx|worker-renderer|animate-light|lift)[^/]*\.js/;
 
 const chunks = (page: Page) => {
   const seen = new Set<string>();
@@ -85,4 +85,14 @@ test("light animation loads only for animated lights", async ({ page }) => {
   expect(seen.has("animate-light")).toBe(false);
   await waitForScene(page, "/lab.html?light=candle&haze=0&theme=dark");
   await expect.poll(() => seen.has("animate-light"), { timeout: 10_000 }).toBe(true);
+});
+
+// Roadmap 20.4: hover and press lifts load with the first lifted element.
+test("hover and press load their code with the first lifted element", async ({ page }) => {
+  const seen = chunks(page);
+  await waitForScene(page, "/tutorial.html?step=2");
+  await page.waitForTimeout(800);
+  expect(seen.has("lift")).toBe(false);
+  await waitForScene(page, "/tutorial.html?step=3");
+  await expect.poll(() => seen.has("lift"), { timeout: 10_000 }).toBe(true);
 });

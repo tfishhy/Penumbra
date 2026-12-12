@@ -13,6 +13,9 @@ export default function Home() {
         <Link href="/about" id="to-about">
           About
         </Link>
+        <Link href="/moods" id="to-moods">
+          Moods
+        </Link>
         <Status />
       </header>
       <main className="grid">

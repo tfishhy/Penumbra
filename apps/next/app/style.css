@@ -29,3 +29,39 @@ body {
   background: #fff;
   font: inherit;
 }
+/* The moods page (roadmap 20.3): a fixed-width stage, light and dark. */
+.moods {
+  min-height: 100vh;
+  transition:
+    background-color 0.6s,
+    color 0.6s;
+}
+.moods.dark {
+  background: #121419;
+  color: #e6e8ee;
+}
+.moods nav {
+  display: flex;
+  gap: 12px;
+}
+.moods.dark .button,
+.moods.dark .card {
+  background: #23262e;
+  color: inherit;
+}
+.moods .button[aria-pressed="true"] {
+  font-weight: 600;
+}
+.stage {
+  display: flex;
+  gap: 48px;
+  align-items: start;
+  width: 820px;
+  padding: 120px 40px 40px;
+}
+.card.glass {
+  background: rgb(255 255 255 / 0.5);
+}
+.moods.dark .card.glass {
+  background: rgb(255 255 255 / 0.08);
+}

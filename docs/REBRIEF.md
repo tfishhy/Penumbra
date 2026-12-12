@@ -104,6 +104,7 @@ Hand this file to any AI or person to explain what the product is and where it s
 - **Pools in the fallback, caustics in the beam, tiled light culling** (roadmap Phase 17, ADR 0030): the CSS fallback dims the page away from its lamps as the GPU does; glass draws its caustic only where a spotlight's beam reaches; shading loops only over the lights each tile needs (7 backlights +3 % instead of +37 %); the tutorial keeps the sun beside its lamp; a "desk at noon" recipe.
 - **Light on dark pages, a resting cursor, room in the core** (roadmap Phase 18, ADR 0031): by day on a dark page a lamp's pool, a spotlight's cone and the cursor add their light to the page; at night the cursor rests at the viewport's centre until the pointer arrives (readable at load and on touch screens); the GPU timer and light animation load on first use (core 29.33 KB gzip).
 - **Dark pages without WebGPU, a sun that sets** (roadmap Phase 19, ADR 0032): the CSS fallback adds lamps' light to dark pages and follows the resting cursor; the default sun sets with night; a guide to light on dark themes (`docs/dark-themes.md`).
+- **Phones, coloured light without WebGPU, an example app** (roadmap Phase 20, ADR 0033): the resting cursor uses the visual viewport on phone pages wider than the screen; the CSS fallback tints a coloured lamp's pool; `apps/next/app/moods` is a copyable example switching three moods; hover and press load on first use (core 29.10 KB); the MCP lint knows night without a fill.
 - **Progress tracker:** `docs/LIGHTING_ROADMAP.md`. Its checkboxes and Log are the live state of the lighting work.
 - **Site draft** (`apps/site`, Astro):
   - a landing page lit by the engine, with a lights on/off switch;
@@ -141,7 +142,7 @@ Measured in this cloud container with SwiftShader (software WebGPU), 1280 × 720
 - **Main thread, the budget software measures faithfully:** while scrolling, the engine costs 0.2–0.3 ms per frame (p50) at every size tried, from 50 to 3,200 lit elements: more than 3,200 elements fit the 1 ms budget (the search stops at 4,000). Idle pages draw 0 frames, and a ticking clock that moves nothing lit draws 0 frames.
 - **GPU per pass at 100 elements (p50, ms):** baseline 373 (bin 8, shade 97, composite 268); haze 0.6 adds 29 (its own pass) plus 11 in shade; 4 glowing elements add 45 (bounce). The effects scene, with every Phase 3–4 material and viewport-fixed lamps and bars, costs 970 (bin 21, shade 367, composite 583): extended materials, caustics and bloom roughly quadruple shading. Binning grows linearly with element count (8 ms at 100, 200 at 3,200).
 - **Most lit elements at 60 fps:** 0 under SwiftShader, which takes ~370 ms for any frame; on real hardware this is the number to collect.
-- **Bundle:** core 29.0 KB gzip (budget 30), plus lazy chunks for bounce light, the worker and the CSS fallback.
+- **Bundle:** core 29.10 KB gzip after Phase 20 (budget 30), plus lazy chunks for bounce light, the worker, the CSS fallback, hover and press, and several shader parts.
 
 ## Open items
 

@@ -40,6 +40,10 @@ Something not working, or too slow? See [troubleshooting](docs/troubleshooting.m
 
 React: `<DepthProvider>` creates the scene, and `<Depth z={12}>` raises an element (see [`docs/api.md`](docs/api.md#react-penumbra-lightreact)). Svelte: `use:scene` on a container and `use:depth={{ z: 12 }}` on an element (see [`docs/api.md`](docs/api.md#svelte-penumbra-lightsvelte)).
 
+### An example app to copy
+
+[`apps/next/app/moods`](apps/next/app/moods/moods.jsx) is one page lit three ways (morning sun, a desk lamp at night, a neon street), switched at runtime: each mood is a set of `<DepthProvider>` props (`lights`, `night`, `theme`, `floor`), and `transition={1200}` eases the lights and the night from one to the next. It is a Next.js app, so it also shows the scene starting after hydration on a server-rendered page. Run it with `pnpm --filter @penumbra/next dev` and open `http://localhost:3100/moods`; `pnpm --filter @penumbra/next check` builds it and checks it in a browser.
+
 An emissive element glows in its background colour, or in `data-emission="#00b4ff"`, and tints the surfaces around it. `createScene({ bounce: { strength: 1, reach: 512 } })` tunes this, and `bounce: false` turns it off. The bounce code is a separate chunk, loaded only once an emissive element appears.
 
 | Dark theme, cursor light | Lamp |

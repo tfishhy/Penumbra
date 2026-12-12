@@ -338,3 +338,11 @@ A preset is a function from a name and the viewport size to a light list, plus a
 
 **The default sun at night.** At night a directional light is moonlight at its own intensity. The theme's default sun now sets with night (× (1 − night)), so `night` alone dims a page that uses the default lights; a sun passed in `lights` stays as given.
 
+## Phones, coloured light without WebGPU, and lazy lifts (Phase 20)
+
+**Two viewports.** On a phone, a page wider than the screen widens the layout viewport (`innerWidth`), and fixed elements such as the overlay cover all of it; the visual viewport is what is actually on screen. Lights and pointer events live in layout-viewport px, so the overlay's mapping is right, but anything meant to be "in the middle of the screen" must use the visual viewport: the resting cursor sits at `visualViewport.offsetLeft + width / 2` and follows pans and pinches.
+
+**The fallback's tint.** The GPU's coloured light is an "over" veil in the lamp's chroma, β = TINT_GAIN · intensity · E · saturation, capped. The fallback draws the same veil: each lamp's pool (the same gradients as the day pool, `poolShapes`) with every stop's alpha set to β there, on a fixed element of its own (html's two pseudo-elements already hold the night and pool layers).
+
+**Code that loads with its first use.** Hover and press lifts (`lift.ts`) join the shader extras, shapes, embossed text and the worker: a scan that finds the first `data-depth-hover` or `data-depth-press` element imports the chunk, which then adds its pointer and focus listeners.
+

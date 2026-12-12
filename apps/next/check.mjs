@@ -5,7 +5,10 @@
 //   2. after hydration the scene runs on WebGPU and the card casts a shadow;
 //   3. client-side navigation to /about destroys the home page's scene and
 //      starts a new one (one canvas, the new page's elements and preset);
-//   4. no errors in the console, on either page.
+//   4. the moods page (roadmap 20.3) switches between three moods at
+//      runtime, easing the lights and night (setLights/setNight with 1200 ms),
+//      and its neon mood tints the page cyan under the tube;
+//   5. no errors in the console, on any page.
 // Exits non-zero on any failure. Not run in CI.
 import { execFileSync, spawn } from "node:child_process";
 import { dirname } from "node:path";
@@ -124,7 +127,58 @@ try {
   check(about.slabs === 1, `/about lights its 1 element (${about.slabs})`);
   check(about.canvases === 1, `one overlay canvas after navigating (${about.canvases})`);
 
-  // 4. Errors.
+  // 4. The moods page: one page lit three ways, switched at runtime.
+  await page.goto(`${base}/moods`);
+  await page.locator("#status[data-state='ready']").waitFor({ timeout: 30_000 });
+  await page.waitForTimeout(1500);
+  const far = [1180, 640]; // the page's bottom-right, away from the lights
+  const day = await lum(...far);
+  await page.screenshot({ path: `${here}/check-moods-morning.png` });
+  // Record what the provider asks of the scene: the switch must ease.
+  await page.evaluate(() => {
+    const s = window.penumbra;
+    window.__eased = [];
+    for (const name of ["setNight", "setLights"]) {
+      const real = s[name].bind(s);
+      s[name] = (v, o) => {
+        window.__eased.push(`${name}:${o?.duration ?? 0}`);
+        return real(v, o);
+      };
+    }
+  });
+  await page.click("#mood-desk");
+  await page.waitForTimeout(2500);
+  const desk = await lum(...far);
+  const eased = await page.evaluate(() => window.__eased.join(","));
+  check(
+    day - desk > 40 && eased.includes("setNight:1200") && eased.includes("setLights:1200"),
+    `the desk mood darkens the page, easing lights and night over 1200 ms (day ${day}, desk ${desk}; ${eased})`,
+  );
+  await page.screenshot({ path: `${here}/check-moods-desk.png` });
+  await page.click("#mood-neon");
+  await page.waitForTimeout(2500);
+  const tint = await page.evaluate(async () => {
+    const s = window.penumbra.stats();
+    return { slabs: s.slabs, lights: window.penumbra.lights.length };
+  });
+  const png = (await page.screenshot({ clip: { x: 470, y: 125, width: 1, height: 1 } })).toString(
+    "base64",
+  );
+  const [r, , b] = await page.evaluate(async (png) => {
+    const bitmap = await createImageBitmap(
+      await (await fetch(`data:image/png;base64,${png}`)).blob(),
+    );
+    const ctx = new OffscreenCanvas(1, 1).getContext("2d");
+    ctx.drawImage(bitmap, 0, 0);
+    return [...ctx.getImageData(0, 0, 1, 1).data];
+  }, png);
+  check(
+    b - r > 10 && tint.slabs === 5 && tint.lights === 2,
+    `the neon mood lights the page cyan under its tube (r ${r}, b ${b}; ${tint.slabs} elements, ${tint.lights} lights)`,
+  );
+  await page.screenshot({ path: `${here}/check-moods-neon.png` });
+
+  // 5. Errors.
   check(errors.length === 0, `no console errors${errors.length ? `: ${errors.join(" | ")}` : ""}`);
   await page.screenshot({ path: `${here}/check-about.png` });
 } finally {

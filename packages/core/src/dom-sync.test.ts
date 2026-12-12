@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { holdsFixed, LIFT_TAU, liftTarget, stepLift } from "./dom-sync.ts";
+import { holdsFixed } from "./dom-sync.ts";
+import { LIFT_TAU, liftTarget, stepLift } from "./lift.ts";
 
 describe("hover and press lifts", () => {
   it("rises to the hover depth, sinks to the press depth, rests otherwise", () => {
