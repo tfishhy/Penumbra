@@ -19,7 +19,14 @@ export interface PreviewInput {
    * no data-depth yet gets heights by role (see AUTO_DEPTH).
    */
   depth?: Record<string, number>;
-  /** How long to let the scene settle before the second screenshot, ms. Default 1200. */
+  /**
+   * How far to move the page's clock on after the scene is ready, before the
+   * second screenshot, ms. Default 1200. The clock is held (roadmap 23.4):
+   * fades finish and an animated light (dust, flicker) shows its state at
+   * that time, but only a couple of frames are drawn, so an animated page
+   * takes no longer than a still one. Timers the page itself set are held
+   * the same way.
+   */
   settle?: number;
   /** Software WebGPU (SwiftShader), for machines without a GPU. */
   software?: boolean;
@@ -93,6 +100,17 @@ export function launchOptions(software: boolean, url?: string): LaunchOptions {
   return { args };
 }
 
+/**
+ * Light the page and let it settle on a held clock. The page's clock was
+ * installed before it loaded (Playwright's fake timers, running in real
+ * time until paused); once the scene is ready it is paused, then moved on
+ * by `settle` ms: a jump to 32 ms before the end, then the last 32 ms run
+ * normally, so the frames drawn (two) carry the new time. A bare jump
+ * would fire the frame due when it started, with that old timestamp.
+ * Without this, an animated page asks for a frame every 33 ms and, in
+ * software WebGPU, each takes about a second: the screenshot then waits
+ * behind a busy GPU (roadmap 22.1 measured 8–20 s for one).
+ */
 async function light(
   page: Page,
   options: Record<string, unknown>,
@@ -104,11 +122,17 @@ async function light(
   const script = `(async () => {
     const m = await import(${JSON.stringify(`${base}index.js`)});
     const scene = m.createScene(${JSON.stringify(options)});
-    const mode = await scene.ready;
-    await new Promise((done) => setTimeout(done, ${Number(settle) || 0}));
-    return { mode, slabs: scene.stats().slabs };
+    globalThis.__penumbraPreview = scene;
+    return scene.ready;
   })()`;
-  return page.evaluate(script) as Promise<{ mode: string; slabs: number }>;
+  const mode = (await page.evaluate(script)) as string;
+  const now = (await page.evaluate("Date.now()")) as number;
+  await page.clock.pauseAt(now + 50);
+  const ms = Math.max(Number(settle) || 0, 0);
+  if (ms > 32) await page.clock.fastForward(ms - 32);
+  await page.clock.runFor(Math.min(ms, 32));
+  const slabs = (await page.evaluate("globalThis.__penumbraPreview.stats().slabs")) as number;
+  return { mode, slabs };
 }
 
 /** Render a page twice, as it is and lit by Penumbra, and return both screenshots. */
@@ -137,6 +161,8 @@ export async function renderPreview(input: PreviewInput): Promise<PreviewResult>
         headers: { "access-control-allow-origin": "*" },
       });
     });
+    // Fake timers from the start, so the scene's frames can be held later.
+    await page.clock.install();
     let target = input.url ?? "";
     if (input.html !== undefined) {
       const html = asDocument(input.html);
