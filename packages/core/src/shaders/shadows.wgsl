@@ -1125,7 +1125,7 @@ const GLOW_RIM_STEP = 6.0;
 // The veil goes over the shadow/highlight colour c, and two "over"s
 // combine into one premultiplied colour: veil + c·(1 − β).
 fn veil(c: vec4f, p: vec2f, boost: f32, cap: f32) -> vec4f {
-  let f = textureSampleLevel(fluence, lightingSampler, (p - u.scroll) * u.bounceScale, 0.0).rgb;
+  let f = textureSampleLevel(fluence, lightingSampler, (p - u.view) * u.bounceScale, 0.0).rgb;
   let peak = max(f.r, max(f.g, f.b));
   if (peak <= 0.0) {
     return c;

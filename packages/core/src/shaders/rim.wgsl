@@ -1,7 +1,7 @@
 // Edges catching a glow: appended once bounce light loads (shadows.wgsl
 // explains it, next to the GLOW_RIM constants).
 fn glowRim(p: vec2f, s: Slab, sd: f32) -> vec3f {
-  let uv = (p - u.scroll) * u.bounceScale;
+  let uv = (p - u.view) * u.bounceScale;
   let luma = vec3f(0.2126, 0.7152, 0.0722);
   let at = textureSampleLevel(fluence, lightingSampler, uv, 0.0).rgb;
   let peak = max(at.r, max(at.g, at.b));

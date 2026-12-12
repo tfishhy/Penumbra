@@ -58,7 +58,7 @@ test("auto measures GPU time and picks the resolution", async ({ page }) => {
     await page.waitForTimeout(50);
     const s = await stats();
     expect(s.level).toBe("low");
-    expect(s.lightingSize).toEqual([320, 180]); // 1280×720 at ¼
+    expect(s.lightingSize).toEqual([320, 204]); // 1280 × (720 + 2 × 48 margin) at ¼
   }).toPass({ timeout: 60_000 });
 
   // A fixed preset turns auto off again.
@@ -75,7 +75,7 @@ test("auto measures GPU time and picks the resolution", async ({ page }) => {
     await page.waitForTimeout(50);
     const s = await stats();
     expect(s.level).toBe("medium");
-    expect(s.lightingSize).toEqual([640, 360]);
+    expect(s.lightingSize).toEqual([640, 408]); // with the canvas's margins
   }).toPass({ timeout: 20_000 });
 });
 

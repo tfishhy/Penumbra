@@ -1009,9 +1009,12 @@ export function createShadowPass(
       // the bin pass (it reads the tile lists) and before shading (which
       // samples its fluence texture).
       const glow = bounceActive() && bounceSettings ? bounce : null;
+      // Bounce light is computed over the viewport (its probe grid starts at
+      // u.view): the canvas's margins (overlay.ts) sample the grid's edge,
+      // and the grid matches the worker's, whose canvas has none.
       glow?.prepare({
-        width: frame.width / frame.pxPerCss,
-        height: frame.height / frame.pxPerCss,
+        width: viewport.width,
+        height: viewport.height,
         lightingScale: scale,
         reach: bounceSettings?.reach ?? 0,
       });

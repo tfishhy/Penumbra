@@ -23,7 +23,7 @@ test("stats report slabs, CPU cost and GPU pass timings", async ({ page }) => {
       () => (window as unknown as { penumbra: { stats(): Stats } }).penumbra.stats() as Stats,
     );
     expect(s.slabs).toBe(5); // 3 cards + badge + button
-    expect(s.lightingSize).toEqual([640, 360]); // 1280×720 at ½
+    expect(s.lightingSize).toEqual([640, 408]); // 1280 × (720 + 2 × 48 margin) at ½
     expect(s.lastFrame).not.toBeNull();
     // SwiftShader supports timestamp-query, so timings must arrive.
     expect(s.gpu?.shadeMs).toBeGreaterThan(0);
