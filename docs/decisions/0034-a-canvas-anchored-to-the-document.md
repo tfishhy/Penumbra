@@ -12,7 +12,7 @@ The overlay was a `position: fixed` canvas over the viewport, redrawn with the n
 
 ## Decision
 
-3, with a 48 px margin. The canvas sits in a wrapper appended to `<html>` (after `<body>`, so a positioned body doesn't offset it), sized to the document measured without it, with `overflow: hidden`, so the canvas reaching past the page's end or above its top never makes the page scrollable further. The shader's `scroll` uniform becomes the canvas's origin; a new `view` uniform keeps the viewport's origin for fixed elements and viewport-fixed lights (the cursor, overhead and edge bars). With a custom `parent`, and in worker mode (whose frames arrive asynchronously, so moving the canvas could not be tied to its image), the canvas stays fixed.
+3, with a 48 px margin. The canvas sits in a wrapper appended to `<html>` (after `<body>`, so a positioned body doesn't offset it), sized to the document measured without it, with `overflow: hidden`, so the canvas reaching past the page's end or above its top never makes the page scrollable further. The shader's `scroll` uniform becomes the canvas's origin; a new `view` uniform keeps the viewport's origin for fixed elements and viewport-fixed lights (the cursor, overhead and edge bars). Bounce light is still computed over the viewport (its probe grid starts at `view`), so it costs no more and matches the worker's; the margins sample the grid's edge. With a custom `parent`, and in worker mode (whose frames arrive asynchronously, so moving the canvas could not be tied to its image), the canvas stays fixed.
 
 ## Consequences
 

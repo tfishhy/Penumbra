@@ -802,7 +802,7 @@ decision: reach first (bindings, assistants, a tutorial), because the product is
   - **Test:** `e2e/night.spec.ts` "a lamp's shadow is the room without that lamp, never darker": a low lamp left of the hero card at night 1 with a 0.3 fill; the gap right of the card is in full umbra and must be at least as bright as with the lamp off (fails before: 55 vs 89 luminance). `lit-bounce.spec.ts` adjusted for the brighter shadows. Full e2e 203/203. Bench (software, n=100, medium, 8 s) gpu p50 432.7 ms, unchanged. Image: `images/roadmap/15.5-night-shadow-once.png` (lamp and gallery scenarios, before/after).
 
 
-Handoff (2026-12-12): Phase 20 and its checkpoint are done (ADR 0033). Phase 21 is planned; start at 21.1 and do 21.1–21.4 and the checkpoint in one session.
+Handoff (2026-12-12): Phase 20 and its checkpoint are done (ADR 0033). In Phase 21, 21.1 is done (at the owner's request: the canvas scrolls with the page, ADR 0034); continue at 21.2 and do 21.2–21.5 and the checkpoint in one session.
 
 ## Phase 16 — Lamps that read on light pages, and the fallback catching up
 
@@ -915,7 +915,9 @@ Plan: the owner, on an iPhone (Safari), saw the lighting slide down while scroll
 
 decision: realism where people touch rather than point, then the fallback's parity, then room the next effects need, then the docs a phone developer will look for.
 
-- [ ] **21.1 Shadows stay on their elements while scrolling (iOS Safari).** The canvas scrolls with the page between frames instead of staying fixed, with a margin drawn above and below the viewport; the page doesn't grow. Test: right after a scroll and before a frame, the canvas has moved with the page.
+- [x] **21.1 Shadows stay on their elements while scrolling (iOS Safari).** The canvas scrolls with the page between frames instead of staying fixed, with a margin drawn above and below the viewport; the page doesn't grow. Test: right after a scroll and before a frame, the canvas has moved with the page.
+  - **Done:** (ADR 0034) the overlay canvas is absolutely positioned in a `div[data-penumbra-overlay-anchor]` appended to `<html>`, sized to the document measured without it, `overflow: hidden` (so the canvas never makes the page longer or wider), `innerWidth` × (`innerHeight` + 2 × `ANCHOR_MARGIN` 48) CSS px. Each drawn frame moves it with a transform to (scrollX, scrollY − 48), in the same task as its image; between frames it scrolls with the page. A skipped frame (auto's draw interval) leaves it where its image belongs. The shader's `scroll` uniform is now the canvas's origin; a new `view` uniform (Uniforms 80 → 96 bytes) is the viewport's, for fixed elements, viewport-fixed lights and bounce light (whose probe grid stays viewport-sized: no extra cost, and it matches the worker's). A custom `parent` or worker mode keeps the fixed canvas. Fixed page elements now ride with the page for a frame instead (documented). api.md updated.
+  - **Test:** `e2e/anchored.spec.ts`: on `/robust.html`, `scrollBy(0, 150)` and a read in the same task: the canvas's top moved by −150 (fixed: 0, fails before), and the next frame puts it back at −48; the page's size with the scene equals its size after `destroy()`. `overlay.spec` (absolute, 48 px margins), `quality.spec`/`stats.spec` (lighting buffer 1280 × 816 → 640 × 408 at ½) updated. Image: none (the change shows only during a scroll on a phone; owner check).
 - [ ] **21.2 Touch.** On a touch screen (390 × 844, `hasTouch`), dragging a finger moves the cursor light and an aimed follow-spot with it; lifting it fades back to the rest point at night (and to nothing by day). Test: a touch drag on the flashlight scenario lights where the finger is, then the middle after it lifts.
 - [ ] **21.3 The fallback's colour, closer to the GPU.** A coloured sun tints the fallback's page evenly (the GPU's veil with E = 1); lamps' shadows stay neutral where their box-shadows fall (or document why not). Test: CSS vs GPU b − r under a warm `sunAt(18.5)` within 6.
 - [ ] **21.4 Room in the core, again.** ≤ 29.0 KB gzip with no feature or API change (candidates: glass and coloured-light shader branches as lazy extras with stubs).
@@ -934,6 +936,7 @@ decision: realism where people touch rather than point, then the fallback's pari
 
 ## Owner checks (needs real hardware or eyes)
 
+- After 21.1: on the iPhone, scroll `/robust.html` and `/scenarios.html?s=lamp` on the published site: do the shadows stay on their cards while scrolling (a thin unlit strip at the edge during a fast flick is expected)?
 - After Phase 20: on a real phone, open `/scenarios.html?s=flashlight` (the flashlight should rest in the middle of the screen even though the page scrolls sideways) and `apps/next`'s `/moods` (`pnpm --filter @penumbra/next dev`): do the three moods and the 1.2 s switch feel right? Without WebGPU, `/tutorial.html?step=5&sun=1&renderer=css`: does the lamp's warmth read like the GPU's, or too strong?
 - After Phase 19: with the default lights, `night` now dims the page (the default sun sets with night). If a page of yours relied on the default sun at night, pass it in `lights`. And look at `/lab.html?light=spot&theme=dark&renderer=css`: the fallback's cone on a dark page.
 - After Phase 18: in the dark theme, look at `/lab.html?light=spot&theme=dark` and `/lab.html?light=lamp&theme=dark`: by day a lamp now adds up to 8 % of its light to the page (DAY_ADD in shadows.wgsl). Say if the dark page lifts too much. And open `/scenarios.html?s=flashlight` on a phone: the flashlight should rest in the middle.
