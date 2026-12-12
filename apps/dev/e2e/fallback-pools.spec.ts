@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { type Rgb, samplePixels, waitForScene } from "./pixels.ts";
+import { box, type Rgb, samplePixels, waitForScene } from "./pixels.ts";
 
 // Roadmap 17.1: the CSS fallback shows a lamp's pool as the GPU does (16.1):
 // the page away from the lamp is dimmed by its missing share of the light.
@@ -182,4 +182,34 @@ test("a setting sun's shadows stay neutral in the fallback as on the GPU", async
   expect(cssWarm.open - cssWhite.open).toBeLessThan(-8);
   expect(gpu).toBeGreaterThan(gpuWarm.open - gpuWhite.open + 4);
   expect(Math.abs(css - gpu)).toBeLessThanOrEqual(4);
+});
+
+// Roadmap 24.1: on the GPU coloured glass filters the light it lets through
+// (stained glass), so the red glass card's shadow is red; the fallback drew
+// it grey. The lab lamp, light theme: the hue (r − b) in the red glass's
+// shadow, below and right of the card, away from the lamp. Before 24.1:
+// GPU ~63, CSS ~2; after: within 8.
+test("coloured glass casts a coloured shadow in the fallback as on the GPU", async ({ page }) => {
+  const read = async (q: string) => {
+    await waitForScene(page, `/lab.html?light=lamp&flicker=0&haze=0&theme=light${q}`);
+    await page.waitForTimeout(800);
+    const card = await box(page, ".glass.red");
+    // Just below the card's bottom edge, and just past its right edge.
+    const points: [number, number][] = [
+      [card.cx, card.bottom + 18],
+      [card.x + card.width * 0.3, card.bottom + 18],
+      [card.right + 8, card.bottom - 16],
+    ];
+    const s = await samplePixels(page, points);
+    return s.reduce((sum, [r, , b]) => sum + r - b, 0) / s.length;
+  };
+  const gpu = await read("");
+  const css = await read("&renderer=css");
+  test.info().annotations.push({
+    type: "red glass shadow r-b",
+    description: `gpu ${gpu.toFixed(1)} css ${css.toFixed(1)}`,
+  });
+  console.log(test.info().annotations.at(-1)?.description);
+  expect(gpu).toBeGreaterThan(30); // the premise: a red shadow on the GPU
+  expect(Math.abs(css - gpu)).toBeLessThanOrEqual(8);
 });

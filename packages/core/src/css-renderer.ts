@@ -86,7 +86,12 @@ export function edgeLight(dx: number, dy: number, strength: number): string | nu
  * ambient light. When nothing casts, a transparent shadow: unlike "none",
  * it is valid inside a list (the emissive rule appends its glow to it).
  */
-export function cssShadow(gap: number, opacity: number, lights: readonly Light[]): string {
+export function cssShadow(
+  gap: number,
+  opacity: number,
+  lights: readonly Light[],
+  tint: GlassTint | null = null,
+): string {
   if (!(gap > 0) || opacity <= 0) return NO_SHADOW;
   const layers: string[] = [];
   // The key light (the strongest sun) lights the edge facing it.
@@ -101,10 +106,10 @@ export function cssShadow(gap: number, opacity: number, lights: readonly Light[]
     const [sx, sy] = l.type === "directional" ? shadowStep(l) : [0, skyShift(l)];
     const sigma = gap * (l.type === "directional" ? l.softness : l.spread);
     const blur = Math.max(sigma, 0.5) * BLUR_PER_SIGMA;
-    // Over a white page, CSS's mix toward C equals the engine's multiply by C.
-    const [r, g, b] = (parseColor(l.shadowColor) ?? [0, 0, 0]).map((c) => Math.round(c * 255));
+    // Over a white page, CSS's mix toward C equals the engine's multiply by
+    // C; coloured glass mixes toward its own colour (GlassTint).
     layers.push(
-      `${round(sx * gap)}px ${round(sy * gap)}px ${round(blur)}px rgb(${r} ${g} ${b} / ${alpha})`,
+      `${round(sx * gap)}px ${round(sy * gap)}px ${round(blur)}px rgb(${shadowRgb(l.shadowColor, tint)} / ${alpha})`,
     );
   }
   if (edge && layers.length) layers.push(edge); // after the shadows
@@ -150,6 +155,68 @@ export interface LampBox {
   opacity: number;
   /** Its corner radius in px (the top-left one), 0 or absent for square. */
   radius?: number;
+  /** Coloured glass: its shadow's tint (glassShade); `opacity` is then max(b). */
+  tint?: GlassTint | null;
+}
+
+/** An RGB triple, 0..1. */
+type Rgb = readonly [number, number, number];
+
+/**
+ * How a coloured glass's shadow is drawn in CSS (stained glass, roadmap
+ * 24.1). On the GPU, glass with transmission t and hue f (its colour divided
+ * by its brightest channel, glassFilter() in common.wgsl) blocks
+ * b = 1 − t·f of the light per channel, and the page under its shadow is
+ * multiplied by 1 − s·b, where s is the shadow's coverage × the light's
+ * strength. Red glass blocks little red and most green and blue: a red
+ * shadow.
+ *
+ * A box-shadow can't multiply; it mixes the page P toward its colour C by
+ * its alpha a: P·(1 − a) + C·a. Choosing a = s·max(b) and, per channel,
+ * C = P·(1 − w) + S·w with w = b / max(b) (S the light's shadow colour,
+ * black by default) gives P·(1 − s·b) + S·s·b, the GPU's multiply plus the
+ * shadow colour where it blocks, for the page colour P. So `opacity` (the
+ * stylesheet's share of the light blocked) becomes max(b), and `weight`
+ * says how much of that each channel takes. Clear or grey glass: w = 1
+ * everywhere, C = S, the plain shadow.
+ */
+export interface GlassTint {
+  /** b / max(b) per channel. */
+  weight: Rgb;
+  /** The page colour the shadow falls on. */
+  page: Rgb;
+}
+
+/**
+ * A glass element's shadow share and tint: `opacity` is its material's
+ * share of the light blocked (1 − transmission), `albedo` its colour, `page`
+ * the page's. No tint for an opaque element, an emitter, or a colour with no
+ * visible hue (min/max ≥ 0.9, as isTintedGlass in slab.ts).
+ */
+export function glassShade(
+  opacity: number,
+  albedo: Rgb | null,
+  page: Rgb,
+): { opacity: number; tint: GlassTint | null } {
+  if (!albedo || opacity >= 1 || opacity <= 0) return { opacity, tint: null };
+  const max = Math.max(...albedo);
+  if (!(max > 0) || Math.min(...albedo) / max >= 0.9) return { opacity, tint: null };
+  const t = 1 - opacity;
+  const b = albedo.map((c) => 1 - t * (c / max)) as unknown as Rgb;
+  const most = Math.max(...b);
+  return { opacity: most, tint: { weight: b.map((v) => v / most) as unknown as Rgb, page } };
+}
+
+/** A shadow layer's colour as CSS "r g b": the light's shadow colour, tinted by glass. */
+function shadowRgb(shadowColor: string | undefined, tint: GlassTint | null | undefined): string {
+  const s = parseColor(shadowColor) ?? [0, 0, 0];
+  const c = tint
+    ? s.map((v, i) => {
+        const w = tint.weight[i] ?? 1;
+        return (tint.page[i] ?? 1) * (1 - w) + v * w;
+      })
+    : s;
+  return c.map((v) => Math.round(v * 255)).join(" ");
 }
 
 /**
@@ -176,7 +243,7 @@ export function lampShadow(
     if (!isLamp(l)) continue;
     const extended = stretchedLayers(l, box, view);
     if (extended) {
-      const [r, g, b] = (parseColor(l.shadowColor) ?? [0, 0, 0]).map((c) => Math.round(c * 255));
+      const rgb = shadowRgb(l.shadowColor, box.tint);
       let mx = 0;
       let my = 0;
       for (const layer of extended.layers) {
@@ -185,7 +252,7 @@ export function lampShadow(
         my += layer.dy / extended.layers.length;
         if (a <= 0) continue;
         layers.push(
-          `${round(layer.dx)}px ${round(layer.dy)}px ${round(layer.sigma * BLUR_PER_SIGMA)}px ${round(layer.spread)}px rgb(${r} ${g} ${b} / ${a})`,
+          `${round(layer.dx)}px ${round(layer.dy)}px ${round(layer.sigma * BLUR_PER_SIGMA)}px ${round(layer.spread)}px rgb(${rgb} / ${a})`,
         );
       }
       const edge = edgeLight(mx, my, l.strength * extended.reach);
@@ -218,9 +285,8 @@ export function lampShadow(
     const spread = Math.max(Math.min(cast.halfW - box.halfW, cast.halfH - box.halfH), 0);
     const edge = edgeLight(cast.cx - box.cx, cast.cy - box.cy, l.strength * reach);
     if (edge) edges.push(edge);
-    const [r, g, b] = (parseColor(l.shadowColor) ?? [0, 0, 0]).map((c) => Math.round(c * 255));
     layers.push(
-      `${round(cast.cx - box.cx)}px ${round(cast.cy - box.cy)}px ${round(cast.sigma * BLUR_PER_SIGMA)}px ${round(spread)}px rgb(${r} ${g} ${b} / ${alpha})`,
+      `${round(cast.cx - box.cx)}px ${round(cast.cy - box.cy)}px ${round(cast.sigma * BLUR_PER_SIGMA)}px ${round(spread)}px rgb(${shadowRgb(l.shadowColor, box.tint)} / ${alpha})`,
     );
   }
   layers.push(...edges);
@@ -1117,21 +1183,40 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   // NIGHT_DARK fade on the page colour's luminance). A style read: on
   // scans and light changes only.
   let pageDark = 0;
+  let pageRgb: Rgb = [1, 1, 1];
   const readPage = () => {
     const css = (el: Element) => getComputedStyle(el).backgroundColor;
     const bg = [document.body, document.documentElement]
       .map((el) => (el ? css(el) : ""))
       .find((c) => c && !/rgba\(.*,\s*0\)|transparent/.test(c));
     const [r, g, b] = parseColor(bg) ?? [1, 1, 1];
+    pageRgb = [r, g, b];
     const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
     const t = Math.min(Math.max((y - 0.15) / 0.35, 0), 1);
     pageDark = 1 - t * t * (3 - 2 * t);
   };
 
   // Only a changed stylesheet is written (a cursor move re-sends equal lights).
+  // Coloured glass casts a shadow of its own colour (glassShade, roadmap
+  // 24.1), so it can't share its depth's rule: each gets its own
+  // --penumbra-shadow, which beats the zero-specificity rule.
+  const stained = new Set<HTMLElement>();
   const write = () => {
     const text = fallbackStylesheet(pairs.values(), lights, glow, gloss > 0);
     if (style.textContent !== text) style.textContent = text;
+    const now = new Set<HTMLElement>();
+    for (const e of lit) {
+      if (!e.albedo) continue;
+      const shade = shadeOf(e);
+      if (!shade.tint) continue;
+      now.add(e.el);
+      const shadow = cssShadow(e.z - e.receiverZ, shade.opacity, lights, shade.tint);
+      if (e.el.style.getPropertyValue("--penumbra-shadow") !== shadow)
+        e.el.style.setProperty("--penumbra-shadow", shadow);
+    }
+    for (const el of stained) if (!now.has(el)) el.style.removeProperty("--penumbra-shadow");
+    stained.clear();
+    for (const el of now) stained.add(el);
   };
 
   // Lamps. Each lit element's heights and material (from the scan), its box
@@ -1143,10 +1228,13 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     z: number;
     receiverZ: number;
     opacity: number;
+    /** Glass's colour (for its tinted shadow), else null. */
+    albedo: Rgb | null;
     box: LampBox | null;
     shadow: string;
   }
   let lit: Lit[] = [];
+  const shadeOf = (e: Lit) => glassShade(e.opacity, e.albedo, pageRgb);
   let lampsOn = false;
   // Lamps or a coloured sun: the elements' boxes are measured and the
   // layers repainted on scroll (the sun's shadow cut-outs, roadmap 23.2,
@@ -1186,7 +1274,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     };
     const at = pointer ? ([pointer.x + view.scrollX, pointer.y + view.scrollY] as const) : null;
     for (const e of lit) {
-      const shadow = lampsOn && e.box ? lampShadow(e.box, lights, at, view) : "";
+      const box = e.box && e.albedo ? { ...e.box, ...shadeOf(e) } : e.box;
+      const shadow = lampsOn && box ? lampShadow(box, lights, at, view) : "";
       if (shadow === e.shadow) continue;
       e.shadow = shadow;
       if (shadow) e.el.style.setProperty("--penumbra-lamp", shadow);
@@ -1242,9 +1331,12 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
         : null;
       // An emitter is a light source itself: like the engine, no lamp shadow.
       const opacity = material === "emissive" ? 0 : known ? 1 - lightThrough(known) : 1;
+      // Glass's colour tints the light through it (a style read).
+      const albedo =
+        opacity > 0 && opacity < 1 ? parseColor(getComputedStyle(el).backgroundColor) : null;
       const old = before.get(el);
       before.delete(el);
-      lit.push({ el, z, receiverZ, opacity, box: null, shadow: old?.shadow ?? "" });
+      lit.push({ el, z, receiverZ, opacity, albedo, box: null, shadow: old?.shadow ?? "" });
       if (gloss > 0) {
         // A style read, not a layout read, as for the glow colour below.
         const reflection = cssReflection(
@@ -1275,7 +1367,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     for (const el of nowReflecting) reflecting.add(el);
     const changed = next.size !== pairs.size || [...next.keys()].some((key) => !pairs.has(key));
     pairs = next;
-    if (changed) write();
+    // Always: a glass element's colour may have changed (its tinted shadow).
+    if (changed || stained.size || lit.some((e) => e.albedo)) write();
     relayout();
   };
 
@@ -1357,6 +1450,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       for (const el of reflecting) el.style.removeProperty("--penumbra-reflection");
       reflecting.clear();
       for (const e of lit) e.el.style.removeProperty("--penumbra-lamp");
+      for (const el of stained) el.style.removeProperty("--penumbra-shadow");
+      stained.clear();
       lit = [];
     },
   };

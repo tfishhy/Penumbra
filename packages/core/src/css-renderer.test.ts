@@ -10,6 +10,7 @@ import {
   EDGE_LIGHT,
   edgeLight,
   fallbackStylesheet,
+  glassShade,
   type LampBox,
   lampShadow,
   nightLayer,
@@ -694,5 +695,54 @@ describe("rounded cut-outs (roadmap 23.1)", () => {
     const square = poolLayer([lamp], 0, view, null, 1, [{ x: 10, y: 20, w: 100, h: 60 }]);
     expect(square).not.toContain("svg");
     expect(square).toContain("10px 20px");
+  });
+});
+
+describe("glassShade (roadmap 24.1)", () => {
+  const white = [1, 1, 1] as const;
+  const glass = 1 - MATERIALS.glass.transmission; // 0.35 of the light blocked
+
+  it("leaves clear, grey and opaque elements untinted", () => {
+    expect(glassShade(glass, [0.9, 0.9, 0.9], white)).toEqual({ opacity: glass, tint: null });
+    expect(glassShade(glass, null, white).tint).toBeNull();
+    expect(glassShade(1, [1, 0, 0], white).tint).toBeNull(); // opaque
+    expect(glassShade(0, [1, 0, 0], white).tint).toBeNull(); // emitter
+  });
+
+  it("blocks 1 − t·hue per channel: red glass passes red, stops green and blue", () => {
+    // Pure red glass, t = 0.65: blocks 0.35 of red and all of green and blue.
+    const { opacity, tint } = glassShade(glass, [1, 0, 0], white);
+    expect(opacity).toBeCloseTo(1);
+    expect(tint?.weight[0]).toBeCloseTo(0.35);
+    expect(tint?.weight[1]).toBeCloseTo(1);
+    // The mix toward C at alpha s gives the GPU's multiply 1 − s·b on white:
+    // red 1 − s·0.35, green and blue 1 − s.
+    const s = 0.5;
+    const c = [0, 1, 2].map((i) => (1 - (tint?.weight[i] ?? 1)) * 1);
+    const out = c.map((ci) => 1 * (1 - s * opacity) + ci * s * opacity);
+    expect(out[0]).toBeCloseTo(1 - s * 0.35);
+    expect(out[1]).toBeCloseTo(1 - s);
+  });
+
+  it("colours the sun's and a lamp's shadow layers, and nothing for clear glass", () => {
+    const { opacity, tint } = glassShade(glass, [1, 70 / 255, 70 / 255], white);
+    const sunShadow = cssShadow(36, opacity, [sun], tint);
+    const [r, g, b] = (/rgb\((\d+) (\d+) (\d+)/.exec(sunShadow) ?? []).slice(1).map(Number);
+    expect(r).toBeGreaterThan(100); // a red shadow colour, not black
+    expect(g).toBe(b);
+    expect(g).toBeLessThan(40);
+    expect(cssShadow(36, glass, [sun], null)).toContain("rgb(0 0 0 /");
+    const box: LampBox = {
+      cx: 500,
+      cy: 300,
+      halfW: 50,
+      halfH: 30,
+      z: 36,
+      receiverZ: 0,
+      opacity,
+      tint,
+    };
+    const lamp = resolveLight({ type: "point", x: 300, y: 300, height: 220, size: 40, radius: 0 });
+    expect(lampShadow(box, [lamp], null)).toContain(`rgb(${r} ${g} ${b} /`);
   });
 });
