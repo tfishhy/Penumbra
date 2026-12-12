@@ -204,6 +204,7 @@ export interface Scene {
  */
 /** How long the cursor light takes to fade in or out (ms). */
 const CURSOR_FADE_MS = 300;
+const TOUCH_EVENTS = ["touchstart", "touchmove", "touchend", "touchcancel"] as const;
 
 export function createScene(options: SceneOptions = {}): Scene {
   const root = options.root ?? document.body;
@@ -329,8 +330,10 @@ export function createScene(options: SceneOptions = {}): Scene {
   const reAim = () => {
     if (pointer) aim = { x: pointer.x + window.scrollX, y: pointer.y + window.scrollY };
   };
-  const onPointerMove = (e: PointerEvent) => {
-    pointer = { x: e.clientX, y: e.clientY };
+  // The pointer (or a finger, below) is at (x, y): the cursor follows it.
+  const follow = ({ clientX: x, clientY: y }: { clientX: number; clientY: number }) => {
+    glide = null;
+    pointer = { x, y };
     fadeCursor(1);
     reAim();
     applyLights(true);
@@ -339,9 +342,30 @@ export function createScene(options: SceneOptions = {}): Scene {
     reAim();
     applyLights(true);
   };
-  const onPointerLeave = () => {
-    fadeCursor(0);
+  // When the pointer leaves or a finger lifts: by day the cursor fades out
+  // where it was; at night it glides back to the resting point over
+  // CURSOR_FADE_MS, easing to the resting strength, so the light doesn't go
+  // out under the finger and pop back on in the middle (roadmap 21.1). A
+  // follow-spot keeps its aim either way.
+  let glide: { from: { x: number; y: number }; t0: number } | null = null;
+  const lift = () => {
+    if (pointer && night > 0 && !prefs.current.reducedMotion && mode !== "css") {
+      glide = { from: pointer, t0: performance.now() };
+      fadeCursor(Math.min(night, 1));
+    } else fadeCursor(0);
     applyLights(true);
+  };
+  const onPointerLeave = (e: PointerEvent) => {
+    // A finger's pointer leaves on every lift, and the browser cancels it
+    // when a drag becomes a scroll: touch events below follow the finger.
+    if (e.pointerType !== "touch") lift();
+  };
+  // A finger: touch events keep coming while the page scrolls under it
+  // (pointer events stop at the first pan), so the light stays under it.
+  const onTouch = (e: TouchEvent) => {
+    const t = e.touches[0];
+    if (t) follow(t);
+    else lift();
   };
   // A pan or pinch moves what is on screen, and the resting cursor with it.
   const onViewport = () => {
@@ -353,13 +377,15 @@ export function createScene(options: SceneOptions = {}): Scene {
     tracking = on;
     const html = document.documentElement;
     if (on) {
-      window.addEventListener("pointermove", onPointerMove, { passive: true });
+      window.addEventListener("pointermove", follow, { passive: true });
       html.addEventListener("pointerleave", onPointerLeave);
+      for (const t of TOUCH_EVENTS) window.addEventListener(t, onTouch, { passive: true });
       window.visualViewport?.addEventListener("scroll", onViewport, { passive: true });
       window.visualViewport?.addEventListener("resize", onViewport, { passive: true });
     } else {
-      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointermove", follow);
       html.removeEventListener("pointerleave", onPointerLeave);
+      for (const t of TOUCH_EVENTS) window.removeEventListener(t, onTouch);
       window.visualViewport?.removeEventListener("scroll", onViewport);
       window.visualViewport?.removeEventListener("resize", onViewport);
     }
@@ -384,7 +410,7 @@ export function createScene(options: SceneOptions = {}): Scene {
   let fade: { from: Light[]; t0: number; ms: number } | null = null;
   let nightFade: { from: number; t0: number; ms: number } | null = null;
   let ease: typeof import("./ease.ts") | undefined;
-  const easing = () => (fade || nightFade || presenceFade) && mode !== "css" && !destroyed;
+  const easing = () => (fade || nightFade || presenceFade || glide) && mode !== "css" && !destroyed;
   const share = (f: { t0: number; ms: number }, now: number) =>
     ease ? ease.smooth((now - f.t0) / f.ms) : 0;
   const animate = (now: number) => {
@@ -402,6 +428,20 @@ export function createScene(options: SceneOptions = {}): Scene {
       if (t >= 1) {
         presenceFade = null;
         if (f.to === 0) pointer = null;
+      }
+    }
+    if (glide) {
+      const t = Math.min((now - glide.t0) / CURSOR_FADE_MS, 1);
+      const k = t * t * (3 - 2 * t);
+      const to = restPoint();
+      const { from } = glide;
+      pointer = { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k };
+      // A follow-spot isn't re-aimed: it keeps its aim where the pointer
+      // left, as an operator holds the spot where the performer exited
+      // (roadmap 10.2). Only the cursor light goes back to rest.
+      if (t >= 1) {
+        glide = null;
+        pointer = null; // resting from here, at the same point and strength
       }
     }
     let base = shown;
