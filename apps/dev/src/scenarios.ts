@@ -404,7 +404,9 @@ if (params.has("off") || !scenario) {
     quality: (params.get("quality") ?? "auto") as Quality,
     // ?renderer=css: the CSS fallback (roadmap 19.2).
     renderer: (params.get("renderer") ?? "auto") as "auto" | "webgpu" | "css",
-    night: scenario.night ?? 0,
+    // ?night=0..1 overrides the scenario's night (roadmap 19.4 looks at
+    // partial nights).
+    night: params.has("night") ? Number(params.get("night")) : (scenario.night ?? 0),
     // ?grounded=0|1 overrides the scenario's choice (for comparisons).
     grounded: params.has("grounded")
       ? params.get("grounded") !== "0"

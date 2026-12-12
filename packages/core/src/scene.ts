@@ -248,10 +248,19 @@ export function createScene(options: SceneOptions = {}): Scene {
   const configuredLights = (): Light[] => {
     const theme = currentTheme();
     const rig = THEME_LIGHTS[theme];
-    const lights = explicit ?? [
-      resolveLight({ ...rig.sun, ...sunOverride, type: "directional" }),
-      resolveLight({ ...rig.sky, type: "ambient" }),
-    ];
+    // The default rig's sun sets with night (roadmap 19.4): at night a
+    // directional light is moonlight at its own intensity, so a full-strength
+    // default sun left `night` with almost nothing to show (night 0.7 barely
+    // dimmed the page). Lights the page gives itself are left as given.
+    const defaults = (): Light[] => {
+      const set = 1 - Math.min(Math.max(night, 0), 1);
+      const sun = resolveLight({ ...rig.sun, ...sunOverride, type: "directional" });
+      return [
+        { ...sun, strength: sun.strength * set, intensity: sun.intensity * set },
+        resolveLight({ ...rig.sky, type: "ambient" }),
+      ];
+    };
+    const lights = explicit ?? defaults();
     // Sky lift and shadow colour follow the theme unless a light sets its
     // own; under a coloured sky, shadows take the sky's colour (skyShadow).
     const shade = skyShadow(lights) ?? THEME_SHADOW[theme];
