@@ -21,13 +21,11 @@ import {
   LIGHT_FLOATS,
   LIGHT_KIND,
   LIGHT_SHAPE_FLOATS,
-  lightPoint,
   MAX_LIGHTS,
   MAX_SHADOW_SCALE,
   nightPool,
   packLights,
   packPattern,
-  pointShadow,
   resolveLight,
   SKY_SHIFT,
   type SpotLight,
@@ -41,6 +39,7 @@ import {
   warmFade,
 } from "./light.ts";
 import { parseColor } from "./material.ts";
+import { lightPoint, pointShadow } from "./shadow.ts";
 
 const light = (angle: number, elevation: number) => ({ ...DEFAULT_LIGHT, angle, elevation });
 

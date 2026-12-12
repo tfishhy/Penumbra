@@ -11,6 +11,86 @@
  * rounded rectangle, and that has a near-closed form.
  */
 
+import { type LightShape, MAX_SHADOW_SCALE } from "./light.ts";
+
+// Moved from light.ts (roadmap 21.3): only the CSS fallback (a lazy chunk)
+// and tests use these, and a module the core imports keeps every export
+// some chunk uses in the core.
+
+/**
+ * The point of a light's shape nearest to p: where p is lit from (the
+ * "representative point" approximation for lights with extent). CPU
+ * reference for lightPoint() in common.wgsl.
+ */
+export function lightPoint(shape: LightShape, p: readonly [number, number]): [number, number] {
+  const [cx, cy] = shape.c;
+  const [ax, ay] = shape.along;
+  const len2 = ax * ax + ay * ay;
+  if (len2 <= 0) return [cx, cy];
+  const dx = p[0] - cx;
+  const dy = p[1] - cy;
+  const clamp = (v: number) => Math.min(Math.max(v, -1), 1);
+  const t = clamp((dx * ax + dy * ay) / len2);
+  let qx = cx + ax * t;
+  let qy = cy + ay * t;
+  if (shape.halfWidth > 0) {
+    const k = shape.halfWidth / Math.sqrt(len2);
+    const bx = -ay * k;
+    const by = ax * k;
+    const u = clamp((dx * bx + dy * by) / (shape.halfWidth * shape.halfWidth));
+    qx += bx * u;
+    qy += by * u;
+  }
+  return [qx, qy];
+}
+
+/** A cast shadow: a rounded rect (centre, half size, corner radius) blurred by sigma. */
+export interface CastShadow {
+  cx: number;
+  cy: number;
+  halfW: number;
+  halfH: number;
+  radius: number;
+  sigma: number;
+}
+
+/**
+ * The shadow an occluder (rounded rect at height `occluderZ`) casts on a
+ * surface at height `receiverZ` under a point light at (lx, ly, height).
+ * Null if this light can't cast one (it isn't above both surfaces).
+ *
+ * Similar triangles: a ray from the light through an occluder point that is
+ * d sideways from the light's footprint reaches the receiver at d × s, with
+ *
+ *     s = (height − receiverZ) / (height − occluderZ)
+ *
+ * The same scale applies to every point, so the shadow is the occluder's
+ * shape *scaled by s about the light's footprint*: still a rounded rect, and
+ * the blurred-rounded-rect formula applies unchanged.
+ *
+ * The penumbra: a lamp of radius `size` seen from the receiver spreads each
+ * shadow edge over size × (occluderZ − receiverZ) / (height − occluderZ).
+ */
+export function pointShadow(
+  light: { lx: number; ly: number; height: number; size: number },
+  occluder: { cx: number; cy: number; halfW: number; halfH: number; radius: number },
+  occluderZ: number,
+  receiverZ: number,
+): CastShadow | null {
+  const { lx, ly, height, size } = light;
+  if (height <= occluderZ || occluderZ <= receiverZ) return null;
+  const denom = Math.max(height - occluderZ, height / MAX_SHADOW_SCALE);
+  const s = (height - receiverZ) / denom;
+  return {
+    cx: lx + (occluder.cx - lx) * s,
+    cy: ly + (occluder.cy - ly) * s,
+    halfW: occluder.halfW * s,
+    halfH: occluder.halfH * s,
+    radius: occluder.radius * s,
+    sigma: Math.max((size * (occluderZ - receiverZ)) / denom, 0.5),
+  };
+}
+
 /**
  * Error function, Abramowitz & Stegun 7.1.27 (max error ≈ 5e-4).
  * erf is the integral of a Gaussian: the "how much of the bell curve lies

@@ -55,3 +55,29 @@ test("a warm lamp warms the fallback's page as it does the GPU's", async ({ page
   expect(gpu - unlit).toBeLessThan(-8); // the premise: the lamp warms the GPU's page there
   expect(Math.abs(css - gpu)).toBeLessThanOrEqual(6);
 });
+
+// Roadmap 21.2: a coloured sun warms the whole page on the GPU (its hue veil
+// with E = 1 wherever it isn't shadowed); before 21.2 the fallback drew
+// lamps' tints only, so a setting sun left its page the page's own colour.
+// Open page in the lab under sunAt(17.5) (late afternoon: 18.5, as first
+// planned, is after sunset and gives the cool moon), light theme, no haze.
+test("a setting sun warms the fallback's page as it does the GPU's", async ({ page }) => {
+  const OPEN: [number, number][] = [
+    [40, 700],
+    [640, 760],
+    [1240, 700],
+    [1240, 300],
+  ];
+  const warmth = async (path: string) => {
+    await waitForScene(page, path);
+    await page.waitForTimeout(800);
+    const s = await samplePixels(page, OPEN);
+    return s.reduce((sum, [r, , b]) => sum + b - r, 0) / s.length;
+  };
+  const noon = await warmth("/lab.html?light=time&time=12.5&haze=0&theme=light");
+  const gpu = await warmth("/lab.html?light=time&time=17.5&haze=0&theme=light");
+  const css = await warmth("/lab.html?light=time&time=17.5&haze=0&theme=light&renderer=css");
+  test.info().annotations.push({ type: "b-r", description: `gpu ${gpu} css ${css} noon ${noon}` });
+  expect(gpu - noon).toBeLessThan(-8); // the premise: the setting sun warms the GPU's page
+  expect(Math.abs(css - gpu)).toBeLessThanOrEqual(6);
+});

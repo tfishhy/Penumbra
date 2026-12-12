@@ -9,11 +9,9 @@ import {
   falloff,
   type Light,
   type LightShape,
-  lightPoint,
   MAX_SHADOW_SCALE,
   type OverheadLight,
   type PointLight,
-  pointShadow,
   type SpotLight,
   shadowStep,
   skyShift,
@@ -24,7 +22,7 @@ import {
 import { lightThrough, MATERIAL_NAMES, MATERIALS, parseColor } from "./material.ts";
 import type { Quality } from "./quality.ts";
 import type { Renderer } from "./renderer.ts";
-import { lampPool, POOL_SHARE } from "./shadow.ts";
+import { lampPool, lightPoint, POOL_SHARE, pointShadow } from "./shadow.ts";
 import type { BounceSettings } from "./shadow-pass.ts";
 
 /**
@@ -761,8 +759,8 @@ export const CSS_TINT_MAX = 0.3;
  * does (red, green and blue overlapping come out a mix, not neutral). Its
  * shadows aren't cut out of it (on the GPU the colour goes with the light,
  * so they stay neutral). Night fades it out, as on the GPU, whose night
- * room carries the lamps' colour instead. Lamps only: a coloured sun's
- * flat tint isn't drawn here.
+ * room carries the lamps' colour instead. A coloured sun (directional
+ * light) tints the whole page evenly, E = 1 (roadmap 21.2).
  */
 export function tintLayer(
   lights: readonly Light[],
@@ -782,6 +780,19 @@ export function tintLayer(
     const chroma = [r, g, b].map((c) => round((c / peak) * 255)).join(" ");
     const k = CSS_TINT_GAIN * p.intensity * saturation * scale;
     images.unshift(p.make((e) => `rgb(${chroma} / ${a3(Math.min(k * e, CSS_TINT_MAX))})`));
+  }
+  // A coloured sun lights the whole page, so its veil is flat: the same β
+  // with E = 1 (the GPU's pool for a directional light, roadmap 21.2). Over
+  // the lamps' gradients (each lamp is painted over it, as it is nearer).
+  for (const l of lights) {
+    if (l.type !== "directional" || !(l.intensity > 0)) continue;
+    const [r, g, b] = parseColor(l.color) ?? [1, 1, 1];
+    const peak = Math.max(r, g, b);
+    const saturation = peak > 0 ? 1 - Math.min(r, g, b) / peak : 0;
+    if (saturation <= 0.01) continue;
+    const chroma = [r, g, b].map((c) => round((c / peak) * 255)).join(" ");
+    const a = a3(Math.min(CSS_TINT_GAIN * l.intensity * saturation * scale, CSS_TINT_MAX));
+    images.push(`linear-gradient(rgb(${chroma} / ${a}), rgb(${chroma} / ${a}))`);
   }
   if (!images.length) return "";
   return `[data-penumbra-tint] { position: fixed; inset: 0; pointer-events: none; z-index: 2147483646; background-image: ${images.join(", ")}; }`;
@@ -1031,6 +1042,9 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       write();
       if (lampsOn && !hadLamps) measure();
       if (lampsOn || hadLamps || night > 0) schedule();
+      // Without lamps or night, only a coloured sun's flat tint can be
+      // there (roadmap 21.2): written now, as it doesn't move on scroll.
+      else writeNight();
     },
     setQuality(next) {
       quality = next; // nothing to scale: the browser draws the shadows

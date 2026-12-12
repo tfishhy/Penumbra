@@ -16,9 +16,9 @@ import {
   stretchedShadow,
   tintLayer,
 } from "./css-renderer.ts";
-import { type Light, pointShadow, resolveLight, shadowStep } from "./light.ts";
+import { type Light, resolveLight, shadowStep } from "./light.ts";
 import { MATERIALS } from "./material.ts";
-import { lampPool, POOL_SHARE } from "./shadow.ts";
+import { lampPool, POOL_SHARE, pointShadow } from "./shadow.ts";
 
 const sun = resolveLight({
   type: "directional",
@@ -516,12 +516,22 @@ describe("tintLayer (roadmap 20.2)", () => {
       at: Number(m[5]),
     }));
 
-  it("is nothing for white light, without a lamp, or at full night", () => {
+  it("is nothing for white light or at full night", () => {
     expect(tintLayer([resolveLight({ type: "point", x: 1, y: 1 })], 0, view, null)).toBe("");
-    expect(
-      tintLayer([resolveLight({ type: "directional", color: "#ff8c3c" })], 0, view, null),
-    ).toBe("");
+    expect(tintLayer([resolveLight({ type: "directional" })], 0, view, null)).toBe("");
     expect(tintLayer([warm], 1, view, null)).toBe("");
+  });
+
+  it("veils the whole page evenly under a coloured sun (roadmap 21.2)", () => {
+    const sun = resolveLight({ type: "directional", color: "#ff8c3c", intensity: 0.8 });
+    const css = tintLayer([sun], 0, view, null);
+    const a = CSS_TINT_GAIN * 0.8 * (1 - 60 / 255);
+    const flat = `rgb(255 140 60 / ${Math.round(a * 1000) / 1000})`;
+    expect(css).toContain(`linear-gradient(${flat}, ${flat})`);
+    expect(tintLayer([sun], 1, view, null)).toBe("");
+    // A lamp is painted over the sun's veil (the first image is on top).
+    const both = tintLayer([sun, warm], 0, view, null);
+    expect(both.indexOf("radial-gradient")).toBeLessThan(both.indexOf("linear-gradient"));
   });
 
   it("veils the pool in the lamp's chroma, strongest under it", () => {
