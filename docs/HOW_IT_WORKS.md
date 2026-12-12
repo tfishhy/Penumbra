@@ -376,3 +376,17 @@ A coloured sun's cuts are in viewport px under a fixed layer, so a coloured sun 
 **A preview that doesn't wait on the GPU.** The MCP server's `render_preview` installs Playwright's fake clock before the page loads (time still flows), pauses it once the scene is ready, jumps it by `settle` ms less 32, then runs the last 32 ms: only two frames are drawn, stamped with the right time. An animated page (dust, flicker) asks for a frame every 33 ms, and in software each takes about a second; on the held clock it costs what a still page does.
 
 **Attributes or properties.** A custom element's options can arrive as attributes (strings in the markup) or properties (any JS value on the object). `<penumbra-scene>` reads its options from attributes and its lights from a property. Angular and Solid set props on custom elements as properties unless told otherwise, so their recipes say `[attr.night]` / `attr:night`; Lit's `.lights` is the property form.
+
+## Stained glass and tiled long shadows without WebGPU, and the fallback's own timing (Phase 24)
+
+**A box-shadow that multiplies.** On the GPU, glass with transmission t and hue f (its colour over its brightest channel) blocks b = 1 − t·f of the light, per channel; the page under its shadow is multiplied by 1 − s·b (s: coverage × the light's strength). Red glass blocks little red and most green and blue, so its shadow is red. A CSS box-shadow can't multiply: it mixes the page P toward its colour C by its alpha a, P·(1 − a) + C·a. Pick a = s·max(b) and, per channel, C = P·(1 − w) + S·w with w = b / max(b) (S the light's shadow colour, black by default), and the mix becomes P·(1 − s·b) + S·s·b: the GPU's multiply, for the page's own colour. Clear glass has w = 1 everywhere and C = S: the plain shadow.
+
+**Tiles, not a stack.** A tube's shadow is the element's box swept along a line (Phase 16). The fallback drew it as a stack of overlapping box-shadows, each with a share of the darkness, 1 − (1 − α)^(1/m) for m overlapping. That's even only where m layers overlap; near the far end fewer do, so the shadow faded and banded. No spacing fixes that: the only even layout is copies end to end. So the sweep is tiled from the far end back, each copy at the full α:
+
+    far end ← [copy][copy][copy] ← element
+
+Neighbours overlap by α·σ, so their blurred edges add up to about α at the seam (each gives α·Φ(α/2) there, and 1 − (1 − α·Φ(α/2))² ≈ α). The last copy would overlap its neighbour and show as a band twice as dark, so it keeps the step and slides under the element, where CSS never paints a box-shadow. That trick needs the shadow to run straight away from the element with no spread; off a panel's corner it would show beside the element, so corner cases keep the stack.
+
+**Measure the fallback too.** The CSS renderer times each repaint (`stats().lastFrame.cpuMs`). On scroll with a lamp it took 1.1 ms, half of it a forced layout: reading `clientWidth` after rewriting a stylesheet makes the browser recompute style and layout on the spot, then again when it draws the frame. Read layout first, write after, and the same work costs 0.5 ms.
+
+**One rule for every framework.** The MCP server's `instructions` and the skill now say how to wire the scene in: bindings for React, Vue and Svelte, `<penumbra-scene>` elsewhere, options as attributes and `lights` as a property, written the way each framework wants.
