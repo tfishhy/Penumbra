@@ -134,4 +134,52 @@ test.describe("on a touch screen", () => {
     expect(moved).toBe(false);
     expect(Math.abs(after - before)).toBeLessThanOrEqual(4);
   });
+
+  // Roadmap 26.3: inside the still canvas the image already holds the
+  // document there, so a page with nothing fixed to the viewport (no fixed
+  // element, cursor or bar light, bounce) draws nothing while it scrolls.
+  // Before: every scrolled frame redrew the lighting (20 of 20).
+  const drawsWhileScrolling =
+    (steps: number, by: number) =>
+    async ({ page }: { page: import("@playwright/test").Page }) =>
+      page.evaluate(
+        async ([steps, by]) => {
+          type P = { stats(): { frames: number } };
+          const scene = (window as unknown as { penumbra: P }).penumbra;
+          const frame = () => new Promise(requestAnimationFrame);
+          await frame();
+          await frame();
+          const before = scene.stats().frames;
+          for (let i = 0; i < steps; i++) {
+            window.scrollBy(0, by);
+            await frame();
+          }
+          await frame();
+          return scene.stats().frames - before;
+        },
+        [steps, by],
+      );
+  test("a scroll inside the still canvas draws nothing", async ({ page }) => {
+    await waitForScene(page, "/");
+    await tall(page);
+    // 20 frames of 2 px: 40 px, inside the 48 px the canvas keeps ahead.
+    const drawn = await drawsWhileScrolling(20, 2)({ page });
+    test.info().annotations.push({ type: "drawn", description: String(drawn) });
+    expect(drawn).toBeLessThanOrEqual(1);
+  });
+
+  test("with a fixed header the page still redraws while it scrolls", async ({ page }) => {
+    await waitForScene(page, "/");
+    await page.evaluate(() => {
+      const bar = document.createElement("header");
+      bar.dataset.depth = "8";
+      bar.style.cssText =
+        "position: fixed; top: 0; left: 0; right: 0; height: 48px; background: #fff";
+      document.body.append(bar);
+    });
+    await tall(page);
+    const drawn = await drawsWhileScrolling(5, 2)({ page });
+    test.info().annotations.push({ type: "drawn", description: String(drawn) });
+    expect(drawn).toBeGreaterThanOrEqual(3);
+  });
 });

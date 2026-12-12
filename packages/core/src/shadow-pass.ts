@@ -4,6 +4,7 @@ import {
   beamDust,
   elementLight,
   LIGHT_FLOATS,
+  LIGHT_KIND,
   LIGHT_SHAPE_FLOATS,
   type Light,
   MAX_LIGHTS,
@@ -114,6 +115,14 @@ export interface ShadowPass {
   readonly effectsOff: readonly ("bounce" | "haze")[];
   /** Quality "auto" at its floor: draw only every Nth animation frame. */
   readonly drawInterval: number;
+  /**
+   * Whether the image depends on where the viewport is, not only on where
+   * the canvas is: a light fixed to the viewport (cursor, bars, a sun with
+   * parallax, a fixed element's light), a fixed element, or bounce light
+   * (its probe grid covers the viewport). Otherwise a scroll that doesn't
+   * move the canvas leaves the image as it is (roadmap 26.3).
+   */
+  readonly followsView: boolean;
   destroy(): void;
 }
 
@@ -483,6 +492,8 @@ export function createShadowPass(
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   let lightData = new Float32Array(MAX_LIGHTS * LIGHT_FLOATS);
+  // Any slab is position: fixed (placed against the viewport).
+  let anyFixed = false;
   // Positioned lights' shapes (bars, panels), a separate array: see
   // lightShapes in common.wgsl.
   const lightShapesBuffer = device.createBuffer({
@@ -830,6 +841,7 @@ export function createShadowPass(
       const grew = !slabBuffer || slabs.length > slabCapacity;
       ensureSlabCapacity(slabs.length);
       scratch = packSlabs(slabs, scratch);
+      anyFixed = slabs.some((s) => s.fixed);
       // Element lights: re-packed only when one appears, moves or changes.
       let key = "";
       for (const [i, s] of slabs.entries()) {
@@ -1169,6 +1181,18 @@ export function createShadowPass(
 
     get drawInterval() {
       return auto?.interval ?? 1;
+    },
+
+    get followsView() {
+      if (anyFixed || bounceActive()) return true;
+      for (let i = 0; i < lightCount; i++) {
+        const o = i * LIGHT_FLOATS;
+        // Positioned lights (params.x ≈ 1) flag viewport px in geom.w's
+        // lowest bit (lightViewport in common.wgsl).
+        const positioned = Math.round(lightData[o + 4] ?? 0) === LIGHT_KIND.positioned;
+        if (positioned && (lightData[o + 3] ?? 0) % 2 >= 1) return true;
+      }
+      return false;
     },
 
     destroy() {

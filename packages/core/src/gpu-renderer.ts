@@ -92,7 +92,7 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
       viewX: frame.viewport?.x ?? frame.originX,
       viewY: frame.viewport?.y ?? frame.originY,
     };
-    if (!sceneDirty && sameView(view, shown)) {
+    if (!sceneDirty && sameView(view, shown, shadows.followsView)) {
       lastFrame = {
         frame: overlay.frames,
         cpuMs: performance.now() - start,
@@ -212,14 +212,19 @@ interface View {
   viewY: number;
 }
 
-function sameView(a: View, b: View): boolean {
+/**
+ * Whether the canvas already shows `a`. The viewport's place matters only
+ * if the image follows it (`followsView`, roadmap 26.3): otherwise the
+ * image depends on the canvas's place alone, and a scroll inside the still
+ * canvas of a touch screen (overlay.ts) leaves it as it is.
+ */
+function sameView(a: View, b: View, followsView: boolean): boolean {
   return (
     a.width === b.width &&
     a.height === b.height &&
     a.pxPerCss === b.pxPerCss &&
     a.scrollX === b.scrollX &&
     a.scrollY === b.scrollY &&
-    a.viewX === b.viewX &&
-    a.viewY === b.viewY
+    (!followsView || (a.viewX === b.viewX && a.viewY === b.viewY))
   );
 }
