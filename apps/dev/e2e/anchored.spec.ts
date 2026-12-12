@@ -49,3 +49,18 @@ test("the anchored overlay doesn't make the page longer or wider", async ({ page
   expect(await page.locator("canvas[data-penumbra-overlay]").count()).toBe(0);
   expect(await size()).toEqual(lit);
 });
+
+// On a touch screen the canvas also reaches 48 px above and below the
+// viewport, lighting already drawn for the strip a flick scrolls into
+// before the next frame. With a mouse there is no margin (it cost +18 %).
+test.describe("on a touch screen", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  test("the canvas reaches 48 px above and below the viewport", async ({ page }) => {
+    await waitForScene(page, "/robust.html");
+    await page.waitForTimeout(800);
+    const box = await page.locator("canvas[data-penumbra-overlay]").boundingBox();
+    const height = await page.evaluate(() => window.innerHeight);
+    expect(box?.y).toBeCloseTo(-48, 0);
+    expect(box?.height).toBeCloseTo(height + 96, 0);
+  });
+});

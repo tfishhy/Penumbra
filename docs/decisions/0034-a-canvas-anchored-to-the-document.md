@@ -12,11 +12,12 @@ The overlay was a `position: fixed` canvas over the viewport, redrawn with the n
 
 ## Decision
 
-3, with a 48 px margin. The canvas sits in a wrapper appended to `<html>` (after `<body>`, so a positioned body doesn't offset it), sized to the document measured without it, with `overflow: hidden`, so the canvas reaching past the page's end or above its top never makes the page scrollable further. The shader's `scroll` uniform becomes the canvas's origin; a new `view` uniform keeps the viewport's origin for fixed elements and viewport-fixed lights (the cursor, overhead and edge bars). Bounce light is still computed over the viewport (its probe grid starts at `view`), so it costs no more and matches the worker's; the margins sample the grid's edge. With a custom `parent`, and in worker mode (whose frames arrive asynchronously, so moving the canvas could not be tied to its image), the canvas stays fixed.
+3, with a 48 px margin on touch screens (`pointer: coarse`) and none with a mouse. The canvas sits in a wrapper appended to `<html>` (after `<body>`, so a positioned body doesn't offset it), sized to the document measured without it, with `overflow: hidden`, so the canvas reaching past the page's end or above its top never makes the page scrollable further. The shader's `scroll` uniform becomes the canvas's origin; a new `view` uniform keeps the viewport's origin for fixed elements and viewport-fixed lights (the cursor, overhead and edge bars). Bounce light is still computed over the viewport (its probe grid starts at `view`), so it costs no more and matches the worker's; the margins sample the grid's edge. With a custom `parent`, and in worker mode (whose frames arrive asynchronously, so moving the canvas could not be tied to its image), the canvas stays fixed.
 
 ## Consequences
 
 - While a phone scrolls ahead of the page's frames, shadows stay on their elements; a fast flick may show an unlit strip at the edge for a frame instead of every shadow sliding.
 - The reverse now happens to `position: fixed` page elements: their shadows ride with the page for that frame and snap back. They are few compared with the page's content.
-- 48 px above and below: ~11 % more lighting area on a phone, ~13 % at 1280 × 720.
+- 48 px above and below: ~11 % more lighting area on a phone. Measured everywhere it cost +18 % GPU at 1280 × 720 (544 vs 459 ms), so desktops draw no margin (477.8 ms, noise level); there the anchored canvas alone keeps shadows on their elements between frames, and a fast scroll may show an unlit strip for a frame.
+- Core 29.10 → 29.67 KB gzip.
 - Two more DOM writes per drawn frame that scrolled (the canvas's transform), and a layout read of the document size on resize.

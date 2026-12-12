@@ -10,7 +10,7 @@ From [`PROJECT_BRIEF.md`](../PROJECT_BRIEF.md) §8:
 |---|---|---|
 | GPU per lighting frame | ≤ **4 ms** at `"medium"` on integrated graphics. Never take the page below 60 fps on a mid laptop. | `AUTO_BUDGET_MS = 4` in `quality.ts` drives quality `"auto"` |
 | Main-thread JS per frame | ≤ **1 ms** when nothing changed. Idle is near-zero work. | The bench's software runs fail above 1 ms engine-CPU p50, on any idle frame, or on any frame drawn for a DOM change that moved nothing lit (`bench/run.ts`) |
-| Core bundle | ≤ **~30 KB gzip**, excluding chunks that load lazily | `pnpm --filter penumbra-light size`. 29.10 KB after Phase 20 (29.68 at the Phase 14 checkpoint) |
+| Core bundle | ≤ **~30 KB gzip**, excluding chunks that load lazily | `pnpm --filter penumbra-light size`. 29.67 KB after 21.1 (29.68 at the Phase 14 checkpoint) |
 
 **About the numbers below.** They come from the bench under SwiftShader (software WebGPU) in a cloud container. Software GPU times are hundreds of milliseconds and say nothing about real hardware ([ADR 0003](decisions/0003-live-sync-and-half-res-lighting.md)). What they're good for is *comparing features with each other* and measuring *main-thread* cost, which doesn't depend on the GPU. Real-hardware numbers are still pending. Run the bench on your machine for yours.
 

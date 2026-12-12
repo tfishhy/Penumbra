@@ -306,12 +306,17 @@ interface Place {
 }
 
 /**
- * How far the anchored canvas reaches above and below the viewport, CSS px:
- * lighting already drawn for the strip the page scrolls into before the next
- * frame (one or two frames of a fast flick). It costs that much more drawing
- * area (~11 % on a phone).
+ * How far the anchored canvas reaches above and below the viewport on touch
+ * screens, CSS px: lighting already drawn for the strip the page scrolls
+ * into before the next frame (one or two frames of a fast flick). It costs
+ * that much more drawing area (~11 % on a phone), so only where scrolling
+ * runs ahead of the page's frames visibly: a coarse pointer. With a mouse
+ * the margin is 0 (measured +18 % GPU at 1280 × 720 with it) and the
+ * anchored canvas alone keeps shadows on their elements.
  */
 export const ANCHOR_MARGIN = 48;
+const anchorMargin = () =>
+  window.matchMedia?.("(pointer: coarse)").matches ? ANCHOR_MARGIN : 0;
 
 /**
  * Anchors the overlay canvas to the document instead of the viewport
@@ -319,7 +324,7 @@ export const ANCHOR_MARGIN = 48;
  * page on its own thread (iOS Safari above all) until the next frame
  * redraws it, so the shadows slid off their elements and snapped back. An
  * absolutely positioned canvas scrolls with the page between frames; each
- * drawn frame moves it to the current scroll offset (minus ANCHOR_MARGIN)
+ * drawn frame moves it to the current scroll offset (minus the margin)
  * in the same task as its image.
  *
  * It lives in a wrapper as large as the document with `overflow: hidden`
@@ -352,6 +357,7 @@ function anchorCanvas(canvas: HTMLCanvasElement) {
     willChange: "transform",
   } satisfies Partial<CSSStyleDeclaration>);
   wrapper.append(canvas);
+  const margin = anchorMargin();
   let docW = 0;
   let docH = 0;
   const measure = () => {
@@ -366,7 +372,7 @@ function anchorCanvas(canvas: HTMLCanvasElement) {
     // innerWidth/innerHeight: the layout viewport, which on a phone page
     // wider than the screen is the widened one (a fixed canvas covered it).
     canvas.style.width = `${window.innerWidth}px`;
-    canvas.style.height = `${window.innerHeight + 2 * ANCHOR_MARGIN}px`;
+    canvas.style.height = `${window.innerHeight + 2 * margin}px`;
     measure();
   };
   const resizes = new ResizeObserver(() => measure());
@@ -389,7 +395,7 @@ function anchorCanvas(canvas: HTMLCanvasElement) {
       // The page grew without a resize we saw (content outside <body>'s
       // box, say): measure again before drawing past the wrapper.
       if (view.x + view.width > docW || view.y + view.height > docH) measure();
-      return { originX: view.x, originY: view.y - ANCHOR_MARGIN, view };
+      return { originX: view.x, originY: view.y - margin, view };
     },
     apply(place: Place) {
       const t = `translate(${place.originX}px, ${place.originY}px)`;
