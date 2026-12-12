@@ -75,9 +75,10 @@ fn gi_scene(@builtin(global_invocation_id) id: vec3u) {
   }
   // The texel's centre in viewport CSS px, then in document px (slabs).
   let q = (vec2f(id.xy) + 0.5) * gi.spacingCss;
-  let p = q + u.scroll;
-  // Its tile (tiles are in lighting px; u.pxPerCss = lighting px per CSS px).
-  let t = min(vec2u(q * u.pxPerCss) / TILE_SIZE, vec2u(u.tilesX - 1u, u.tilesY - 1u));
+  let p = q + u.view; // the probe grid covers the viewport, not the canvas's margins
+  // Its tile (tiles are in the canvas's lighting px, from u.scroll;
+  // u.pxPerCss = lighting px per CSS px).
+  let t = min(vec2u((p - u.scroll) * u.pxPerCss) / TILE_SIZE, vec2u(u.tilesX - 1u, u.tilesY - 1u));
   let tile = t.y * u.tilesX + t.x;
 
   // The top-most slab containing the texel centre. Coverage doesn't matter

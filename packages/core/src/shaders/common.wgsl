@@ -15,8 +15,10 @@ const KIND_POSITIONED = 1u; // point and cursor
 const KIND_AMBIENT = 2u;
 
 struct Uniforms {
-  // Document position of the viewport's top-left corner (window.scrollX/Y).
-  // Slabs live in document space, so scrolling only changes this.
+  // Document position of the canvas's top-left corner. Slabs live in
+  // document space, so scrolling only changes this. The canvas scrolls with
+  // the page and reaches a margin above and below the viewport (roadmap
+  // 21.1, overlay.ts), so this is window.scroll minus that margin.
   scroll: vec2f,
   // Lighting-buffer pixels per CSS pixel.
   pxPerCss: f32,
@@ -46,6 +48,9 @@ struct Uniforms {
   dustTime: f32,
   // How glossy the page is, 0..1 (see reflected() in reflect.wgsl).
   gloss: f32,
+  // Document position of the viewport's top-left corner (window.scrollX/Y):
+  // what fixed elements and viewport-fixed lights are placed against.
+  view: vec2f,
 }
 
 // One light; see LIGHT_FLOATS in src/light.ts for the packing.
@@ -237,7 +242,7 @@ fn materialOf(look: Look) -> Material {
 // mod 2 (the glow cap rides above it), so this is a branch-free "if fixed".
 fn slabCenter(s: Slab) -> vec2f {
   let fixed = s.params.z - 2.0 * floor(s.params.z * 0.5);
-  return s.rect.xy + fixed * u.scroll;
+  return s.rect.xy + fixed * u.view;
 }
 
 // --- Signed distance to a rounded box (Inigo Quilez) -----------------------
@@ -321,7 +326,7 @@ fn lightKind(l: Light) -> u32 {
 // A positioned light's footprint in document space (the cursor's position is
 // in viewport px, like a fixed slab's: add the scroll back).
 fn lightPos(l: Light) -> vec2f {
-  return l.geom.xy + lightViewport(l) * u.scroll;
+  return l.geom.xy + lightViewport(l) * u.view;
 }
 
 // geom.w of a positioned light packs three things: 1 if it's in viewport px
