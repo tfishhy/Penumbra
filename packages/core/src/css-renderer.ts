@@ -559,39 +559,38 @@ export function nightLayer(
   return `:where(html)::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2147483647; background: rgb(6 8 16 / ${dark});${mask} }`;
 }
 
+/** Each stop's paint for a pool E there (an alpha in some colour). */
+type Paint = (e: number) => string;
+/** A positioned light's pool as CSS gradients (see poolShapes). */
+interface PoolShape {
+  /** min(intensity, 1) */
+  i: number;
+  /** Its intensity, uncapped (the GPU's l.color.w). */
+  intensity: number;
+  /** Its colour, "r g b" in 0..255. */
+  rgb: string;
+  /** Its colour, 0..1. */
+  color: readonly [number, number, number];
+  /** The gradient, each stop painted for its E. */
+  make: (paint: Paint) => string;
+}
+const a3 = (v: number) => Math.round(v * 1000) / 1000;
+
 /**
- * A lamp's pool by day without WebGPU (roadmap 17.1), the CSS twin of the
- * shader's `dim` (poolDim in shadow.ts): away from its positioned lights
- * the page misses their share of the light, so it is dimmed by
- *   POOL_SHARE · peak · (1 − Σ i·E / Σ i),   i = min(intensity, 1),
- * E each light's pool (its reach window if it has a `radius`, else the
- * inverse-square law of a point `height` px up, lampPool), peak the
- * brightest i. One fixed grey layer (`html::before`, no pointer events)
- * as opaque as POOL_SHARE · peak, masked by the full layer minus each
- * pool drawn at alpha (i / Σ i)·E: radial gradients for lamps, spots and
- * the cursor, ellipses for panels and tubes (the GPU's nearest-point
- * distance, measured across the shape), linear gradients for the overhead
- * and edge bars. Like the night layer, the pools' union is source-over,
- * not a sum, which only differs where pools overlap (there the page is lit
- * anyway). Shadows don't cut the pool here (the lamp's box-shadows
- * darken them already). Night blends it out, as on the GPU, where night's
- * own room takes over. Empty with no positioned light.
+ * The pools of the positioned lights (lamps, spots, panels, tubes, the
+ * cursor, overhead and edge bars) as CSS gradients in viewport px, E at
+ * each stop being how much of the light lands there: its reach window if
+ * it has a `radius`, else the inverse-square law of a point `height` px up
+ * (lampPool). Shared by the day pool (poolLayer) and the coloured light
+ * (tintLayer).
  */
-export function poolLayer(
+function poolShapes(
   lights: readonly Light[],
-  night: number,
   view: LampView,
   pointer: { x: number; y: number } | null,
-  dark = 0,
-  holes: readonly { x: number; y: number; w: number; h: number }[] = [],
-): string {
-  const scale = 1 - Math.min(Math.max(night, 0), 1);
-  // Each stop's paint for a pool E there (grey alpha for the dim, the
-  // lamp's colour for the dark page's light).
-  type Paint = (e: number) => string;
-  const pools: { i: number; rgb: string; make: (paint: Paint) => string }[] = [];
+): PoolShape[] {
+  const pools: PoolShape[] = [];
   // E at STOPS × the outer distance, written as alpha stops (× weight later).
-  const a3 = (v: number) => Math.round(v * 1000) / 1000;
   const STOPS = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 1];
   // Stops in px, or with `total`, in % of it (an ellipse's stops are
   // measured along each axis in proportion).
@@ -675,9 +674,46 @@ export function poolLayer(
       make = (paint) => `linear-gradient(to ${to}, ${stops(paint)})`;
     }
     const [r, g, b] = parseColor(l.color) ?? [1, 1, 1];
-    pools.push({ i, rgb: `${round(r * 255)} ${round(g * 255)} ${round(b * 255)}`, make });
+    pools.push({
+      i,
+      intensity: l.intensity,
+      rgb: `${round(r * 255)} ${round(g * 255)} ${round(b * 255)}`,
+      color: [r, g, b],
+      make,
+    });
   }
-  if (!pools.length || !(scale > 0)) return "";
+  return pools;
+}
+
+/**
+ * A lamp's pool by day without WebGPU (roadmap 17.1), the CSS twin of the
+ * shader's `dim` (poolDim in shadow.ts): away from its positioned lights
+ * the page misses their share of the light, so it is dimmed by
+ *   POOL_SHARE · peak · (1 − Σ i·E / Σ i),   i = min(intensity, 1),
+ * E each light's pool (poolShapes), peak the
+ * brightest i. One fixed grey layer (`html::before`, no pointer events)
+ * as opaque as POOL_SHARE · peak, masked by the full layer minus each
+ * pool drawn at alpha (i / Σ i)·E: radial gradients for lamps, spots and
+ * the cursor, ellipses for panels and tubes (the GPU's nearest-point
+ * distance, measured across the shape), linear gradients for the overhead
+ * and edge bars. Like the night layer, the pools' union is source-over,
+ * not a sum, which only differs where pools overlap (there the page is lit
+ * anyway). Shadows don't cut the pool here (the lamp's box-shadows
+ * darken them already). Night blends it out, as on the GPU, where night's
+ * own room takes over. Empty with no positioned light.
+ */
+export function poolLayer(
+  lights: readonly Light[],
+  night: number,
+  view: LampView,
+  pointer: { x: number; y: number } | null,
+  dark = 0,
+  holes: readonly { x: number; y: number; w: number; h: number }[] = [],
+): string {
+  const scale = 1 - Math.min(Math.max(night, 0), 1);
+  if (!(scale > 0)) return "";
+  const pools = poolShapes(lights, view, pointer);
+  if (!pools.length) return "";
   if (dark > 0) {
     // A dark page (roadmap 19.1): the GPU adds the lamps' light to the page
     // where it lands, DAY_ADD × (1 − e^(−2·i·E)) in their colour (the grey
@@ -703,6 +739,52 @@ export function poolLayer(
   if (!(dim > 0)) return "";
   const images = pools.map((p) => p.make((e) => `rgb(0 0 0 / ${a3((p.i / sum) * e)})`));
   return `:where(html)::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2147483646; background: rgb(0 0 0 / ${dim}); mask-image: linear-gradient(#000, #000), ${images.join(", ")}; mask-composite: subtract${", add".repeat(images.length)}; }`;
+}
+
+/** TINT_GAIN and TINT_MAX in shadows.wgsl. */
+export const CSS_TINT_GAIN = 0.22;
+export const CSS_TINT_MAX = 0.3;
+
+/**
+ * Coloured light without WebGPU (roadmap 20.2), the CSS twin of the
+ * shader's hue veil: a warm lamp warms the page where its light lands. The
+ * fallback can't multiply the page by a colour brighter than it in one
+ * channel any more than the overlay can, so it is the same "over": a veil
+ * in the light's chroma (its colour over its brightest channel) whose
+ * opacity at a point is
+ *   β = min(TINT_GAIN · intensity · E · saturation, TINT_MAX),
+ * E the light's pool there (poolShapes), saturation = 1 − min/max of its
+ * colour. White light tints nothing and adds no layer. One rule for a fixed
+ * element (`[data-penumbra-tint]`, no pointer events, hidden from
+ * assistive technology), each lamp a gradient in its own colour; several
+ * lamps go over each other rather than summing their chromas as the GPU
+ * does (red, green and blue overlapping come out a mix, not neutral). Its
+ * shadows aren't cut out of it (on the GPU the colour goes with the light,
+ * so they stay neutral). Night fades it out, as on the GPU, whose night
+ * room carries the lamps' colour instead. Lamps only: a coloured sun's
+ * flat tint isn't drawn here.
+ */
+export function tintLayer(
+  lights: readonly Light[],
+  night: number,
+  view: LampView,
+  pointer: { x: number; y: number } | null,
+): string {
+  const scale = 1 - Math.min(Math.max(night, 0), 1);
+  if (!(scale > 0)) return "";
+  const images: string[] = [];
+  for (const p of poolShapes(lights, view, pointer)) {
+    const [r, g, b] = p.color;
+    const peak = Math.max(r, g, b);
+    if (!(peak > 0)) continue;
+    const saturation = 1 - Math.min(r, g, b) / peak;
+    if (saturation <= 0.01) continue;
+    const chroma = [r, g, b].map((c) => round((c / peak) * 255)).join(" ");
+    const k = CSS_TINT_GAIN * p.intensity * saturation * scale;
+    images.unshift(p.make((e) => `rgb(${chroma} / ${a3(Math.min(k * e, CSS_TINT_MAX))})`));
+  }
+  if (!images.length) return "";
+  return `[data-penumbra-tint] { position: fixed; inset: 0; pointer-events: none; z-index: 2147483646; background-image: ${images.join(", ")}; }`;
 }
 
 export interface CssRendererOptions {
@@ -731,6 +813,9 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   let night = 0;
   const nightStyle = document.createElement("style");
   nightStyle.dataset.penumbraNight = "";
+  const tintLayerEl = document.createElement("div");
+  tintLayerEl.dataset.penumbraTint = "";
+  tintLayerEl.setAttribute("aria-hidden", "true");
   const writeNight = () => {
     const view: LampView = {
       scrollX: window.scrollX,
@@ -750,14 +835,21 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
             h: 2 * (box?.halfH ?? 0),
           }))
       : [];
+    const tint = tintLayer(lights, night, view, pointer);
     const text = [
       nightLayer(lights, night, view, pointer),
       poolLayer(lights, night, view, pointer, pageDark, holes),
+      tint,
     ]
       .filter(Boolean)
       .join("\n");
     if (nightStyle.textContent !== text) nightStyle.textContent = text;
     if (text && !nightStyle.isConnected) document.head.append(nightStyle);
+    // The coloured light's layer: an element of its own (the night and pool
+    // layers have html's two pseudo-elements), there only while a coloured
+    // lamp tints the page.
+    if (tint && !tintLayerEl.isConnected) document.body.append(tintLayerEl);
+    else if (!tint && tintLayerEl.isConnected) tintLayerEl.remove();
   };
 
   // How dark the page is, 0..1, from its background colour (the GPU's
@@ -987,6 +1079,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       if (frame) cancelAnimationFrame(frame);
       style.remove();
       nightStyle.remove();
+      tintLayerEl.remove();
       for (const el of glowing) el.style.removeProperty("--penumbra-glow");
       glowing.clear();
       for (const el of reflecting) el.style.removeProperty("--penumbra-reflection");

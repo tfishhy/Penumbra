@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   CSS_DAY_ADD,
   CSS_NIGHT_DARK,
+  CSS_TINT_GAIN,
+  CSS_TINT_MAX,
   cssReflection,
   cssShadow,
   EDGE_LIGHT,
@@ -12,6 +14,7 @@ import {
   nightLayer,
   poolLayer,
   stretchedShadow,
+  tintLayer,
 } from "./css-renderer.ts";
 import { type Light, pointShadow, resolveLight, shadowStep } from "./light.ts";
 import { MATERIALS } from "./material.ts";
@@ -500,5 +503,47 @@ describe("poolLayer on a dark page (roadmap 19.1)", () => {
     expect(half).toContain(
       `/ ${Math.round(0.5 * CSS_DAY_ADD * (1 - Math.exp(-2)) * 1000) / 1000}) 0px`,
     );
+  });
+});
+
+describe("tintLayer (roadmap 20.2)", () => {
+  const view = { scrollX: 0, scrollY: 0, width: 1000, height: 800 };
+  const warm = resolveLight({ type: "point", x: 300, y: 400, height: 200, color: "#ff8c3c" });
+  const stops = (css: string) =>
+    [...css.matchAll(/rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\) ([\d.]+)px/g)].map((m) => ({
+      rgb: [Number(m[1]), Number(m[2]), Number(m[3])],
+      a: Number(m[4]),
+      at: Number(m[5]),
+    }));
+
+  it("is nothing for white light, without a lamp, or at full night", () => {
+    expect(tintLayer([resolveLight({ type: "point", x: 1, y: 1 })], 0, view, null)).toBe("");
+    expect(tintLayer([resolveLight({ type: "directional", color: "#ff8c3c" })], 0, view, null)).toBe(
+      "",
+    );
+    expect(tintLayer([warm], 1, view, null)).toBe("");
+  });
+
+  it("veils the pool in the lamp's chroma, strongest under it", () => {
+    const css = tintLayer([warm], 0, view, null);
+    expect(css).toContain("[data-penumbra-tint]");
+    expect(css).toContain("pointer-events: none");
+    const s = stops(css);
+    expect(s.length).toBe(8);
+    // Its colour over its brightest channel.
+    expect(s[0]?.rgb).toEqual([255, 140, 60]);
+    // β = gain · intensity · E · saturation, E = 1 under the lamp.
+    const saturation = 1 - 60 / 255;
+    expect(s[0]?.a).toBeCloseTo(CSS_TINT_GAIN * warm.intensity * saturation, 2);
+    for (let i = 1; i < s.length; i++) expect(s[i]?.a ?? 1).toBeLessThanOrEqual(s[i - 1]?.a ?? 0);
+    expect(s.at(-1)?.a).toBe(0);
+  });
+
+  it("is capped so text under it keeps its contrast, and fades with night", () => {
+    const bright = { ...warm, intensity: 5 } as Light;
+    expect(stops(tintLayer([bright], 0, view, null))[0]?.a).toBe(CSS_TINT_MAX);
+    const day = stops(tintLayer([warm], 0, view, null))[0]?.a ?? 0;
+    const dusk = stops(tintLayer([warm], 0.5, view, null))[0]?.a ?? 0;
+    expect(dusk).toBeCloseTo(day / 2, 2);
   });
 });

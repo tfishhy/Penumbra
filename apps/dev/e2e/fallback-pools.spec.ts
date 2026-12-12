@@ -33,3 +33,25 @@ test("the fallback adds no layer without a positioned light", async ({ page }) =
   );
   expect(before).toBe("none");
 });
+
+// Roadmap 20.2: a coloured lamp tints the page in the fallback too, where
+// its pool lands, as the GPU's hue veil does. The tutorial's warm 3200 K
+// lamp: blue minus red on the page under it, CSS within 6 of the GPU's.
+// Before 20.2 the fallback's page kept its own cool hue (b − r +6.7 against
+// the GPU's −6.3; after, −7).
+test("a warm lamp warms the fallback's page as it does the GPU's", async ({ page }) => {
+  const warmth = async (path: string) => {
+    await waitForScene(page, path);
+    await page.waitForTimeout(800);
+    const s = await samplePixels(page, [POOL, [744, 120], [700, 140]]);
+    return s.reduce((sum, [r, , b]) => sum + b - r, 0) / s.length;
+  };
+  const unlit = await warmth("/tutorial.html?step=5&sun=1&lamp=0");
+  const gpu = await warmth("/tutorial.html?step=5&sun=1");
+  const css = await warmth("/tutorial.html?step=5&sun=1&renderer=css");
+  test
+    .info()
+    .annotations.push({ type: "b-r", description: `gpu ${gpu} css ${css} unlit ${unlit}` });
+  expect(gpu - unlit).toBeLessThan(-8); // the premise: the lamp warms the GPU's page there
+  expect(Math.abs(css - gpu)).toBeLessThanOrEqual(6);
+});
