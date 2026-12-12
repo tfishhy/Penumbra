@@ -390,3 +390,20 @@ Neighbours overlap by α·σ, so their blurred edges add up to about α at the s
 **Measure the fallback too.** The CSS renderer times each repaint (`stats().lastFrame.cpuMs`). On scroll with a lamp it took 1.1 ms, half of it a forced layout: reading `clientWidth` after rewriting a stylesheet makes the browser recompute style and layout on the spot, then again when it draws the frame. Read layout first, write after, and the same work costs 0.5 ms.
 
 **One rule for every framework.** The MCP server's `instructions` and the skill now say how to wire the scene in: bindings for React, Vue and Svelte, `<penumbra-scene>` elsewhere, options as attributes and `lights` as a property, written the way each framework wants.
+
+## Lighting that holds while scrolling, and a fallback that doesn't restyle on scroll (Phase 25)
+
+**Two things can't arrive a frame apart if only one moves.** A phone scrolls the page on its own thread, ahead of the page's frames. Phase 21 put the canvas in the document, so between frames it scrolls with the page, and moved it to the new scroll offset with each new image. But the move is a style change and the image is a WebGPU frame: if the browser shows one a frame before the other, the lighting is one frame's scroll off its elements for as long as the scroll lasts, and snaps back when it stops (the owner saw exactly that on an iPhone). So on a touch screen the canvas now stays where it is while the viewport is inside it:
+
+    canvas  ┌──────────────┐  96 px past the viewport on each side
+    view       ┌────────┐     moves the canvas only within 48 px of its edge
+               └────────┘
+            └──────────────┘
+
+What it draws at document positions stays on its elements however late the image is. It moves once every ~144 px of scrolling, with the most room left on the side the page is scrolling towards. It also keeps the tallest viewport seen, so Safari's toolbar collapsing doesn't resize (and clear) it mid-scroll.
+
+**The fallback had the same bug, and a bigger cost.** Its night, pool and tint layers were fixed to the viewport, with pools drawn at document positions, so they slid too. They also changed on every scroll frame, which restyled the page and repainted their masks each frame: 29 style recalcs in 30 frames, measured with Chromium's own counters, not just our JS. Now they're elements in a document-sized box (shared with the canvas), placed 320 px larger than the viewport, and left alone while the viewport is inside them: their rules don't change, so scrolling restyles nothing. Only a light fixed to the viewport (the cursor, a bar) makes them follow every frame.
+
+**One formula for what a shadow blocks.** `shadowOpacity(material, transmission)`: an emitter blocks nothing, otherwise 1 − max(transmission, translucency). The GPU's slabs and the fallback both use it, so `data-transmission` on a card gives the same shadow on both.
+
+**Tiles step where the light fades.** Phase 24's tiled copies each have one darkness. Past a tube's end the light's reach falls off along the shadow, so the copies stepped where the GPU's shadow fades. For a short sweep with a steep falloff the fallback uses overlapping layers one blur apart instead: each a small step, together a fade.

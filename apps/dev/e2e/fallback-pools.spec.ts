@@ -28,10 +28,54 @@ test("the fallback dims the page away from a lamp as the GPU does", async ({ pag
 
 test("the fallback adds no layer without a positioned light", async ({ page }) => {
   await waitForScene(page, "/tutorial.html?step=4&renderer=css");
-  const before = await page.evaluate(
-    () => getComputedStyle(document.documentElement, "::before").content,
+  const rules = await page.evaluate(
+    () => document.querySelector("style[data-penumbra-night]")?.textContent ?? "",
   );
-  expect(before).toBe("none");
+  expect(rules).not.toContain('[data-penumbra-layer="pool"]');
+});
+
+// Roadmap 25.1: the layers (night, pool, tint) are drawn for document
+// positions. Fixed to the viewport they stayed put while the browser
+// scrolled the page on its own thread (iPhone Safari), so the pools slid off
+// their elements until the next repaint and snapped back. Now they are
+// placed in the document and scroll with the page between repaints.
+test("the fallback's layers scroll with the page between repaints", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=lamp&renderer=css");
+  await page.evaluate(() => {
+    document.body.style.minHeight = "3000px";
+    (window as unknown as { penumbra: { setNight(n: number): void } }).penumbra.setNight(0.8);
+  });
+  await page.waitForTimeout(500);
+  const r = await page.evaluate(() => {
+    const tops = () =>
+      ["night", "pool", "tint"].map(
+        (n) =>
+          document.querySelector(`[data-penumbra-layer="${n}"]`)?.getBoundingClientRect().top ??
+          null,
+      );
+    const before = tops();
+    // The same task: no repaint can run between the scroll and the read.
+    window.scrollBy(0, 100);
+    const rules = document.querySelector("style[data-penumbra-night]")?.textContent;
+    return { before, during: tops(), scrolled: window.scrollY, rules };
+  });
+  test.info().annotations.push({ type: "tops", description: JSON.stringify(r) });
+  expect(r.scrolled).toBe(100);
+  // Night and the lamp's pool are on; with no light fixed to the viewport
+  // the layers reach 320 px past it, and moved up with the page.
+  for (const i of [0, 1]) {
+    expect(r.before[i]).toBeCloseTo(-320, 0);
+    expect(r.during[i]).toBeCloseTo(-420, 0);
+  }
+  // The next repaint leaves them there (the viewport is still inside
+  // them) with the same rules: nothing to restyle or repaint.
+  await page.waitForTimeout(300);
+  const after = await page.evaluate(() => ({
+    top: document.querySelector('[data-penumbra-layer="night"]')?.getBoundingClientRect().top,
+    rules: document.querySelector("style[data-penumbra-night]")?.textContent,
+  }));
+  expect(after.top).toBeCloseTo(-420, 0);
+  expect(after.rules).toBe(r.rules);
 });
 
 // Roadmap 20.2: a coloured lamp tints the page in the fallback too, where
@@ -212,4 +256,34 @@ test("coloured glass casts a coloured shadow in the fallback as on the GPU", asy
   console.log(test.info().annotations.at(-1)?.description);
   expect(gpu).toBeGreaterThan(30); // the premise: a red shadow on the GPU
   expect(Math.abs(css - gpu)).toBeLessThanOrEqual(8);
+});
+
+// Roadmap 25.2: data-transmission sets an element's own light-through on
+// the GPU (opacityOf); the fallback read only its material's. The lab's red
+// glass set to 0.2 casts a near-opaque shadow on the GPU, and in CSS (before)
+// the material's light one (0.65 through).
+test("data-transmission sets a glass element's shadow in the fallback too", async ({ page }) => {
+  const read = async (q: string) => {
+    await waitForScene(page, `/lab.html?light=lamp&flicker=0&haze=0&theme=light${q}`);
+    await page.evaluate(() => {
+      document.querySelector<HTMLElement>(".glass.red")?.setAttribute("data-transmission", "0.2");
+    });
+    await page.waitForTimeout(1200);
+    const card = await box(page, ".glass.red");
+    const points: [number, number][] = [
+      [card.cx, card.bottom + 18],
+      [card.x + card.width * 0.3, card.bottom + 18],
+      [card.right + 8, card.bottom - 16],
+    ];
+    const s = await samplePixels(page, points);
+    return s.reduce((sum, [r, g, b]) => sum + 0.2126 * r + 0.7152 * g + 0.0722 * b, 0) / s.length;
+  };
+  const gpu = await read("");
+  const css = await read("&renderer=css");
+  test.info().annotations.push({
+    type: "red glass at 0.2 shadow luma",
+    description: `gpu ${gpu.toFixed(1)} css ${css.toFixed(1)}`,
+  });
+  console.log(test.info().annotations.at(-1)?.description);
+  expect(Math.abs(css - gpu)).toBeLessThanOrEqual(10);
 });

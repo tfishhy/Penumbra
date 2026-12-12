@@ -1,6 +1,6 @@
 # Recipes
 
-Penumbra has no mood presets to pick from: it has tools (lights, materials, heights, gloss, night) that you compose into the mood your page needs. Here are six, each built from those tools on the same small page. Run them at `apps/dev/recipes.html?r=<name>` (`pnpm --filter @penumbra/dev dev`); `?r=off` shows the page unlit.
+Penumbra has no mood presets to pick from: it has tools (lights, materials, heights, gloss, night) that you compose into the mood your page needs. Here are seven, each built from those tools on the same small page. Run them at `apps/dev/recipes.html?r=<name>` (`pnpm --filter @penumbra/dev dev`); `?r=off` shows the page unlit.
 
 Positions are in CSS px of the page; adjust them to where your lights should hang. The page's heading is text-shaped throughout (`data-depth-shape="text"`), so it casts and mirrors its letters rather than a box.
 
@@ -117,6 +117,31 @@ createScene({
 ```
 
 ![A desk at noon](images/recipes/desk-at-noon.png)
+
+## Stained glass under a lamp
+
+Coloured glass panels under a warm lamp: each panel lets its colour through, so its shadow is coloured light on the page, not grey. It works without WebGPU too (`?renderer=css`): the fallback colours the shadows the same way.
+
+```html
+<section class="card" data-depth="28" data-material="glass"
+  style="background: rgb(214 48 64 / 0.7)">Revenue</section>
+<!-- …amber rgb(232 168 40 / 0.7) and blue rgb(48 96 214 / 0.7) -->
+```
+
+```js
+createScene({
+  lights: [
+    // A warm lamp over the middle panel: the outer panels' shadows lean outward.
+    { type: "point", x: 450, y: 90, height: 220, size: 34, radius: 1100,
+      color: "#ffd9a8", intensity: 1.3 },
+    { type: "ambient", strength: 0.2 },
+  ],
+});
+```
+
+The glass's colour is its background colour; `data-transmission="0.2"` on a panel makes it block more of the light (a darker, deeper-coloured shadow), on both renderers.
+
+![Stained glass under a lamp: WebGPU above, the CSS fallback below](images/recipes/stained-glass.png)
 
 ## Making your own
 

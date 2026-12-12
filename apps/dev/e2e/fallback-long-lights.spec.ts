@@ -87,3 +87,53 @@ test("a tube's long shadow is smooth in the fallback, as on the GPU", async ({ p
   expect(css.mean).toBeLessThan(200); // the premise: inside the shadow
   expect(css.dev).toBeLessThanOrEqual(Math.max(1.5 * gpu.dev, gpu.dev + 1.5));
 });
+
+// Roadmap 25.3: past a tube's end the shadow sweeps beside the element, so
+// 24.2's tiling can't be used there and the overlapping layers (two blurs
+// apart) showed as bands: "Low" above the tube's top end and "Clear" below
+// its bottom end. Along each shadow, right of the card, the largest
+// departure of the luma profile from a straight line, CSS against GPU.
+for (const [name, length] of [
+  ["Low", 56],
+  ["Clear", 90],
+] as const) {
+  test(`the shadow off a tube's end is smooth in the fallback: ${name}`, async ({ page }) => {
+    const profile = async (q: string) => {
+      await waitForScene(page, `/lab.html?light=tube&haze=0&theme=light${q}`);
+      await page.waitForTimeout(1500);
+      const card = await page.evaluate((name) => {
+        const el = [...document.querySelectorAll("[data-depth]")].find(
+          (e) => e.textContent?.trim().startsWith(name) && !e.querySelector("[data-depth]"),
+        );
+        const r = (el ?? document.body).getBoundingClientRect();
+        return { right: r.right, cy: (r.top + r.bottom) / 2 };
+      }, name);
+      const xs = Array.from({ length }, (_, i) => Math.round(card.right) + 6 + i);
+      const ys = [-2, -1, 0, 1, 2].map((d) => Math.round(card.cy) + d);
+      const px = await samplePixels(
+        page,
+        ys.flatMap((y) => xs.map((x): [number, number] => [x, y])),
+      );
+      const l = xs.map(
+        (_, i) =>
+          ys.reduce((sum, _y, j) => sum + luma(px[j * xs.length + i] ?? [0, 0, 0]), 0) / ys.length,
+      );
+      const n = l.length;
+      const mx = (n - 1) / 2;
+      const my = l.reduce((a, b) => a + b, 0) / n;
+      const slope =
+        l.reduce((a, y, i) => a + (i - mx) * (y - my), 0) /
+        l.reduce((a, _y, i) => a + (i - mx) ** 2, 0);
+      return { dev: Math.max(...l.map((y, i) => Math.abs(y - (my + slope * (i - mx))))), mean: my };
+    };
+    const gpu = await profile("");
+    const css = await profile("&renderer=css");
+    test.info().annotations.push({
+      type: `${name} shadow banding`,
+      description: `gpu ${gpu.dev.toFixed(2)} (mean ${gpu.mean.toFixed(0)}) css ${css.dev.toFixed(2)} (mean ${css.mean.toFixed(0)})`,
+    });
+    console.log(name, test.info().annotations.at(-1)?.description);
+    expect(css.mean).toBeLessThan(215); // the premise: inside the shadow
+    expect(css.dev).toBeLessThanOrEqual(Math.max(1.5 * gpu.dev, gpu.dev + 1.5));
+  });
+}

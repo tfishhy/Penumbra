@@ -61,7 +61,9 @@ test("transition eases a change of night; without it the change is immediate", a
     // React has rendered the change (and its effect reached the scene)
     // before the clock moves on.
     await expect(page.locator("#night")).toHaveText("Day");
-    await page.waitForTimeout(500); // the ease chunk loads (real time)
+    // The ease chunk loads in real time; 500 ms was too little under a
+    // loaded run (25.4).
+    await page.waitForTimeout(2000);
     await advance(page, 2_500);
     const [mid = []] = await samplePixels(page, [far]);
     const midAt = 2_500;

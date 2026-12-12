@@ -12,6 +12,8 @@ import {
   packMaterialSlot,
   packMaterials,
   parseColor,
+  parseUnit,
+  shadowOpacity,
 } from "./material.ts";
 
 describe("materialId", () => {
@@ -121,5 +123,28 @@ describe("parseColor", () => {
     expect(parseColor("rgba(0, 0, 0, 0)")).toBeNull();
     expect(parseColor("transparent")).toBeNull();
     expect(parseColor("")).toBeNull();
+  });
+});
+
+describe("shadowOpacity (roadmap 25.2: the GPU's and the fallback's)", () => {
+  it("is the material's, or the element's own transmission", () => {
+    expect(shadowOpacity(MATERIALS.matte)).toBe(1);
+    expect(shadowOpacity(MATERIALS.glass)).toBeCloseTo(1 - lightThrough(MATERIALS.glass), 6);
+    expect(shadowOpacity(MATERIALS.glass, 0.2)).toBeCloseTo(0.8, 6);
+    expect(shadowOpacity(MATERIALS.matte, 0.5)).toBeCloseTo(0.5, 6);
+    expect(shadowOpacity(MATERIALS.matte, 2)).toBe(0); // clamped
+  });
+  it("never blocks more than a translucent material lets through, nor for an emitter", () => {
+    const t = MATERIALS.translucent.translucency ?? 0;
+    expect(t).toBeGreaterThan(0);
+    expect(shadowOpacity(MATERIALS.translucent, 0)).toBeCloseTo(1 - t, 6);
+    expect(shadowOpacity(MATERIALS.emissive, 0)).toBe(0);
+  });
+  it("parses a knob as a number or a percentage", () => {
+    expect(parseUnit("0.2")).toBe(0.2);
+    expect(parseUnit("40%")).toBeCloseTo(0.4, 6);
+    expect(parseUnit("1.5")).toBe(1);
+    expect(parseUnit("x")).toBeUndefined();
+    expect(parseUnit(undefined)).toBeUndefined();
   });
 });

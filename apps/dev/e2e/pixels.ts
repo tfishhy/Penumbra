@@ -91,3 +91,24 @@ export async function advance(page: Page, ms: number): Promise<void> {
   if (ms > 32) await page.clock.fastForward(ms - 32);
   await page.clock.runFor(Math.min(ms, 32));
 }
+
+/** How many frames the scene has drawn (stats().frames). */
+export async function framesDrawn(page: Page): Promise<number> {
+  return page.evaluate(
+    () =>
+      (window as unknown as { penumbra: { stats(): { frames: number } } }).penumbra.stats().frames,
+  );
+}
+
+/**
+ * Wait until the scene has drawn a frame since `since` (a change made
+ * after reading `since` is then drawn), however slow the host
+ * (roadmap 25.4: a fixed 300 ms wait sampled a stale frame under load).
+ */
+export async function waitForFrames(page: Page, since: number, timeout = 45_000): Promise<void> {
+  const start = Date.now();
+  while ((await framesDrawn(page)) < since + 1) {
+    if (Date.now() - start > timeout) throw new Error(`no new frame in ${timeout} ms`);
+    await page.waitForTimeout(50);
+  }
+}

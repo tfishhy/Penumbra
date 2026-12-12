@@ -1,10 +1,10 @@
 import {
   hasKnobs,
-  lightThrough,
   MATERIAL_NAMES,
   MATERIALS,
   type MaterialKnobs,
   packMaterialSlot,
+  shadowOpacity,
 } from "./material.ts";
 
 /**
@@ -95,30 +95,23 @@ function packRadii(a: number, b: number): number {
 }
 
 /**
- * Share of light each material's shadow blocks, by material index.
- * Glass and translucent materials let `lightThrough` through. Emitters cast no shadow: their own
- * light fills the place it would fall. A partial shadow (70% filled was
- * tried) still read as a brown blob under a glowing orb on a light page
- * (roadmap A3). Opacity 0 also keeps them off the glass path in the shader.
- */
-const OPACITY = MATERIAL_NAMES.map((name) => {
-  const m = MATERIALS[name];
-  return m.emission > 0 ? 0 : 1 - lightThrough(m);
-});
-
-/**
  * Whether a slab is glass with a colour, which tints the light through it
  * (stained glass). The tint is the colour's hue: the colour divided by its
  * brightest channel (glassFilter() in common.wgsl), so grey is no tint.
  */
-/** Share of light a slab's shadow blocks: its material's, or its own data-transmission. */
+/**
+ * Share of light a slab's shadow blocks: its material's, or its own
+ * data-transmission (shadowOpacity). Glass and translucent materials let
+ * `lightThrough` through. Emitters cast no shadow: their own light fills
+ * the place it would fall. A partial shadow (70% filled was tried) still
+ * read as a brown blob under a glowing orb on a light page (roadmap A3).
+ * Opacity 0 also keeps them off the glass path in the shader.
+ */
 export function opacityOf(s: Slab): number {
-  const material = s.material ?? 0;
-  const base = OPACITY[material] ?? 1;
-  const t = s.knobs?.transmission;
-  if (t === undefined || base <= 0) return base; // emitters cast no shadow regardless
-  const m = MATERIALS[MATERIAL_NAMES[material] ?? "matte"];
-  return 1 - Math.max(Math.min(Math.max(t, 0), 1), m.translucency ?? 0);
+  return shadowOpacity(
+    MATERIALS[MATERIAL_NAMES[s.material ?? 0] ?? "matte"],
+    s.knobs?.transmission,
+  );
 }
 
 /** Whether a slab has per-element material knobs (the KNOBS feature). */

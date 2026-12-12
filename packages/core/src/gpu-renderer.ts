@@ -23,7 +23,15 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
   // changed (`sceneDirty`) or the view did (scroll, canvas size, DPR); a
   // canvas resize also clears the canvas, so it always redraws.
   let sceneDirty = true;
-  let shown = { width: 0, height: 0, pxPerCss: 0, scrollX: Number.NaN, scrollY: Number.NaN };
+  let shown: View = {
+    width: 0,
+    height: 0,
+    pxPerCss: 0,
+    scrollX: Number.NaN,
+    scrollY: Number.NaN,
+    viewX: Number.NaN,
+    viewY: Number.NaN,
+  };
   const changed = () => {
     sceneDirty = true;
     overlay.invalidate();
@@ -78,6 +86,11 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
       // it to the page, a margin above the viewport).
       scrollX: frame.originX,
       scrollY: frame.originY,
+      // The viewport's place: on a touch screen the canvas stays put while
+      // the page scrolls inside it (overlay.ts), and fixed elements,
+      // viewport-fixed lights and the bounce grid move with the viewport.
+      viewX: frame.viewport?.x ?? frame.originX,
+      viewY: frame.viewport?.y ?? frame.originY,
     };
     if (!sceneDirty && sameView(view, shown)) {
       lastFrame = {
@@ -195,6 +208,8 @@ interface View {
   pxPerCss: number;
   scrollX: number;
   scrollY: number;
+  viewX: number;
+  viewY: number;
 }
 
 function sameView(a: View, b: View): boolean {
@@ -203,6 +218,8 @@ function sameView(a: View, b: View): boolean {
     a.height === b.height &&
     a.pxPerCss === b.pxPerCss &&
     a.scrollX === b.scrollX &&
-    a.scrollY === b.scrollY
+    a.scrollY === b.scrollY &&
+    a.viewX === b.viewX &&
+    a.viewY === b.viewY
   );
 }

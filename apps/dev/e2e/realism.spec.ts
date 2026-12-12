@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { box, samplePixels, waitForScene } from "./pixels.ts";
+import { box, framesDrawn, samplePixels, waitForFrames, waitForScene } from "./pixels.ts";
 
 // Phase 1 of docs/LIGHTING_ROADMAP.md: realism of shadows and light.
 
@@ -325,13 +325,17 @@ test("several lights fill each other's shadows and never compound to black", asy
     strength: 0.5,
     shadowColor: "#000000",
   });
+  // Each level is sampled once the change is drawn (25.4: a fixed 300 ms
+  // wait sampled a stale frame under load and the test hit its limit).
+  test.setTimeout(120_000);
   const level = async (lights: unknown[]) => {
+    const since = await framesDrawn(page);
     await page.evaluate((lights) => {
       (window as unknown as { penumbra: { setLights(l: unknown[]): void } }).penumbra.setLights(
         lights,
       );
     }, lights);
-    await page.waitForTimeout(300);
+    await waitForFrames(page, since);
     const [c] = await samplePixels(page, [spot]);
     return c ? c[0] + c[1] + c[2] : 0;
   };

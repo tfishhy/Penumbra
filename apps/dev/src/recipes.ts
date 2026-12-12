@@ -1,6 +1,6 @@
 import { createScene, type LightInput, type SceneOptions, sunAt } from "penumbra-light";
 
-// Six moods composed from Penumbra's tools (roadmap 14.5). Each recipe is
+// Seven moods composed from Penumbra's tools (roadmap 14.5). Each recipe is
 // the createScene options plus the markup it adds; docs/recipes.md shows
 // the same code. ?r=<name>; ?r=off for the page unlit.
 
@@ -94,6 +94,29 @@ export const RECIPES: Record<string, Recipe> = {
       ],
     },
   },
+  "stained-glass": {
+    title: "Stained glass under a lamp",
+    markup: () => {
+      // The three cards become coloured glass: data-material="glass" and a
+      // see-through colour. Each lets its colour through, so its shadow
+      // is coloured light (both renderers, roadmap 24.1).
+      const colours = ["rgb(214 48 64 / 0.7)", "rgb(232 168 40 / 0.7)", "rgb(48 96 214 / 0.7)"];
+      document.querySelectorAll<HTMLElement>(".card").forEach((card, i) => {
+        card.setAttribute("data-material", "glass");
+        // Raised well off the page, so the coloured light lands beside them.
+        card.setAttribute("data-depth", "28");
+        card.style.background = colours[i] ?? "";
+      });
+    },
+    options: {
+      lights: [
+        // A warm lamp above the middle card, high enough to reach all three:
+        // the outer panels' shadows lean outward, coloured.
+        lamp(W / 2, 90, { height: 220, color: "#ffd9a8", intensity: 1.3 }),
+        { type: "ambient", strength: 0.2 },
+      ],
+    },
+  },
   "neon-street": {
     title: "Neon on a wet street",
     dark: true,
@@ -144,7 +167,13 @@ if (!recipe) {
 } else {
   if (recipe.dark) document.body.classList.add("dark");
   recipe.markup?.();
-  const scene = createScene({ quality: "medium", ...recipe.options });
+  // ?renderer=css shows the fallback (the recipes run on both).
+  const renderer = params.get("renderer");
+  const scene = createScene({
+    quality: "medium",
+    ...recipe.options,
+    ...(renderer === "css" || renderer === "webgpu" ? { renderer } : {}),
+  });
   (window as unknown as { penumbra: typeof scene }).penumbra = scene;
   void scene.ready.then((m) => {
     status.textContent = m;

@@ -16,6 +16,8 @@
  * That is what keeps the idle main-thread cost near zero (budget: ≤ 1 ms).
  */
 
+import { createDocumentAnchor } from "./anchor.ts";
+
 export interface OverlayOptions {
   /** Element to mount the canvas in. Defaults to `document.body`. */
   parent?: HTMLElement;
@@ -329,81 +331,80 @@ interface Place {
 
 /**
  * How far the anchored canvas reaches above and below the viewport on touch
- * screens, CSS px: lighting already drawn for the strip the page scrolls
- * into before the next frame (one or two frames of a fast flick). It costs
- * that much more drawing area (~11 % on a phone), so only where scrolling
- * runs ahead of the page's frames visibly: a coarse pointer. With a mouse
- * the margin is 0 (measured +18 % GPU at 1280 × 720 with it) and the
- * anchored canvas alone keeps shadows on their elements.
+ * screens, CSS px. With a mouse there is none (it cost +18 % GPU at
+ * 1280 × 720) and the canvas follows the scroll every frame, which keeps
+ * shadows on their elements where the browser shows a frame's new image
+ * and its new place together (Chromium).
+ *
+ * On a touch screen (roadmap 25.1) the canvas instead stays where it is
+ * while the viewport is inside it, and moves only when the viewport comes
+ * within ANCHOR_SLACK of its edge. iPhone Safari showed the lighting
+ * sliding off its elements while scrolling and snapping back with a canvas
+ * moved every frame: if the new place reaches the screen a frame before
+ * (or after) the image drawn for it, everything drawn on it is one frame's
+ * scroll out of place for as long as the page scrolls. A canvas that stays
+ * put can't be out of step with itself: what it shows at document
+ * positions stays on its elements, and a move happens once every
+ * 2·ANCHOR_MARGIN − ANCHOR_SLACK px of scrolling (144 px) instead of every
+ * frame. It costs drawing area: +23 % on a 390 × 844 phone (+11 % with
+ * 21.1's 48 px margin).
  */
-export const ANCHOR_MARGIN = 48;
-const anchorMargin = () => (window.matchMedia?.("(pointer: coarse)").matches ? ANCHOR_MARGIN : 0);
+export const ANCHOR_MARGIN = 96;
+/**
+ * How close (CSS px) the viewport may come to the canvas's edge before it
+ * moves: a frame or two of a flick, which the browser scrolls before the
+ * page's next frame can move the canvas.
+ */
+export const ANCHOR_SLACK = 48;
+const coarse = () => window.matchMedia?.("(pointer: coarse)").matches ?? false;
 
 /**
  * Anchors the overlay canvas to the document instead of the viewport
- * (roadmap 21.1). A fixed canvas stays put while the browser scrolls the
- * page on its own thread (iOS Safari above all) until the next frame
- * redraws it, so the shadows slid off their elements and snapped back. An
- * absolutely positioned canvas scrolls with the page between frames; each
- * drawn frame moves it to the current scroll offset (minus the margin)
- * in the same task as its image.
- *
- * It lives in a wrapper as large as the document with `overflow: hidden`
- * (in <html>, after <body>, so a positioned body doesn't move it): the
- * canvas reaching past the page's end (or above its top) is clipped and
- * never makes the page scrollable further. The wrapper's size is the
- * document's measured without it, re-measured when the page resizes and
- * whenever the viewport reaches past it.
+ * (roadmap 21.1): an absolutely positioned canvas in a document-sized box
+ * (anchor.ts) scrolls with the page between frames, where a fixed one
+ * stayed put until the next frame redrew it. Each drawn frame places it in
+ * the same task as its image (`next` says where, `apply` moves it).
  */
 function anchorCanvas(canvas: HTMLCanvasElement) {
   const html = document.documentElement;
-  const wrapper = document.createElement("div");
-  wrapper.setAttribute("aria-hidden", "true");
-  wrapper.dataset.penumbraOverlayAnchor = "";
-  Object.assign(wrapper.style, {
-    position: "absolute",
-    top: "0",
-    left: "0",
-    width: "0",
-    height: "0",
-    overflow: "hidden",
-    pointerEvents: "none",
-    zIndex: "2147483647",
-  } satisfies Partial<CSSStyleDeclaration>);
+  const anchor = createDocumentAnchor();
+  anchor.box.dataset.penumbraOverlayAnchor = "";
   Object.assign(canvas.style, {
     position: "absolute",
     inset: "auto",
     top: "0",
     left: "0",
+    zIndex: "2147483647",
     willChange: "transform",
   } satisfies Partial<CSSStyleDeclaration>);
-  wrapper.append(canvas);
-  const margin = anchorMargin();
-  let docW = 0;
-  let docH = 0;
-  const measure = () => {
-    wrapper.style.width = "0";
-    wrapper.style.height = "0";
-    docW = Math.max(html.scrollWidth, html.clientWidth);
-    docH = Math.max(html.scrollHeight, html.clientHeight);
-    wrapper.style.width = `${docW}px`;
-    wrapper.style.height = `${docH}px`;
-  };
+  anchor.box.append(canvas);
+  const touch = coarse();
+  const margin = touch ? ANCHOR_MARGIN : 0;
+  // The canvas's height: the viewport's plus the margins. On a touch screen
+  // the tallest viewport seen at this width: iPhone Safari's toolbar
+  // collapses as the page scrolls, and resizing the canvas then would clear
+  // it mid-scroll (a frame with no lighting at all).
+  let width = 0;
+  let tallest = 0;
+  let height = 0;
   const size = () => {
     // innerWidth/innerHeight: the layout viewport, which on a phone page
     // wider than the screen is the widened one (a fixed canvas covered it).
-    canvas.style.width = `${window.innerWidth}px`;
-    canvas.style.height = `${window.innerHeight + 2 * margin}px`;
-    measure();
+    if (window.innerWidth !== width || !touch) tallest = 0;
+    width = window.innerWidth;
+    tallest = Math.max(tallest, window.innerHeight);
+    height = tallest + 2 * margin;
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
   };
-  const resizes = new ResizeObserver(() => measure());
+  // Where the canvas is (document px), and the viewport's last top.
+  let at: { x: number; y: number } | null = null;
+  let lastY = 0;
   let placed = "";
   return {
     mount() {
-      html.append(wrapper);
+      anchor.mount();
       size();
-      resizes.observe(html);
-      if (document.body) resizes.observe(document.body);
       window.addEventListener("resize", size);
     },
     next(): Place {
@@ -413,10 +414,28 @@ function anchorCanvas(canvas: HTMLCanvasElement) {
         width: html.clientWidth,
         height: html.clientHeight,
       };
-      // The page grew without a resize we saw (content outside <body>'s
-      // box, say): measure again before drawing past the wrapper.
-      if (view.x + view.width > docW || view.y + view.height > docH) measure();
-      return { originX: view.x, originY: view.y - margin, view };
+      anchor.fit(view.x + view.width, view.y + view.height);
+      const slack = touch ? ANCHOR_SLACK : 0;
+      const inside =
+        at &&
+        at.x === view.x &&
+        view.y - slack >= at.y &&
+        view.y + view.height + slack <= at.y + height;
+      if (!inside) {
+        // Moving: leave the most room on the side the page scrolls towards
+        // (the viewport `slack` from the edge it came from), centred when
+        // it isn't scrolling (a resize, the first frame).
+        const y =
+          view.y > lastY
+            ? view.y - slack
+            : view.y < lastY
+              ? view.y + view.height + slack - height
+              : view.y - margin;
+        at = { x: view.x, y: touch ? y : view.y - margin };
+      }
+      lastY = view.y;
+      const { x, y } = at ?? view;
+      return { originX: x, originY: y, view };
     },
     apply(place: Place) {
       const t = `translate(${place.originX}px, ${place.originY}px)`;
@@ -424,9 +443,8 @@ function anchorCanvas(canvas: HTMLCanvasElement) {
       placed = t;
     },
     destroy() {
-      resizes.disconnect();
       window.removeEventListener("resize", size);
-      wrapper.remove();
+      anchor.destroy();
     },
   };
 }

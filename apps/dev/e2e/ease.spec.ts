@@ -23,7 +23,9 @@ test("setNight with a duration dims the room gradually", async ({ page }) => {
   const far: [number, number][] = [[1200, 120]];
   const [day = 0] = (await samplePixels(page, far)).map(luma);
   await page.evaluate(() => (window as unknown as Win).penumbra.setNight(1, { duration: 10000 }));
-  await page.waitForTimeout(500); // the ease chunk loads (real time)
+  // The ease chunk loads in real time; 500 ms was too little under a
+  // loaded run (25.4).
+  await page.waitForTimeout(2000);
   await advance(page, 3000); // 30 % of the way: smoothstep 0.22
   const [mid = 0] = (await samplePixels(page, far)).map(luma);
   await advance(page, 10000);
@@ -66,7 +68,9 @@ test("setLights with a duration shifts a lamp's colour through the colours betwe
       ),
     red,
   );
-  await page.waitForTimeout(500); // the ease chunk loads (real time)
+  // The ease chunk loads in real time; 500 ms was too little under a
+  // loaded run (25.4).
+  await page.waitForTimeout(2000);
   await advance(page, 3000); // 30 % of the way: smoothstep 0.22
   const [mid = 0] = (await samplePixels(page, at)).map(warmth);
   await advance(page, 10000);

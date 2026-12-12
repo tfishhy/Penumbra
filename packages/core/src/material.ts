@@ -340,6 +340,31 @@ export function lightThrough(m: Material): number {
   return Math.max(m.transmission, m.translucency ?? 0);
 }
 
+/**
+ * Share of the light an element's shadow blocks: its material's, or with
+ * `data-transmission` (`transmission`, 0..1) its own, never below the
+ * material's translucency's light-through. Emitters block none: they are
+ * lights themselves. The GPU's slabs (opacityOf) and the CSS fallback
+ * (roadmap 25.2) both use it.
+ */
+export function shadowOpacity(m: Material, transmission?: number): number {
+  if (m.emission > 0) return 0;
+  if (transmission === undefined) return 1 - lightThrough(m);
+  return 1 - Math.max(Math.min(Math.max(transmission, 0), 1), m.translucency ?? 0);
+}
+
+/**
+ * A 0..1 knob as written in an attribute (`0.4` or `40%`), clamped;
+ * undefined when it isn't a number.
+ */
+export function parseUnit(raw: string | undefined): number | undefined {
+  if (raw === undefined) return undefined;
+  const t = raw.trim();
+  const v = Number.parseFloat(t);
+  if (!Number.isFinite(v)) return undefined;
+  return Math.min(Math.max(t.endsWith("%") ? v / 100 : v, 0), 1);
+}
+
 /** Whether a material needs the extended shading terms (MATX). */
 export function isExtended(m: Material): boolean {
   return (

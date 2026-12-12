@@ -223,7 +223,7 @@ test("at night the fallback darkens the room around its lamps' pools", async ({ 
   // Back to day: no night layer (the sheet keeps the lamp's day pool, 17.1).
   expect(
     await page.evaluate(() => document.querySelector("style[data-penumbra-night]")?.textContent),
-  ).not.toContain("::after");
+  ).not.toContain('[data-penumbra-layer="night"]');
 });
 
 // Roadmap 14.3: floor.gloss without WebGPU: each element's reflection is one

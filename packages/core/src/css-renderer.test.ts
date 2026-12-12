@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  anchorRule,
   CSS_DAY_ADD,
   CSS_NIGHT_DARK,
   CSS_TINT_GAIN,
@@ -432,6 +433,21 @@ describe("stretchedShadow (roadmap 16.4: tubes and panels in the fallback)", () 
     expect(Math.max(...ys) + 200).toBeCloseTo((lamp?.cy ?? 0) + (lamp?.halfH ?? 0), 6);
   });
 
+  it("spaces the layers off a corner at most one blur apart (roadmap 25.3)", () => {
+    // Off the corner of a panel x ∈ [−160, 160], y ∈ [−80, 80], 200 px up.
+    const panel = { c: [0, 0] as const, along: [160, 0] as const, halfWidth: 80 };
+    const wide = { cx: 300, cy: 200, halfW: 40, halfH: 20 };
+    const corner = stretchedShadow(panel, 200, 8, wide, 40, 0, 0.5) ?? [];
+    expect(corner.length).toBeGreaterThan(1);
+    for (let i = 1; i < corner.length; i++) {
+      const a = corner[i - 1];
+      const b = corner[i];
+      const gap = Math.hypot((b?.dx ?? 0) - (a?.dx ?? 0), (b?.dy ?? 0) - (a?.dy ?? 0));
+      // CSS blur = 2σ; capped at STRETCH_CORNER_LAYERS for long sweeps.
+      if (corner.length < 10) expect(gap).toBeLessThanOrEqual(2 * (a?.sigma ?? 0) + 4 + 1e-6);
+    }
+  });
+
   it("casts nothing from a light below the element", () => {
     expect(stretchedShadow(tube, 30, 8, box, 40, 0, 0.5)).toBeNull();
   });
@@ -761,5 +777,18 @@ describe("glassShade (roadmap 24.1)", () => {
     };
     const lamp = resolveLight({ type: "point", x: 300, y: 300, height: 220, size: 40, radius: 0 });
     expect(lampShadow(box, [lamp], null)).toContain(`rgb(${r} ${g} ${b} /`);
+  });
+});
+
+describe("anchorRule (roadmap 25.1: layers that scroll with the page)", () => {
+  it("puts a layer's rule on its element, placed in the document", () => {
+    const place = "position: absolute; left: 0px; top: 52px; width: 1376px; height: 816px;";
+    const night = anchorRule(
+      nightLayer([], 0.5, { scrollX: 0, scrollY: 100, width: 1000, height: 800 }, null),
+      place,
+    );
+    expect(night).toContain('[data-penumbra-layer="night"]');
+    expect(night).not.toContain("position: fixed");
+    expect(night).toContain("top: 52px");
   });
 });

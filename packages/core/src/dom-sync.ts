@@ -1,6 +1,6 @@
 import { glowCap } from "./contrast.ts";
 import { type MaskImage, type MaskRegistry, wantsMask } from "./mask.ts";
-import { type MaterialKnobs, materialId, parseColor } from "./material.ts";
+import { type MaterialKnobs, materialId, parseColor, parseUnit } from "./material.ts";
 import type { MediaWatcher } from "./media-light.ts";
 import type { Slab } from "./slab.ts";
 
@@ -145,13 +145,7 @@ function hasText(el: Element): boolean {
 const SELECTOR = "[data-depth]";
 
 /** A 0..1 number attribute (a bare number or a percentage), or undefined. */
-function unit(raw: string | undefined): number | undefined {
-  if (raw === undefined) return undefined;
-  const t = raw.trim();
-  const v = Number.parseFloat(t);
-  if (!Number.isFinite(v)) return undefined;
-  return Math.min(Math.max(t.endsWith("%") ? v / 100 : v, 0), 1);
-}
+const unit = parseUnit;
 
 /** An element's material knobs (data-roughness, -metalness, -transmission). */
 function knobsOf(el: HTMLElement): MaterialKnobs | undefined {

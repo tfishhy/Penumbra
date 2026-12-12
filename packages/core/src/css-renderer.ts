@@ -1,3 +1,4 @@
+import { createDocumentAnchor } from "./anchor.ts";
 import {
   type AreaLight,
   areaShape,
@@ -19,7 +20,14 @@ import {
   type TubeLight,
   tubeShape,
 } from "./light.ts";
-import { lightThrough, MATERIAL_NAMES, MATERIALS, parseColor } from "./material.ts";
+import {
+  lightThrough,
+  MATERIAL_NAMES,
+  MATERIALS,
+  parseColor,
+  parseUnit,
+  shadowOpacity,
+} from "./material.ts";
 import type { Quality } from "./quality.ts";
 import type { FrameStats, Renderer } from "./renderer.ts";
 import { lampPool, lightPoint, POOL_SHARE, pointShadow } from "./shadow.ts";
@@ -140,6 +148,11 @@ export interface LampView {
   scrollY: number;
   width: number;
   height: number;
+  /**
+   * How far the layer reaches past the viewport on each side (CSS px; 0 by
+   * default): the bars' gradients start that far out (roadmap 25.1).
+   */
+  margin?: number;
 }
 
 /** An element as the lamps see it: its box (document px) and heights. */
@@ -304,6 +317,8 @@ export interface ShadowLayer {
 
 /** Layers in a stretched shadow, at most (each is one more box-shadow). */
 const STRETCH_LAYERS = 6;
+/** Layers in a stretched shadow off a corner (roadmap 25.3), at most. */
+const STRETCH_CORNER_LAYERS = 10;
 
 /**
  * The shadow of an element under a light with extent (a tube, a panel, an
@@ -337,6 +352,7 @@ export function stretchedShadow(
   z: number,
   receiverZ: number,
   alpha: number,
+  tile = true,
 ): ShadowLayer[] | null {
   if (height <= z || z <= receiverZ) return null;
   const [ax, ay] = shape.along;
@@ -410,7 +426,14 @@ export function stretchedShadow(
   // so their blurred edges sum to about α at the seam (each gives α·Φ(α/2)
   // there, and 1 − (1 − α·Φ(α/2))² ≈ α). If a long sweep needs more copies
   // than STRETCH_LAYERS, they spread out and blur more to close the gaps.
-  const inline = spread < 0.5 && Math.abs(ny0 * tx - nx0 * ty) < 0.5;
+  // `tile` false (25.3): the light's reach changes along the sweep, and
+  // each tile, at one darkness, would step where the GPU's shadow fades.
+  // Only for a sweep shorter than half the box: the overlapping layers
+  // (below) are under fewer of them near the shadow's ends, which over a
+  // long sweep thins the shadow beside the element ("Tall", out from a
+  // tube, keeps the tiles: 21 lighter there than the GPU without them).
+  const short = rest <= width / 2;
+  const inline = (tile || !short) && spread < 0.5 && Math.abs(ny0 * tx - nx0 * ty) < 0.5;
   if (inline) {
     const tile = Math.max(width - a * sigma, 1);
     const k = Math.min(Math.ceil(rest / tile - 1e-6) + 1, STRETCH_LAYERS);
@@ -428,12 +451,14 @@ export function stretchedShadow(
   // Otherwise (off a panel's corner, past a tube's end: a spread, or a
   // sweep that passes beside the element) a copy moved under the element
   // would show beside it, so tiling would leave a dark overlap band in
-  // view. There the layers overlap, spaced at most two blurs apart, and
-  // each takes 1 − (1 − α)^(1/m) of the darkness, m the layers over a
+  // view. There the layers overlap, spaced at most one blur apart (25.3:
+  // two blurs apart showed as bands off the lab's "Low" card's corner),
+  // and each takes 1 − (1 − α)^(1/m) of the darkness, m the layers over a
   // point of the shadow's width, so where they overlap the total is α
-  // (the far end fades a little, as a long soft shadow does).
-  const step = Math.max(2 * sigma * BLUR_PER_SIGMA, 4);
-  const k = Math.min(Math.max(Math.ceil(rest / step) + 1, 1), STRETCH_LAYERS);
+  // (the far end fades a little, as a long soft shadow does). This case
+  // may use up to STRETCH_CORNER_LAYERS: it is the rarer one.
+  const step = Math.max(sigma * BLUR_PER_SIGMA, 4);
+  const k = Math.min(Math.max(Math.ceil(rest / step) + 1, 1), STRETCH_CORNER_LAYERS);
   const gap = k > 1 ? rest / (k - 1) : 0;
   const m = gap > 0 ? Math.min(k, Math.floor(width / gap) + 1) : 1;
   const share = 1 - (1 - a) ** (1 / m);
@@ -487,6 +512,19 @@ function stretchedLayers(
   const reach = falloff(Math.hypot(local.cx - qx, local.cy - qy), l.radius);
   const alpha = Math.min(l.strength * box.opacity * reach, 1);
   if (alpha <= 0) return { layers: [], reach };
+  // Where the light's reach falls off along the shadow (25.3: "Clear" past
+  // a tube's end), tiles at one darkness each would show as steps: the
+  // overlapping layers, a blur apart, fade in small steps instead. Probed
+  // a box length out along the element's offset from the light.
+  let tile = true;
+  if (l.radius > 0) {
+    const d = Math.hypot(local.cx - qx, local.cy - qy) || 1;
+    const out = 2 * Math.max(local.halfW, local.halfH);
+    const fx = local.cx + ((local.cx - qx) / d) * out;
+    const fy = local.cy + ((local.cy - qy) / d) * out;
+    const [rx, ry] = lightPoint(shape, [fx, fy]);
+    tile = falloff(Math.hypot(fx - rx, fy - ry), l.radius) > 0.5 * reach;
+  }
   const layers = stretchedShadow(
     shape,
     Math.max(height, 1),
@@ -495,6 +533,7 @@ function stretchedLayers(
     box.z,
     box.receiverZ,
     alpha,
+    tile,
   );
   // On the GPU a shadow is weighted by the light's reach where it lands,
   // so a long shadow fades toward its far end as it leaves the light's
@@ -782,7 +821,9 @@ function poolShapes(
       const side = l.type === "overhead" ? "top" : l.side;
       const offset = Math.max(l.offset, 0);
       const r = outer(l);
-      const stops = profile(l, 0, r, (d) => (l.radius > 0 ? 1 : lampPool(d + offset, l.height)));
+      // The layer starts `margin` px outside the viewport's edge (25.1).
+      const m = Math.max(view.margin ?? 0, 0);
+      const stops = profile(l, m, r, (d) => (l.radius > 0 ? 1 : lampPool(d + offset, l.height)));
       const to = { top: "bottom", bottom: "top", left: "right", right: "left" }[side];
       make = (paint) => `linear-gradient(to ${to}, ${stops(paint)})`;
     }
@@ -1147,6 +1188,34 @@ export function tintLayer(
   return `[data-penumbra-tint] { position: fixed; inset: 0; pointer-events: none; z-index: 2147483646; background-image: ${images.join(", ")};${mask} }`;
 }
 
+/**
+ * How far the fallback's layers reach past the viewport on every side, CSS
+ * px (roadmap 25.1): drawn already for the strip a flick scrolls into
+ * before the next repaint moves them.
+ */
+export const LAYER_MARGIN = 48;
+/**
+ * How far the layers reach past the viewport when no light is fixed to it
+ * (roadmap 25.1): they then stay put while the page scrolls inside them,
+ * and move (and repaint) once the viewport comes LAYER_SLACK from their
+ * edge, every ~LAYER_REACH px of scrolling.
+ */
+export const LAYER_REACH = 320;
+export const LAYER_SLACK = 48;
+
+/**
+ * A layer's rule (nightLayer, poolLayer, tintLayer: a fixed layer over the
+ * viewport) for the anchored element that shows it: the night and pool
+ * layers' elements instead of html's pseudo-elements, and `place` (its
+ * box in the document) instead of `position: fixed; inset: 0`.
+ */
+export function anchorRule(rule: string, place: string): string {
+  return rule
+    .replace(":where(html)::after", '[data-penumbra-layer="night"]')
+    .replace(":where(html)::before", '[data-penumbra-layer="pool"]')
+    .replace("position: fixed; inset: 0;", place);
+}
+
 export interface CssRendererOptions {
   root: Element;
   quality: Quality;
@@ -1173,9 +1242,28 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   let night = 0;
   const nightStyle = document.createElement("style");
   nightStyle.dataset.penumbraNight = "";
-  const tintLayerEl = document.createElement("div");
+  // The layers (roadmap 25.1): elements in a document-sized box (anchor.ts)
+  // rather than fixed layers. Their pools and cut-outs are drawn for
+  // document positions; a fixed layer stayed put while the browser scrolled
+  // the page on its own thread, so they slid off their elements until the
+  // next repaint and snapped back (iPhone Safari above all). Placed at the
+  // scroll offset, LAYER_MARGIN px larger on every side, each repaint moves
+  // and redraws them together, and between repaints they scroll with the
+  // page; the margin is drawn already for the strip a flick scrolls into.
+  const anchor = createDocumentAnchor();
+  anchor.box.dataset.penumbraLayers = "";
+  const layerEl = (name: string) => {
+    const el = document.createElement("div");
+    el.dataset.penumbraLayer = name;
+    anchor.box.append(el);
+    return el;
+  };
+  layerEl("pool");
+  const tintLayerEl = layerEl("tint");
   tintLayerEl.dataset.penumbraTint = "";
-  tintLayerEl.setAttribute("aria-hidden", "true");
+  layerEl("night");
+  let anchored = false;
+  let layerAt: { x: number; y: number; w: number; h: number } | null = null;
   // The viewport, read before any write: reading layout after the layers'
   // stylesheet changed would force the browser to recompute style and
   // layout there and then, and again at the frame (24.3: half of each
@@ -1186,7 +1274,41 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     width: document.documentElement.clientWidth,
     height: document.documentElement.clientHeight,
   });
-  const writeNight = (view: LampView = viewNow()) => {
+  const writeNight = (page: LampView = viewNow()) => {
+    // The layers' own frame (document px): where they are, and how far
+    // they reach past the viewport. With a light fixed to the viewport (the
+    // cursor, a bar) they are rewritten every scroll frame anyway: centred
+    // on the viewport, LAYER_MARGIN larger. Otherwise nothing in them
+    // moves with the viewport, so they stay put while the viewport is
+    // inside them (LAYER_REACH past it on every side) and their rules don't
+    // change: no style, layout or mask repaint while the page scrolls
+    // (25.1 measured 15–57 ms of main thread per scroll frame before).
+    const follows = lights.some(
+      (l) => l.type === "cursor" || l.type === "overhead" || l.type === "edge",
+    );
+    const m = follows ? LAYER_MARGIN : LAYER_REACH;
+    const slack = follows ? 0 : LAYER_SLACK;
+    const w = page.width + 2 * m;
+    const h = page.height + 2 * m;
+    const inside =
+      layerAt &&
+      layerAt.w === w &&
+      layerAt.h === h &&
+      page.scrollX - slack >= layerAt.x &&
+      page.scrollY - slack >= layerAt.y &&
+      page.scrollX + page.width + slack <= layerAt.x + w &&
+      page.scrollY + page.height + slack <= layerAt.y + h;
+    if (!inside) layerAt = { x: page.scrollX - m, y: page.scrollY - m, w, h };
+    const area = layerAt ?? { x: page.scrollX - m, y: page.scrollY - m, w, h };
+    const view: LampView = { ...page, scrollX: area.x, scrollY: area.y, margin: m };
+    // The pointer (viewport px) in the layers' frame.
+    const at = pointer && {
+      x: pointer.x + page.scrollX - area.x,
+      y: pointer.y + page.scrollY - area.y,
+    };
+    // The viewport, not the layers: they reach past the page's end, clipped,
+    // and re-measuring for them would lay the page out every frame.
+    anchor.fit(page.scrollX + page.width, page.scrollY + page.height);
     // On a dark page the pool layer adds the lamps' light instead, around
     // the raised elements on the page (their boxes, in viewport px).
     const holes = pageDark
@@ -1204,30 +1326,31 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       lights,
       night,
       view,
-      pointer,
+      at,
       tracking
         ? tintCuts(
             lit.flatMap((e) => (e.box ? [e.box] : [])),
             lights,
-            pointer ? [pointer.x + view.scrollX, pointer.y + view.scrollY] : null,
+            at ? [at.x + view.scrollX, at.y + view.scrollY] : null,
             view,
           )
         : undefined,
     );
+    const place = `position: absolute; left: ${round(area.x)}px; top: ${round(area.y)}px; width: ${round(w)}px; height: ${round(h)}px;`;
     const text = [
-      nightLayer(lights, night, view, pointer),
-      poolLayer(lights, night, view, pointer, pageDark, holes),
+      nightLayer(lights, night, view, at),
+      poolLayer(lights, night, view, at, pageDark, holes),
       tint,
     ]
       .filter(Boolean)
+      .map((rule) => anchorRule(rule, place))
       .join("\n");
     if (nightStyle.textContent !== text) nightStyle.textContent = text;
     if (text && !nightStyle.isConnected) document.head.append(nightStyle);
-    // The coloured light's layer: an element of its own (the night and pool
-    // layers have html's two pseudo-elements), there only while a coloured
-    // lamp tints the page.
-    if (tint && !tintLayerEl.isConnected) document.body.append(tintLayerEl);
-    else if (!tint && tintLayerEl.isConnected) tintLayerEl.remove();
+    if (text && !anchored) {
+      anchor.mount();
+      anchored = true;
+    }
   };
 
   // How dark the page is, 0..1, from its background colour (the GPU's
@@ -1257,11 +1380,13 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     if (style.textContent !== text) style.textContent = text;
     const now = new Set<HTMLElement>();
     for (const e of lit) {
-      if (!e.albedo) continue;
-      const shade = shadeOf(e);
-      if (!shade.tint) continue;
+      // Its own transmission (25.2) can't share its depth's rule either.
+      const shade = e.albedo ? shadeOf(e) : null;
+      if (!shade?.tint && !e.own) continue;
       now.add(e.el);
-      const shadow = cssShadow(e.z - e.receiverZ, shade.opacity, lights, shade.tint);
+      const shadow = shade?.tint
+        ? cssShadow(e.z - e.receiverZ, shade.opacity, lights, shade.tint)
+        : cssShadow(e.z - e.receiverZ, e.opacity, lights);
       if (e.el.style.getPropertyValue("--penumbra-shadow") !== shadow)
         e.el.style.setProperty("--penumbra-shadow", shadow);
     }
@@ -1279,6 +1404,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     z: number;
     receiverZ: number;
     opacity: number;
+    /** Its opacity is its own (data-transmission), not its depth rule's. */
+    own: boolean;
     /** Glass's colour (for its tinted shadow), else null. */
     albedo: Rgb | null;
     box: LampBox | null;
@@ -1389,14 +1516,27 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       const known = Object.hasOwn(MATERIALS, material)
         ? MATERIALS[material as keyof typeof MATERIALS]
         : null;
-      // An emitter is a light source itself: like the engine, no lamp shadow.
-      const opacity = material === "emissive" ? 0 : known ? 1 - lightThrough(known) : 1;
+      // How much of the light its shadow blocks, as the engine's slabs
+      // (shadowOpacity): the material's, or its own data-transmission
+      // (roadmap 25.2), and none for an emitter, a light source itself.
+      // An unknown material is matte, as on the GPU.
+      const transmission = parseUnit(el.dataset.transmission);
+      const opacity = shadowOpacity(known ?? MATERIALS.matte, transmission);
       // Glass's colour tints the light through it (a style read).
       const albedo =
         opacity > 0 && opacity < 1 ? parseColor(getComputedStyle(el).backgroundColor) : null;
       const old = before.get(el);
       before.delete(el);
-      lit.push({ el, z, receiverZ, opacity, albedo, box: null, shadow: old?.shadow ?? "" });
+      lit.push({
+        el,
+        z,
+        receiverZ,
+        opacity,
+        own: transmission !== undefined,
+        albedo,
+        box: null,
+        shadow: old?.shadow ?? "",
+      });
       if (gloss > 0) {
         // A style read, not a layout read, as for the glow colour below.
         const reflection = cssReflection(
@@ -1427,8 +1567,9 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     for (const el of nowReflecting) reflecting.add(el);
     const changed = next.size !== pairs.size || [...next.keys()].some((key) => !pairs.has(key));
     pairs = next;
-    // Always: a glass element's colour may have changed (its tinted shadow).
-    if (changed || stained.size || lit.some((e) => e.albedo)) write();
+    // Always: a glass element's colour, or an element's own transmission,
+    // may have changed (its own shadow).
+    if (changed || stained.size || lit.some((e) => e.albedo || e.own)) write();
     relayout();
   };
 
@@ -1437,7 +1578,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     subtree: true,
     childList: true,
     attributes: true,
-    attributeFilter: ["data-depth", "data-material", "data-emission"],
+    attributeFilter: ["data-depth", "data-material", "data-emission", "data-transmission"],
   });
   scan();
   write();
@@ -1504,7 +1645,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       if (frame) cancelAnimationFrame(frame);
       style.remove();
       nightStyle.remove();
-      tintLayerEl.remove();
+      anchor.destroy();
       for (const el of glowing) el.style.removeProperty("--penumbra-glow");
       glowing.clear();
       for (const el of reflecting) el.style.removeProperty("--penumbra-reflection");
