@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { samplePixels, waitForScene } from "./pixels.ts";
+import { advance, samplePixels, waitForScene, waitForStillScene } from "./pixels.ts";
 
 // Dust in beams (roadmap 10.3): `dust` on a hazy light sets motes drifting
 // through its beam, lit only where the beam reaches them; under reduced
@@ -41,8 +41,10 @@ const changed = (a: number[][], b: number[][]) =>
   a.filter((p, i) => Math.abs(lum(p) - lum(b[i] ?? [])) > 4).length;
 
 const open = async (page: Page, query: string) => {
-  await waitForScene(page, `/scenarios.html?s=stage${query}`);
+  // Held still (roadmap 22.1): frames only when the test moves time on.
+  await waitForStillScene(page, `/scenarios.html?s=stage${query}`);
   await page.mouse.move(...AIM);
+  await advance(page, 100);
   // The pool has arrived once its centre is lit.
   await expect(async () => {
     const [c = []] = await samplePixels(page, [[AIM[0], AIM[1] + 40]]);
@@ -57,7 +59,7 @@ test("dust: motes in the beam that drift, and none outside it", async ({ page })
   await open(page, "");
   const first = await samplePixels(page, POOL);
   const dark = await samplePixels(page, DARK);
-  await page.waitForTimeout(1500);
+  await advance(page, 1500);
   const later = await samplePixels(page, POOL);
   const [on, off, outside] = [specks(first, 120), specks(clean, 120), specks(dark, 60)];
   test.info().annotations.push({

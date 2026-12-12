@@ -61,3 +61,33 @@ export async function box(page: Page, selector: string) {
     cy: b.y + b.height / 2,
   };
 }
+
+/**
+ * waitForScene with the page's clock held still (Playwright's fake timers):
+ * afterwards requestAnimationFrame fires only when the test moves time on,
+ * with `advance`.
+ *
+ * For pages that animate (dust, flicker, fades): in software (SwiftShader)
+ * one of their frames takes about a second and they draw continuously, so
+ * a screenshot waits 8–20 s for the busy GPU (roadmap 22.1). Held still,
+ * the page draws only the frames a test asks for, at the times it names,
+ * whatever the host's speed.
+ */
+export async function waitForStillScene(page: Page, path = "/"): Promise<void> {
+  await page.clock.install();
+  await waitForScene(page, path);
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.pauseAt(now + 100);
+}
+
+/**
+ * Move a held page's clock on by `ms` and draw the frames of its last 32 ms
+ * (two). A bare fastForward fires the frame that was due when the jump
+ * started, with that old timestamp, so an animation would be drawn as it
+ * was before the jump; running the last stretch normally stamps the frames
+ * with the new time.
+ */
+export async function advance(page: Page, ms: number): Promise<void> {
+  if (ms > 32) await page.clock.fastForward(ms - 32);
+  await page.clock.runFor(Math.min(ms, 32));
+}

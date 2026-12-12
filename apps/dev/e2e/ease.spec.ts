@@ -1,10 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { type Rgb, samplePixels, waitForScene } from "./pixels.ts";
+import { advance, type Rgb, samplePixels, waitForScene, waitForStillScene } from "./pixels.ts";
 
 // Roadmap 12.4: setNight and setLights with a duration ease from what is
-// shown to the new setting instead of cutting. Software rendering draws a
-// frame every few hundred ms, so "in between" is checked loosely: part way
-// through, the page is neither where it started nor where it ends.
+// shown to the new setting instead of cutting. "In between" is checked
+// loosely: part way through, the page is neither where it started nor where
+// it ends. The page's clock is held still (waitForStillScene, roadmap 22.1):
+// software rendering draws a frame every second or more while a fade runs,
+// so in real time "1.2 s in" was whenever a screenshot got its turn.
 const luma = ([r, g, b]: Rgb) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 type Win = {
   penumbra: {
@@ -16,14 +18,15 @@ type Win = {
 
 test("setNight with a duration dims the room gradually", async ({ page }) => {
   test.setTimeout(60_000);
-  await waitForScene(page, "/lab.html?light=lamp&haze=0&theme=light");
-  await page.waitForTimeout(600);
+  await waitForStillScene(page, "/lab.html?light=lamp&haze=0&theme=light");
+  await advance(page, 600);
   const far: [number, number][] = [[1200, 120]];
   const [day = 0] = (await samplePixels(page, far)).map(luma);
   await page.evaluate(() => (window as unknown as Win).penumbra.setNight(1, { duration: 10000 }));
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(500); // the ease chunk loads (real time)
+  await advance(page, 3000); // 30 % of the way: smoothstep 0.22
   const [mid = 0] = (await samplePixels(page, far)).map(luma);
-  await page.waitForTimeout(10000);
+  await advance(page, 10000);
   const [night = 0] = (await samplePixels(page, far)).map(luma);
   test.info().annotations.push({ type: "night", description: `${day} → ${mid} → ${night}` });
   expect(night).toBeLessThan(day - 60);
@@ -35,14 +38,14 @@ test("setLights with a duration shifts a lamp's colour through the colours betwe
   page,
 }) => {
   test.setTimeout(60_000);
-  await waitForScene(page, "/lab.html?light=lamp&haze=0&theme=dark");
+  await waitForStillScene(page, "/lab.html?light=lamp&haze=0&theme=dark");
   const red = await page.evaluate(() => {
     const p = (window as unknown as Win).penumbra;
     const lights = p.lights.map((l) => (l.type === "point" ? { ...l, color: "#ff2020" } : l));
     p.setLights(lights);
     return lights;
   });
-  await page.waitForTimeout(800);
+  await advance(page, 800);
   // Just beside the lamp, where its colour shows most.
   const at: [number, number][] = await page.evaluate(() => {
     const l = (window as unknown as Win).penumbra.lights.find(
@@ -63,9 +66,10 @@ test("setLights with a duration shifts a lamp's colour through the colours betwe
       ),
     red,
   );
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(500); // the ease chunk loads (real time)
+  await advance(page, 3000); // 30 % of the way: smoothstep 0.22
   const [mid = 0] = (await samplePixels(page, at)).map(warmth);
-  await page.waitForTimeout(10000);
+  await advance(page, 10000);
   const [end = 0] = (await samplePixels(page, at)).map(warmth);
   test.info().annotations.push({ type: "colour", description: `${start} → ${mid} → ${end}` });
   expect(end).toBeLessThan(start - 30);

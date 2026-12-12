@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { type Rgb, samplePixels, waitForScene } from "./pixels.ts";
+import { advance, type Rgb, samplePixels, waitForScene, waitForStillScene } from "./pixels.ts";
 
 // Roadmap 21.1: on a touch screen a finger carries the cursor light. A drag
 // on a page that scrolls makes the browser cancel its pointer at the first
@@ -46,8 +46,9 @@ test.describe("on a touch screen", () => {
     expect(w.scroll).toBeLessThanOrEqual(390);
   });
   test("an aimed follow-spot follows the finger too", async ({ page }) => {
-    await waitForScene(page, "/scenarios.html?s=stage");
-    await page.waitForTimeout(800);
+    // Held still (roadmap 22.1): the stage's dust keeps software busy.
+    await waitForStillScene(page, "/scenarios.html?s=stage");
+    await advance(page, 800);
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Input.dispatchTouchEvent", {
       type: "touchStart",
@@ -58,7 +59,7 @@ test.describe("on a touch screen", () => {
         type: "touchMove",
         touchPoints: [{ x: 300 - k * 22, y: 700 - k * 55 }],
       });
-    await page.waitForTimeout(600);
+    await advance(page, 600);
     const under = await patch(page, 80, 150);
     const start = await patch(page, 300, 700);
     test.info().annotations.push({ type: "spot", description: `${under} vs ${start}` });
