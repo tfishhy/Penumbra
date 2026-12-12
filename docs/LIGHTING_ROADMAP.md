@@ -896,7 +896,9 @@ decision: realism where most people will see it first, then the fallback, then e
 - [ ] **20.2 Coloured light without WebGPU.** A coloured lamp tints the page in the CSS fallback where its pool lands (the pool layer, painted in its hue, as the GPU's tint veil, capped). Test: CSS vs GPU hue (b − r) under a warm lamp within 6.
 - [ ] **20.3 An example app.** `apps/next` (or a plain Vite page if Next adds nothing) shows three recipes switchable at runtime with `setLights`/`setNight` transitions; README section; e2e.
 - [ ] **20.4 Room in the core.** ≤ 29.0 KB gzip with no feature or API change.
-- [ ] **20.5 Assistants that know the new tools.** `packages/mcp`: `scene_options` uses the default sun setting with night and dark-page light; `lint_depth` warns about night without a fill (below 0.2) and about text placed directly on a dark page under strong lamps. Tests.
+- [x] **20.5 Assistants that know the new tools.** `packages/mcp`: `scene_options` uses the default sun setting with night and dark-page light; `lint_depth` warns about night without a fill (below 0.2) and about text placed directly on a dark page under strong lamps. Tests.
+  - **Done:** `scene_options` already passes its own sun from `sunAt` (a faint moon after dark) and a 0.3 sky at night, so 19.4's setting default sun changes nothing there; its theme note now says that on a dark page lamps also add their light by day (pointing to docs/dark-themes.md). `lint_depth`: `backlight-cost` was stale (it quoted 13.5's +39 %, about +5.5 % each); since 17.4 seven backlights cost +3 %, so it now warns that they take the 8 light slots. New rule `night-without-fill` (warning): night ≥ 0.5 with a sky below 0.2, the tool taking `night` and `fill` as options. decision: the "text directly on a dark page under strong lamps" rule from the plan is left out, as HTML alone can't tell where the lamps are.
+  - **Test:** `packages/mcp`: `lint.test.ts` (the slots message; night without fill at 0.8/0.05, not by day, not with the default fill, not at dusk), `scene-options.test.ts` (the dark-page note). MCP 51 passed.
 
 ## Later (not this run)
 
@@ -1087,3 +1089,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-12 · 19.5 a guide to dark themes · 80b5ec5 · decision: one page tying lift, floor, day and night light and contrast together, written from the shader comments, ahead of order since it needed no build.
 - 2026-12-12 · 19.2 the resting cursor in the fallback · (this commit) · decision: a test, not a change: the scene already hands the rest point to both renderers.
 - 2026-12-12 · 19.3 a cheaper tint · (this commit) · decision: measured +37 ms (3.5 %) with one coloured light; no change, as the fix needs a repacked light struct for ~3 %.
+- 2026-12-12 · 20.5 assistants that know the new tools · (this commit) · decision: done first, while 19.4's e2e ran (MCP only); fixed the stale backlight-cost numbers and added night-without-fill.

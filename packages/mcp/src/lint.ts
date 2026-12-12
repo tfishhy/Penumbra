@@ -26,8 +26,9 @@ export interface LintOptions {
   /** Rule ids to skip. */
   disable?: string[];
   /**
-   * How many backlights before the cost warning. Default 3: roadmap 13.5
-   * measured 7 backlights at +39% GPU time, about +5–6% each.
+   * How many backlights before the slots warning. Default 3: since tiled
+   * light culling (roadmap 17.4) seven cost about +3 % GPU time, so the
+   * limit is the 8 light slots they share with the scene's own lights.
    */
   maxBacklights?: number;
   /**
@@ -38,6 +39,10 @@ export interface LintOptions {
   sceneLights?: number;
   /** Distinct heights before the "too many levels" note. Default 4 (the skill: three or four). */
   maxLevels?: number;
+  /** The scene's `night` (0–1), for the night rules. Default 0. */
+  night?: number;
+  /** The strength of the scene's sky (ambient) light, the room's fill at night. Default 0.3. */
+  fill?: number;
 }
 
 /** What every rule's check gets. */
@@ -71,6 +76,8 @@ const DEFAULTS: Required<LintOptions> = {
   maxBacklights: 3,
   sceneLights: 2,
   maxLevels: 4,
+  night: 0,
+  fill: 0.3,
 };
 
 const num = (v: string | undefined) => (v === undefined ? Number.NaN : Number(v.trim()));
@@ -193,7 +200,7 @@ export const RULES: readonly LintRule[] = [
     id: "backlight-cost",
     severity: "warning",
     summary:
-      "Each data-backlight is a light the GPU walks for every element (roadmap 13.5: 7 backlights cost +39% GPU time, about +5–6% each).",
+      "Each data-backlight takes one of the 8 light slots; it costs only the pixels within its reach (roadmap 17.4: 7 backlights +3% GPU time).",
     check: ({ doc, options }) => {
       const n = doc.elements.filter((el) => lightKind(el) === "backlight").length;
       if (n <= options.maxBacklights) return [];
@@ -201,7 +208,23 @@ export const RULES: readonly LintRule[] = [
         {
           line: 0,
           element: "(page)",
-          message: `${n} backlights, about +${Math.round(n * 5.5)}% GPU time; keep them to the few elements that float (more than ${options.maxBacklights} is rarely worth it).`,
+          message: `${n} backlights take ${n} of the 8 light slots the scene's own lights share; keep them to the few elements that float (more than ${options.maxBacklights} is rarely worth it).`,
+        },
+      ];
+    },
+  },
+  {
+    id: "night-without-fill",
+    severity: "warning",
+    summary:
+      "At night the page away from its lights falls dark; a sky (ambient) of 0.2–0.3 keeps muted text readable there (0.3: 3:1).",
+    check: ({ options }) => {
+      if (options.night < 0.5 || options.fill >= 0.2) return [];
+      return [
+        {
+          line: 0,
+          element: "(scene)",
+          message: `night ${options.night} with a sky of ${options.fill}: text away from the lights will be hard to read; use an ambient light of 0.2–0.3 unless the room is meant to be dark.`,
         },
       ];
     },

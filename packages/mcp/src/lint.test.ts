@@ -61,13 +61,22 @@ describe("lint_depth rules", () => {
     expect(ids(lights(7), { sceneLights: 1 })).toEqual([]);
   });
 
-  it("warns about the cost of many backlights", () => {
+  it("warns about many backlights taking the light slots", () => {
     const backlights = (n: number) => '<div data-depth="8" data-backlight></div>'.repeat(n);
     expect(ids(backlights(3))).toEqual([]);
     const f = lintHtml(backlights(4));
     expect(f.map((x) => x.rule)).toEqual(["backlight-cost"]);
-    expect(f[0]?.message).toMatch(/4 backlights, about \+22% GPU/);
+    expect(f[0]?.message).toMatch(/4 backlights take 4 of the 8 light slots/);
     expect(ids(backlights(4), { maxBacklights: 4 })).toEqual([]);
+  });
+
+  it("warns about a dark night with no fill (roadmap 20.5)", () => {
+    const page = '<div data-depth="8"></div>';
+    expect(ids(page)).toEqual([]); // day by default
+    expect(ids(page, { night: 0.8, fill: 0.05 })).toEqual(["night-without-fill"]);
+    expect(ids(page, { night: 0.8 })).toEqual([]); // the default fill, 0.3
+    expect(ids(page, { night: 0.3, fill: 0 })).toEqual([]); // dusk, not night
+    expect(lintHtml(page, { night: 0.8, fill: 0.1 })[0]?.message).toMatch(/0\.2–0\.3/);
   });
 
   it("flags text casting a box, unless it has a shape or a background", () => {

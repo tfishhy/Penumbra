@@ -118,3 +118,17 @@ describe("composeScene", () => {
     expect(notes.join(" ")).toMatch(/4 lamp\(s\) left out/);
   });
 });
+
+describe("dark pages (roadmap 20.5)", () => {
+  it("notes that lamps add their light on a dark page by day", () => {
+    const { notes } = composeScene({
+      time: 14,
+      setting: "indoor",
+      dark: true,
+      lamps: [{ x: 300, y: 200 }],
+    });
+    expect(notes[0]).toMatch(/lamps also add their light to the page/);
+    const light = composeScene({ time: 14, setting: "indoor", lamps: [{ x: 300, y: 200 }] });
+    expect(light.notes[0]).toBe('theme "light".');
+  });
+});

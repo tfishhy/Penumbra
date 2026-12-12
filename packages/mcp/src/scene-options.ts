@@ -166,7 +166,7 @@ export function composeScene(mood: Mood): Composed {
   const options: ComposedOptions = { theme: mood.dark ? "dark" : "light", lights };
   notes.unshift(
     mood.dark
-      ? 'theme "dark": raised surfaces lift (lighter with height), since a shadow barely darkens a near-black page.'
+      ? `theme "dark": raised surfaces lift (lighter with height), since a shadow barely darkens a near-black page${lights.some((l) => l.type === "point" || l.type === "overhead" || l.type === "edge") && night < 1 ? "; by day the lamps also add their light to the page where it lands (docs/dark-themes.md)" : ""}.`
       : 'theme "light".',
   );
   if (night > 0) {

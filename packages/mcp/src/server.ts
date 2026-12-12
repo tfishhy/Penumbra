@@ -158,7 +158,7 @@ export function createServer(): McpServer {
           .int()
           .min(0)
           .optional()
-          .describe("Backlights before the cost warning (default 3)."),
+          .describe("Backlights before the light-slots warning (default 3)."),
         sceneLights: z
           .number()
           .int()
@@ -172,6 +172,12 @@ export function createServer(): McpServer {
           .min(1)
           .optional()
           .describe("Distinct heights before the hierarchy note (default 4)."),
+        night: z.number().min(0).max(1).optional().describe("The scene's night, 0–1 (default 0)."),
+        fill: z
+          .number()
+          .min(0)
+          .optional()
+          .describe("The scene's sky (ambient) strength, its fill at night (default 0.3)."),
       },
     },
     async ({ html, ...rest }) => {
