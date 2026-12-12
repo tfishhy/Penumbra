@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { box, samplePixels, waitForScene } from "./pixels.ts";
+import { advance, box, samplePixels, waitForScene, waitForStillScene } from "./pixels.ts";
 
 // penumbra-light/react on react.html, under StrictMode (effects run twice in
 // development: the scene must survive being created, destroyed, re-created).
@@ -51,16 +51,21 @@ const lum = ([r = 0, g = 0, b = 0]: number[]) => 0.2126 * r + 0.7152 * g + 0.072
 test("transition eases a change of night; without it the change is immediate", async ({ page }) => {
   test.setTimeout(120_000);
   const far: [number, number] = [20, 700];
+  // On the page's held clock (roadmap 23.3): under load a screenshot could
+  // land seconds after "2.5 s in"; now it samples at exactly 2.5 s of 10.
   for (const transition of [10_000, 0]) {
-    await waitForScene(page, `/react.html?transition=${transition}`);
-    await page.waitForTimeout(800);
+    await waitForStillScene(page, `/react.html?transition=${transition}`);
+    await advance(page, 800);
     const [day = []] = await samplePixels(page, [far]);
-    const t0 = Date.now();
     await page.locator("#night").click();
-    await page.waitForTimeout(2_500);
+    // React has rendered the change (and its effect reached the scene)
+    // before the clock moves on.
+    await expect(page.locator("#night")).toHaveText("Day");
+    await page.waitForTimeout(500); // the ease chunk loads (real time)
+    await advance(page, 2_500);
     const [mid = []] = await samplePixels(page, [far]);
-    const midAt = Date.now() - t0;
-    await page.waitForTimeout(Math.max(0, transition + 1_500 - (Date.now() - t0)));
+    const midAt = 2_500;
+    await advance(page, Math.max(32, transition + 1_500 - 2_500));
     const [end = []] = await samplePixels(page, [far]);
     test.info().annotations.push({
       type: `transition ${transition}`,
