@@ -499,6 +499,9 @@ export function fallbackStylesheet(
   return rules.join("\n");
 }
 
+/** The lamps' light added to a dark page by day (DAY_ADD in shadows.wgsl). */
+export const CSS_DAY_ADD = 0.08;
+
 /** How dark a night room gets without WebGPU, at night 1 with no fill. */
 export const CSS_NIGHT_DARK = 0.88;
 
@@ -579,9 +582,14 @@ export function poolLayer(
   night: number,
   view: LampView,
   pointer: { x: number; y: number } | null,
+  dark = 0,
+  holes: readonly { x: number; y: number; w: number; h: number }[] = [],
 ): string {
   const scale = 1 - Math.min(Math.max(night, 0), 1);
-  const pools: { i: number; make: (w: number) => string }[] = [];
+  // Each stop's paint for a pool E there (grey alpha for the dim, the
+  // lamp's colour for the dark page's light).
+  type Paint = (e: number) => string;
+  const pools: { i: number; rgb: string; make: (paint: Paint) => string }[] = [];
   // E at STOPS × the outer distance, written as alpha stops (× weight later).
   const a3 = (v: number) => Math.round(v * 1000) / 1000;
   const STOPS = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 1];
@@ -589,12 +597,12 @@ export function poolLayer(
   // measured along each axis in proportion).
   const profile =
     (l: Lamp, near: number, far: number, at: (d: number) => number, total = 0) =>
-    (w: number) =>
+    (paint: Paint) =>
       STOPS.map((t) => {
         const d = t * far;
         const e = t === 1 ? 0 : Math.min(at(d), 1) * falloff(d, l.radius);
         const pos = total > 0 ? `${round(((near + d) / total) * 100)}%` : `${round(near + d)}px`;
-        return `rgb(0 0 0 / ${a3(w * e)}) ${pos}`;
+        return `${paint(e)} ${pos}`;
       }).join(", ");
   // How far a pool reaches: its radius, or where the inverse-square law
   // has fallen to ~1 % (4 heights).
@@ -603,7 +611,7 @@ export function poolLayer(
   for (const l of lights) {
     if (!isLamp(l) || !(l.intensity > 0)) continue;
     const i = Math.min(l.intensity, 1);
-    let make: (w: number) => string;
+    let make: (paint: Paint) => string;
     if (l.type === "point" || l.type === "cursor") {
       const p =
         l.type === "point"
@@ -613,7 +621,7 @@ export function poolLayer(
       const r = outer(l);
       const stops = profile(l, 0, r, law(l));
       const at = `${round(p.x - view.scrollX)}px ${round(p.y - view.scrollY)}px`;
-      make = (w) => `radial-gradient(circle ${round(r)}px at ${at}, ${stops(w)})`;
+      make = (paint) => `radial-gradient(circle ${round(r)}px at ${at}, ${stops(paint)})`;
     } else if (l.type === "spot") {
       // Centred on its aim; E is the lamp's law times the cone's reach,
       // averaged over four directions from the aim.
@@ -639,7 +647,8 @@ export function poolLayer(
       };
       const stops = profile(l, 0, Math.max(r, 1), e);
       const at = `${round(t.x - view.scrollX)}px ${round(t.y - view.scrollY)}px`;
-      make = (w) => `radial-gradient(circle ${round(Math.max(r, 1))}px at ${at}, ${stops(w)})`;
+      make = (paint) =>
+        `radial-gradient(circle ${round(Math.max(r, 1))}px at ${at}, ${stops(paint)})`;
     } else if (l.type === "area" || l.type === "tube") {
       const shape = l.type === "area" ? areaShape(l) : tubeShape(l);
       const [ax, ay] = shape.along;
@@ -654,7 +663,7 @@ export function poolLayer(
       const across = profile(l, near, r, law(l), near + r);
       const at = `${round(shape.c[0] - view.scrollX)}px ${round(shape.c[1] - view.scrollY)}px`;
       const size = `${round(hx + r)}px ${round(hy + r)}px`;
-      make = (w) => `radial-gradient(${size} at ${at}, rgb(0 0 0 / ${a3(w)}) 0, ${across(w)})`;
+      make = (paint) => `radial-gradient(${size} at ${at}, ${paint(1)} 0, ${across(paint)})`;
     } else {
       // Overhead (from the top) and edge bars (from their side), in viewport
       // px: E falls with the distance from the bar, offset px outside.
@@ -663,11 +672,27 @@ export function poolLayer(
       const r = outer(l);
       const stops = profile(l, 0, r, (d) => (l.radius > 0 ? 1 : lampPool(d + offset, l.height)));
       const to = { top: "bottom", bottom: "top", left: "right", right: "left" }[side];
-      make = (w) => `linear-gradient(to ${to}, ${stops(w)})`;
+      make = (paint) => `linear-gradient(to ${to}, ${stops(paint)})`;
     }
-    pools.push({ i, make });
+    const [r, g, b] = parseColor(l.color) ?? [1, 1, 1];
+    pools.push({ i, rgb: `${round(r * 255)} ${round(g * 255)} ${round(b * 255)}`, make });
   }
   if (!pools.length || !(scale > 0)) return "";
+  if (dark > 0) {
+    // A dark page (roadmap 19.1): the GPU adds the lamps' light to the page
+    // where it lands, DAY_ADD × (1 − e^(−2·i·E)) in their colour (the grey
+    // dim would show nothing there). Screened over the page, with the
+    // raised elements' boxes (`holes`, viewport px) cut out of it, as the
+    // GPU adds none over their tops (their labels keep their contrast).
+    const k = CSS_DAY_ADD * scale * Math.min(dark, 1);
+    const images = pools.map((p) =>
+      p.make((e) => `rgb(${p.rgb} / ${a3(k * (1 - Math.exp(-2 * p.i * e)))})`),
+    );
+    const mask = holes.length
+      ? ` mask-image: linear-gradient(#000, #000)${", linear-gradient(#000 0 0)".repeat(holes.length)}; mask-position: 0 0, ${holes.map((h) => `${round(h.x)}px ${round(h.y)}px`).join(", ")}; mask-size: 100% 100%, ${holes.map((h) => `${round(h.w)}px ${round(h.h)}px`).join(", ")}; mask-repeat: no-repeat; mask-composite: subtract${", add".repeat(holes.length)};`
+      : "";
+    return `:where(html)::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2147483646; mix-blend-mode: screen; background-image: ${images.join(", ")};${mask} }`;
+  }
   let sum = 0;
   let peak = 0;
   for (const p of pools) {
@@ -676,7 +701,7 @@ export function poolLayer(
   }
   const dim = a3(POOL_SHARE * peak * scale);
   if (!(dim > 0)) return "";
-  const images = pools.map((p) => p.make(p.i / sum));
+  const images = pools.map((p) => p.make((e) => `rgb(0 0 0 / ${a3((p.i / sum) * e)})`));
   return `:where(html)::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2147483646; background: rgb(0 0 0 / ${dim}); mask-image: linear-gradient(#000, #000), ${images.join(", ")}; mask-composite: subtract${", add".repeat(images.length)}; }`;
 }
 
@@ -713,11 +738,41 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       width: document.documentElement.clientWidth,
       height: document.documentElement.clientHeight,
     };
-    const text = [nightLayer(lights, night, view, pointer), poolLayer(lights, night, view, pointer)]
+    // On a dark page the pool layer adds the lamps' light instead, around
+    // the raised elements on the page (their boxes, in viewport px).
+    const holes = pageDark
+      ? lit
+          .filter((e) => e.receiverZ === 0 && e.box)
+          .map(({ box }) => ({
+            x: (box?.cx ?? 0) - (box?.halfW ?? 0) - view.scrollX,
+            y: (box?.cy ?? 0) - (box?.halfH ?? 0) - view.scrollY,
+            w: 2 * (box?.halfW ?? 0),
+            h: 2 * (box?.halfH ?? 0),
+          }))
+      : [];
+    const text = [
+      nightLayer(lights, night, view, pointer),
+      poolLayer(lights, night, view, pointer, pageDark, holes),
+    ]
       .filter(Boolean)
       .join("\n");
     if (nightStyle.textContent !== text) nightStyle.textContent = text;
     if (text && !nightStyle.isConnected) document.head.append(nightStyle);
+  };
+
+  // How dark the page is, 0..1, from its background colour (the GPU's
+  // NIGHT_DARK fade on the page colour's luminance). A style read: on
+  // scans and light changes only.
+  let pageDark = 0;
+  const readPage = () => {
+    const css = (el: Element) => getComputedStyle(el).backgroundColor;
+    const bg = [document.body, document.documentElement]
+      .map((el) => (el ? css(el) : ""))
+      .find((c) => c && !/rgba\(.*,\s*0\)|transparent/.test(c));
+    const [r, g, b] = parseColor(bg) ?? [1, 1, 1];
+    const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    const t = Math.min(Math.max((y - 0.15) / 0.35, 0), 1);
+    pageDark = 1 - t * t * (3 - 2 * t);
   };
 
   // Only a changed stylesheet is written (a cursor move re-sends equal lights).
@@ -880,6 +935,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       lights = next;
       pointer = nextPointer;
       lampsOn = lights.some(isLamp);
+      readPage();
       write();
       if (lampsOn && !hadLamps) measure();
       if (lampsOn || hadLamps || night > 0) schedule();

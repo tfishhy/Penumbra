@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  CSS_DAY_ADD,
   CSS_NIGHT_DARK,
   cssReflection,
   cssShadow,
@@ -472,5 +473,32 @@ describe("poolLayer (roadmap 17.1)", () => {
     expect(poolLayer([overhead], 0, view, null)).toContain("linear-gradient(to bottom,");
     const edge = resolveLight({ type: "edge", side: "right" });
     expect(poolLayer([edge], 0, view, null)).toContain("linear-gradient(to left,");
+  });
+});
+
+describe("poolLayer on a dark page (roadmap 19.1)", () => {
+  const view = { scrollX: 0, scrollY: 0, width: 1000, height: 800 };
+  const lamp = resolveLight({ type: "point", x: 300, y: 400, height: 200, color: "#ff8000" });
+
+  it("adds the lamp's light in its colour, screened, instead of the grey dim", () => {
+    const css = poolLayer([lamp], 0, view, null, 1);
+    expect(css).toContain("mix-blend-mode: screen");
+    expect(css).not.toContain("background: rgb(0 0 0");
+    // At the lamp's foot E = 1: DAY_ADD × (1 − e^−2), in orange.
+    expect(css).toContain(
+      `rgb(255 128 0 / ${Math.round(CSS_DAY_ADD * (1 - Math.exp(-2)) * 1000) / 1000}) 0px`,
+    );
+  });
+
+  it("leaves the raised elements' boxes out, and fades with night", () => {
+    const css = poolLayer([lamp], 0, view, null, 1, [{ x: 10, y: 20, w: 100, h: 50 }]);
+    expect(css).toContain("mask-position: 0 0, 10px 20px");
+    expect(css).toContain("mask-size: 100% 100%, 100px 50px");
+    expect(css).toContain("mask-composite: subtract, add;");
+    expect(poolLayer([lamp], 1, view, null, 1)).toBe("");
+    const half = poolLayer([lamp], 0.5, view, null, 1);
+    expect(half).toContain(
+      `/ ${Math.round(0.5 * CSS_DAY_ADD * (1 - Math.exp(-2)) * 1000) / 1000}) 0px`,
+    );
   });
 });

@@ -36,3 +36,21 @@ test("the light page is unchanged: its cone reads by the page around it dimming"
   test.info().annotations.push({ type: "cone", description: `${inCone} vs ${out}` });
   expect((inCone ?? 0) - (out ?? 0)).toBeGreaterThan(10);
 });
+
+// Roadmap 19.1: the same without WebGPU. The CSS fallback adds the lamps'
+// light to a dark page in their colour (a screened layer, raised elements
+// cut out), so the spot's cone reads there too. Before 19.1 its only cue on
+// a dark page was a grey dim (nothing to see).
+test("the fallback shows a spotlight's cone on a dark page", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=spot&theme=dark&haze=0&renderer=css");
+  await page.waitForTimeout(800);
+  const { w, h } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
+  const [inCone, out] = (
+    await samplePixels(page, [
+      [Math.round(w * 0.36), Math.round(h * 0.42)],
+      [Math.round(w * 0.9), Math.round(h * 0.9)],
+    ])
+  ).map(luma);
+  test.info().annotations.push({ type: "cone", description: `${inCone} vs ${out}` });
+  expect((inCone ?? 0) - (out ?? 0)).toBeGreaterThan(8);
+});
