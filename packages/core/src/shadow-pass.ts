@@ -1,5 +1,5 @@
 import type { Bounce } from "./bounce.ts";
-import { createGpuTimer } from "./gpu-timer.ts";
+import type { GpuTimer } from "./gpu-timer.ts";
 import {
   beamDust,
   elementLight,
@@ -535,7 +535,14 @@ export function createShadowPass(
     hazeBlur: GPUBindGroup | null;
   } | null = null;
   let currentLightingSize: [number, number] = [0, 0];
-  const timer = createGpuTimer(device, 6);
+  // GPU pass timings (gpu-timer.ts): loaded on first use, and only where
+  // the device can take timestamps (roadmap 18.4). Until it arrives a frame
+  // or two in, frames are timed as on devices without timestamp-query.
+  let timer: GpuTimer | null = null;
+  if (device.features.has("timestamp-query"))
+    void import("./gpu-timer.ts").then((m) => {
+      if (!destroyed) timer = m.createGpuTimer(device, 6);
+    });
 
   // Quality "auto" (roadmap 1.17): measure each drawn frame's GPU time and
   // let the controller in quality.ts pick the resolution. With

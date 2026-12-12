@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { animateLight, beamDust, isAnimated, resolveLight } from "./light.ts";
+import { animateLight } from "./animate-light.ts";
+import { beamDust, isAnimated, resolveLight } from "./light.ts";
 import { adaptLights } from "./theme.ts";
 
 const dusty = resolveLight({ type: "point", x: 0, y: 0, haze: 0.3, dust: 0.6 });

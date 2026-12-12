@@ -9,7 +9,7 @@ import { waitForScene } from "./pixels.ts";
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
-const LAZY = /\/(mask-registry|emboss-dom|night|matx|worker-renderer)[^/]*\.js/;
+const LAZY = /\/(mask-registry|emboss-dom|night|matx|worker-renderer|animate-light)[^/]*\.js/;
 
 const chunks = (page: Page) => {
   const seen = new Set<string>();
@@ -72,4 +72,17 @@ test("the worker renderer loads only with the worker option", async ({ page }) =
   await waitForScene(page, "/?theme=light&worker");
   await expect.poll(() => seen.has("worker-renderer"), { timeout: 10_000 }).toBe(true);
   test.info().annotations.push({ type: "worker", description: [...seen].join(",") });
+});
+
+// Roadmap 18.4: light animation (flicker, pulse, moving patterns, drifting
+// dust) loads only when a light is animated. The lab's lamp holds still;
+// its candle flickers.
+test("light animation loads only for animated lights", async ({ page }) => {
+  test.setTimeout(60_000);
+  const seen = chunks(page);
+  await waitForScene(page, "/lab.html?light=lamp&haze=0&theme=light");
+  await page.waitForTimeout(800);
+  expect(seen.has("animate-light")).toBe(false);
+  await waitForScene(page, "/lab.html?light=candle&haze=0&theme=dark");
+  await expect.poll(() => seen.has("animate-light"), { timeout: 10_000 }).toBe(true);
 });

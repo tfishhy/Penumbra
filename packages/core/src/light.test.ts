@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { animateLight, FLICKER_JITTER } from "./animate-light.ts";
 import {
   type AreaLight,
-  animateLight,
   areaShape,
   areaSize,
   BACKLIGHT_HEIGHT,
@@ -15,7 +15,6 @@ import {
   ELEMENT_LIGHT_REACH,
   edgeBar,
   elementLight,
-  FLICKER_JITTER,
   falloff,
   isAnimated,
   kelvinColor,

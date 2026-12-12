@@ -1,7 +1,6 @@
 import { createGpuRenderer } from "./gpu-renderer.ts";
 import {
   aimAtCursor,
-  animateLight,
   DEFAULT_LIGHT,
   type DirectionalLight,
   followsCursor,
@@ -381,7 +380,9 @@ export function createScene(options: SceneOptions = {}): Scene {
     }
     sent = base;
     renderer?.setLights(
-      withPresence(base).map((l) => animateLight(l, now / 1000)),
+      // Animated lights as they are now (animate-light.ts, loaded the
+      // first time one is shown; held still for the frame or two before).
+      withPresence(base).map((l) => (motion ? motion.animateLight(l, now / 1000) : l)),
       sentPointer(),
     );
     if (!easing() && !shown.some(isAnimated)) runAnimation(false);
@@ -391,7 +392,10 @@ export function createScene(options: SceneOptions = {}): Scene {
     if (!ease) void import("./ease.ts").then((m) => (ease = m));
     return true;
   };
+  let motion: typeof import("./animate-light.ts") | undefined;
   const runAnimation = (on: boolean) => {
+    if (on && !motion && shown.some(isAnimated))
+      void import("./animate-light.ts").then((m) => (motion = m));
     if (on && !animationFrame && typeof requestAnimationFrame === "function") {
       animationFrame = requestAnimationFrame(animate);
     } else if (!on && animationFrame) {
