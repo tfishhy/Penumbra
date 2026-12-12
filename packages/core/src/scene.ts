@@ -1,3 +1,4 @@
+import * as embossMath from "./emboss.ts";
 import { createGpuRenderer } from "./gpu-renderer.ts";
 import {
   aimAtCursor,
@@ -552,7 +553,7 @@ export function createScene(options: SceneOptions = {}): Scene {
       embossLoading = true;
       void import("./emboss-dom.ts").then((m) => {
         if (destroyed) return;
-        emboss = m.createEmboss(document);
+        emboss = m.createEmboss(embossMath, document);
         applyLights();
       });
     }
