@@ -290,6 +290,8 @@ No framework needed: importing the module defines `<penumbra-scene>`, which owns
 
 The scene is created with `root` set to the element when it is connected, and destroyed when it is disconnected (moving the element builds a fresh scene). Attribute changes go to the live scene. Unknown values are ignored. The element is `display: contents`, so it takes no part in layout. If the name is already defined (for example by a second copy of the library), the import leaves it alone. The entry is separate from the core and adds about 1 KB gzip. On the server it defines nothing.
 
+In Angular, Solid and Lit, bind the options as attributes and `lights` as a property; each framework's syntax for that is in [`frameworks.md`](https://github.com/tfishhy/Penumbra/blob/main/docs/frameworks.md).
+
 ### Svelte: `penumbra-light/svelte`
 
 ```svelte

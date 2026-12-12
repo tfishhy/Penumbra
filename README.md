@@ -38,7 +38,7 @@ To compose a mood from these tools (a desk at night, a screen-lit room, morning 
 
 Something not working, or too slow? See [troubleshooting](docs/troubleshooting.md) and [performance](docs/performance.md).
 
-React: `<DepthProvider>` creates the scene, and `<Depth z={12}>` raises an element (see [`docs/api.md`](docs/api.md#react-penumbra-lightreact)). Svelte: `use:scene` on a container and `use:depth={{ z: 12 }}` on an element (see [`docs/api.md`](docs/api.md#svelte-penumbra-lightsvelte)).
+React: `<DepthProvider>` creates the scene, and `<Depth z={12}>` raises an element (see [`docs/api.md`](docs/api.md#react-penumbra-lightreact)). Svelte: `use:scene` on a container and `use:depth={{ z: 12 }}` on an element (see [`docs/api.md`](docs/api.md#svelte-penumbra-lightsvelte)). Angular, Solid, Lit and anything else: the `<penumbra-scene>` custom element, with a recipe for each in [`docs/frameworks.md`](docs/frameworks.md).
 
 ### An example app to copy
 
