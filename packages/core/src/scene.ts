@@ -287,14 +287,22 @@ export function createScene(options: SceneOptions = {}): Scene {
     }
     presenceFade = { from: presence, to, t0: performance.now() };
   };
-  const withPresence = (lights: Light[]) =>
-    presence >= 1
+  // At night a page lit only by the pointer would stay black until the
+  // pointer arrives, and on a touch screen it never hovers. So until it
+  // does, the cursor rests at the viewport's centre, as strong as the night
+  // is dark (by day, nothing: 16.2's behaviour), and a follow-spot aims
+  // there (roadmap 18.2).
+  const resting = () => pointer === null && night > 0 && typeof window !== "undefined";
+  const restPoint = () => ({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
+  const sentPointer = () => pointer ?? (resting() ? restPoint() : null);
+  const withPresence = (lights: Light[]) => {
+    const p = resting() ? Math.min(night, 1) : presence;
+    return p >= 1
       ? lights
       : lights.map((l) =>
-          l.type === "cursor"
-            ? { ...l, strength: l.strength * presence, intensity: l.intensity * presence }
-            : l,
+          l.type === "cursor" ? { ...l, strength: l.strength * p, intensity: l.intensity * p } : l,
         );
+  };
   const reAim = () => {
     if (pointer) aim = { x: pointer.x + window.scrollX, y: pointer.y + window.scrollY };
   };
@@ -374,7 +382,7 @@ export function createScene(options: SceneOptions = {}): Scene {
     sent = base;
     renderer?.setLights(
       withPresence(base).map((l) => animateLight(l, now / 1000)),
-      pointer,
+      sentPointer(),
     );
     if (!easing() && !shown.some(isAnimated)) runAnimation(false);
   };
@@ -402,7 +410,11 @@ export function createScene(options: SceneOptions = {}): Scene {
   function applyLights(fromPointer = false) {
     const adapted = adaptLights(configuredLights(), prefs.current);
     const spots = adapted.some(followsCursor);
-    const lights = aimAtCursor(adapted, aim);
+    const rest = resting() ? restPoint() : null;
+    const lights = aimAtCursor(
+      adapted,
+      aim ?? (rest && { x: rest.x + window.scrollX, y: rest.y + window.scrollY }),
+    );
     if (emboss) {
       if (!fromPointer) emboss.rescan();
       emboss.update(lights, pointer, currentTheme() === "dark");
@@ -427,7 +439,7 @@ export function createScene(options: SceneOptions = {}): Scene {
     runAnimation(!destroyed && mode !== "css" && (lights.some(isAnimated) || !!easing()));
     if (easing()) return; // the frame loop sends them, eased
     sent = lights;
-    renderer?.setLights(withPresence(lights), pointer);
+    renderer?.setLights(withPresence(lights), sentPointer());
   }
   applyLights();
 
@@ -581,6 +593,7 @@ export function createScene(options: SceneOptions = {}): Scene {
       } else {
         nightSent = next;
         renderer?.setNight(next);
+        applyLights(); // a resting cursor follows night (18.2)
       }
     },
     stats() {

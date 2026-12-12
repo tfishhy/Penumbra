@@ -1,0 +1,52 @@
+import { expect, test } from "@playwright/test";
+import { type Rgb, samplePixels, waitForScene } from "./pixels.ts";
+
+// Roadmap 18.2: at night a page lit only by the pointer is readable before
+// the pointer arrives (and on touch screens, where it never hovers): the
+// cursor rests at the viewport's centre, as strong as the night is dark,
+// and a follow-spot aims there. In the flashlight scenario (night 1, a
+// faint fill) the text of the card under the middle of the screen keeps
+// 3:1 at load. Before 18.2 the page was black until the pointer moved.
+const lin = (c: number) => {
+  const v = c / 255;
+  return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+};
+const lum = ([r, g, b]: Rgb) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+
+async function textContrast(page: import("@playwright/test").Page, text: string) {
+  const box = await page.locator("article", { hasText: text }).first().boundingBox();
+  if (!box) throw new Error(`no card ${text}`);
+  // A grid over the card's upper half, where its title and line sit: the
+  // brightest samples are the ink, the median the card.
+  const points: [number, number][] = [];
+  for (let i = 0; i < 40; i++)
+    for (let j = 0; j < 12; j++)
+      points.push([
+        box.x + 8 + (i * (box.width - 16)) / 39,
+        box.y + 6 + (j * box.height * 0.6) / 11,
+      ]);
+  const l = (await samplePixels(page, points)).map(lum).sort((a, b) => a - b);
+  const ink = l[Math.floor(l.length * 0.98)] ?? 0;
+  const ground = l[Math.floor(l.length / 2)] ?? 0;
+  return (ink + 0.05) / (ground + 0.05);
+}
+
+test("a night lit by the pointer is readable before it arrives", async ({ page }) => {
+  await waitForScene(page, "/scenarios.html?s=flashlight");
+  await page.waitForTimeout(800);
+  const contrast = await textContrast(page, "Baked apples");
+  test.info().annotations.push({ type: "contrast", description: contrast.toFixed(2) });
+  expect(contrast).toBeGreaterThanOrEqual(3);
+});
+
+test("by day nothing rests: the cursor still waits for the pointer", async ({ page }) => {
+  // 16.2's behaviour: a light page with a cursor light is its own colour
+  // until the pointer arrives.
+  await waitForScene(page, "/tutorial.html?step=5&sun=1&lamp=0");
+  await page.waitForTimeout(800);
+  const [centre, corner] = (await samplePixels(page, [
+    [600, 600], // where 16.2's test puts the pointer
+    [100, 680],
+  ])) as [Rgb, Rgb];
+  expect(Math.abs(lum(centre) - lum(corner)) * 255).toBeLessThan(4);
+});
