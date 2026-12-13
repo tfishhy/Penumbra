@@ -23,14 +23,17 @@ test("the overlay scrolls with the page between frames", async ({ page }) => {
   expect(r.scrolled).toBe(150);
   // Fixed (before 21.1): during === before.
   expect(r.during).toBeCloseTo(r.before - 150, 0);
-  // The next drawn frame puts it back a margin above the viewport.
+  // The next drawn frame keeps the viewport inside it, 48 px (ANCHOR_SLACK)
+  // or more from each edge: with a mouse too since 2026-12-13 (the owner saw
+  // unlit bands at the screen's edges while wheel-scrolling).
   await expect
     .poll(() =>
-      page.evaluate(
-        () => document.querySelector("canvas[data-penumbra-overlay]")?.getBoundingClientRect().top,
-      ),
+      page.evaluate(() => {
+        const r = document.querySelector("canvas[data-penumbra-overlay]")?.getBoundingClientRect();
+        return r ? Math.min(-r.top, r.bottom - innerHeight) : -1;
+      }),
     )
-    .toBeCloseTo(r.before, 0);
+    .toBeGreaterThanOrEqual(47.5);
 });
 
 test("the anchored overlay doesn't make the page longer or wider", async ({ page }) => {
@@ -54,7 +57,7 @@ test("the anchored overlay doesn't make the page longer or wider", async ({ page
 // and stays put while the viewport is inside it (roadmap 25.1): iPhone
 // Safari showed the lighting sliding off its elements and snapping back
 // with a canvas moved every frame (its new place and its new image can
-// reach the screen a frame apart). With a mouse there is no margin.
+// reach the screen a frame apart). With a mouse too, since 2026-12-13.
 // Room to scroll a phone screen and more.
 const tall = async (page: import("@playwright/test").Page) => {
   await page.evaluate(() => {

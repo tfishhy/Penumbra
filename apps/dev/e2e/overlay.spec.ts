@@ -20,10 +20,12 @@ test("overlay is created and stays out of layout, hit-testing and a11y", async (
   await expect(canvas).toHaveAttribute("aria-hidden", "true");
   await expect(canvas).toHaveCSS("pointer-events", "none");
   // Anchored to the document (roadmap 21.1): absolutely positioned, it
-  // covers the viewport (with a mouse, no margin; see anchored.spec).
+  // covers the viewport and 96 px above and below it (ANCHOR_MARGIN, with a
+  // mouse too since 2026-12-13; see anchored.spec).
   await expect(canvas).toHaveCSS("position", "absolute");
   const box = await canvas.boundingBox();
-  expect(box).toEqual({ x: 0, y: 0, ...page.viewportSize() });
+  const view = page.viewportSize() ?? { width: 0, height: 0 };
+  expect(box).toEqual({ x: 0, y: -96, width: view.width, height: view.height + 192 });
 
   // A real mouse click at the button's coordinates reaches the button, even
   // though the canvas is on top of it.

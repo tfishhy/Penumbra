@@ -12,9 +12,11 @@
   </head>
   <body>
     <!-- The product page (owner request, 2026-12-13): Penumbra's own landing
-         page, lit by Penumbra. The bar at the bottom switches the renderer
+         page, lit by Penumbra. Heights decide what is on top for the
+         lighting: the fixed nav (28) and the compare bar (30) stand above
+         everything that scrolls under them (≤ 26 while hovered). The bar at the bottom switches the renderer
          (WebGPU, the CSS fallback, off) and the mood, to compare. -->
-    <header class="nav" data-depth="6">
+    <header class="nav" data-depth="28">
       <a class="brand" href="#top"><span class="mark" aria-hidden="true"></span>Penumbra</a>
       <nav aria-label="Sections">
         <a href="#features">Features</a>
@@ -31,7 +33,7 @@
       <section class="hero">
         <div class="hero-copy">
           <p class="eyebrow">WebGPU lighting for any web page</p>
-          <h1 data-depth="8" data-depth-shape="text">Real light for the web.</h1>
+          <h1>Real light for the web.</h1>
           <p class="lead">
             Give your elements a height and Penumbra lights them: soft shadows, lamps, glass,
             glow and reflections, drawn over the HTML you already have. No new layout, no
@@ -49,22 +51,22 @@
         </div>
 
         <div class="hero-visual" aria-hidden="true">
-          <div class="panel window" data-depth="28" data-material="gloss">
+          <div class="panel window" data-depth="16" data-material="gloss">
             <div class="window-bar"><i></i><i></i><i></i></div>
             <div class="window-body">
-              <div class="kpi" data-depth="8"><span>Revenue</span><b>$48.2k</b></div>
-              <div class="kpi" data-depth="8"><span>Orders</span><b>1,204</b></div>
-              <div class="chart" data-depth="4">
+              <div class="kpi" data-depth="5"><span>Revenue</span><b>$48.2k</b></div>
+              <div class="kpi" data-depth="5"><span>Orders</span><b>1,204</b></div>
+              <div class="chart" data-depth="3">
                 <span style="height: 40%"></span><span style="height: 65%"></span
                 ><span style="height: 50%"></span><span style="height: 80%"></span
                 ><span style="height: 70%"></span><span style="height: 95%"></span>
               </div>
             </div>
           </div>
-          <div class="panel glass red" data-depth="44" data-material="glass">Glass</div>
-          <div class="panel glass blue" data-depth="36" data-material="glass">casts colour</div>
-          <div class="pill live" data-depth="16" data-material="emissive">● Live</div>
-          <div class="panel chip" data-depth="20" data-material="metal">Metal</div>
+          <div class="panel glass red" data-depth="24" data-material="glass">Glass</div>
+          <div class="panel glass blue" data-depth="20" data-material="glass">casts colour</div>
+          <div class="pill live" data-depth="6">● Live</div>
+          <div class="panel chip" data-depth="12" data-material="metal">Metal</div>
         </div>
       </section>
 

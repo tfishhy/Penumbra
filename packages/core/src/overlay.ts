@@ -330,13 +330,14 @@ interface Place {
 }
 
 /**
- * How far the anchored canvas reaches above and below the viewport on touch
- * screens, CSS px. With a mouse there is none (it cost +18 % GPU at
- * 1280 × 720) and the canvas follows the scroll every frame, which keeps
- * shadows on their elements where the browser shows a frame's new image
- * and its new place together (Chromium).
+ * How far the anchored canvas reaches above and below the viewport, CSS px.
+ * Until 2026-12-13 a mouse got no margin (it cost +18 % GPU at 1280 × 720)
+ * and a canvas moved every frame; the owner then saw unlit bands at the
+ * top and bottom of the screen while wheel-scrolling on a PC, where the
+ * browser scrolls ahead of the page's frames as a phone does. Now every
+ * pointer gets the margin (≈ +0.3 ms GPU on the owner's PC).
  *
- * On a touch screen (roadmap 25.1) the canvas instead stays where it is
+ * The canvas stays where it is (roadmap 25.1)
  * while the viewport is inside it, and moves only when the viewport comes
  * within ANCHOR_SLACK of its edge. iPhone Safari showed the lighting
  * sliding off its elements while scrolling and snapping back with a canvas
@@ -378,8 +379,11 @@ function anchorCanvas(canvas: HTMLCanvasElement) {
     willChange: "transform",
   } satisfies Partial<CSSStyleDeclaration>);
   anchor.box.append(canvas);
+  // Every pointer since the owner saw unlit bands at the screen's top and
+  // bottom while wheel-scrolling on a PC (2026-12-13): a desktop browser
+  // scrolls ahead of the page's frames too.
   const touch = coarse();
-  const margin = touch ? ANCHOR_MARGIN : 0;
+  const margin = ANCHOR_MARGIN;
   // The canvas's height: the viewport's plus the margins. On a touch screen
   // the tallest viewport seen at this width: iPhone Safari's toolbar
   // collapses as the page scrolls, and resizing the canvas then would clear
@@ -415,7 +419,7 @@ function anchorCanvas(canvas: HTMLCanvasElement) {
         height: html.clientHeight,
       };
       anchor.fit(view.x + view.width, view.y + view.height);
-      const slack = touch ? ANCHOR_SLACK : 0;
+      const slack = ANCHOR_SLACK;
       const inside =
         at &&
         at.x === view.x &&
@@ -431,7 +435,7 @@ function anchorCanvas(canvas: HTMLCanvasElement) {
             : view.y < lastY
               ? view.y + view.height + slack - height
               : view.y - margin;
-        at = { x: view.x, y: touch ? y : view.y - margin };
+        at = { x: view.x, y };
       }
       lastY = view.y;
       const { x, y } = at ?? view;

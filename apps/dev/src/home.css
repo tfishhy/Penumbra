@@ -48,7 +48,7 @@ code {
   margin: 0 auto;
   padding: 10px 12px 10px 18px;
   border-radius: 14px;
-  background: rgb(251 248 243 / 0.92);
+  background: var(--card); /* opaque: the lighting treats a see-through top as see-through */
 }
 .brand {
   display: flex;
