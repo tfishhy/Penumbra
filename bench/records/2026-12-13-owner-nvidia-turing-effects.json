@@ -1,0 +1,32 @@
+{
+  "source": "owner's PC, the published bench page with effects=1 (screenshot transcribed)",
+  "env": {
+    "date": "2026-12-13T02:02:51.883Z",
+    "userAgent": "Windows 10/11 x64, Chrome 158 (Opera-based UA)",
+    "gpu": { "vendor": "nvidia", "architecture": "turing" },
+    "devicePixelRatio": 1,
+    "viewport": [1919, 923],
+    "elements": 500,
+    "emissive": 0,
+    "haze": 0,
+    "effects": true,
+    "quality": "medium"
+  },
+  "idle": { "engineFrames": 0 },
+  "ticker": { "ticks": 10, "drawn": 0, "skipped": 10 },
+  "scroll": {
+    "fps": 164.9,
+    "frames": 825,
+    "dropped": 0,
+    "refreshMs": 6,
+    "frameMs": { "avg": 6.064, "p50": 6.1, "p95": 6.2, "max": 8.904 },
+    "engineCpuMs": { "avg": 0.121, "p50": 0.1, "p95": 0.2, "max": 1.1 },
+    "layoutReadMs": { "avg": 0.004, "p50": 0, "p95": 0, "max": 0.9 },
+    "gpuMs": {
+      "bin": { "avg": 0.072, "p50": 0.066, "p95": 0.131, "max": 0.131 },
+      "shade": { "avg": 1.657, "p50": 1.638, "p95": 1.835, "max": 2.097 },
+      "composite": { "avg": 3.312, "p50": 3.277, "p95": 3.604, "max": 3.932 },
+      "total": { "avg": 5.041, "p50": 5.046, "p95": 5.492, "max": 5.898 }
+    }
+  }
+}
