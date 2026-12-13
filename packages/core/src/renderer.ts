@@ -60,6 +60,8 @@ export interface SceneStats {
  * and hands the renderer final values.
  */
 export interface Renderer {
+  /** The element the lighting is drawn in (WebGPU's canvas), for the load fade. */
+  surface?: HTMLElement;
   /**
    * Resolves once what is set so far can be drawn (the WebGPU renderer's
    * pipelines compile asynchronously); with `afterRead` (the default), also

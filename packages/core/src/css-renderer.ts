@@ -99,6 +99,7 @@ export function cssShadow(
   opacity: number,
   lights: readonly Light[],
   tint: GlassTint | null = null,
+  edges = true,
 ): string {
   if (!(gap > 0) || opacity <= 0) return NO_SHADOW;
   const layers: string[] = [];
@@ -120,7 +121,7 @@ export function cssShadow(
       `${round(sx * gap)}px ${round(sy * gap)}px ${round(blur)}px rgb(${shadowRgb(l.shadowColor, tint)} / ${alpha})`,
     );
   }
-  if (edge && layers.length) layers.push(edge); // after the shadows
+  if (edges && edge && layers.length) layers.push(edge); // after the shadows
   return layers.length ? layers.join(", ") : NO_SHADOW;
 }
 
@@ -632,6 +633,16 @@ export function fallbackStylesheet(
   for (const depth of depths) {
     rules.push(
       `:where([data-depth="${depth}"]) { --penumbra-shadow: ${cssShadow(Number(depth), 1, lights)}; }`,
+    );
+  }
+  // Letters that cast shadows (data-depth-shape="text", roadmap 12.3): the
+  // GPU casts the glyphs; a box-shadow would cast the element's box (a grey
+  // slab behind a heading). text-shadow casts the glyphs, with the same sun
+  // and sky layers (they have no spread, so they are valid text-shadows);
+  // the lit edge is an inset box-shadow and has no text equivalent.
+  for (const depth of depths) {
+    rules.push(
+      `:where([data-depth="${depth}"][data-depth-shape="text"]) { box-shadow: none; text-shadow: ${cssShadow(Number(depth), 1, lights, null, false)}; }`,
     );
   }
   for (const [depth, material] of special) {

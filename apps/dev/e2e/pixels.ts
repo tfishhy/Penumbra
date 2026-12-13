@@ -54,6 +54,11 @@ export async function waitForScene(page: Page, path = "/"): Promise<void> {
     const scene = (window as unknown as { penumbra?: { settled?(): Promise<void> } }).penumbra;
     await scene?.settled?.();
   });
+  // The lighting fades in on load (fadeIn, 400 ms): sample it in full.
+  await page.waitForFunction(() => {
+    const c = document.querySelector("canvas[data-penumbra-overlay]");
+    return !c || getComputedStyle(c).opacity === "1";
+  });
 }
 
 /** Bounding box of a selector, as plain numbers. */

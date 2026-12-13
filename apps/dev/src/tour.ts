@@ -29,6 +29,12 @@ const SECTIONS: Section[] = [
     intro: "The basics: shadows from heights, the light following the pointer, scrolling.",
     items: [
       {
+        id: "home",
+        title: "The product page",
+        path: "home.html",
+        look: "Penumbra's own landing page, lit by Penumbra. The bar at the bottom switches WebGPU / CSS / Off and Day / Lamp / Night: does each look right, and would you ship it?",
+      },
+      {
         id: "showcase",
         title: "Showcase",
         path: "showcase.html",
@@ -54,7 +60,7 @@ const SECTIONS: Section[] = [
         css: true,
         more: [
           ["Robust page", "robust.html"],
-          ["Dev page", "index.html"],
+          ["Product page", "home.html"],
         ],
       },
       {

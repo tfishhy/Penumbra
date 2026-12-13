@@ -121,6 +121,15 @@ export interface SceneOptions extends OverlayOptions {
   worker?: boolean;
   /** Called after every rendered frame (benchmarks, debugging overlays). WebGPU only. */
   onFrameStats?: (stats: FrameStats) => void;
+  /**
+   * Fade the lighting in when it first appears, ms (default 400), or false
+   * to show it at once. WebGPU draws its first lit frame a moment after the
+   * page (it compiles its shaders first, off the page's thread); fading in
+   * makes that read as intended rather than as shadows popping in. Off
+   * under prefers-reduced-motion. The CSS fallback has no delay and
+   * doesn't fade.
+   */
+  fadeIn?: number | false;
 }
 
 /** The page as a surface (SceneOptions.floor). */
@@ -616,11 +625,30 @@ export function createScene(options: SceneOptions = {}): Scene {
       next = await startCss();
       nextMode = "css";
     }
+    // Hidden until its first lit frame, then faded in (fadeIn).
+    const surface = next?.surface;
+    const fade = options.fadeIn === false ? 0 : Math.max(options.fadeIn ?? 400, 0);
+    const fading = surface && fade > 0 && !prefs.current.reducedMotion;
+    if (fading) surface.style.opacity = "0";
     const adopted = adopt(next, nextMode);
     // Ready means the GPU's pipelines for what was set (adopt applied it
     // all) have compiled, off the page's thread. Not for the page's
     // elements: that needs a frame, and a hidden tab draws none.
     await renderer?.settled?.(false);
+    if (fading && !destroyed) {
+      // Two frames: the first lit one is drawn, then the fade starts over it.
+      const frame = () => new Promise((r) => requestAnimationFrame(r));
+      await Promise.race([frame().then(frame), new Promise((r) => setTimeout(r, 100))]);
+      surface.style.transition = `opacity ${fade}ms ease-out`;
+      surface.style.opacity = "1";
+      surface.addEventListener(
+        "transitionend",
+        () => {
+          surface.style.transition = "";
+        },
+        { once: true },
+      );
+    }
     return adopted;
   };
   // Loaded only where it's used: pages with WebGPU never fetch it.

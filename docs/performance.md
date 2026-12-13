@@ -173,6 +173,28 @@ pnpm --filter @penumbra/bench bench --worker            # every case again in a 
 
 Page parameters: `n`, `quality` (default `auto`), `duration`, `emissive`, `haze`, `effects` (`1` materials, `2` plus the Phase 12–13 effects), `new`, `worker`. Routine results go to `bench/results/` (not committed). Records kept on purpose are in `bench/records/` (see its README). The online [benchmark](https://tfishhy.github.io/Penumbra/bench/) runs the same page on your hardware.
 
+## Page load: what Penumbra adds
+
+Measured on the same page with the lighting off and on (Chromium, three loads each): first and largest contentful paint unchanged, layout shift 0, long tasks 0 ms (once 158 ms on a cold first load). The lighting is an overlay: it doesn't hold the page's content back, never moves its layout, and its canvas isn't a "largest contentful paint" candidate.
+
+What it does add:
+
+- **About 30 KB gzip** of JavaScript (the core; effects are lazy chunks a page fetches only if it uses them), cached after the first visit.
+- **A moment before the shadows appear.** WebGPU compiles its shaders first, off the page's thread (the page stays responsive meanwhile); then the lighting fades in over 400 ms (`fadeIn`; `false` to show it at once). Browsers cache compiled shaders, so return visits are quicker.
+
+To keep the download out of your page's critical path, load the engine after the page has loaded:
+
+```js
+// Your content first; the lighting once the page is idle.
+const light = () =>
+  import("penumbra-light").then(({ createScene }) => createScene({ quality: "auto" }));
+const later = (fn) => (window.requestIdleCallback ?? setTimeout)(fn);
+if (document.readyState === "complete") later(light);
+else addEventListener("load", () => later(light), { once: true });
+```
+
+With a bundler, the dynamic `import()` becomes its own chunk, so the 30 KB isn't in your main bundle at all. With a framework binding (`<DepthProvider>`, the Vue or Svelte one), lazy-load the component the same way your framework lazy-loads any other.
+
 ## Checklist for a fast page
 
 - [ ] Leave `quality: "auto"` on, unless you've measured a fixed level on your target devices.

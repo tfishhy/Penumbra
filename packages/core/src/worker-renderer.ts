@@ -175,6 +175,7 @@ export async function createWorkerRenderer(
   document.addEventListener("scroll", onScroll, { capture: true, passive: true });
 
   return {
+    surface: canvas,
     lost,
     setLights(lights, pointer) {
       send({ type: "lights", lights, pointer });

@@ -792,3 +792,15 @@ describe("anchorRule (roadmap 25.1: layers that scroll with the page)", () => {
     expect(night).toContain("top: 52px");
   });
 });
+
+describe("text-shaped elements without WebGPU (owner's product page)", () => {
+  it("cast their letters with text-shadow, not their box", () => {
+    const sun = resolveLight({ type: "directional" });
+    const sheet = fallbackStylesheet([["8", ""]], [sun], 0);
+    const rule = sheet.split("\n").find((r) => r.includes('[data-depth-shape="text"]')) ?? "";
+    expect(rule).toContain('[data-depth="8"]');
+    expect(rule).toContain("box-shadow: none");
+    expect(rule).toMatch(/text-shadow: -?[\d.]+px -?[\d.]+px [\d.]+px rgb/);
+    expect(rule).not.toContain("inset");
+  });
+});

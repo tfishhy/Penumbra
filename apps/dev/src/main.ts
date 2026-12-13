@@ -54,8 +54,11 @@ const quality = (params.get("quality") ?? "auto") as Quality;
 const renderer = (params.get("renderer") ?? "auto") as "auto" | "webgpu" | "css";
 
 // ?worker renders in a worker (OffscreenCanvas).
+// ?fade=0 shows the lighting at once; ?fade=<ms> sets the load fade.
+const fade = params.get("fade");
 const scene = createScene({
   renderer,
+  ...(fade !== null ? { fadeIn: Number(fade) > 0 ? Number(fade) : false } : {}),
   worker: params.has("worker"),
   quality,
   // No slabs given: the engine finds [data-depth] elements and keeps them in sync.

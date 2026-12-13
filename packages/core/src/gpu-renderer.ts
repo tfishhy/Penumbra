@@ -154,6 +154,7 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
   document.addEventListener("scroll", onScroll, { capture: true, passive: true });
 
   return {
+    surface: overlay.canvas,
     lost: overlay.lost,
     settled: async (afterRead = true) => {
       // Features the page's elements decide (glass, materials) are known

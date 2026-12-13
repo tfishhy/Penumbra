@@ -120,6 +120,13 @@ export class PenumbraSceneElement extends Base {
     const g = unit(this.getAttribute("gloss"), 1);
     if (g !== null) options.floor = { gloss: g };
     if (this.#lights) options.lights = this.#lights;
+    // fade-in="0" (or "false") shows the lighting at once; a number is the
+    // fade's ms. Read when the scene starts (the fade only happens then).
+    const f = this.getAttribute("fade-in");
+    if (f !== null) {
+      const ms = Number(f);
+      options.fadeIn = f === "false" || !(ms > 0) ? false : ms;
+    }
     return options;
   }
 
