@@ -64,6 +64,8 @@ export interface Renderer {
   surface?: HTMLElement;
   /** How much of the lighting is shown, 0..1: the load fade (WebGPU). */
   setFade?(fade: number): void;
+  /** Resolves when the GPU has finished all work submitted so far (WebGPU). */
+  gpuDone?(): Promise<void>;
   /**
    * Resolves once what is set so far can be drawn (the WebGPU renderer's
    * pipelines compile asynchronously); with `afterRead` (the default), also

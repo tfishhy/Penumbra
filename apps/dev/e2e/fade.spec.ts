@@ -23,7 +23,7 @@ async function load(page: Page, path: string) {
   const card = await page.locator(".card").first().boundingBox();
   if (!card) throw new Error("no card");
   const at: [number, number] = [card.x + card.width / 2, card.y + card.height + 8];
-  await page.clock.runFor(32); // the fade's first frame: strength ≈ 0
+  await page.clock.runFor(16); // the fade's first frame: strength ≈ 0
   const [start = []] = await samplePixels(page, [at]);
   await page.clock.fastForward(1000);
   await page.clock.runFor(32);

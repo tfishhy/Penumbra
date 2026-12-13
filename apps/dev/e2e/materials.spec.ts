@@ -171,6 +171,8 @@ async function rimProfile(page: Page, material: string) {
 }
 
 test("half-res lighting shades rims exactly: medium matches high", async ({ page }) => {
+  // Two loads at DPR 2: ~50 s in software alone, more under a parallel run.
+  test.setTimeout(120_000);
   // Frosted has the widest bevel (3 CSS px): at 2× a medium-quality lighting
   // texel is 1 CSS px, so without the composite's bevel band its rim would be
   // interpolated (measured: off by up to 8 levels).
