@@ -1,8 +1,10 @@
 // Embossed text on the page (data-depth-text): the root's emboss properties
 // kept in step with the lights. Loaded by the scene the first time a page
 // has embossed text; the pure parts (embossShadows, keyShadowDirection) are
-// in emboss.ts.
-import { embossShadows, keyShadowDirection } from "./emboss.ts";
+// in emboss.ts, passed in by the scene: the core exports them anyway, and
+// imported here they became a chunk of their own that both shared, which
+// gzipped 0.2 KB larger than the same code inside the core's (roadmap 26.2).
+import type * as EmbossMath from "./emboss.ts";
 import type { Light } from "./light.ts";
 
 const STYLE_ID = "penumbra-emboss";
@@ -16,7 +18,10 @@ const CSS =
  * does nothing on a page without `[data-depth-text]`, checked again when
  * `rescan` is called (on light and theme changes, not every pointer move).
  */
-export function createEmboss(doc: Document = document) {
+export function createEmboss(
+  { embossShadows, keyShadowDirection }: typeof EmbossMath,
+  doc: Document = document,
+) {
   let present = false;
   let written = "";
   const rescan = () => {
