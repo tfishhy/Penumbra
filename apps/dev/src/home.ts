@@ -3,9 +3,9 @@ import { createScene, type LightInput, type Scene, sunAt } from "penumbra-light"
 // The product page (home.html): Penumbra's landing page, lit by Penumbra.
 //
 // One scene lights the whole page. Its lights are the mood's (day, evening,
-// night) plus two you can touch: the hero's desk lamp (drag it; its cord
-// switches it, fading) and the playground's source (a pendant lamp or a
-// candle you drag, a neon sign, a window). The compare bar switches the
+// night) plus two you can touch: the hero's light (drag its handle; a click
+// switches it, fading) and the playground's source (a bulb or a candle you
+// drag, a neon sign, a window). The compare bar switches the
 // renderer (WebGPU, the CSS fallback that browsers without WebGPU get, or
 // off). Renderer and mood are kept in the URL
 // (?renderer=webgpu|css|off&mood=day|lamp|night) so a view can be shared.
@@ -48,25 +48,27 @@ function rectOf(el: Element) {
   return { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height };
 }
 
+/** The centre of an element, in document px. */
+function centreOf(el: Element) {
+  const r = rectOf(el);
+  return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+}
+
 /**
- * The hero's desk lamp: a spotlight from its bulb, aimed just below it, so
- * it shines down from the shade onto the desk and not up the wall.
+ * The hero's light: a warm point light at the handle, a little above the
+ * page. Drag it and every shadow in the hero turns away from it.
  */
 function heroLamp(): LightInput {
-  const b = rectOf($(".lamp .bulb"));
-  const x = b.x + b.w / 2;
-  const y = b.y + b.h;
+  const { x, y } = centreOf($("#orb"));
   return {
-    type: "spot",
+    type: "point",
     x,
     y,
-    height: 190,
-    target: { x: x + 20, y: y + 150 },
-    cone: 34,
+    height: 150,
     size: 18,
-    radius: 900,
-    temperature: 2700,
-    intensity: 1.4,
+    radius: 820,
+    temperature: 2900,
+    intensity: 1.5,
   } as LightInput;
 }
 
@@ -76,11 +78,11 @@ function playLight(): LightInput {
   const { height, size, kelvin } = play;
   switch (play.kind) {
     case "candle": {
-      const f = rectOf($(".flame"));
+      const f = centreOf($("#candle-flame"));
       return {
         type: "point",
-        x: f.x + f.w / 2,
-        y: f.y + f.h / 2,
+        x: f.x,
+        y: f.y,
         height: Math.max(40, Math.round(height * 0.35)),
         size: 6,
         radius: 520,
@@ -116,15 +118,13 @@ function playLight(): LightInput {
         pattern: { shape: "window", size: 140 },
       } as LightInput;
     default: {
-      const x = src.x + src.w / 2;
-      const y = src.y + src.h;
+      // A bare bulb: a point light at the handle, `height` above the page.
+      const { x, y } = centreOf($("#pendant-bulb"));
       return {
-        type: "spot",
+        type: "point",
         x,
         y,
         height,
-        target: { x, y: y + 120 },
-        cone: 30,
         size,
         radius: 900,
         temperature: kelvin,
@@ -169,12 +169,12 @@ function lighting(): { lights: LightInput[]; night: number } {
         { type: "cursor", color: "#ffc98f" },
         { type: "ambient", strength: 0.22 },
       ],
-      night: 0.78,
+      night: 0.6,
     };
-  // Evening: a low golden sun across the page, the lamp warm on the desk.
+  // Evening: a warm afternoon sun across the page, and the hero's light.
   return {
     lights: [
-      { type: "directional", ...sunAt(17.6), strength: 0.45 } as LightInput,
+      { type: "directional", ...sunAt(15.5), strength: 0.4 } as LightInput,
       ...own,
       { type: "ambient", strength: 0.3 },
     ],
@@ -199,7 +199,7 @@ function start() {
   const { lights, night } = lighting();
   show("starting…", "starting");
   const next = createScene({
-    theme: "light",
+    theme: mood === "night" ? "dark" : "light",
     renderer,
     lights,
     night,
@@ -235,6 +235,21 @@ function relightSoon() {
     pending = false;
     relight();
   });
+}
+
+/**
+ * Night turns the page itself dark (home.css html.night), not just the
+ * lighting: colours glide across while .switching is on.
+ */
+let switching = 0;
+function paintNight(glide: boolean) {
+  const root = document.documentElement;
+  if (glide && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    root.classList.add("switching");
+    clearTimeout(switching);
+    switching = window.setTimeout(() => root.classList.remove("switching"), 950);
+  }
+  root.classList.toggle("night", mood === "night");
 }
 
 function syncButtons() {
@@ -276,6 +291,8 @@ for (const b of $$<HTMLButtonElement>("[data-mood]")) {
     if (next === mood) return;
     mood = next;
     syncButtons();
+    paintNight(true);
+    scene?.setTheme(mood === "night" ? "dark" : "light");
     relight(900);
   });
 }
@@ -288,13 +305,13 @@ for (const b of $$<HTMLButtonElement>("[data-mood]")) {
 function draggable(el: HTMLElement, box: HTMLElement, limit = { top: 0, bottom: 1 }) {
   let from: { x: number; y: number; left: number; top: number } | null = null;
   el.addEventListener("pointerdown", (e) => {
-    if ((e.target as Element).closest("button")) return; // the cord is a button
     from = { x: e.clientX, y: e.clientY, left: el.offsetLeft, top: el.offsetTop };
     el.setPointerCapture(e.pointerId);
     e.preventDefault();
   });
   el.addEventListener("pointermove", (e) => {
     if (!from) return;
+    if (Math.abs(e.clientX - from.x) + Math.abs(e.clientY - from.y) > 3) el.dataset.dragged = "1";
     const maxX = box.clientWidth - el.offsetWidth;
     const minY = box.clientHeight * limit.top;
     const maxY = box.clientHeight * limit.bottom - el.offsetHeight;
@@ -313,27 +330,32 @@ function draggable(el: HTMLElement, box: HTMLElement, limit = { top: 0, bottom: 
   el.addEventListener("pointercancel", end);
 }
 
-// The hero lamp: drag it; its cord switches it.
-draggable($("#lamp"), $("#desk"), { top: 0, bottom: 0.62 });
-$<HTMLButtonElement>("#cord").addEventListener("click", () => {
+// The hero's light: drag it anywhere on the desk; a click (no drag)
+// switches it off and on.
+const orb = $<HTMLButtonElement>("#orb");
+draggable(orb, $("#desk"));
+orb.addEventListener("click", () => {
+  if (orb.dataset.dragged) {
+    delete orb.dataset.dragged;
+    return;
+  }
   lampOn = !lampOn;
-  $("#lamp").classList.toggle("off", !lampOn);
-  $("#cord").setAttribute("aria-pressed", String(lampOn));
+  orb.classList.toggle("off", !lampOn);
   relight(500);
 });
 
 // The playground.
 const room = $<HTMLElement>("#room");
-draggable($(".src-lamp"), room, { top: 0.02, bottom: 0.55 });
-draggable($(".src-candle"), room, { top: 0.4, bottom: 0.98 });
+draggable($(".src-lamp"), room);
+draggable($(".src-candle"), room);
 const HINTS: Record<Kind, string> = {
-  lamp: "Drag the lamp",
+  lamp: "Drag the bulb",
   candle: "Drag the candle",
   neon: "A neon sign on the wall",
   window: "Sun through the window",
 };
 const NOTES: Record<Kind, string> = {
-  lamp: "A pendant lamp: a spotlight aimed straight down from its shade. Drag it and its pool and shadows follow; raise it and the pool grows and softens.",
+  lamp: "A bare bulb: a point light above the page. Drag it and the shadows swing away from it; raise it and they shorten and soften.",
   candle:
     "A candle: a low, warm point light that flickers. Low lights cast long shadows: drag it close to the card.",
   neon: "A neon sign: a glowing element with a tube light along it. Its pink light falls on the wall and the desk, and it breathes slowly (pulse).",
@@ -434,6 +456,7 @@ addEventListener("resize", () => {
 });
 
 room.dataset.kind = play.kind;
+paintNight(false);
 syncButtons();
 showCode();
 start();

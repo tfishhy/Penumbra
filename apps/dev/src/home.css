@@ -1,28 +1,41 @@
-/* The product page (home.html). A quiet paper page so the light is the
-   loudest thing on it: warm neutrals, one accent (lamplight amber), a light
+/* The product page (home.html). A quiet stone-grey page so the light is
+   the loudest thing on it: cool neutrals, one accent (lamplight amber), a light
    serif for headlines, mono labels, hairline rules. Heights and materials
    are in the markup; this file is only the design. */
 :root {
-  --paper: oklch(96.8% 0.008 80);
-  --raised: oklch(99.2% 0.004 80);
-  --deep: oklch(93.5% 0.01 80);
+  --paper: oklch(95.6% 0.005 250);
+  --raised: oklch(99.3% 0.002 250);
+  --deep: oklch(92.4% 0.006 250);
   --wood: oklch(84% 0.035 65);
-  --ink: oklch(21% 0.012 60);
-  --text: oklch(25% 0.012 60);
-  --muted: oklch(46% 0.014 60);
-  --faint: oklch(57% 0.012 60);
-  --rule: oklch(20% 0.012 60 / 0.1);
+  --ink: oklch(20% 0.012 260);
+  --text: oklch(25% 0.012 260);
+  --muted: oklch(42% 0.012 260);
+  --faint: oklch(48% 0.01 260);
+  --rule: oklch(20% 0.012 260 / 0.11);
   --amber: oklch(82% 0.16 75);
-  --amber-deep: oklch(60% 0.14 60);
+  --amber-deep: oklch(50% 0.13 55);
   --on-amber: oklch(18% 0.03 70);
   --instrument: oklch(22% 0.01 60);
   --instrument-text: oklch(92% 0.006 80);
   --instrument-muted: oklch(66% 0.01 80);
-  --display: "Fraunces", Georgia, "Times New Roman", serif;
-  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --display: "Newsreader", Georgia, "Times New Roman", serif;
+  --body: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
   --wrap: 1200px;
+}
+/* Night: the page itself goes dark, and the lamps light it. */
+html.night {
+  --paper: oklch(17% 0.012 260);
+  --raised: oklch(22% 0.014 260);
+  --deep: oklch(14% 0.012 260);
+  --wood: oklch(26% 0.025 50);
+  --ink: oklch(94% 0.006 250);
+  --text: oklch(88% 0.006 250);
+  --muted: oklch(70% 0.012 80);
+  --faint: oklch(60% 0.012 80);
+  --rule: oklch(100% 0 0 / 0.1);
+  --instrument: oklch(12% 0.01 260);
 }
 * {
   box-sizing: border-box;
@@ -53,10 +66,6 @@ code {
 }
 .faint {
   color: var(--faint);
-}
-.eyebrow {
-  margin: 0 0 14px;
-  color: var(--amber-deep);
 }
 h1,
 h2 {
@@ -278,102 +287,69 @@ h4 {
   position: relative;
   height: 470px;
   border-radius: 18px;
-  background: radial-gradient(120% 80% at 50% 0%, oklch(98% 0.01 80), transparent 70%), var(--deep);
+  background: var(--deep);
   box-shadow: inset 0 0 0 1px var(--rule);
   overflow: hidden;
   touch-action: none;
 }
-.lamp {
+/* The hero's light: a handle, not a drawing. Its glow is CSS; the light
+   it casts on the page is Penumbra's (a point light at its centre). */
+.orb {
   position: absolute;
-  left: 56px;
-  top: 40px;
-  width: 170px;
-  height: 260px;
-  cursor: grab;
-  user-select: none;
-}
-.lamp:active {
-  cursor: grabbing;
-}
-.lamp-head {
-  position: absolute;
-  left: 70px;
-  top: 0;
-  width: 96px;
-  height: 52px;
-  border-radius: 48px 48px 10px 10px;
-  background: linear-gradient(160deg, #3a3631, #1f1c19);
-  transform: rotate(14deg);
-  transform-origin: 30% 100%;
-}
-.lamp .bulb,
-.src-lamp .bulb {
-  position: absolute;
-  left: 50%;
-  bottom: -9px;
-  width: 30px;
-  height: 14px;
-  border-radius: 0 0 16px 16px;
-  background: #fff6dc;
-  box-shadow:
-    0 0 18px 6px oklch(88% 0.12 80 / 0.9),
-    0 0 50px 18px oklch(85% 0.14 75 / 0.45);
-  transform: translateX(-50%);
-  transition:
-    opacity 0.5s var(--ease),
-    box-shadow 0.5s var(--ease);
-}
-.lamp.off .bulb {
-  background: #b9b2a5;
-  box-shadow: none;
-}
-.lamp-arm {
-  position: absolute;
-  left: 70px;
-  top: 44px;
-  width: 8px;
-  height: 180px;
-  border-radius: 4px;
-  background: linear-gradient(90deg, #4a4540, #26221f);
-  transform: rotate(-12deg);
-  transform-origin: 50% 100%;
-}
-.lamp-base {
-  position: absolute;
-  left: 30px;
-  top: 222px;
-  width: 92px;
-  height: 22px;
-  border-radius: 46px 46px 8px 8px;
-  background: linear-gradient(160deg, #3a3631, #1c1916);
-}
-.cord {
-  position: absolute;
-  left: 150px;
-  top: 52px;
-  width: 22px;
-  height: 92px;
+  left: 56%;
+  top: 70px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 0;
-  background: linear-gradient(#77706a, #77706a) 50% 0 / 2px 70px no-repeat;
-  cursor: pointer;
-  transition: transform 0.3s var(--ease);
+  border-radius: 50%;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
 }
-.cord .knob {
-  position: absolute;
-  left: 4px;
-  bottom: 6px;
-  width: 14px;
-  height: 18px;
-  border-radius: 7px;
-  background: var(--amber);
+.orb:active {
+  cursor: grabbing;
 }
-.cord:active {
-  transform: translateY(10px);
-}
-.cord:focus-visible {
+.orb:focus-visible {
   outline: 2px solid var(--amber-deep);
-  outline-offset: 2px;
+  outline-offset: 4px;
+}
+.orb-core {
+  position: absolute;
+  inset: 12px;
+  border-radius: 50%;
+  background: oklch(97% 0.05 85);
+  box-shadow:
+    0 0 0 6px oklch(88% 0.12 80 / 0.35),
+    0 0 24px 8px oklch(85% 0.14 75 / 0.55);
+  transition:
+    background-color 0.5s var(--ease),
+    box-shadow 0.5s var(--ease);
+}
+.orb.off .orb-core {
+  background: var(--faint);
+  box-shadow: 0 0 0 6px var(--rule);
+}
+.orb.small .orb-core {
+  inset: 15px;
+  background: oklch(90% 0.12 70);
+  box-shadow:
+    0 0 0 4px oklch(80% 0.16 60 / 0.35),
+    0 0 18px 6px oklch(75% 0.17 55 / 0.55);
+  animation: flicker 1.4s ease-in-out infinite alternate;
+}
+@keyframes flicker {
+  40% {
+    opacity: 0.85;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orb.small .orb-core {
+    animation: none;
+  }
 }
 .release {
   position: absolute;
@@ -383,7 +359,7 @@ h4 {
   padding: 18px 20px;
   border-radius: 10px;
   background: var(--raised);
-  border-left: 3px solid var(--amber);
+  border: 1px solid var(--rule);
 }
 .release header,
 .release footer {
@@ -396,7 +372,7 @@ h4 {
   color: oklch(50% 0.12 155);
   font-weight: 500;
 }
-.release h3 {
+.release-title {
   margin: 12px 0 14px;
   font: 400 24px / 1.15 var(--display);
 }
@@ -415,24 +391,24 @@ h4 {
 .release footer span {
   color: var(--muted);
 }
-.coaster {
+.toast {
   position: absolute;
-  right: 40px;
+  right: 32px;
   top: 150px;
-  width: 110px;
-  height: 110px;
-  border-radius: 50%;
-  background: oklch(78% 0.14 60 / 0.55);
+  display: grid;
+  gap: 2px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: oklch(86% 0.1 70 / 0.5);
+  border: 1px solid oklch(100% 0 0 / 0.5);
+  font-size: 13px;
 }
-.pen {
-  position: absolute;
-  left: 60px;
-  bottom: 44px;
-  width: 150px;
-  height: 12px;
-  border-radius: 6px;
-  background: linear-gradient(#e9e9eb, #9ea2a9);
-  transform: rotate(-8deg);
+.toast b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.toast span {
+  color: var(--muted);
 }
 /* Annotation tags: what to look at, or what to try. */
 .tag {
@@ -450,13 +426,9 @@ h4 {
   left: 20px;
   top: 14px;
 }
-.tag-cord {
-  left: 190px;
-  top: 120px;
-}
 .tag-glass {
-  right: 24px;
-  top: 272px;
+  right: 32px;
+  top: 116px;
 }
 
 /* Measured facts. */
@@ -591,10 +563,6 @@ h4 {
 }
 .cell.grid-bg {
   background-color: var(--raised);
-  background-image:
-    linear-gradient(var(--rule) 1px, transparent 1px),
-    linear-gradient(90deg, var(--rule) 1px, transparent 1px);
-  background-size: 24px 24px;
 }
 .hero-card {
   display: grid;
@@ -663,7 +631,7 @@ h4 {
   border: 0;
   border-radius: 10px;
   background: #ff8a3d;
-  color: #fff;
+  color: oklch(20% 0.04 50);
   font: 500 14px var(--body);
 }
 .neighbour {
@@ -732,51 +700,14 @@ h4 {
 .room[data-kind="window"] .src-window {
   display: block;
 }
-/* A pendant lamp's shade, seen from the side: drag it anywhere. */
+/* The playground's bulb and candle: handles like the hero's light. */
 .src-lamp {
   left: 46%;
-  top: 22px;
-  width: 90px;
-  height: 46px;
-  border-radius: 46px 46px 8px 8px;
-  background: linear-gradient(160deg, #3a3631, #1f1c19);
-  cursor: grab;
+  top: 40px;
 }
-.src-lamp::before {
-  content: "";
-  position: absolute;
-  left: 44px;
-  bottom: 46px;
-  width: 2px;
-  height: 400px;
-  background: #6d665f;
-}
-/* A candle: drag it along the desk. */
 .src-candle {
   left: 72%;
-  top: 40%;
-  width: 26px;
-  height: 62px;
-  border-radius: 4px 4px 2px 2px;
-  background: linear-gradient(90deg, #efe6d4, #d9ccb2);
-  cursor: grab;
-}
-.flame {
-  position: absolute;
-  left: 50%;
-  top: -24px;
-  width: 14px;
-  height: 22px;
-  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
-  background: radial-gradient(circle at 50% 70%, #fff4c4, #ffb340 55%, #ff7a1a);
-  box-shadow: 0 0 24px 8px oklch(80% 0.17 65 / 0.55);
-  transform: translateX(-50%);
-  animation: flame 0.9s ease-in-out infinite alternate;
-}
-@keyframes flame {
-  to {
-    transform: translateX(-50%) scale(0.92, 1.08) rotate(3deg);
-  }
+  top: 52%;
 }
 /* A neon sign on the wall. */
 .src-neon {
@@ -1329,23 +1260,18 @@ h4 {
   .desk {
     height: 440px;
   }
-  .lamp {
-    left: 10px;
-  }
   .release {
     left: 16px;
     right: 16px;
     top: 300px;
     width: auto;
   }
-  .tag-glass,
-  .pen {
+  .tag-glass {
     display: none;
   }
-  .coaster {
+  .toast {
     right: 16px;
-    width: 80px;
-    height: 80px;
+    top: 120px;
   }
   .mosaic {
     grid-template-columns: 1fr;
@@ -1374,4 +1300,19 @@ h4 {
     text-align: center;
     font-size: 11px;
   }
+}
+
+/* While switching day and night, colours glide (home.ts sets .switching). */
+html.switching *,
+html.switching *::before,
+html.switching *::after {
+  transition:
+    background-color 0.9s var(--ease),
+    color 0.9s var(--ease),
+    border-color 0.9s var(--ease) !important;
+}
+
+/* No lone last words. */
+p {
+  text-wrap: pretty;
 }
