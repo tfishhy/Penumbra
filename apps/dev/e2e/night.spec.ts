@@ -10,6 +10,7 @@ test.use({ viewport: { width: 1280, height: 800 } });
 interface Scene {
   setNight(n: number): void;
   setLights(lights: object[]): void;
+  settled(): Promise<void>;
 }
 
 const lum = ([r = 0, g = 0, b = 0]: number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -160,6 +161,8 @@ test("night: a lamp's shadow is the room without that lamp, never darker", async
       scene.setLights(ls);
       scene.setNight(1);
     }, lights);
+    // Night's shaders compile in the background (loaded on first use).
+    await page.evaluate(() => (window as unknown as { penumbra: Scene }).penumbra.settled());
     await page.waitForTimeout(800);
     return (await samplePixels(page, [at]))[0] ?? [];
   };
