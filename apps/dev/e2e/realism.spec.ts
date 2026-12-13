@@ -448,11 +448,25 @@ test("glass: the edge away from the light glows (refraction), the inside edge is
       "position:absolute;left:500px;top:300px;width:240px;height:180px;border-radius:12px;background:#202024";
     document.body.append(d);
   });
+  // A frame reads the pane; its glass shaders then compile in the background.
+  await page.waitForTimeout(400);
+  await page.evaluate(() =>
+    (window as unknown as { penumbra: { settled(): Promise<void> } }).penumbra.settled(),
+  );
+  // Each change of lights can need other shaders: wait until they're drawn.
   const set = (lights: unknown[]) =>
-    page.evaluate((lights) => {
-      (window as unknown as { penumbra: { setLights(l: unknown[]): void } }).penumbra.setLights(
-        lights,
-      );
+    page.evaluate(async (lights) => {
+      const scene = (
+        window as unknown as {
+          penumbra: { setLights(l: unknown[]): void; settled(): Promise<void> };
+        }
+      ).penumbra;
+      scene.setLights(lights);
+      // A frame can turn on more (what it reads and packs): settle a few.
+      for (let i = 0; i < 3; i++) {
+        await new Promise(requestAnimationFrame);
+        await scene.settled();
+      }
     }, lights);
   const sum = (c: [number, number, number] | undefined) => (c ? c[0] + c[1] + c[2] : 0);
   // 4 px inside the right edge (past the 2 px bevel: no rim light there).

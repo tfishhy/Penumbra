@@ -55,10 +55,7 @@ export async function waitForScene(page: Page, path = "/"): Promise<void> {
     await scene?.settled?.();
   });
   // The lighting fades in on load (fadeIn, 400 ms): sample it in full.
-  await page.waitForFunction(() => {
-    const c = document.querySelector("canvas[data-penumbra-overlay]");
-    return !c || getComputedStyle(c).opacity === "1";
-  });
+  await page.waitForFunction(() => !document.querySelector("[data-penumbra-fading]"));
 }
 
 /** Bounding box of a selector, as plain numbers. */

@@ -156,6 +156,10 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
   return {
     surface: overlay.canvas,
     lost: overlay.lost,
+    setFade(fade) {
+      shadows.setFade(fade);
+      changed();
+    },
     settled: async (afterRead = true) => {
       // Features the page's elements decide (glass, materials) are known
       // after a frame has read them. `ready` doesn't wait for that frame:

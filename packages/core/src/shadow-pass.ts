@@ -82,6 +82,8 @@ export interface ShadowPass {
   setSlabs(slabs: readonly Slab[]): number;
   /** How dark the room is away from the lights, 0 (day) .. 1 (night). Default 0. */
   setNight(night: number): void;
+  /** How much of the lighting is shown, 0..1 (the load fade; 1 otherwise). */
+  setFade(fade: number): void;
   /** Elements as solid blocks (attached, contact-hardening shadows) or floating plates. */
   setGrounded(grounded: boolean): void;
   /** How glossy the page is, 0..1: reflections of raised elements (see reflected). */
@@ -548,6 +550,7 @@ export function createShadowPass(
   const uniformF32 = new Float32Array(uniformData);
   const uniformU32 = new Uint32Array(uniformData);
   uniformF32.set([1, 1, 1], 12); // pageColor: white until the page says otherwise
+  uniformF32[22] = 1; // fade: the lighting in full (see setFade)
   const uniformBuffer = device.createBuffer({
     label: "penumbra uniforms",
     size: UNIFORM_BYTES,
@@ -959,6 +962,10 @@ export function createShadowPass(
       loadBounce();
       const uploaded = range ? range[1] - range[0] : 0;
       return lightsChanged ? Math.max(uploaded, 1) : uploaded;
+    },
+
+    setFade(fade) {
+      uniformF32[22] = Math.min(Math.max(fade, 0), 1);
     },
 
     setNight(night) {

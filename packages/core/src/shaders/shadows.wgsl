@@ -1240,7 +1240,12 @@ fn fs_main(@builtin(position) frag: vec4f) -> @location(0) vec4f {
 // deterministic per pixel (frames that don't change stay identical).
 // The same offset on colour and alpha keeps colour ≤ alpha (premultiplied);
 // pixels with no effect at all stay exactly transparent.
-fn dither(c: vec4f, px: vec2f) -> vec4f {
+fn dither(lit: vec4f, px: vec2f) -> vec4f {
+  // Every pixel the canvas shows passes here: scaling the premultiplied
+  // colour and alpha together fades the whole lighting (u.fade, the load
+  // fade) as if the overlay's opacity changed, without touching the
+  // canvas's CSS (an animated opacity stalled Chromium's software compositor).
+  let c = lit * u.fade;
   if (c.a <= 0.0) {
     return c;
   }

@@ -51,6 +51,9 @@ struct Uniforms {
   // Document position of the viewport's top-left corner (window.scrollX/Y):
   // what fixed elements and viewport-fixed lights are placed against.
   view: vec2f,
+  // How much of the lighting is shown, 0..1: the load fade (SceneOptions
+  // .fadeIn) ramps it up once; 1 otherwise. Applied in dither().
+  fade: f32,
 }
 
 // One light; see LIGHT_FLOATS in src/light.ts for the packing.

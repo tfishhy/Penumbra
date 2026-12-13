@@ -625,34 +625,31 @@ export function createScene(options: SceneOptions = {}): Scene {
       next = await startCss();
       nextMode = "css";
     }
-    // Hidden until its first lit frame, then faded in (fadeIn).
-    const surface = next?.surface;
+    // Hidden until its first lit frame, then faded in (fadeIn): the
+    // lighting's own strength (a shader uniform) ramps from 0 to 1, so the
+    // canvas composites as ever (animating its CSS opacity stalled
+    // Chromium's software compositor).
     const fade = options.fadeIn === false ? 0 : Math.max(options.fadeIn ?? 400, 0);
-    const fading = surface && fade > 0 && !prefs.current.reducedMotion;
-    // 0.01, not 0: a WebGPU canvas at opacity 0 isn't drawn at all, and
-    // Chromium then stalled screenshots of the page for good (software
-    // rendering, a held clock). 1 % is invisible all the same.
-    if (fading) surface.style.opacity = "0.01";
+    const fader = fade > 0 && !prefs.current.reducedMotion ? next?.setFade : undefined;
+    fader?.call(next, 0);
     const adopted = adopt(next, nextMode);
     // Ready means the GPU's pipelines for what was set (adopt applied it
     // all) have compiled, off the page's thread. Not for the page's
     // elements: that needs a frame, and a hidden tab draws none.
     await renderer?.settled?.(false);
-    if (fading && !destroyed) {
-      // A short delay lets the first lit frame be drawn before the fade
-      // starts over it. CSS's own clock, not the page's timers or frames
-      // (a background tab, or a test holding the page's clock, has none).
-      surface.style.transition = `opacity ${fade}ms ease-out 50ms`;
-      surface.style.opacity = "1";
-      surface.addEventListener(
-        "transitionend",
-        () => {
-          // Back to how it was before the fade: no inline styles left.
-          surface.style.transition = "";
-          surface.style.opacity = "";
-        },
-        { once: true },
-      );
+    if (fader && next && !destroyed) {
+      // Marked while it runs, so a page (or a test) can wait for it.
+      next.surface?.setAttribute("data-penumbra-fading", "");
+      let t0 = -1;
+      const step = (now: number) => {
+        if (destroyed || renderer !== next) return;
+        if (t0 < 0) t0 = now; // from the first frame drawn after ready
+        const t = Math.min((now - t0) / fade, 1);
+        fader.call(next, t * t * (3 - 2 * t)); // smoothstep: eases in and out
+        if (t < 1) requestAnimationFrame(step);
+        else next.surface?.removeAttribute("data-penumbra-fading");
+      };
+      requestAnimationFrame(step);
     }
     return adopted;
   };
