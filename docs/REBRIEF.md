@@ -142,6 +142,8 @@ The site draft runs with `pnpm --filter @penumbra/site dev`. Use Chrome or Edge,
 
 ## Numbers (resume metrics)
 
+- **First real-hardware run (owner's PC, NVIDIA Turing, Chrome on Windows, 1919 × 923, 500 lit elements, medium):** 165 fps scrolling with 0 of 826 frames dropped; engine main thread 0.1 ms a frame (p50; budget 1 ms); GPU 1.6 ms a frame (avg; composite 1.0, shade 0.44, bin 0.09); 0 idle frames. `bench/records/2026-12-13-owner-nvidia-turing.json`. Integrated graphics (the budget's target, ≤ 4 ms) and phones are still to be measured.
+
 Measured in this cloud container with SwiftShader (software WebGPU), 1280 × 720, quality medium. GPU times on a software renderer only compare features with each other; real-GPU numbers are an owner check. Files: `bench/records/2026-12-10-software-passes.json` (per pass) and `bench/records/2026-12-10-software-capacity.json` (capacity). Re-run with `pnpm --filter @penumbra/bench bench --capacity` (add `--software` here, nothing on a real machine).
 
 - **Main thread, the budget software measures faithfully:** while scrolling, the engine costs 0.2–0.3 ms per frame (p50) at every size tried, from 50 to 3,200 lit elements: more than 3,200 elements fit the 1 ms budget (the search stops at 4,000). Idle pages draw 0 frames, and a ticking clock that moves nothing lit draws 0 frames.
