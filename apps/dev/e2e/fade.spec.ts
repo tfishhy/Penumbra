@@ -11,11 +11,13 @@ const luma = ([r = 0, g = 0, b = 0]: number[]) => 0.2126 * r + 0.7152 * g + 0.07
 
 /** Whether the fade mark showed after ready, and the page's look before and after. */
 async function load(page: Page, path: string) {
+  // Held from the start: the fade's frames run only when the test moves
+  // time on, 16 ms apart (in software real frames come ~1 s apart, and the
+  // engine then skips the fade: too slow to show it smoothly).
   await page.clock.install();
+  await page.clock.pauseAt(Date.now() + 1000);
   await page.goto(path);
   await page.locator("#status[data-state='ready']").waitFor();
-  // Held at ready: the fade's frames run only when the test moves time on.
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 50);
   const marked = await page.evaluate(() => !!document.querySelector("[data-penumbra-fading]"));
   // Below the dev page's first card: its shadow, once lit.
   const card = await page.locator(".card").first().boundingBox();

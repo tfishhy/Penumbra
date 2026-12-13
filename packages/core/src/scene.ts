@@ -641,10 +641,16 @@ export function createScene(options: SceneOptions = {}): Scene {
       // Marked while it runs, so a page (or a test) can wait for it.
       next.surface?.setAttribute("data-penumbra-fading", "");
       let t0 = -1;
+      let last = -1;
       const step = (now: number) => {
         if (destroyed || renderer !== next) return;
         if (t0 < 0) t0 = now; // from the first frame drawn after ready
-        const t = Math.min((now - t0) / fade, 1);
+        // Each step redraws the lighting. Where frames come over 100 ms
+        // apart (a slow device, software rendering) a fade would be choppy
+        // and cost seconds of GPU: show the lighting in full instead.
+        const slow = last >= 0 && now - last > 100;
+        last = now;
+        const t = slow ? 1 : Math.min((now - t0) / fade, 1);
         fader.call(next, t * t * (3 - 2 * t)); // smoothstep: eases in and out
         if (t < 1) requestAnimationFrame(step);
         else next.surface?.removeAttribute("data-penumbra-fading");
