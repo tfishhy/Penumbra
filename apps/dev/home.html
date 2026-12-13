@@ -6,149 +6,304 @@
     <title>Penumbra · real light for the web</title>
     <meta
       name="description"
-      content="Penumbra lights your HTML in real time: shadows from heights, real materials, lamps, glass and glow, over the page you already have."
+      content="Penumbra lights live HTML in real time with WebGPU: soft shadows from a height, lamps, glass and glow, over the page you already have."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
     />
     <link rel="stylesheet" href="/src/home.css" />
   </head>
   <body>
-    <!-- The product page (owner request, 2026-12-13): Penumbra's own landing
-         page, lit by Penumbra. Heights decide what is on top for the
-         lighting: the fixed nav (28) and the compare bar (30) stand above
-         everything that scrolls under them (≤ 26 while hovered). The bar at the bottom switches the renderer
-         (WebGPU, the CSS fallback, off) and the mood, to compare. -->
+    <!-- The product page (owner requests, 2026-12-13). Penumbra's landing page,
+         lit by Penumbra: every section is the engine at work. Heights decide
+         what the lighting puts on top, so the fixed bars stand above
+         everything that scrolls under them (nav 28, compare bar 30; page
+         content ≤ 26 even while hovered). -->
+    <div class="announce">
+      <span>New: shaders compile in the background, so pages never freeze while the lighting loads.</span>
+      <a href="https://github.com/tfishhy/Penumbra/blob/main/docs/performance.md">How load works →</a>
+    </div>
+
     <header class="nav" data-depth="28">
-      <a class="brand" href="#top"><span class="mark" aria-hidden="true"></span>Penumbra</a>
-      <nav aria-label="Sections">
-        <a href="#features">Features</a>
-        <a href="#materials">Materials</a>
-        <a href="#numbers">Performance</a>
-        <a href="#start">Get started</a>
-      </nav>
-      <a class="btn small" href="#start" data-depth="4" data-depth-hover="10" data-depth-press="1"
-        >Get started</a
+      <a class="brand" href="#top" aria-label="Penumbra home"
+        ><span class="mark" aria-hidden="true"></span>PENUMBRA</a
       >
+      <nav aria-label="Sections">
+        <a href="#difference">Features</a>
+        <a href="#playground">Playground</a>
+        <a href="#agents">Agents</a>
+        <a href="#built">Performance</a>
+        <a href="tutorial.html">Docs</a>
+      </nav>
+      <a class="nav-gh" href="https://github.com/tfishhy/Penumbra">GitHub ↗</a>
     </header>
 
     <main id="top">
+      <!-- Hero: the demo on the left, annotated; the pitch on the right. -->
       <section class="hero">
-        <div class="hero-copy">
-          <p class="eyebrow">WebGPU lighting for any web page</p>
-          <h1>Real light for the web.</h1>
-          <p class="lead">
-            Give your elements a height and Penumbra lights them: soft shadows, lamps, glass,
-            glow and reflections, drawn over the HTML you already have. No new layout, no
-            screenshots, nothing in the way of clicks or screen readers.
-          </p>
-          <div class="ctas">
-            <a class="btn primary" href="#start" data-depth="6" data-depth-hover="14" data-depth-press="2"
-              >Get started</a
-            >
-            <a class="btn" href="tour.html" data-depth="4" data-depth-hover="10" data-depth-press="1"
-              >See every feature</a
-            >
-          </div>
-          <pre class="install" data-depth="10"><code>npm install penumbra-light</code></pre>
+        <div class="demo" aria-hidden="true">
+          <article class="release" data-depth="22" data-material="gloss">
+            <header><span class="mono">RELEASE · 14</span><span class="ok">● On track</span></header>
+            <h3>Ship the launch plan by Friday.</h3>
+            <p>Owners, dependencies and decisions in one view.</p>
+            <div class="meter"><i style="width: 72%"></i></div>
+            <footer>
+              <span>8 of 11 decisions closed</span>
+              <span class="chip" data-depth="6" data-depth-hover="12">Review →</span>
+            </footer>
+          </article>
+          <div class="glass-chip" data-depth="26" data-material="glass">Glass</div>
+          <div class="metal-chip" data-depth="18" data-material="metal">Ag</div>
+          <span class="tag t1">data-depth="22"</span>
+          <span class="tag t2">Soft shadow, from height</span>
+          <span class="tag t3">Glass tints its shadow</span>
+          <span class="tag t4">Metal catches the light</span>
         </div>
 
-        <div class="hero-visual" aria-hidden="true">
-          <div class="panel window" data-depth="16" data-material="gloss">
-            <div class="window-bar"><i></i><i></i><i></i></div>
-            <div class="window-body">
-              <div class="kpi" data-depth="5"><span>Revenue</span><b>$48.2k</b></div>
-              <div class="kpi" data-depth="5"><span>Orders</span><b>1,204</b></div>
-              <div class="chart" data-depth="3">
-                <span style="height: 40%"></span><span style="height: 65%"></span
-                ><span style="height: 50%"></span><span style="height: 80%"></span
-                ><span style="height: 70%"></span><span style="height: 95%"></span>
+        <div class="pitch">
+          <h1>Real light for the web.</h1>
+          <p class="lead">
+            Penumbra lights your HTML in real time with WebGPU. Give an element a height and it
+            casts a soft shadow; add lamps, glass, metal and glow. It's drawn over the page you
+            already have: no new layout, nothing in the way of clicks or screen readers.
+          </p>
+          <div class="ctas">
+            <a class="btn dark" href="#install" data-depth="6" data-depth-hover="14" data-depth-press="2"
+              >Install Penumbra <span aria-hidden="true">→</span></a
+            >
+            <a class="btn-link" href="#playground">Try the playground</a>
+          </div>
+          <div class="works">
+            <span class="mono faint">WORKS WITH</span>
+            <span>React</span><span>Vue</span><span>Svelte</span><span>Web Components</span><span>Plain HTML</span>
+          </div>
+          <fieldset class="moods" aria-label="Light the hero">
+            <button type="button" data-mood="day" aria-pressed="false">☀ sun</button>
+            <button type="button" data-mood="lamp" aria-pressed="false">◉ lamp</button>
+            <button type="button" data-mood="night" aria-pressed="false">☾ night</button>
+          </fieldset>
+        </div>
+      </section>
+
+      <!-- Measured facts, not testimonials. -->
+      <section class="facts" aria-label="Measured facts">
+        <div class="facts-track">
+          <div class="fact"><b>1.6 ms</b><span>GPU per frame, 500 lit elements, desktop</span></div>
+          <div class="fact"><b>0</b><span>frames drawn while the page is still</span></div>
+          <div class="fact"><b>~30 KB</b><span>gzip core; effects load only when used</span></div>
+          <div class="fact"><b>265</b><span>browser tests that check real pixels</span></div>
+          <div class="fact"><b>0.1 ms</b><span>JavaScript per frame while scrolling</span></div>
+          <div class="fact"><b>0</b><span>changes to layout, clicks or screen readers</span></div>
+        </div>
+      </section>
+
+      <!-- Materials, annotated, with the lighting switch. -->
+      <section id="difference" class="section">
+        <div class="section-head">
+          <div>
+            <h2>See what light does to a page.</h2>
+            <p class="sub">
+              Every tile below is plain HTML with a height and a material. Switch the lighting off
+              to see the page as it ships, and back on to see what Penumbra adds.
+            </p>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="lit" checked />
+            <span class="track" aria-hidden="true"></span>
+            <span>Lighting on</span>
+          </label>
+        </div>
+        <div class="mosaic">
+          <div class="cell wide warm">
+            <span class="tag">Gloss · data-depth="20"</span>
+            <article class="card hero-card" data-depth="20" data-material="gloss" data-depth-hover="26">
+              <span class="mono faint">QUARTERLY</span>
+              <b>$48.2k</b>
+              <span class="up">▲ 12 % this week</span>
+            </article>
+          </div>
+          <div class="cell grid-bg">
+            <span class="tag">Glass casts colour</span>
+            <div class="pane red" data-depth="26" data-material="glass">Red glass</div>
+            <div class="pane blue" data-depth="16" data-material="glass">Blue</div>
+          </div>
+          <div class="cell cool">
+            <span class="tag">Metal</span>
+            <div class="coin" data-depth="16" data-material="metal">Pt</div>
+          </div>
+          <div class="cell">
+            <span class="tag">Frosted</span>
+            <div class="frost" data-depth="14" data-material="frosted">Frosted panel</div>
+          </div>
+          <div class="cell mint">
+            <span class="tag">A glow lights its neighbours</span>
+            <button type="button" class="glow-btn" data-depth="8" data-material="emissive" data-emission="#ff8a3d">
+              Glowing button
+            </button>
+            <div class="neighbour" data-depth="10">Lit by the glow</div>
+          </div>
+          <div class="cell wide">
+            <span class="tag">Heights stack</span>
+            <div class="stack" data-depth="8">
+              <span class="mono faint">WORKSPACE</span>
+              <div class="stack" data-depth="7">
+                <span class="mono faint">PROJECT</span>
+                <div class="stack" data-depth="7"><span class="mono faint">TASK</span></div>
               </div>
             </div>
           </div>
-          <div class="panel glass red" data-depth="24" data-material="glass">Glass</div>
-          <div class="panel glass blue" data-depth="20" data-material="glass">casts colour</div>
-          <div class="pill live" data-depth="6">● Live</div>
-          <div class="panel chip" data-depth="12" data-material="metal">Metal</div>
         </div>
       </section>
 
-      <section id="features" class="section">
-        <h2>Light that understands your page</h2>
-        <p class="sub">Every lit element is still the same HTML: Penumbra only adds light.</p>
-        <div class="grid">
-          <article class="card" data-depth="10" data-depth-hover="22" data-depth-press="4">
-            <h3>Shadows from heights</h3>
-            <p>One attribute, <code>data-depth</code>. Higher elements cast longer, softer shadows, onto whatever is below them.</p>
-          </article>
-          <article class="card" data-depth="10" data-depth-hover="22" data-depth-press="4">
-            <h3>Every kind of light</h3>
-            <p>Sun, lamps, spotlights, softboxes, neon tubes, candles, the cursor, or an element of your page as the light.</p>
-          </article>
-          <article class="card" data-depth="10" data-depth-hover="22" data-depth-press="4">
-            <h3>Real materials</h3>
-            <p>Gloss, metal, glass that colours its shadow, frosted, velvet, iridescent and glowing elements.</p>
-          </article>
-          <article class="card" data-depth="10" data-depth-hover="22" data-depth-press="4">
-            <h3>Works without WebGPU</h3>
-            <p>Browsers without it get a CSS fallback with the same lights: try the switch below.</p>
-          </article>
-          <article class="card" data-depth="10" data-depth-hover="22" data-depth-press="4">
-            <h3>Never in the way</h3>
-            <p>An overlay that never moves your layout, blocks a click or reaches a screen reader. Reduced motion is respected.</p>
-          </article>
-          <article class="card" data-depth="10" data-depth-hover="22" data-depth-press="4">
-            <h3>React, Vue, Svelte, HTML</h3>
-            <p>Bindings for each, and <code>&lt;penumbra-scene&gt;</code> for everything else.</p>
-          </article>
-        </div>
-      </section>
-
-      <section id="materials" class="section">
-        <h2>Materials you can see</h2>
-        <p class="sub">Hover a tile: it rises, and its shadow grows with it.</p>
-        <div class="tiles">
-          <div class="tile" data-depth="12" data-depth-hover="26" data-depth-press="3">Matte</div>
-          <div class="tile gloss" data-depth="12" data-depth-hover="26" data-depth-press="3" data-material="gloss">Gloss</div>
-          <div class="tile metal" data-depth="12" data-depth-hover="26" data-depth-press="3" data-material="metal">Metal</div>
-          <div class="tile glass-amber" data-depth="12" data-depth-hover="26" data-depth-press="3" data-material="glass">Glass</div>
-          <div class="tile frosted" data-depth="12" data-depth-hover="26" data-depth-press="3" data-material="frosted">Frosted</div>
-          <div class="tile emissive" data-depth="12" data-depth-hover="26" data-depth-press="3" data-material="emissive">Glow</div>
-        </div>
-      </section>
-
-      <section id="numbers" class="section">
-        <h2>Fast where it counts</h2>
-        <p class="sub">Measured on real hardware, December 2026.</p>
-        <div class="stats">
-          <div class="stat" data-depth="8"><b>0</b><span>frames drawn while the page is still</span></div>
-          <div class="stat" data-depth="8"><b>0.1 ms</b><span>of JavaScript per frame while scrolling</span></div>
-          <div class="stat" data-depth="8"><b>1.6 ms</b><span>GPU per frame, 500 lit elements (desktop)</span></div>
-          <div class="stat" data-depth="8"><b>~30 KB</b><span>gzip, effects loaded only when used</span></div>
-        </div>
-      </section>
-
-      <section id="start" class="section">
-        <div class="start" data-depth="16">
-          <div>
-            <h2>Light your page in a minute</h2>
-            <p class="sub">Install, create a scene, give elements a height.</p>
+      <!-- Playground: pick a light, drag the sliders, read the code. -->
+      <section id="playground" class="section">
+        <h2>Start with a light.</h2>
+        <p class="sub">Pick a light and shape it. The code on the right is exactly what this page runs.</p>
+        <div class="play">
+          <div class="play-stage">
+            <fieldset class="kinds" aria-label="Light">
+              <button type="button" data-kind="lamp" aria-pressed="true">Lamp</button>
+              <button type="button" data-kind="spot" aria-pressed="false">Spotlight</button>
+              <button type="button" data-kind="tube" aria-pressed="false">Neon tube</button>
+              <button type="button" data-kind="candle" aria-pressed="false">Candle</button>
+              <button type="button" data-kind="sun" aria-pressed="false">Sun</button>
+            </fieldset>
+            <div class="stage" id="stage">
+              <article class="invite" data-depth="20" id="subject">
+                <h3>Invite your team</h3>
+                <p>Add people to collaborate on this workspace.</p>
+                <div class="row">
+                  <span class="field">name@company.com</span>
+                  <span class="send" data-depth="6" data-depth-hover="12">Send</span>
+                </div>
+                <ul>
+                  <li><i class="av a"></i>Mara Okafor <em>Admin</em></li>
+                  <li><i class="av b"></i>Jonas Lind <em>Editor</em></li>
+                </ul>
+              </article>
+            </div>
+            <div class="sliders">
+              <label><span class="mono">ELEMENT HEIGHT</span><input type="range" id="s-depth" min="0" max="26" value="20" /><output id="o-depth">20</output></label>
+              <label><span class="mono">LIGHT HEIGHT</span><input type="range" id="s-height" min="80" max="600" value="260" /><output id="o-height">260</output></label>
+              <label><span class="mono">SOFTNESS</span><input type="range" id="s-size" min="2" max="80" value="30" /><output id="o-size">30</output></label>
+              <label><span class="mono">WARMTH (K)</span><input type="range" id="s-temp" min="1800" max="8000" step="100" value="3200" /><output id="o-temp">3200</output></label>
+            </div>
           </div>
-          <pre class="code" data-depth="6"><code>import { createScene } from "penumbra-light";
+          <aside class="play-code">
+            <p class="mono faint">THIS PAGE RUNS</p>
+            <pre class="code" id="code"></pre>
+            <p class="note" id="note"></p>
+          </aside>
+        </div>
+      </section>
 
-createScene({ theme: "auto" });
-
-// &lt;div class="card" data-depth="12"&gt;…&lt;/div&gt;</code></pre>
-          <div class="ctas">
-            <a class="btn primary" href="tutorial.html" data-depth="6" data-depth-hover="14" data-depth-press="2">Read the tutorial</a>
-            <a class="btn" href="tour.html" data-depth="4" data-depth-hover="10" data-depth-press="1">Tour every feature</a>
+      <!-- Agents: the MCP server. -->
+      <section id="agents" class="section">
+        <h2>Your agent can light pages too.</h2>
+        <p class="sub">
+          Penumbra ships an MCP server and a Claude skill: an agent can annotate your HTML with
+          heights, preview the lighting, and check its own markup.
+        </p>
+        <div class="agent">
+          <div class="term">
+            <p class="mono faint">YOU</p>
+            <p class="msg">Give the pricing page some depth. Keep it subtle.</p>
+            <p class="mono faint">AGENT</p>
+            <ol class="steps">
+              <li><code>annotate_depth</code> heights by role: cards 8, popovers 16, dialogs 24</li>
+              <li><code>preview_depth</code> renders the page lit, before and after</li>
+              <li><code>lint_depth</code> 0 findings</li>
+              <li><code>scene_options</code> mood "studio": soft daylight</li>
+            </ol>
+            <p class="msg muted">Done: 14 elements raised, one scene added, nothing else changed.</p>
+          </div>
+          <div class="browser">
+            <div class="bar"><i></i><i></i><i></i><span>localhost:3000/pricing</span></div>
+            <div class="plans">
+              <div class="plan" data-depth="8"><span class="mono faint">FREE</span><b>$0</b></div>
+              <div class="plan pop" data-depth="16"><span class="mono">PRO</span><b>$12</b></div>
+              <div class="plan" data-depth="8"><span class="mono faint">TEAM</span><b>$30</b></div>
+            </div>
           </div>
         </div>
+      </section>
+
+      <!-- Built for real pages. -->
+      <section id="built" class="section">
+        <h2>Built for pages people actually use.</h2>
+        <div class="built two">
+          <div class="b">
+            <h3>Never in the way.</h3>
+            <p>One overlay canvas with <code>pointer-events: none</code> and <code>aria-hidden</code>. Layout, focus order, clicks and screen readers are exactly as before. Reduced motion is respected.</p>
+          </div>
+          <div class="b">
+            <h3>Works without WebGPU.</h3>
+            <p>Browsers without it get a CSS fallback with the same lights, from box-shadows and gradient layers. Try it with the switch at the bottom of the screen.</p>
+          </div>
+        </div>
+        <div class="built three">
+          <div class="b">
+            <h3>Fast, and measured.</h3>
+            <dl class="nums">
+              <div><dt>Desktop GPU, 500 elements</dt><dd>1.6 ms</dd></div>
+              <div><dt>iPhone GPU, 100 elements</dt><dd>5.0 ms</dd></div>
+              <div><dt>Frames while still</dt><dd>0</dd></div>
+              <div><dt>Core, gzip</dt><dd>~30 KB</dd></div>
+            </dl>
+          </div>
+          <div class="b">
+            <h3>Every framework.</h3>
+            <pre class="code small">&lt;DepthProvider theme="auto"&gt;
+  &lt;Depth as="article" depth={12}&gt;
+    …
+  &lt;/Depth&gt;
+&lt;/DepthProvider&gt;</pre>
+            <p class="mono faint">REACT · VUE · SVELTE · &lt;PENUMBRA-SCENE&gt;</p>
+          </div>
+          <div class="b">
+            <h3>Tested by its pixels.</h3>
+            <p>265 browser tests render real pages and check the pixels: shadows on the right side, glass casting its colour, night darkening the room, no restyling while scrolling.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Install, in three steps. -->
+      <section id="install" class="section install">
+        <div>
+          <h2>Install Penumbra</h2>
+          <p class="sub">Three steps, no build changes. Your page shows at full speed first; the lighting fades in once it's ready.</p>
+        </div>
+        <ol class="steps-big">
+          <li>
+            <h3><span class="n">1</span>Install</h3>
+            <pre class="code"><button type="button" class="copy" data-copy="npm install penumbra-light">Copy</button>npm install penumbra-light</pre>
+          </li>
+          <li>
+            <h3><span class="n">2</span>Create a scene</h3>
+            <pre class="code">import { createScene } from "penumbra-light";
+
+createScene({ theme: "auto" });</pre>
+          </li>
+          <li>
+            <h3><span class="n">3</span>Give elements a height</h3>
+            <pre class="code">&lt;article class="card" data-depth="12"&gt;…&lt;/article&gt;</pre>
+          </li>
+        </ol>
       </section>
     </main>
 
-    <footer class="footer">Penumbra · open source · the lighting on this page is Penumbra.</footer>
+    <footer class="footer">
+      <div class="f-brand"><span class="mark" aria-hidden="true"></span>PENUMBRA<p>Open source. The lighting on this page is Penumbra.</p></div>
+      <div><p class="mono faint">LEARN</p><a href="tutorial.html">Tutorial</a><a href="recipes.html">Recipes</a><a href="tour.html">Tour every feature</a></div>
+      <div><p class="mono faint">SEE</p><a href="lab.html?light=lamp">Light lab</a><a href="scenarios.html">Scenarios</a><a href="showcase.html">Materials</a></div>
+      <div><p class="mono faint">PROJECT</p><a href="https://github.com/tfishhy/Penumbra">GitHub</a><a href="bench/">Benchmark</a></div>
+    </footer>
 
-    <!-- Compare: which renderer, which mood. Not part of the page's design. -->
-    <!-- data-depth: the bar is part of the lit scene, the top surface where it
-         is, so the lighting below it (glass colour, glow) isn't drawn over it. -->
+    <!-- Compare: which renderer, which mood. Part of the lit scene (data-depth)
+         and above everything, so nothing below is drawn over it. -->
     <fieldset class="compare" aria-label="Compare the lighting" data-depth="30">
       <fieldset class="seg" aria-label="Renderer">
         <button type="button" data-renderer="webgpu" aria-pressed="false">WebGPU</button>

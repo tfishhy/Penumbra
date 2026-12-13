@@ -13,7 +13,7 @@ test("the product page switches renderer and mood", async ({ page }) => {
   const status = page.locator("#status");
   await expect(status).toHaveText("Lit by WebGPU");
   // Just below the first feature card: its shadow, or the bare page.
-  await page.locator("#features").scrollIntoViewIfNeeded();
+  await page.locator("#difference").scrollIntoViewIfNeeded();
   await page.waitForTimeout(800);
   const card = await page.locator(".card").first().boundingBox();
   if (!card) throw new Error("no card");
@@ -24,13 +24,13 @@ test("the product page switches renderer and mood", async ({ page }) => {
   };
   const lit = await luma();
 
-  await page.getByRole("button", { name: "Off" }).click();
+  await page.getByRole("button", { name: "Off", exact: true }).click();
   await expect(status).toHaveText("Unlit: the plain page");
   await page.waitForTimeout(500);
   const off = await luma();
   expect(await page.locator("canvas[data-penumbra-overlay]").count()).toBe(0);
 
-  await page.getByRole("button", { name: "CSS" }).click();
+  await page.getByRole("button", { name: "CSS", exact: true }).click();
   await expect(status).toHaveText("Lit by the CSS fallback");
   await page.waitForTimeout(800);
   const css = await luma();
@@ -42,9 +42,13 @@ test("the product page switches renderer and mood", async ({ page }) => {
   expect(css).toBeLessThan(off - 4);
 
   // Night darkens the room (eased over 0.6 s).
-  await page.getByRole("button", { name: "Night" }).click();
+  await page.getByRole("button", { name: "Night", exact: true }).click();
   await page.waitForTimeout(1500);
   expect(await luma()).toBeLessThan(css - 20);
   expect(new URL(page.url()).searchParams.get("mood")).toBe("night");
+
+  // The playground lights the page with its own light, and shows its code.
+  await page.getByRole("button", { name: "Spotlight" }).click();
+  await expect(page.locator("#code")).toContainText('type: "spot"');
   expect(errors).toEqual([]);
 });
