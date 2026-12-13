@@ -1,0 +1,28 @@
+{
+  "source": "owner's iPhone, Safari, the published bench page (screenshot transcribed)",
+  "env": {
+    "date": "2026-12-13T02:03:44.124Z",
+    "device": "iPhone (Safari)",
+    "elements": 100,
+    "emissive": 0,
+    "effects": false,
+    "quality": "medium"
+  },
+  "idle": { "engineFrames": 0 },
+  "ticker": { "ticks": 10, "drawn": 0, "skipped": 10 },
+  "scroll": {
+    "fps": 58.8,
+    "frames": 294,
+    "dropped": 9,
+    "refreshMs": 16,
+    "frameMs": { "avg": 17.007, "p50": 17, "p95": 17, "max": 63 },
+    "engineCpuMs": { "avg": 0.099, "p50": 0, "p95": 1, "max": 1, "note": "Safari's timer is 1 ms coarse" },
+    "layoutReadMs": { "avg": 0.014, "p50": 0, "p95": 0, "max": 1 },
+    "gpuMs": {
+      "bin": { "avg": 0.115, "p50": 0.082, "p95": 0.536, "max": 0.536 },
+      "shade": { "avg": 4.835, "p50": 5.091, "p95": 5.307, "max": 5.307 },
+      "composite": { "avg": 0.017, "p50": 0.016, "p95": 0.033, "max": 0.033 },
+      "total": { "avg": 4.967, "p50": 5.189, "p95": 5.404, "max": 5.404 }
+    }
+  }
+}
