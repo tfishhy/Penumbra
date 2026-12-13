@@ -33,6 +33,14 @@ export interface OverlayOptions {
    * that the canvas is really drawing (the dev page's `?debug` mode uses it).
    */
   clearColor?: GPUColorDict;
+  /**
+   * The lighting's stacking level (CSS z-index). Default 2147483647, above
+   * everything. Lower it to keep some of the page's own chrome above the
+   * light: a sticky header or a floating toolbar with a higher z-index is
+   * then drawn over the lighting, unlit, and never lags behind a scroll
+   * (screen-fixed things drawn into the lighting can, by a frame).
+   */
+  zIndex?: number;
 }
 
 /** Per-frame information handed to the frame callback. */
@@ -124,6 +132,7 @@ export async function createOverlay(options: OverlayOptions = {}): Promise<Overl
   const anchored = !options.parent;
   const canvas = createOverlayCanvas();
   const anchor = anchored ? anchorCanvas(canvas) : null;
+  if (options.zIndex !== undefined) canvas.style.zIndex = String(Math.round(options.zIndex));
   const context = canvas.getContext("webgpu");
   if (!context) {
     device.destroy();

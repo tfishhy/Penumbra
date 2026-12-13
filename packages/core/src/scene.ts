@@ -667,7 +667,13 @@ export function createScene(options: SceneOptions = {}): Scene {
   // Loaded only where it's used: pages with WebGPU never fetch it.
   const startCss = async () => {
     const { createCssRenderer } = await import("./css-renderer.ts");
-    return destroyed ? null : createCssRenderer({ root, quality });
+    return destroyed
+      ? null
+      : createCssRenderer({
+          root,
+          quality,
+          ...(options.zIndex !== undefined && { zIndex: options.zIndex }),
+        });
   };
   const adopt = (next: Renderer | null, nextMode: SceneMode): SceneMode => {
     if (destroyed) {

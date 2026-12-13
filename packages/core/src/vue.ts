@@ -78,6 +78,7 @@ const sceneProps: { [K in keyof SceneOptions]-?: ReturnType<typeof option<SceneO
   worker: option(),
   onFrameStats: option(),
   fadeIn: option<number | false>(),
+  zIndex: option<number>(),
   parent: option(),
   maxDpr: option(),
   clearColor: option(),

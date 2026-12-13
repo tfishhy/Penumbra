@@ -12,6 +12,14 @@ test("the product page switches renderer and mood", async ({ page }) => {
   await waitForScene(page, "/home.html?renderer=webgpu&mood=day");
   const status = page.locator("#status");
   await expect(status).toHaveText("Lit by WebGPU");
+  // zIndex: the lighting sits under the page's nav and compare bar, which
+  // are drawn over it and never lag behind a scroll.
+  expect(
+    await page.evaluate(
+      () =>
+        getComputedStyle(document.querySelector("canvas[data-penumbra-overlay]") as Element).zIndex,
+    ),
+  ).toBe("2000000000");
   // Just below the first feature card: its shadow, or the bare page.
   await page.locator("#difference").scrollIntoViewIfNeeded();
   await page.waitForTimeout(800);
@@ -48,7 +56,8 @@ test("the product page switches renderer and mood", async ({ page }) => {
   expect(new URL(page.url()).searchParams.get("mood")).toBe("night");
 
   // The playground lights the page with its own light, and shows its code.
-  await page.getByRole("button", { name: "Spotlight" }).click();
-  await expect(page.locator("#code")).toContainText('type: "spot"');
+  await page.locator("#room").scrollIntoViewIfNeeded();
+  await page.getByRole("button", { name: "Candle", exact: true }).click();
+  await expect(page.locator("#code")).toContainText("flicker: 0.6");
   expect(errors).toEqual([]);
 });

@@ -1220,16 +1220,25 @@ export const LAYER_SLACK = 48;
  * layers' elements instead of html's pseudo-elements, and `place` (its
  * box in the document) instead of `position: fixed; inset: 0`.
  */
-export function anchorRule(rule: string, place: string): string {
-  return rule
+export function anchorRule(rule: string, place: string, zIndex?: number): string {
+  const out = rule
     .replace(":where(html)::after", '[data-penumbra-layer="night"]')
     .replace(":where(html)::before", '[data-penumbra-layer="pool"]')
     .replace("position: fixed; inset: 0;", place);
+  // A lower stacking level (SceneOptions.zIndex): night on top as ever,
+  // the pool and tint layers just under it.
+  if (zIndex === undefined) return out;
+  const z = Math.round(zIndex);
+  return out
+    .replace("z-index: 2147483647", `z-index: ${z}`)
+    .replace("z-index: 2147483646", `z-index: ${z - 1}`);
 }
 
 export interface CssRendererOptions {
   root: Element;
   quality: Quality;
+  /** The layers' stacking level (SceneOptions.zIndex); default above everything. */
+  zIndex?: number;
 }
 
 /** The CSS fallback renderer (see the top of this file). */
@@ -1354,7 +1363,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       tint,
     ]
       .filter(Boolean)
-      .map((rule) => anchorRule(rule, place))
+      .map((rule) => anchorRule(rule, place, options.zIndex))
       .join("\n");
     if (nightStyle.textContent !== text) nightStyle.textContent = text;
     if (text && !nightStyle.isConnected) document.head.append(nightStyle);
