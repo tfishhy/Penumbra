@@ -629,22 +629,27 @@ export function createScene(options: SceneOptions = {}): Scene {
     const surface = next?.surface;
     const fade = options.fadeIn === false ? 0 : Math.max(options.fadeIn ?? 400, 0);
     const fading = surface && fade > 0 && !prefs.current.reducedMotion;
-    if (fading) surface.style.opacity = "0";
+    // 0.01, not 0: a WebGPU canvas at opacity 0 isn't drawn at all, and
+    // Chromium then stalled screenshots of the page for good (software
+    // rendering, a held clock). 1 % is invisible all the same.
+    if (fading) surface.style.opacity = "0.01";
     const adopted = adopt(next, nextMode);
     // Ready means the GPU's pipelines for what was set (adopt applied it
     // all) have compiled, off the page's thread. Not for the page's
     // elements: that needs a frame, and a hidden tab draws none.
     await renderer?.settled?.(false);
     if (fading && !destroyed) {
-      // Two frames: the first lit one is drawn, then the fade starts over it.
-      const frame = () => new Promise((r) => requestAnimationFrame(r));
-      await Promise.race([frame().then(frame), new Promise((r) => setTimeout(r, 100))]);
-      surface.style.transition = `opacity ${fade}ms ease-out`;
+      // A short delay lets the first lit frame be drawn before the fade
+      // starts over it. CSS's own clock, not the page's timers or frames
+      // (a background tab, or a test holding the page's clock, has none).
+      surface.style.transition = `opacity ${fade}ms ease-out 50ms`;
       surface.style.opacity = "1";
       surface.addEventListener(
         "transitionend",
         () => {
+          // Back to how it was before the fade: no inline styles left.
           surface.style.transition = "";
+          surface.style.opacity = "";
         },
         { once: true },
       );

@@ -49,11 +49,11 @@ const open = async (page: Page, query: string) => {
   await expect(async () => {
     const [c = []] = await samplePixels(page, [[AIM[0], AIM[1] + 40]]);
     expect(lum(c)).toBeGreaterThan(40);
-  }).toPass({ timeout: 30_000 });
+  }).toPass({ timeout: 120_000 }); // the first screenshot can take 70 s in software
 };
 
 test("dust: motes in the beam that drift, and none outside it", async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(300_000);
   await open(page, "&dust=0");
   const clean = await samplePixels(page, POOL);
   await open(page, "");
@@ -72,7 +72,7 @@ test("dust: motes in the beam that drift, and none outside it", async ({ page })
 });
 
 test("dust holds still under reduced motion (but is still there)", async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(300_000);
   await page.emulateMedia({ reducedMotion: "reduce" });
   // Reduced motion also stills the follow-spot (it points straight down),
   // so use the lab's fixed spotlight, aimed down through the haze.

@@ -17,10 +17,12 @@ const RIGHT: [number, number] = [Math.round(0.88 * W), Math.round(0.92 * H)];
 // its frames takes about a second, so one screenshot waits 8–20 s (measured,
 // roadmap 22.1). The page's clock is held still (waitForStillScene) and moved
 // on 100 ms after each pointer move (advance): frames drawn with the new aim.
-const PASS = { timeout: 60_000 };
+// The first screenshot after the pointer moves can take 70 s in software
+// (the compositor catching up after the load fade); then 0.25 s.
+const PASS = { timeout: 120_000 };
 
 test("a follow-spot's pool follows the pointer", async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   await waitForStillScene(page, "/scenarios.html?s=stage");
   await page.mouse.move(...LEFT);
   await advance(page, 100);
@@ -43,7 +45,7 @@ test("a follow-spot's pool follows the pointer", async ({ page }) => {
 });
 
 test("it keeps its aim when the pointer leaves the page", async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   await waitForStillScene(page, "/scenarios.html?s=stage");
   await page.mouse.move(...RIGHT);
   await advance(page, 100);

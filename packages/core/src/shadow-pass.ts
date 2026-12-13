@@ -289,6 +289,9 @@ export function createShadowPass(
   initialQuality: Quality = "auto",
   onChange?: () => void,
 ): ShadowPass {
+  // Set by destroy(); read by the async compiles and loads (declared first:
+  // the first compile starts while the pass is being built).
+  let destroyed = false;
   // WGSL has no #include: each pass is the shared code + its own entry points.
   const binModule = device.createShaderModule({
     label: "penumbra bin",
@@ -437,11 +440,10 @@ export function createShadowPass(
     return { direct, lowres, composite, haze: hazePipeline, hazeBlur };
   };
   type Pipelines = Awaited<ReturnType<typeof shadingPipelines>>;
-  // Compiled variants by feature key, and those compiling. A rebuilt shade
+  // Compiled variants by feature key. A rebuilt shade
   // module (an extra's code arrived) starts a new generation: older
   // compiles are dropped when they finish.
   const variants = new Map<string, Pipelines>();
-  const compiling = new Set<string>();
   let generation = 0;
   const features: Features = {
     haze: false,
@@ -464,29 +466,43 @@ export function createShadowPass(
   const featureKey = () =>
     `${features.haze},${features.tint},${features.frame},${features.hue},${features.glass},${features.shaped},${features.spot},${features.sky},${features.matx},${features.knobs},${features.bloom},${features.glare},${features.grounded},${features.gobo},${features.night},${features.reflect}`;
   let pipelines: Pipelines | null = null;
-  const compile = (key: string) => {
-    if (compiling.has(key)) return;
-    compiling.add(key);
+  // One compile at a time, and always of the features wanted *now*: a page
+  // turns its features on one by one as it starts (night, haze, a spot…),
+  // and compiling each step in turn queued five sets (3.2 s in software)
+  // of which only the last was ever drawn. When a compile finishes, the
+  // latest features are compiled next if they differ; the steps between
+  // are skipped.
+  let busy = false;
+  const flush = () => {
+    if (busy || destroyed) return;
+    const key = featureKey();
+    const ready = variants.get(key);
+    if (ready) {
+      if (ready !== pipelines) {
+        pipelines = ready;
+        bindGroups = null;
+        onChange?.();
+      }
+      return;
+    }
+    busy = true;
     const gen = generation;
     track(shadingPipelines({ ...features })).then(
       (set) => {
-        if (destroyed || gen !== generation) return;
-        compiling.delete(key);
-        variants.set(key, set);
-        // Still the features wanted: draw with it from the next frame.
-        if (featureKey() === key) {
-          pipelines = set;
-          bindGroups = null;
-          onChange?.();
-        }
+        busy = false;
+        if (destroyed) return;
+        // Compiled from an older shader module (an extra's code arrived
+        // meanwhile): not kept.
+        if (gen === generation) variants.set(key, set);
+        flush();
       },
       (error: unknown) => {
-        compiling.delete(key);
+        busy = false;
         console.warn("penumbra: a shading pipeline failed to compile", error);
       },
     );
   };
-  compile(featureKey());
+  flush();
   // Switch pipeline variants when a feature turns on or off. "auto"
   // layouts tie bind groups to their pipeline, so those are rebuilt too.
   const selectFeatures = (change: Partial<Features>) => {
@@ -502,14 +518,9 @@ export function createShadowPass(
       }
     }
     Object.assign(features, change);
-    const key = featureKey();
-    const next = variants.get(key);
-    // Not compiled yet: the current set keeps drawing meanwhile.
-    if (!next) compile(key);
-    else if (next !== pipelines) {
-      pipelines = next;
-      bindGroups = null;
-    }
+    // Compiled already: drawn from the next frame. Not yet: compiled (or
+    // queued), the current set drawing meanwhile.
+    flush();
   };
 
   const loadExtra = (name: keyof typeof extras) => {
@@ -523,7 +534,6 @@ export function createShadowPass(
         shadeModule = device.createShaderModule({ label: "penumbra shade", code: shadeCode() });
         generation++;
         variants.clear();
-        compiling.clear();
         selectFeatures(name === "rim" ? {} : { [name]: extra.wanted });
         onChange?.();
       },
@@ -671,7 +681,6 @@ export function createShadowPass(
   let hasEmitters = false;
   let bounce: Bounce | null = null;
   let bounceLoading = false;
-  let destroyed = false;
   const blankFluence = device.createTexture({
     label: "penumbra fluence (none)",
     size: [1, 1],
