@@ -1242,15 +1242,36 @@ p {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+/* The agent route sits under the intro, so the left column isn't empty
+   beside the three steps. */
 .agent-install {
-  grid-column: 2;
-  margin-top: -24px;
+  grid-column: 1;
+  grid-row: 2;
+  align-self: end;
+}
+.install .steps-big {
+  grid-row: span 2;
 }
 @media (max-width: 900px) {
-  .agent-install {
+  .agent-install,
+  .install .steps-big {
     grid-column: auto;
-    margin-top: 0;
+    grid-row: auto;
   }
+}
+/* The before-and-after sits on its own full-width band, so it doesn't run
+   into the light playground below. */
+#difference {
+  position: relative;
+  padding-bottom: 96px;
+}
+#difference::before {
+  content: "";
+  position: absolute;
+  inset: 56px calc(50% - 50vw) 0;
+  z-index: -1;
+  border-block: 1px solid var(--rule);
+  background: var(--deep);
 }
 .agent-install .sub {
   margin: 8px 0 16px;
