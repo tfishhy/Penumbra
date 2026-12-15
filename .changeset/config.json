@@ -3,7 +3,7 @@
   "access": "public",
   "changelog": "@changesets/cli/changelog",
   "commit": false,
-  "format": "biome",
+  "format": false,
   "privatePackages": false,
   "ignore": []
 }
