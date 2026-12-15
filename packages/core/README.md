@@ -1,76 +1,68 @@
 # penumbra-light
 
-**Real lighting for the web.** WebGPU cast shadows, ambient occlusion, highlights and bounce light, rendered over live HTML. The page stays real HTML: text selection, clicks, focus, accessibility and SEO are untouched.
+Lighting for web pages. Penumbra draws shadows, highlights and glow over your HTML, cast by lights you place: a desk lamp, the sun through a window, a spotlight, the cursor.
 
-```sh
+From your project root:
+
+```bash
 npm i penumbra-light
 ```
 
+Mark what's raised, then light the page:
+
 ```html
-<div class="card" data-depth="12">A raised card</div>
+<article data-depth="16" data-material="gloss">…</article>
+
 <script type="module">
   import { createScene } from "penumbra-light";
-  createScene({ theme: "auto" });
+  createScene({ preset: "desk-lamp" });
 </script>
 ```
 
-`data-depth` is a height in CSS px above the nearest lit ancestor. `data-material` is `matte` (default), `gloss`, `metal`, `glass`, `frosted` or `emissive`; emissive elements light their surroundings.
+It runs on WebGPU and falls back to CSS in browsers that don't have it. Full docs live in [docs/api.md](https://github.com/tfishhy/Penumbra/blob/main/docs/api.md).
 
-## React
+| Without Penumbra | With Penumbra |
+|---|---|
+| ![A smart-home dashboard on a flat dark page: a music card, an amber glass card, an energy card and a metal ball, with no light or shadow](https://raw.githubusercontent.com/tfishhy/Penumbra/main/docs/images/hero-off.webp) | ![The same dashboard at night under a warm lamp: shadows fall away from the light, the amber glass glows, the play button and album art light their card](https://raw.githubusercontent.com/tfishhy/Penumbra/main/docs/images/hero-evening.webp) |
 
-```tsx
-import { Depth, DepthProvider } from "penumbra-light/react";
+Same HTML, same CSS. The only difference is one `createScene` call with a lamp hanging over the middle of the page. Shadows point away from it and get longer the farther a card sits. The amber glass lets amber light through, and the album art and play button light up the card they sit on.
 
-<DepthProvider theme="auto">
-  <Depth z={8} material="gloss" className="card">Raised</Depth>
-</DepthProvider>
+## On other pages
+
+| An essay in afternoon sun | A pricing page under a spotlight |
+|---|---|
+| ![A blog article with a photo and a pull quote, the late sun casting a window's shape and long soft shadows across the page](https://raw.githubusercontent.com/tfishhy/Penumbra/main/docs/images/readme-article.webp) | ![Three pricing plans on a dark page, a spotlight from above lighting the middle plan while the others fall into shadow](https://raw.githubusercontent.com/tfishhy/Penumbra/main/docs/images/readme-pricing.webp) |
+
+On the left, the sun comes in low through a window and you can see the frame on the page. On the right, one spotlight picks out the plan you want people to choose, and the other two fall back into the dark.
+
+## Why
+
+Most depth on the web is a `box-shadow`. The same grey blur sits under every card, offset down and to the right, whatever else is on the page. Nothing casts it, so nothing about it ever changes.
+
+- **Lights you place.** A lamp at a point, the sun at a time of day, a spotlight, a neon tube, the cursor, light through blinds or leaves. Shadows fall away from the light, soften as an element rises, and don't pile up to black where they overlap.
+- **Materials.** `data-material` says what a surface is made of: `gloss`, `metal`, `chrome`, `glass`, `frosted`, `paper`, `velvet`, `emissive` and a few more. Coloured glass tints the light that passes through it. Emissive elements light what's around them.
+- **Nothing else changes.** The lighting is one canvas over the page with `pointer-events: none`. Layout, clicks, focus order and screen readers work exactly as before.
+- **Small and cheap.** About 30 KB gzipped. 1.6 ms of GPU time a frame with 500 lit elements on a desktop, and no frames at all while the page is still.
+
+## How it works
+
+Give each raised element a `data-depth`, its height in CSS pixels. A nested element's height counts from its parent. Then add lights:
+
+```js
+const scene = createScene({ theme: "dark", night: 0.8 });
+
+scene.setLights([
+  { type: "point", x: 740, y: 230, temperature: 2600 }, // a warm bulb
+  { type: "ambient", strength: 0.3 },                   // light from the rest of the room
+]);
 ```
 
-## Vue
+Or start from a preset: `studio`, `desk-lamp`, `sunset`, `neon-night`, `overcast` or `gallery`.
 
-```vue
-<script setup>
-import { Depth, DepthProvider } from "penumbra-light/vue";
-</script>
+React, Vue and Svelte each have bindings ([frameworks](https://github.com/tfishhy/Penumbra/blob/main/docs/frameworks.md)). In plain HTML, wrap the page in `<penumbra-scene>`.
 
-<template>
-  <DepthProvider theme="auto">
-    <Depth :z="8" material="gloss" class="card">Raised</Depth>
-  </DepthProvider>
-</template>
-```
+To go further, start with the [tutorial](https://github.com/tfishhy/Penumbra/blob/main/docs/tutorial.md), then the [recipes](https://github.com/tfishhy/Penumbra/blob/main/docs/recipes.md) for moods like the ones above. The [API reference](https://github.com/tfishhy/Penumbra/blob/main/docs/api.md) has a picture of every light, material and effect. [How it works](https://github.com/tfishhy/Penumbra/blob/main/docs/HOW_IT_WORKS.md) walks through the rendering. If something looks wrong or runs slow, see [troubleshooting](https://github.com/tfishhy/Penumbra/blob/main/docs/troubleshooting.md) and [performance](https://github.com/tfishhy/Penumbra/blob/main/docs/performance.md).
 
-## Custom element
+## License
 
-```html
-<script type="module">import "penumbra-light/element";</script>
-<penumbra-scene theme="dark" night="0.3" transition="800">
-  <div class="card" data-depth="8">Raised</div>
-</penumbra-scene>
-```
-
-## Svelte
-
-Two actions, no svelte dependency:
-
-```svelte
-<script>
-  import { depth, scene } from "penumbra-light/svelte";
-</script>
-
-<main use:scene={{ theme: "auto" }}>
-  <div class="card" use:depth={{ z: 8, material: "gloss" }}>Raised</div>
-</main>
-```
-
-## What you get where
-
-- **With WebGPU:** the full engine, on one transparent canvas with `pointer-events: none`. Zero work while nothing moves.
-- **No WebGPU:** a generated `box-shadow` stylesheet with the same lights, so pages still have depth.
-- **`createScene({ worker: true })`:** GPU work in a worker (OffscreenCanvas). Strict CSPs need `worker-src blob:`.
-
-Core: ~15 KB gzip. The bounce-light and worker code load only when used.
-
-Full API: [docs/api.md](https://github.com/tfishhy/Penumbra/blob/main/docs/api.md) · Demos and source: [github.com/tfishhy/Penumbra](https://github.com/tfishhy/Penumbra)
-
-MIT licensed.
+[MIT](https://github.com/tfishhy/Penumbra/blob/main/LICENSE)
