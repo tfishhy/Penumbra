@@ -115,23 +115,7 @@ h4 {
   }
 }
 
-/* Announcement bar and nav. */
-.announce {
-  display: flex;
-  gap: 14px;
-  justify-content: center;
-  flex-wrap: wrap;
-  padding: 9px 16px;
-  background: var(--instrument);
-  color: var(--instrument-text);
-  font-size: 13px;
-  text-align: center;
-}
-.announce a {
-  color: var(--amber);
-  font-weight: 500;
-  text-decoration: none;
-}
+/* Nav. */
 .nav {
   position: sticky;
   top: 0;
@@ -1315,4 +1299,57 @@ html.switching *::after {
 /* No lone last words. */
 p {
   text-wrap: pretty;
+}
+
+/* Coding agents the skill works with (hero) and the agent install (install). */
+.agents {
+  margin-top: 34px;
+}
+.agents p {
+  color: var(--muted);
+  font-size: 14px;
+}
+.agents code {
+  font-family: var(--mono, ui-monospace, monospace);
+  color: var(--ink);
+}
+.agents ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 13px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink);
+}
+.agents li {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+}
+.agents svg {
+  width: 22px;
+  height: 22px;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.agent-install {
+  grid-column: 2;
+  margin-top: -24px;
+}
+@media (max-width: 900px) {
+  .agent-install {
+    grid-column: auto;
+    margin-top: 0;
+  }
+}
+.agent-install .sub {
+  margin: 8px 0 16px;
 }
