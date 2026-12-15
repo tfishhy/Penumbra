@@ -536,137 +536,12 @@ h4 {
   outline-offset: 2px;
 }
 
-/* The mosaic of materials. */
-.mosaic {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  grid-auto-rows: 260px;
-  border: 1px solid var(--rule);
-  border-radius: 14px;
-  overflow: hidden;
-}
-.cell {
-  position: relative;
-  display: grid;
-  place-items: center;
-  border-right: 1px solid var(--rule);
-  border-bottom: 1px solid var(--rule);
-  background: var(--raised);
-}
-.cell .tag {
-  left: 14px;
-  top: 14px;
-}
-.cell.wide {
-  grid-column: span 2;
-}
-.cell.warm {
-  background: oklch(94% 0.035 75);
-}
-.cell.cool {
-  background: oklch(95% 0.014 250);
-}
-.cell.mint {
-  background: oklch(95% 0.03 160);
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-  padding: 0 20px;
-}
-.cell.grid-bg {
-  background-color: var(--raised);
-}
-.hero-card {
-  display: grid;
-  gap: 6px;
-  width: 280px;
-  padding: 22px;
-  border-radius: 10px;
-  background: #2a2c33;
-  color: #f1f1f3;
-}
-.hero-card b {
-  font: 400 40px var(--display);
-}
-.hero-card .up {
-  color: oklch(78% 0.13 155);
-  font-size: 13px;
-}
-.hero-card .faint {
-  color: #a9abb3;
-}
-.pane {
-  position: absolute;
-  display: grid;
-  place-items: center;
-  border-radius: 8px;
-  font: 500 12px var(--mono);
-}
-.pane.red {
-  left: 20%;
-  top: 30%;
-  width: 120px;
-  height: 90px;
-  background: oklch(62% 0.2 25 / 0.62);
-  color: #3a0d0d;
-}
-.pane.blue {
-  right: 16%;
-  bottom: 18%;
-  width: 90px;
-  height: 70px;
-  background: oklch(58% 0.16 255 / 0.62);
-  color: #0c1838;
-}
-.coin {
-  display: grid;
-  place-items: center;
-  width: 110px;
-  height: 110px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #f4f4f6, #a4a8b0);
-  color: #2b2e34;
-  font: 400 28px var(--display);
-}
-.frost {
-  display: grid;
-  place-items: center;
-  width: 160px;
-  height: 120px;
-  border-radius: 14px;
-  background: oklch(100% 0 0 / 0.55);
-  color: var(--muted);
-  font-size: 14px;
-}
-.glow-btn {
-  padding: 14px 16px;
+/* The materials scene (play.html), framed. */
+.materials {
+  display: block;
+  width: 100%;
+  height: 680px;
   border: 0;
-  border-radius: 10px;
-  background: #ff8a3d;
-  color: oklch(20% 0.04 50);
-  font: 500 14px var(--body);
-}
-.neighbour {
-  display: grid;
-  place-items: center;
-  height: 90px;
-  border-radius: 10px;
-  background: var(--raised);
-  color: var(--muted);
-  font-size: 13px;
-  text-align: center;
-}
-.stack {
-  display: grid;
-  gap: 10px;
-  align-content: start;
-  min-width: 140px;
-  padding: 14px;
-  border-radius: 10px;
-  background: var(--raised);
-  box-shadow: 0 0 0 1px var(--rule);
-}
-.cell.wide > .stack {
-  width: min(420px, 80%);
 }
 
 /* Playground: a room with one light source in it. */
@@ -1238,9 +1113,6 @@ h4 {
   .nav-gh {
     margin-left: auto;
   }
-  .mosaic {
-    grid-template-columns: 1fr 1fr;
-  }
   .built .b:nth-child(2n) {
     padding-left: 0;
     border-left: 0;
@@ -1280,12 +1152,6 @@ h4 {
   .toast {
     right: 16px;
     top: 120px;
-  }
-  .mosaic {
-    grid-template-columns: 1fr;
-  }
-  .cell.wide {
-    grid-column: auto;
   }
   .sliders {
     grid-template-columns: 1fr;

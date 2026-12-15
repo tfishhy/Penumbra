@@ -20,10 +20,10 @@ test("the product page switches renderer and mood", async ({ page }) => {
         getComputedStyle(document.querySelector("canvas[data-penumbra-overlay]") as Element).zIndex,
     ),
   ).toBe("2000000000");
-  // Just below the first feature card: its shadow, or the bare page.
-  await page.locator("#difference").scrollIntoViewIfNeeded();
+  // Just below the playground's card: its shadow, or the bare page.
+  await page.locator("#subject").scrollIntoViewIfNeeded();
   await page.waitForTimeout(800);
-  const card = await page.locator(".card").first().boundingBox();
+  const card = await page.locator("#subject").boundingBox();
   if (!card) throw new Error("no card");
   const below: [number, number] = [card.x + card.width / 2, card.y + card.height + 6];
   const luma = async () => {

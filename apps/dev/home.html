@@ -112,11 +112,7 @@
       <section id="difference" class="section">
         <div class="section-head reveal">
           <div>
-            <h2>Light knows what things are made of.</h2>
-            <p class="sub">
-              Each tile is plain HTML with a height and a material. Hover one: it rises and its
-              shadow grows. Switch the lighting off to see the page as it ships.
-            </p>
+            <h2>Drag the line to see the difference.</h2>
           </div>
           <label class="switch">
             <input type="checkbox" id="lit" checked />
@@ -124,46 +120,7 @@
             <span>Lighting on</span>
           </label>
         </div>
-        <div class="mosaic">
-          <div class="cell wide warm">
-            <span class="tag">Gloss</span>
-            <article class="card hero-card" data-depth="16" data-material="gloss">
-              <span class="mono faint">QUARTERLY</span>
-              <b>$48.2k</b>
-              <span class="up">▲ 12 % this week</span>
-            </article>
-          </div>
-          <div class="cell grid-bg">
-            <span class="tag">Glass casts colour</span>
-            <div class="pane red" data-depth="22" data-material="glass">Red glass</div>
-            <div class="pane blue" data-depth="14" data-material="glass">Blue</div>
-          </div>
-          <div class="cell cool">
-            <span class="tag">Metal</span>
-            <div class="coin" data-depth="14" data-material="metal">Pt</div>
-          </div>
-          <div class="cell">
-            <span class="tag">Frosted</span>
-            <div class="frost" data-depth="12" data-material="frosted">Frosted</div>
-          </div>
-          <div class="cell mint">
-            <span class="tag">A glow lights its neighbours</span>
-            <button type="button" class="glow-btn" data-depth="8" data-material="emissive" data-emission="#ff8a3d">
-              Glowing
-            </button>
-            <div class="neighbour" data-depth="10">Lit by the glow</div>
-          </div>
-          <div class="cell wide">
-            <span class="tag">Heights stack</span>
-            <div class="stack" data-depth="8">
-              <span class="mono faint">WORKSPACE</span>
-              <div class="stack" data-depth="7">
-                <span class="mono faint">PROJECT</span>
-                <div class="stack" data-depth="7"><span class="mono faint">TASK</span></div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <iframe class="materials reveal" src="play.html#embed" title="Drag the line to compare the page with and without Penumbra, and drag the sun to change the time of day" loading="lazy"></iframe>
       </section>
 
       <!-- Playground: real light sources on a desk. -->

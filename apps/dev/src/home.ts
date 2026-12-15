@@ -460,3 +460,11 @@ paintNight(false);
 syncButtons();
 showCode();
 start();
+
+// The materials scene runs in a frame; it reports its height so nothing scrolls inside it.
+addEventListener("message", (e) => {
+  const h = (e.data as { penumbraPlayHeight?: number } | null)?.penumbraPlayHeight;
+  const frame = document.querySelector<HTMLIFrameElement>("iframe.materials");
+  if (frame && typeof h === "number" && e.source === frame.contentWindow)
+    frame.style.height = `${h}px`;
+});

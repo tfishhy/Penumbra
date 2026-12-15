@@ -2,6 +2,14 @@ import { createScene, type LightInput, sunAt } from "penumbra-light";
 
 // A playground for the home page's materials section: drag the line to
 // compare, and slide through the day to move the sun.
+// On the home page this runs in a frame: hide the title and tell the page how tall it is.
+if (location.hash === "#embed") {
+  document.documentElement.classList.add("embed");
+  new ResizeObserver(() =>
+    parent.postMessage({ penumbraPlayHeight: document.body.scrollHeight }, "*"),
+  ).observe(document.body);
+}
+
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
 
 // The lamp is a real light: switching it swaps data-light on its bulb.

@@ -44,7 +44,7 @@ jobs:
           cp site/home.html site/index.html
           for f in site/*.html; do
             case "$(basename "$f")" in
-              index.html|gallery.html|hero.html|readme-article.html|readme-pricing.html) ;;
+              index.html|gallery.html|play.html|hero.html|readme-article.html|readme-pricing.html) ;;
               *) rm "$f" ;;
             esac
           done
