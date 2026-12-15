@@ -48,6 +48,7 @@ export default defineConfig({
         readmeArticle: resolve(import.meta.dirname, "readme-article.html"),
         readmePricing: resolve(import.meta.dirname, "readme-pricing.html"),
         gallery: resolve(import.meta.dirname, "gallery.html"),
+        play: resolve(import.meta.dirname, "play.html"),
         // The docs pages, generated from docs/*.md by scripts/docs.ts.
         ...docsPages(),
       },
