@@ -98,6 +98,9 @@ const sidebar = (current: string) =>
         .join("")}</ul>`,
   ).join("");
 
+/** Where the site is published; canonical links, the sitemap and share cards point here. */
+const SITE = "https://tfishhy.github.io/Penumbra/";
+
 function page(slug: string, title: string, body: string, description: string): string {
   const i = PAGES.findIndex(([, s]) => s === slug);
   const prev = PAGES[i - 1];
@@ -110,6 +113,14 @@ function page(slug: string, title: string, body: string, description: string): s
 <title>${esc(title)} · Penumbra docs</title>
 <meta name="description" content="${esc(description)}" />
 <link rel="alternate" type="text/markdown" href="${slug}.md" />
+<link rel="canonical" href="${SITE}docs/${slug}.html" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="Penumbra" />
+<meta property="og:title" content="${esc(title)} · Penumbra docs" />
+<meta property="og:description" content="${esc(description)}" />
+<meta property="og:url" content="${SITE}docs/${slug}.html" />
+<meta property="og:image" content="${SITE}og.png" />
+<meta name="twitter:card" content="summary_large_image" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300;6..72,400;6..72,500&family=Hanken+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" />
@@ -154,4 +165,15 @@ for (const [file, slug, title] of PAGES) {
   writeFileSync(join(outMd, `${slug}.md`), md);
 }
 copyFileSync(join(repo, "packages", "core", "llms.txt"), join(app, "public", "llms.txt"));
+
+// For search engines: every published page, and where to find the list.
+const urls = ["", "gallery.html", ...PAGES.map(([, slug]) => `docs/${slug}.html`)];
+writeFileSync(
+  join(app, "public", "sitemap.xml"),
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${SITE}${u}</loc></url>`).join("\n")}\n</urlset>\n`,
+);
+writeFileSync(
+  join(app, "public", "robots.txt"),
+  `User-agent: *\nAllow: /\n\nSitemap: ${SITE}sitemap.xml\n`,
+);
 console.log(`docs: ${PAGES.length} pages`);

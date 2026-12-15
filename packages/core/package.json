@@ -1,7 +1,7 @@
 {
   "name": "penumbra-light",
   "version": "0.1.0",
-  "description": "Real lighting for the web: WebGPU shadows, AO and bounce light over live HTML.",
+  "description": "Real light for the web: soft shadows, lamps, glass and glow over live HTML, drawn with WebGPU (CSS fallback). React, Vue and Svelte bindings.",
   "license": "MIT",
   "type": "module",
   "sideEffects": [
@@ -11,18 +11,36 @@
   "keywords": [
     "webgpu",
     "lighting",
+    "light",
     "shadows",
-    "ui",
-    "css",
+    "soft-shadows",
     "box-shadow",
-    "radiance-cascades"
+    "css",
+    "ui",
+    "design",
+    "depth",
+    "3d",
+    "glow",
+    "glassmorphism",
+    "glass",
+    "neumorphism",
+    "dark-mode",
+    "animation",
+    "react",
+    "vue",
+    "svelte",
+    "web-components",
+    "radiance-cascades",
+    "ai-agents",
+    "claude-code",
+    "agent-skill"
   ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/tfishhy/Penumbra.git",
     "directory": "packages/core"
   },
-  "homepage": "https://github.com/tfishhy/Penumbra#readme",
+  "homepage": "https://tfishhy.github.io/Penumbra/",
   "bugs": "https://github.com/tfishhy/Penumbra/issues",
   "exports": {
     ".": "./src/index.ts",
