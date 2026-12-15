@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Penumbra: README article shot</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { background: #f3ede4; color: #2a231d; font: 16px/1.55 ui-sans-serif, system-ui, sans-serif; }
+  .stage { position: relative; width: 1280px; height: 720px; overflow: hidden; }
+  nav { position: absolute; left: 96px; right: 96px; top: 40px; display: flex; gap: 28px; font-size: 14px; color: #7a6d60; }
+  nav b { color: #2a231d; margin-right: auto; letter-spacing: 2px; }
+  .kicker { position: absolute; left: 96px; top: 128px; font-size: 13px; color: #a0522d; letter-spacing: 1.5px; }
+  h1 { position: absolute; left: 96px; top: 156px; width: 560px; font: 600 60px/1.05 Georgia, serif; letter-spacing: -1px; }
+  .lede { position: absolute; left: 96px; top: 316px; width: 500px; color: #5f5348; font-size: 18px; }
+  .byline { position: absolute; left: 96px; top: 430px; display: flex; gap: 12px; align-items: center; font-size: 14px; color: #6f6357; }
+  .avatar { width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, #e0a36b, #a0522d); }
+  .photo { position: absolute; left: 720px; top: 120px; width: 440px; height: 330px; border-radius: 6px; overflow: hidden;
+    background:
+      radial-gradient(circle at 70% 46%, #ffe7b8 0 22px, transparent 24px),
+      radial-gradient(ellipse 70% 30% at 20% 64%, #3f5a4a 99%, transparent 100%),
+      radial-gradient(ellipse 80% 34% at 85% 66%, #4d6b57 99%, transparent 100%),
+      linear-gradient(#f4c48e 0%, #eaa17a 45%, #c98a74 58%, #5d7f8f 60%, #36586a 100%); }
+  .quote { position: absolute; left: 640px; top: 400px; width: 340px; padding: 26px 28px; border-radius: 4px; background: #fffaf2; font: italic 21px/1.35 Georgia, serif; }
+  .quote small { display: block; margin-top: 12px; font: 13px ui-sans-serif, system-ui, sans-serif; color: #8a7d70; }
+  .read { position: absolute; left: 96px; top: 520px; padding: 14px 26px; border: 0; border-radius: 999px; background: #2a231d; color: #f3ede4; font-size: 15px; }
+  .tag { position: absolute; top: 590px; padding: 8px 16px; border-radius: 999px; background: #e8dfd2; font-size: 13px; color: #5f5348; }
+</style>
+</head>
+<body data-shot="article">
+<div class="stage">
+  <nav><b>FIELD NOTES</b><span>Essays</span><span>Travel</span><span>Kitchen</span><span>About</span></nav>
+  <p class="kicker">SUNDAY ESSAY · 9 MIN READ</p>
+  <h1>The slow light of late September</h1>
+  <p class="lede">A week in a stone house above the lake, where the afternoons stretch long and every window throws its own shape across the floor.</p>
+  <div class="byline"><span class="avatar" data-depth="4"></span>Marta Ilves · 28 September</div>
+  <div class="photo" data-depth="10" data-material="paper"></div>
+  <blockquote class="quote" data-depth="26" data-material="paper">“By four o'clock the whole room was the colour of tea.”<small>From chapter two</small></blockquote>
+  <button type="button" class="read" data-depth="8" data-material="gloss">Start reading</button>
+  <span class="tag" style="left: 96px" data-depth="3">Travel</span>
+  <span class="tag" style="left: 180px" data-depth="3">Italy</span>
+  <span class="tag" style="left: 252px" data-depth="3">Slow living</span>
+</div>
+<script type="module" src="/src/readme-shots.ts"></script>
+</body>
+</html>

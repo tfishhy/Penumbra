@@ -16,21 +16,13 @@
   .player p { color: #a79f95; margin-top: 4px; }
   .bar { position: absolute; left: 22px; right: 22px; bottom: 30px; height: 6px; border-radius: 3px; background: #3c3835; }
   .bar i { display: block; width: 62%; height: 100%; border-radius: 3px; background: #ff8a3d; }
-  .play { position: absolute; right: 26px; top: 40px; width: 74px; height: 74px; border-radius: 50%; background: #ff7a2f; color: #1c1a19; display: grid; place-items: center; font-size: 28px; }
+  .play { border: 0; position: absolute; right: 26px; top: 40px; width: 74px; height: 74px; border-radius: 50%; background: #ff7a2f; color: #1c1a19; display: grid; place-items: center; font-size: 28px; }
   .glass { left: 560px; top: 300px; width: 300px; height: 190px; background: rgba(255, 170, 90, 0.28); border: 1px solid rgba(255,220,180,.35); }
   .glass small, .stat small { color: #c9bfb2; text-transform: uppercase; letter-spacing: 1.5px; font-size: 12px; }
   .glass b, .stat b { display: block; font: 600 44px/1.1 Georgia, serif; margin-top: 14px; }
   .stat { left: 900px; top: 270px; width: 280px; height: 150px; }
   .knob { position: absolute; left: 960px; top: 470px; width: 150px; height: 150px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #f4f1ec, #8d8780 70%); }
   .chip { position: absolute; left: 600px; top: 540px; padding: 14px 26px; border-radius: 999px; background: #34302d; color: #e9e1d6; }
-  /* The day mood: the same UI on a light page. */
-  html[data-mood="day"], html[data-mood="day"] body { background: #efe9e1; color: #26211d; }
-  html[data-mood="day"] .card { background: #fbf8f4; }
-  html[data-mood="day"] .sub, html[data-mood="day"] .player p { color: #6f665d; }
-  html[data-mood="day"] h1 { color: #26211d; }
-  html[data-mood="day"] .glass small, html[data-mood="day"] .stat small { color: #7a6f63; }
-  html[data-mood="day"] .chip { background: #e4ddd3; color: #26211d; }
-  html[data-mood="day"] .bar { background: #e6dfd6; }
 </style>
 </head>
 <body>

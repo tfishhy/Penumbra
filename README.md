@@ -1,10 +1,14 @@
 # Penumbra
 
-Real light for the web. Give an element a height and Penumbra lights your page with it: soft shadows that fall away from the lamp, glass that tints its shadow, buttons that glow on what's around them. Rendered on the GPU over the HTML you already have.
+Lighting for web pages. Penumbra draws shadows, highlights and glow over your HTML, cast by lights you place: a desk lamp, the sun through a window, a spotlight, the cursor.
+
+From your project root:
 
 ```bash
 npm i penumbra-light
 ```
+
+Mark what's raised, then light the page:
 
 ```html
 <article data-depth="16" data-material="gloss">…</article>
@@ -15,64 +19,62 @@ npm i penumbra-light
 </script>
 ```
 
-That's it. No canvas to manage, no changes to your layout. Full docs live in [docs/api.md](docs/api.md).
+It runs on WebGPU and falls back to CSS in browsers that don't have it. Full docs live in [docs/api.md](docs/api.md).
 
 | Without Penumbra | With Penumbra |
 |---|---|
-| ![A smart-home dashboard on a flat dark page: a music card, an amber glass card, an energy card and a metal knob, with no light or shadow](docs/images/hero-off.webp) | ![The same dashboard at night under a warm lamp: shadows fall away from the light, the amber glass glows, the play button and album art light the card](docs/images/hero-evening.webp) |
+| ![A smart-home dashboard on a flat dark page: a music card, an amber glass card, an energy card and a metal ball, with no light or shadow](docs/images/hero-off.webp) | ![The same dashboard at night under a warm lamp: shadows fall away from the light, the amber glass glows, the play button and album art light their card](docs/images/hero-evening.webp) |
 
-Same HTML, same CSS; the right side adds one `createScene` call. The lamp's shadows lengthen with distance, the amber glass casts amber light, the album art lights its own card.
+Same HTML, same CSS. The only difference is one `createScene` call with a lamp hanging over the middle of the page. Shadows point away from it and get longer the farther a card sits. The amber glass lets amber light through, and the album art and play button light up the card they sit on.
 
-## The same page, other lights
+## On other pages
 
-| Afternoon sun through a window | Neon at night |
+| An essay in afternoon sun | A pricing page under a spotlight |
 |---|---|
-| ![The dashboard on a light page, a late sun casting window-pane light and long shadows across it](docs/images/hero-day.webp) | ![The dashboard lit by a pink and a cyan neon tube, each card's edge and shadow taking their colours](docs/images/hero-neon.webp) |
+| ![A blog article with a photo and a pull quote, the late sun casting a window's shape and long soft shadows across the page](docs/images/readme-article.webp) | ![Three pricing plans on a dark page, a spotlight from above lighting the middle plan while the others fall into shadow](docs/images/readme-pricing.webp) |
+
+On the left, the sun comes in low through a window and you can see the frame on the page. On the right, one spotlight picks out the plan you want people to choose, and the other two fall back into the dark.
 
 ## Why
 
-UI depth on the web is a `box-shadow` pasted on everything: the same grey blur under every card, pointing nowhere, lit by nothing.
+Most depth on the web is a `box-shadow`. The same grey blur sits under every card, offset down and to the right, whatever else is on the page. Nothing casts it, so nothing about it ever changes.
 
-- **Real lights.** Sun, lamps, spotlights, neon tubes, the cursor, light through blinds or leaves. Shadows point away from them, soften with height, and never stack to black.
-- **Real materials.** `gloss`, `metal`, `chrome`, `glass`, `frosted`, `paper`, `velvet`, `emissive` and more. Glass tints the light through it; glowing elements light their neighbours.
-- **Never in the way.** One overlay canvas with `pointer-events: none`. Layout, clicks, focus and screen readers stay exactly as they were.
-- **Works everywhere.** WebGPU where it exists, a CSS fallback with the same lights everywhere else. About 30 KB gzipped, under 2 ms a frame on a laptop GPU, nothing drawn while the page is still.
+- **Lights you place.** A lamp at a point, the sun at a time of day, a spotlight, a neon tube, the cursor, light through blinds or leaves. Shadows fall away from the light, soften as an element rises, and don't pile up to black where they overlap.
+- **Materials.** `data-material` says what a surface is made of: `gloss`, `metal`, `chrome`, `glass`, `frosted`, `paper`, `velvet`, `emissive` and a few more. Coloured glass tints the light that passes through it. Emissive elements light what's around them.
+- **Nothing else changes.** The lighting is one canvas over the page with `pointer-events: none`. Layout, clicks, focus order and screen readers work exactly as before.
+- **Small and cheap.** About 30 KB gzipped. 1.6 ms of GPU time a frame with 500 lit elements on a desktop, and no frames at all while the page is still.
 
 ## How it works
 
-Mark what's raised with `data-depth` (a height in CSS pixels) and, optionally, what it's made of with `data-material`. Then light the scene:
+Give each raised element a `data-depth`, its height in CSS pixels. A nested element's height counts from its parent. Then add lights:
 
 ```js
 const scene = createScene({ theme: "dark", night: 0.8 });
 
 scene.setLights([
-  { type: "point", x: 740, y: 230, temperature: 2600 }, // a warm lamp
-  { type: "ambient", strength: 0.3 },                   // the room's fill
+  { type: "point", x: 740, y: 230, temperature: 2600 }, // a warm bulb
+  { type: "ambient", strength: 0.3 },                   // light from the rest of the room
 ]);
 ```
 
-Or pick a mood in one word: `studio`, `desk-lamp`, `sunset`, `neon-night`, `overcast`, `gallery`.
+Or start from a preset: `studio`, `desk-lamp`, `sunset`, `neon-night`, `overcast` or `gallery`.
 
-Using React, Vue or Svelte? See [frameworks](docs/frameworks.md). There's also a `<penumbra-scene>` element for plain HTML.
+React, Vue and Svelte each have bindings ([frameworks](docs/frameworks.md)). In plain HTML, wrap the page in `<penumbra-scene>`.
 
-## Learn more
-
-- [Tutorial](docs/tutorial.md): light a page step by step
-- [Recipes](docs/recipes.md): moods built from the pieces
-- [API reference](docs/api.md): every light, material and effect, with pictures
-- [How it works](docs/HOW_IT_WORKS.md): the rendering, explained
-- [Troubleshooting](docs/troubleshooting.md) · [Performance](docs/performance.md)
+To go further, start with the [tutorial](docs/tutorial.md), then the [recipes](docs/recipes.md) for moods like the ones above. The [API reference](docs/api.md) has a picture of every light, material and effect. [How it works](docs/HOW_IT_WORKS.md) walks through the rendering. If something looks wrong or runs slow, see [troubleshooting](docs/troubleshooting.md) and [performance](docs/performance.md).
 
 ## Development
 
-Requires Node 22 and pnpm 10.
+You need Node 22 and pnpm 10.
 
 ```bash
 pnpm install
-pnpm dev        # dev pages at localhost:5173 (the images above: /hero.html?mood=evening|day|neon|off)
+pnpm dev        # dev pages at localhost:5173
 pnpm test       # unit tests
 pnpm test:e2e   # browser tests
 ```
+
+The README's images come from `hero.html`, `readme-article.html` and `readme-pricing.html` in `apps/dev`. Add `?mood=off` or `?off` to see a page unlit.
 
 ## License
 

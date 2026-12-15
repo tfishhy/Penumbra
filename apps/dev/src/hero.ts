@@ -1,7 +1,7 @@
-import { createScene, type SceneOptions, sunAt } from "penumbra-light";
+import { createScene, type SceneOptions } from "penumbra-light";
 
-// The README's images: one composed UI under a few moods, or unlit (?mood=off).
-// ?mood=evening (default) | day | neon. Shot by hand into docs/images/hero-*.png.
+// The README's hero image: a dashboard under an evening lamp, or unlit
+// (?mood=off). Shot by hand into docs/images/hero-*.webp.
 const $ = <T extends Element>(s: string) => document.querySelector(s) as T;
 const art = $<HTMLCanvasElement>(".art").getContext("2d");
 if (art) {
@@ -43,56 +43,10 @@ const MOODS: Record<string, SceneOptions> = {
       { type: "ambient", strength: 0.3 },
     ],
   },
-  // Late-afternoon sun through a window.
-  day: {
-    theme: "light",
-    lights: [
-      {
-        type: "directional",
-        ...sunAt(16.5),
-        haze: 0.25,
-        pattern: { shape: "window", size: 260, distance: 120, angle: 12 },
-      },
-      { type: "ambient", strength: 0.5 },
-    ],
-  },
-  // A pink and a cyan tube on a dark street.
-  neon: {
-    theme: "dark",
-    night: 0.7,
-    floor: { gloss: 0.45 },
-    lights: [
-      {
-        type: "tube",
-        x1: 80,
-        y1: 660,
-        x2: 860,
-        y2: 660,
-        height: 110,
-        radius: 800,
-        color: "#ff3fb4",
-        intensity: 3,
-      },
-      {
-        type: "tube",
-        x1: 1230,
-        y1: 40,
-        x2: 1230,
-        y2: 640,
-        height: 110,
-        radius: 900,
-        color: "#2fd8ff",
-        intensity: 3,
-      },
-      { type: "ambient", strength: 0.2 },
-    ],
-  },
 };
 
 const mood = new URLSearchParams(location.search).get("mood") ?? "evening";
 document.documentElement.dataset.mood = mood;
-const greeting: Record<string, string> = { day: "Good afternoon.", neon: "Good night." };
-if (greeting[mood]) $("h1").textContent = greeting[mood];
 if (mood === "off") document.body.setAttribute("data-ready", "");
 else {
   $(".art").setAttribute("data-light", "");

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Penumbra: README pricing shot</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { background: #121316; color: #eef0f4; font: 15px/1.45 ui-sans-serif, system-ui, sans-serif; }
+  .stage { position: relative; width: 1280px; height: 720px; overflow: hidden; }
+  h1 { position: absolute; left: 0; right: 0; top: 64px; text-align: center; font: 600 46px/1.1 Georgia, serif; letter-spacing: -0.5px; }
+  .sub { position: absolute; left: 0; right: 0; top: 126px; text-align: center; color: #9aa0ab; font-size: 17px; }
+  .plan { position: absolute; top: 210px; width: 320px; height: 420px; padding: 30px; border-radius: 20px; background: #1d1f24; }
+  .plan h2 { font-size: 15px; font-weight: 500; color: #b8bdc7; }
+  .plan b { display: block; margin-top: 14px; font: 600 48px/1 Georgia, serif; }
+  .plan b span { font: 15px ui-sans-serif, system-ui, sans-serif; color: #8b919c; }
+  .plan ul { list-style: none; padding: 0; margin-top: 26px; color: #c3c8d1; }
+  .plan li { padding: 7px 0; border-top: 1px solid #2b2e35; }
+  .plan button { position: absolute; left: 30px; right: 30px; bottom: 30px; padding: 14px; border: 0; border-radius: 12px; background: #2a2d34; color: #eef0f4; font-size: 15px; }
+  .pro { background: #23252b; }
+  .pro button { background: #f2c14e; color: #1a1712; font-weight: 600; }
+  .badge { position: absolute; right: 26px; top: 28px; padding: 4px 10px; border-radius: 999px; background: #f2c14e; color: #1a1712; font-size: 12px; font-weight: 600; }
+</style>
+</head>
+<body data-shot="pricing">
+<div class="stage">
+  <h1>Pick a plan</h1>
+  <p class="sub">Every plan includes unlimited projects. Cancel any time.</p>
+  <section class="plan" style="left: 104px" data-depth="12" data-material="matte">
+    <h2>Starter</h2><b>$0 <span>/ month</span></b>
+    <ul><li>3 collaborators</li><li>1 GB storage</li><li>Community support</li></ul>
+    <button type="button" data-depth="4">Start free</button>
+  </section>
+  <section class="plan pro" style="left: 480px; top: 186px; height: 468px" data-depth="30" data-material="gloss">
+    <span class="badge" data-depth="4">Popular</span>
+    <h2>Studio</h2><b>$24 <span>/ month</span></b>
+    <ul><li>Unlimited collaborators</li><li>100 GB storage</li><li>Priority support</li><li>Version history</li></ul>
+    <button type="button" data-depth="6" data-material="emissive">Choose Studio</button>
+  </section>
+  <section class="plan" style="left: 856px" data-depth="12" data-material="matte">
+    <h2>Team</h2><b>$79 <span>/ month</span></b>
+    <ul><li>SSO and audit log</li><li>1 TB storage</li><li>A named contact</li></ul>
+    <button type="button" data-depth="4">Talk to us</button>
+  </section>
+</div>
+<script type="module" src="/src/readme-shots.ts"></script>
+</body>
+</html>

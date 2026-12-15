@@ -34,6 +34,8 @@ export default defineConfig({
         tour: resolve(import.meta.dirname, "tour.html"),
         home: resolve(import.meta.dirname, "home.html"),
         hero: resolve(import.meta.dirname, "hero.html"),
+        readmeArticle: resolve(import.meta.dirname, "readme-article.html"),
+        readmePricing: resolve(import.meta.dirname, "readme-pricing.html"),
       },
     },
   },
