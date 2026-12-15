@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Gallery · Penumbra</title>
+<meta name="description" content="Pages lit with Penumbra: each one plain HTML and CSS, with the lights that light it." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300;6..72,400;6..72,500&family=Hanken+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" />
+<link rel="stylesheet" href="/src/home.css" />
+<link rel="stylesheet" href="/src/site.css" />
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="./"><span class="mark" aria-hidden="true"></span>PENUMBRA</a>
+  <nav aria-label="Site"><a href="./">Home</a><a href="gallery.html" aria-current="page">Gallery</a><a href="docs/install.html">Docs</a></nav>
+  <a class="nav-gh" href="https://github.com/tfishhy/Penumbra">GitHub ↗</a>
+</header>
+
+<main class="gallery">
+  <header>
+    <h1>Gallery</h1>
+    <p>Each of these is an ordinary page: HTML, CSS and a few <code>data-depth</code> attributes. The only thing Penumbra adds is the light. Open one live and it runs in your browser.</p>
+  </header>
+
+  <section class="shot" aria-labelledby="g-home">
+    <img src="../../docs/images/hero-evening.webp" width="2560" height="1440" alt="A smart-home dashboard at night under a warm lamp. Shadows fall away from the light, the amber glass card glows, and the album art lights its own card." />
+    <div>
+      <h2 id="g-home">A home at night</h2>
+      <p>A warm bulb hangs over the middle of the page. Shadows point away from it and stretch the farther a card sits. The amber glass lets amber light through, and the album art lights the card it sits on.</p>
+      <div class="links"><a href="hero.html">Open it live</a><a href="hero.html?mood=off">See it unlit</a></div>
+<pre><code>createScene({
+  theme: "dark",
+  night: 0.78,
+  lights: [
+    { type: "point", x: 740, y: 230, temperature: 2600 },
+    { type: "ambient", strength: 0.3 },
+  ],
+});</code></pre>
+    </div>
+  </section>
+
+  <section class="shot" aria-labelledby="g-article">
+    <img src="../../docs/images/readme-article.webp" width="2560" height="1440" alt="A blog essay with a lakeside painting and a pull quote. A low afternoon sun comes through a window and lays the frame's shape across the page." />
+    <div>
+      <h2 id="g-article">An essay in the afternoon</h2>
+      <p>The sun comes in low through a window, so the frame's shape falls across the page and every element casts a long, soft shadow. The pull quote is paper, so light seeps through its edges.</p>
+      <div class="links"><a href="readme-article.html">Open it live</a><a href="readme-article.html?off">See it unlit</a></div>
+<pre><code>createScene({
+  lights: [
+    {
+      type: "directional",
+      ...sunAt(16),
+      pattern: { shape: "window", size: 300 },
+    },
+    { type: "ambient", strength: 0.7 },
+  ],
+});</code></pre>
+    </div>
+  </section>
+
+  <section class="shot" aria-labelledby="g-pricing">
+    <img src="../../docs/images/readme-pricing.webp" width="2560" height="1440" alt="Three pricing plans on a dark page. A spotlight from above lights the middle plan; the other two fall into shadow." />
+    <div>
+      <h2 id="g-pricing">Pricing under a spotlight</h2>
+      <p>One spotlight picks out the plan you want people to choose. The other two fall back into the dark, and the glowing button lights the bottom of its card.</p>
+      <div class="links"><a href="readme-pricing.html">Open it live</a><a href="readme-pricing.html?off">See it unlit</a></div>
+<pre><code>createScene({
+  theme: "dark",
+  night: 0.45,
+  lights: [
+    { type: "spot", x: 640, y: -40, target: { x: 640, y: 420 }, cone: 24 },
+    { type: "ambient", strength: 0.35 },
+  ],
+});</code></pre>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="f-brand"><span class="mark" aria-hidden="true"></span>PENUMBRA<p>Open source, MIT licensed.</p></div>
+  <div><p class="faint">Docs</p><a href="docs/install.html">Install</a><a href="docs/tutorial.html">Tutorial</a><a href="docs/agents.html">Use with an AI agent</a><a href="docs/api.html">API</a></div>
+  <div><p class="faint">See</p><a href="./">Home</a><a href="gallery.html">Gallery</a><a href="bench/">Benchmark</a></div>
+  <div><p class="faint">Project</p><a href="https://github.com/tfishhy/Penumbra">GitHub</a><a href="https://www.npmjs.com/package/penumbra-light">npm</a><a href="llms.txt">llms.txt</a></div>
+</footer>
+</body>
+</html>

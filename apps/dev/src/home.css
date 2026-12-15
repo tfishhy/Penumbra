@@ -281,9 +281,9 @@ h4 {
 .orb {
   position: absolute;
   left: 56%;
-  top: 70px;
-  width: 44px;
-  height: 44px;
+  top: 56px;
+  width: 76px;
+  height: 76px;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -300,7 +300,7 @@ h4 {
 }
 .orb-core {
   position: absolute;
-  inset: 12px;
+  inset: 18px;
   border-radius: 50%;
   background: oklch(97% 0.05 85);
   box-shadow:
@@ -309,6 +309,41 @@ h4 {
   transition:
     background-color 0.5s var(--ease),
     box-shadow 0.5s var(--ease);
+}
+/* One ring on load, to show the light can be picked up. */
+.orb:not(.small)::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  border: 1.5px solid oklch(80% 0.13 75 / 0.7);
+  opacity: 0;
+  animation: invite 1.6s 1.2s var(--ease) 2;
+  pointer-events: none;
+}
+@keyframes invite {
+  from {
+    opacity: 1;
+    transform: scale(0.7);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orb::after {
+    animation: none;
+  }
+}
+.desk-hint {
+  position: absolute;
+  left: 22px;
+  top: 16px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  pointer-events: none;
 }
 .orb.off .orb-core {
   background: var(--faint);
@@ -405,14 +440,6 @@ h4 {
   font: 500 11px var(--mono);
   white-space: nowrap;
   pointer-events: none;
-}
-.tag-drag {
-  left: 20px;
-  top: 14px;
-}
-.tag-glass {
-  right: 32px;
-  top: 116px;
 }
 
 /* Measured facts. */
@@ -1249,9 +1276,6 @@ h4 {
     right: 16px;
     top: 300px;
     width: auto;
-  }
-  .tag-glass {
-    display: none;
   }
   .toast {
     right: 16px;

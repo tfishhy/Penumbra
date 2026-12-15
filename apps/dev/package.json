@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
+    "dev": "node scripts/docs.ts && vite",
+    "build": "node scripts/docs.ts && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -p .",
     "test:e2e": "playwright test",
@@ -23,6 +23,7 @@
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "marked": "^18.4.2",
     "vite": "^8.4.2"
   }
 }

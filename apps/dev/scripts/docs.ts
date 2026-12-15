@@ -1,0 +1,157 @@
+// Builds the docs section of the site from docs/*.md: one HTML page per topic
+// with a sidebar (apps/dev/docs/*.html, which Vite then bundles), a markdown
+// copy of each page next to it (public/docs/*.md) and llms.txt at the site
+// root, so people and AI agents read the same text. Runs before `vite` and
+// `vite build`; the output is generated, not committed.
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join, posix } from "node:path";
+import { Marked } from "marked";
+
+const app = join(import.meta.dirname, "..");
+const repo = join(app, "..", "..");
+const GITHUB = "https://github.com/tfishhy/Penumbra/blob/main/";
+
+/** The sidebar: groups of [file in docs/ without .md, page slug, title]. */
+const GROUPS: [string, [string, string, string][]][] = [
+  [
+    "Start",
+    [
+      ["install", "install", "Install"],
+      ["tutorial", "tutorial", "Tutorial"],
+      ["agents", "agents", "Use with an AI agent"],
+      ["frameworks", "frameworks", "Frameworks"],
+    ],
+  ],
+  [
+    "Light a page",
+    [
+      ["recipes", "recipes", "Recipes"],
+      ["dark-themes", "dark-themes", "Dark pages"],
+      ["phones", "phones", "Phones"],
+    ],
+  ],
+  [
+    "Reference",
+    [
+      ["api", "api", "API"],
+      ["performance", "performance", "Performance"],
+      ["troubleshooting", "troubleshooting", "Troubleshooting"],
+      ["HOW_IT_WORKS", "how-it-works", "How it works"],
+    ],
+  ],
+];
+const PAGES = GROUPS.flatMap(([, items]) => items);
+const slugOf = new Map(PAGES.map(([file, slug]) => [`${file}.md`, slug]));
+
+/** GitHub's heading ids, so links like api.md#at-a-glance keep working. */
+const githubSlug = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/<[^>]+>/g, "")
+    .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+    .trim()
+    .replace(/\s/g, "-");
+
+/** Rewrites a link found in docs/*.md for the site. */
+function rewrite(url: string): string {
+  if (/^(https?:|mailto:|#)/.test(url)) return url;
+  const [path = "", hash = ""] = url.split("#");
+  const anchor = hash ? `#${hash}` : "";
+  const slug = slugOf.get(path);
+  if (slug) return `${slug}.html${anchor}`;
+  // Images are bundled by Vite from the repo's docs/images.
+  if (path.startsWith("images/")) return `../../../docs/${path}`;
+  // Anything else (ADRs, source files) opens on GitHub.
+  return GITHUB + posix.normalize(posix.join("docs", path)) + anchor;
+}
+
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+
+function render(md: string): string {
+  const seen = new Map<string, number>();
+  const marked = new Marked({
+    gfm: true,
+    renderer: {
+      heading({ tokens, depth }) {
+        const text = this.parser.parseInline(tokens);
+        let id = githubSlug(text);
+        const n = seen.get(id) ?? 0;
+        seen.set(id, n + 1);
+        if (n) id = `${id}-${n}`;
+        return `<h${depth} id="${id}">${text}</h${depth}>\n`;
+      },
+    },
+  });
+  const html = marked.parse(md, { async: false });
+  // Links and images, in markdown and in raw HTML alike.
+  return html.replace(/(href|src)="([^"]+)"/g, (_, attr, url) => `${attr}="${rewrite(url)}"`);
+}
+
+const sidebar = (current: string) =>
+  GROUPS.map(
+    ([label, items]) =>
+      `<p>${label}</p><ul>${items
+        .map(
+          ([, slug, title]) =>
+            `<li><a href="${slug}.html"${slug === current ? ' aria-current="page"' : ""}>${title}</a></li>`,
+        )
+        .join("")}</ul>`,
+  ).join("");
+
+function page(slug: string, title: string, body: string, description: string): string {
+  const i = PAGES.findIndex(([, s]) => s === slug);
+  const prev = PAGES[i - 1];
+  const next = PAGES[i + 1];
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>${esc(title)} · Penumbra docs</title>
+<meta name="description" content="${esc(description)}" />
+<link rel="alternate" type="text/markdown" href="${slug}.md" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300;6..72,400;6..72,500&family=Hanken+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" />
+<link rel="stylesheet" href="/src/home.css" />
+<link rel="stylesheet" href="/src/site.css" />
+</head>
+<body>
+<header class="nav">
+<a class="brand" href="../"><span class="mark" aria-hidden="true"></span>PENUMBRA</a>
+<nav aria-label="Site"><a href="../">Home</a><a href="../gallery.html">Gallery</a><a href="install.html" aria-current="page">Docs</a></nav>
+<a class="nav-gh" href="https://github.com/tfishhy/Penumbra">GitHub ↗</a>
+</header>
+<div class="docs">
+<nav class="docs-nav" aria-label="Docs">${sidebar(slug)}</nav>
+<main class="prose">
+${body}
+<footer class="docs-foot">
+${prev ? `<a href="${prev[1]}.html">Previous: ${prev[2]}</a>` : "<span></span>"}
+${next ? `<a href="${next[1]}.html">Next: ${next[2]}</a>` : "<span></span>"}
+<p>This page as markdown: <a href="${slug}.md">${slug}.md</a>. The whole API for AI agents: <a href="../llms.txt">llms.txt</a>.</p>
+</footer>
+</main>
+</div>
+</body>
+</html>
+`;
+}
+
+const outHtml = join(app, "docs");
+const outMd = join(app, "public", "docs");
+rmSync(outHtml, { recursive: true, force: true });
+rmSync(outMd, { recursive: true, force: true });
+mkdirSync(outHtml, { recursive: true });
+mkdirSync(outMd, { recursive: true });
+for (const [file, slug, title] of PAGES) {
+  const md = readFileSync(join(repo, "docs", `${file}.md`), "utf8");
+  const first = md.split("\n\n").find((p) => p && !p.startsWith("#")) ?? title;
+  const description = first.replace(/[`*_[\]]|\(([^)]*)\)/g, "").slice(0, 160);
+  const html = page(slug, title, render(md), description);
+  writeFileSync(join(outHtml, `${slug}.html`), html);
+  if (slug === "install") writeFileSync(join(outHtml, "index.html"), html);
+  writeFileSync(join(outMd, `${slug}.md`), md);
+}
+copyFileSync(join(repo, "packages", "core", "llms.txt"), join(app, "public", "llms.txt"));
+console.log(`docs: ${PAGES.length} pages`);

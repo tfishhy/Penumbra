@@ -1,5 +1,16 @@
+import { existsSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig } from "vite";
+
+function docsPages(): Record<string, string> {
+  const dir = resolve(import.meta.dirname, "docs");
+  if (!existsSync(dir)) return {};
+  return Object.fromEntries(
+    readdirSync(dir)
+      .filter((f) => f.endsWith(".html"))
+      .map((f) => [`docs-${f.slice(0, -5)}`, resolve(dir, f)]),
+  );
+}
 
 export default defineConfig({
   // Relative asset URLs: the build works from any path, such as the
@@ -36,6 +47,9 @@ export default defineConfig({
         hero: resolve(import.meta.dirname, "hero.html"),
         readmeArticle: resolve(import.meta.dirname, "readme-article.html"),
         readmePricing: resolve(import.meta.dirname, "readme-pricing.html"),
+        gallery: resolve(import.meta.dirname, "gallery.html"),
+        // The docs pages, generated from docs/*.md by scripts/docs.ts.
+        ...docsPages(),
       },
     },
   },
