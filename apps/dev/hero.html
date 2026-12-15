@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Penumbra: README hero</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { background: #1c1a19; color: #fffaf3; font: 15px/1.4 ui-sans-serif, system-ui, sans-serif; }
+  .stage { position: relative; width: 1280px; height: 720px; overflow: hidden; }
+  h1 { position: absolute; left: 96px; top: 84px; font: 600 88px/1 Georgia, serif; letter-spacing: -2px; color: #fff6ea; }
+  .sub { position: absolute; left: 100px; top: 190px; color: #c4bbb0; font-size: 18px; }
+  .card { position: absolute; border-radius: 22px; background: #312d2a; padding: 22px; }
+  .player { left: 96px; top: 270px; width: 420px; height: 300px; }
+  .art { width: 120px; height: 120px; border-radius: 14px; display: block; }
+  .player h2 { font: 600 22px/1.2 Georgia, serif; margin-top: 22px; }
+  .player p { color: #a79f95; margin-top: 4px; }
+  .bar { position: absolute; left: 22px; right: 22px; bottom: 30px; height: 6px; border-radius: 3px; background: #3c3835; }
+  .bar i { display: block; width: 62%; height: 100%; border-radius: 3px; background: #ff8a3d; }
+  .play { position: absolute; right: 26px; top: 40px; width: 74px; height: 74px; border-radius: 50%; background: #ff7a2f; color: #1c1a19; display: grid; place-items: center; font-size: 28px; }
+  .glass { left: 560px; top: 300px; width: 300px; height: 190px; background: rgba(255, 170, 90, 0.28); border: 1px solid rgba(255,220,180,.35); }
+  .glass small, .stat small { color: #c9bfb2; text-transform: uppercase; letter-spacing: 1.5px; font-size: 12px; }
+  .glass b, .stat b { display: block; font: 600 44px/1.1 Georgia, serif; margin-top: 14px; }
+  .stat { left: 900px; top: 270px; width: 280px; height: 150px; }
+  .knob { position: absolute; left: 960px; top: 470px; width: 150px; height: 150px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #f4f1ec, #8d8780 70%); }
+  .chip { position: absolute; left: 600px; top: 540px; padding: 14px 26px; border-radius: 999px; background: #34302d; color: #e9e1d6; }
+  /* The day mood: the same UI on a light page. */
+  html[data-mood="day"], html[data-mood="day"] body { background: #efe9e1; color: #26211d; }
+  html[data-mood="day"] .card { background: #fbf8f4; }
+  html[data-mood="day"] .sub, html[data-mood="day"] .player p { color: #6f665d; }
+  html[data-mood="day"] h1 { color: #26211d; }
+  html[data-mood="day"] .glass small, html[data-mood="day"] .stat small { color: #7a6f63; }
+  html[data-mood="day"] .chip { background: #e4ddd3; color: #26211d; }
+  html[data-mood="day"] .bar { background: #e6dfd6; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <h1>Good evening.</h1>
+  <p class="sub">Living room · 21 °C · two lamps on</p>
+  <article class="card player" data-depth="18" data-material="gloss">
+    <canvas class="art" width="64" height="64" data-depth="4"></canvas>
+    <h2>Slow Afternoon</h2>
+    <p>Nils &amp; the Lanterns</p>
+    <button type="button" class="play" data-depth="10" data-material="emissive" aria-label="Play">▶</button>
+    <div class="bar"><i></i></div>
+  </article>
+  <div class="card glass" data-depth="34" data-material="glass"><small>Amber glass</small><b>Lamp 2</b></div>
+  <div class="card stat" data-depth="12" data-material="plastic"><small>Energy today</small><b>2.4 kWh</b></div>
+  <div class="knob" data-depth="26" data-material="chrome"></div>
+  <div class="chip" data-depth="8" data-material="velvet">Scenes ▾</div>
+</div>
+<script type="module" src="/src/hero.ts"></script>
+</body>
+</html>
