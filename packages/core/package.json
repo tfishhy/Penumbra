@@ -1,6 +1,6 @@
 {
   "name": "penumbra-light",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Real lighting for the web: WebGPU shadows, AO and bounce light over live HTML.",
   "license": "MIT",
   "type": "module",
