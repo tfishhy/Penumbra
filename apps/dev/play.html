@@ -63,7 +63,9 @@
   /* Inside the home page: just the controls and the scene. */
   html.embed body { background: transparent; }
   html.embed .pplay { max-width: none; padding: 0; }
-  html.embed h1 { display: none; }
+  html.embed h1,
+  html.embed .pday { display: none; }
+  html.embed .pgrid { border-radius: 0; }
 </style>
 </head>
 <body>
@@ -75,13 +77,13 @@
     <output id="clock" for="time"></output>
   </div>
   <div class="pgrid" id="grid">
-    <div class="pwin w1" data-depth="10"><span>Trip to Lisbon</span><div class="pwin" data-depth="10"><span>Saturday</span><div class="pwin w3" data-depth="10">Tram 28 at 10:40</div></div></div>
+    <div class="pwin w1" data-depth="10"><span>Trip to Toronto</span><div class="pwin" data-depth="10"><span>Saturday</span><div class="pwin w3" data-depth="10">Streetcar 504 at 10:40</div></div></div>
     <div class="ppanes"><span class="ppane r" data-depth="26" data-material="glass"></span><span class="ppane y" data-depth="16" data-material="glass"></span><span class="ppane b" data-depth="34" data-material="glass"></span></div>
     <div class="pnote" data-depth="22" data-material="frosted"><b>Maya</b><span>Landing at 6. Dinner at the usual place?</span></div>
-    <div class="pwidget" data-depth="18" data-material="frosted"><b>21°</b><span>Lisbon, clear</span></div>
+    <div class="pwidget" data-depth="18" data-material="frosted"><b>12°</b><span>Toronto, clear</span></div>
         <div class="wipe-labels"><span>Without</span><span>With Penumbra</span></div>
     <div class="wipe" role="slider" aria-label="Compare without and with Penumbra" aria-valuemin="0" aria-valuemax="100" tabindex="0"></div>
-    <button type="button" class="plamp" data-depth="12" aria-pressed="true"><i data-light="#ffb347" data-depth="2"></i>Lamp</button>
+    <button type="button" class="plamp" data-depth="12" aria-pressed="true"><i data-light="#ffb347" data-material="emissive" data-emission="#ffb347" data-backlight="#ffb347" data-depth="2"></i>Lamp</button>
   </div>
 </main>
 <script type="module" src="/src/play.ts"></script>

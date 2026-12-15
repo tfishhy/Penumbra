@@ -30,7 +30,6 @@ const hasWebGPU = "gpu" in navigator;
 let renderer: Renderer =
   (params.get("renderer") as Renderer | null) ?? (hasWebGPU ? "webgpu" : "css");
 if (renderer === "webgpu" && !hasWebGPU) renderer = "css";
-let lastLit: Renderer = renderer === "off" ? (hasWebGPU ? "webgpu" : "css") : renderer;
 let mood: Mood = (params.get("mood") as Mood | null) ?? "lamp";
 if (!["day", "lamp", "night"].includes(mood)) mood = "lamp";
 let lampOn = true;
@@ -266,7 +265,6 @@ function syncButtons() {
   }
   for (const b of $$<HTMLButtonElement>("[data-kind]"))
     b.setAttribute("aria-pressed", String(b.dataset.kind === play.kind));
-  $<HTMLInputElement>("#lit").checked = renderer !== "off";
   const url = new URL(location.href);
   url.searchParams.set("renderer", renderer);
   url.searchParams.set("mood", mood);
@@ -276,15 +274,11 @@ function syncButtons() {
 function setRenderer(next: Renderer) {
   if (next === renderer) return;
   renderer = next;
-  if (next !== "off") lastLit = next;
   syncButtons();
   start();
 }
 for (const b of $$<HTMLButtonElement>("[data-renderer]"))
   b.addEventListener("click", () => setRenderer(b.dataset.renderer as Renderer));
-$<HTMLInputElement>("#lit").addEventListener("change", (e) =>
-  setRenderer((e.target as HTMLInputElement).checked ? lastLit : "off"),
-);
 for (const b of $$<HTMLButtonElement>("[data-mood]")) {
   b.addEventListener("click", () => {
     const next = b.dataset.mood as Mood;
@@ -453,6 +447,20 @@ paintNight(false);
 syncButtons();
 showCode();
 start();
+
+// The time of day for the materials scene: the slider is on this page, the scene in its frame.
+const time = $<HTMLInputElement>("#time");
+time.addEventListener("input", () => {
+  const t = Number(time.value);
+  const h = Math.floor(t);
+  const m = Math.round((t % 1) * 60) % 60;
+  const label = `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
+  $("#clock").textContent = label;
+  time.setAttribute("aria-valuetext", label);
+  document
+    .querySelector<HTMLIFrameElement>("iframe.materials")
+    ?.contentWindow?.postMessage({ penumbraTime: t }, "*");
+});
 
 // The materials scene runs in a frame; it reports its height so nothing scrolls inside it.
 addEventListener("message", (e) => {

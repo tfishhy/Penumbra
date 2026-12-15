@@ -108,19 +108,19 @@
         <div class="fact"><b>0</b><span>changes to layout, clicks or screen readers</span></div>
       </section>
 
-      <!-- Materials, with the lighting switch. -->
+      <!-- Materials: before and after, with the time of day. -->
       <section id="difference" class="section">
         <div class="section-head reveal">
           <div>
             <h2>Drag the line to see the difference.</h2>
           </div>
-          <label class="switch">
-            <input type="checkbox" id="lit" checked />
-            <span class="track" aria-hidden="true"></span>
-            <span>Lighting on</span>
-          </label>
         </div>
-        <iframe class="materials reveal" src="play.html#embed" title="Drag the line to compare the page with and without Penumbra, and drag the sun to change the time of day" loading="lazy"></iframe>
+        <div class="pday">
+          <label for="time">Time of day</label>
+          <input id="time" class="psky" type="range" min="6" max="23" step="0.05" value="16" />
+          <output id="clock" for="time">4:00 pm</output>
+        </div>
+        <iframe class="materials reveal" src="play.html#embed" title="Drag the line to compare the page with and without Penumbra" loading="lazy"></iframe>
       </section>
 
       <!-- Playground: real light sources on a desk. -->

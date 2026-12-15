@@ -18,8 +18,12 @@ lamp.addEventListener("click", () => {
   const on = lamp.getAttribute("aria-pressed") !== "true";
   lamp.setAttribute("aria-pressed", String(on));
   const bulb = lamp.querySelector("i") as HTMLElement;
-  if (on) bulb.setAttribute("data-light", "#ffb347");
-  else bulb.removeAttribute("data-light");
+  for (const a of ["data-light", "data-emission", "data-backlight"]) {
+    if (on) bulb.setAttribute(a, "#ffb347");
+    else bulb.removeAttribute(a);
+  }
+  if (on) bulb.setAttribute("data-material", "emissive");
+  else bulb.removeAttribute("data-material");
 });
 
 const ambient: LightInput = { type: "ambient", strength: 0.35 };
@@ -60,6 +64,14 @@ const setTime = () => {
   scene.setNight(0.85 * dark);
 };
 time.addEventListener("input", setTime);
+// On the home page the slider lives outside the frame and sends the time here.
+addEventListener("message", (e) => {
+  const t = (e.data as { penumbraTime?: number } | null)?.penumbraTime;
+  if (e.source === parent && typeof t === "number") {
+    time.value = String(t);
+    setTime();
+  }
+});
 setTime();
 
 // The line: the overlay is clipped to the scene, right of the line.

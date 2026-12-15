@@ -373,7 +373,8 @@ h4 {
 .release {
   position: absolute;
   left: 34%;
-  top: 280px;
+  /* High enough that its shadow stays on the desk. */
+  top: 220px;
   width: 300px;
   padding: 18px 20px;
   border-radius: 10px;
@@ -490,58 +491,89 @@ h4 {
   justify-content: space-between;
   align-items: flex-end;
 }
-.switch {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  margin-bottom: 44px;
-  font-size: 15px;
-  font-weight: 400;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.switch input {
-  position: absolute;
-  opacity: 0;
-}
-.switch .track {
-  position: relative;
-  width: 52px;
-  height: 30px;
-  border-radius: 999px;
-  background: var(--deep);
-  box-shadow: inset 0 0 0 1px var(--rule);
-  transition: background 0.3s var(--ease);
-}
-.switch .track::after {
-  content: "";
-  position: absolute;
-  left: 4px;
-  top: 4px;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--raised);
-  box-shadow: 0 1px 3px oklch(0% 0 0 / 0.25);
-  transition: transform 0.35s var(--ease);
-}
-.switch input:checked + .track {
-  background: var(--amber);
-}
-.switch input:checked + .track::after {
-  transform: translateX(22px);
-}
-.switch input:focus-visible + .track {
-  outline: 2px solid var(--amber-deep);
-  outline-offset: 2px;
-}
 
-/* The materials scene (play.html), framed. */
+/* The materials scene (play.html), framed: only the scene is in the frame.
+   The page's lighting doesn't blend over a frame, so it holds nothing else. */
 .materials {
   display: block;
   width: 100%;
-  height: 680px;
+  height: 500px;
   border: 0;
+  border-radius: 20px;
+  overflow: hidden;
+}
+/* Time of day: a thin strip of sky, dawn on the left, night on the right.
+     The input is 44px tall so it's easy to grab; the track drawn is 8px. */
+.pday {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  max-width: 560px;
+  margin-bottom: 20px;
+}
+.pday label {
+  color: var(--muted);
+}
+.pday output {
+  min-width: 5.5em;
+  color: var(--ink);
+  font: 500 15px var(--body, inherit);
+}
+.psky {
+  flex: 1 1 120px;
+  height: 44px;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+  appearance: none;
+}
+.psky::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--sky);
+}
+.psky::-moz-range-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--sky);
+}
+.psky::-webkit-slider-thumb {
+  width: 26px;
+  height: 26px;
+  margin-top: -9px;
+  border-radius: 50%;
+  appearance: none;
+  background: #ffc65c;
+  box-shadow:
+    0 0 0 4px #fff,
+    0 2px 8px rgb(0 0 0 / 0.25);
+}
+.psky::-moz-range-thumb {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 50%;
+  background: #ffc65c;
+  box-shadow:
+    0 0 0 4px #fff,
+    0 2px 8px rgb(0 0 0 / 0.25);
+}
+.psky:focus-visible {
+  outline: 2px solid var(--amber-deep);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+.pday {
+  --sky: linear-gradient(
+    90deg,
+    #f6c7a4 0%,
+    #bcd8f1 35%,
+    #f2a56f 70.6%,
+    #7d6a98 80%,
+    #2a2f52 92%,
+    #1f2340 100%
+  );
 }
 
 /* Playground: a room with one light source in it. */
@@ -1135,7 +1167,7 @@ h4 {
   .release {
     left: 16px;
     right: 16px;
-    top: 300px;
+    top: 240px;
     width: auto;
   }
   .toast {
@@ -1165,16 +1197,7 @@ h4 {
   }
 }
 
-/* While switching day and night, colours glide (home.ts sets .switching). */
-html.switching *,
-html.switching *::before,
-html.switching *::after {
-  transition:
-    background-color 0.9s var(--ease),
-    color 0.9s var(--ease),
-    border-color 0.9s var(--ease) !important;
-}
-
+/* While switching day and night, colours glide (home.ts sets 
 /* No lone last words. */
 p {
   text-wrap: pretty;
