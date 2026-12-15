@@ -1,12 +1,14 @@
-// Bundle-size budget (brief §8): the core, i.e. the entry chunk and every
-// chunk it imports statically, must stay within 30 KB gzip. Chunks loaded
+// Bundle-size budget (brief §8, "about 30 KB"): the core, i.e. the entry
+// chunk and every chunk it imports statically, must stay within 31 KB gzip.
+// Raised from 30 by the owner in December 2026 at 30.59 KB (async shader
+// compiles and the load fade), before the first release. Chunks loaded
 // with import() (the bounce light) are reported but not counted.
 // Run after `pnpm build`.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 
-const BUDGET_KB = 30;
+const BUDGET_KB = 31;
 const dist = join(import.meta.dirname, "..", "dist");
 
 const gzipKb = (code: string) => gzipSync(code, { level: 9 }).length / 1024;
