@@ -65,10 +65,14 @@ setTime();
 // The line: the overlay is clipped to the scene, right of the line.
 const grid = $("#grid");
 const handle = $(".wipe");
-let at = 0.5;
+const without = $(".wipe-labels span");
+// Start fully lit; the line waits at the left edge to be pulled.
+let at = 0;
 const place = () => {
   const box = grid.getBoundingClientRect();
-  handle.style.left = `${at * 100}%`;
+  // Keep the knob inside the scene even at the edges.
+  handle.style.left = `clamp(16px, ${at * 100}%, calc(100% - 16px))`;
+  without.style.opacity = at > 0.12 ? "1" : "0";
   handle.setAttribute("aria-valuenow", String(Math.round(at * 100)));
   const canvas = document.querySelector<HTMLCanvasElement>("canvas[data-penumbra-overlay]");
   if (canvas) {
@@ -76,7 +80,7 @@ const place = () => {
     // canvas, which can be larger than the window.
     const c = canvas.getBoundingClientRect();
     const left = box.left + box.width * at - c.left;
-    canvas.style.clipPath = `inset(${box.top - c.top}px ${c.right - box.right}px ${c.bottom - box.bottom}px ${left}px round 0 20px 20px 0)`;
+    canvas.style.clipPath = `inset(${box.top - c.top}px ${c.right - box.right}px ${c.bottom - box.bottom}px ${left}px round ${at < 0.02 ? 20 : 0}px 20px 20px ${at < 0.02 ? 20 : 0}px)`;
   }
 };
 const move = (e: PointerEvent) => {
@@ -94,8 +98,10 @@ handle.addEventListener("keydown", (e) => {
   if (e.key === "ArrowRight") at = Math.min(1, at + 0.05);
   place();
 });
-addEventListener("scroll", place, { passive: true });
-addEventListener("resize", place);
-// The overlay canvas appears once the renderer starts.
-new MutationObserver(place).observe(document.documentElement, { childList: true, subtree: true });
-place();
+// The overlay and the frame both resize after load, so re-measure every frame;
+// writing the same clip again costs nothing.
+const tick = () => {
+  place();
+  requestAnimationFrame(tick);
+};
+tick();

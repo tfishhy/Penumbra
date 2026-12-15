@@ -51,6 +51,7 @@
   /* Wipe handle. */
   .wipe { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--amber); cursor: ew-resize; z-index: 2000000020; }
   .wipe::after { content: ""; position: absolute; top: 50%; left: -14px; width: 30px; height: 30px; margin-top: -15px; border-radius: 50%; background: var(--amber); }
+  .wipe-labels span { transition: opacity 0.2s; }
   .wipe-labels { position: absolute; inset: 10px 14px auto; display: flex; justify-content: space-between; pointer-events: none; color: var(--muted); font-size: 14px; z-index: 2000000020; }
   /* Phones: the objects line up in a column. */
   @media (max-width: 760px) {

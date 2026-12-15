@@ -684,17 +684,6 @@ h4 {
   background: #1f2126;
   transform: rotate(-10deg);
 }
-.hint {
-  position: absolute;
-  right: 14px;
-  bottom: 12px;
-  padding: 4px 8px;
-  border-radius: 3px;
-  background: var(--amber);
-  color: var(--on-amber);
-  font: 500 11px var(--mono);
-  pointer-events: none;
-}
 /* Big, touch-friendly sliders. */
 .sliders {
   display: grid;

@@ -348,12 +348,6 @@ orb.addEventListener("click", () => {
 const room = $<HTMLElement>("#room");
 draggable($(".src-lamp"), room);
 draggable($(".src-candle"), room);
-const HINTS: Record<Kind, string> = {
-  lamp: "Drag the bulb",
-  candle: "Drag the candle",
-  neon: "A neon sign on the wall",
-  window: "Sun through the window",
-};
 const NOTES: Record<Kind, string> = {
   lamp: "A bare bulb: a point light above the page. Drag it and the shadows swing away from it; raise it and they shorten and soften.",
   candle:
@@ -379,7 +373,6 @@ function showCode() {
   $("#code").textContent =
     `scene.setLights([\n  …mood,\n  {\n${body}\n  },\n]);\n\n<article data-depth="${depth}">`;
   $("#note").textContent = NOTES[play.kind];
-  $("#hint").textContent = HINTS[play.kind];
 }
 function setKind(kind: Kind) {
   play.kind = kind;
