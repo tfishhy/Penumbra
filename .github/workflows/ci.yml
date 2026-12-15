@@ -16,7 +16,7 @@ jobs:
     # on 4 cores, so 20 cancelled every run since Phase 19. Without a limit,
     # a hung step (it has happened in the browser install) holds a runner
     # for GitHub's default of 6 hours.
-    timeout-minutes: 45
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4 # reads the version from package.json "packageManager"
