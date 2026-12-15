@@ -17,20 +17,44 @@ lamp.addEventListener("click", () => {
 const ambient: LightInput = { type: "ambient", strength: 0.35 };
 const scene = createScene({ lights: [{ type: "directional", ...sunAt(16) }, ambient] });
 
-// Time of day. Dusk runs from 18:00 to 20:00, then it's night and the lamp carries the room.
+// Time of day. sunAt() swaps the sun for the moon at 18:00, so fade one into
+// the other through dusk (17:30 to 19:30) instead of jumping.
 const time = $<HTMLInputElement>("#time");
 const clock = $("#clock");
+const moon = sunAt(0);
 const setTime = () => {
   const t = Number(time.value);
-  clock.textContent = `${String(Math.floor(t)).padStart(2, "0")}:${String(Math.round((t % 1) * 60) % 60).padStart(2, "0")}`;
-  const dark = Math.min(1, Math.max(0, (t - 18) / 2));
-  scene.setLights([{ type: "directional", ...sunAt(Math.min(t, 19)) }, ambient]);
+  const h = Math.floor(t);
+  const m = Math.round((t % 1) * 60) % 60;
+  const label = `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
+  clock.textContent = label;
+  time.setAttribute("aria-valuetext", label);
+  const dark = Math.min(1, Math.max(0, (t - 17.5) / 2));
+  const sun = sunAt(Math.min(t, 17.99));
+  const lights: LightInput[] = [ambient];
+  if (dark < 1) {
+    lights.push({
+      type: "directional",
+      ...sun,
+      intensity: (sun.intensity ?? 1) * (1 - dark),
+      strength: (sun.strength ?? 0.3) * (1 - dark),
+    });
+  }
+  if (dark > 0) {
+    lights.push({
+      type: "directional",
+      ...moon,
+      intensity: (moon.intensity ?? 0.3) * dark,
+      strength: (moon.strength ?? 0.2) * dark,
+    });
+  }
+  scene.setLights(lights);
   scene.setNight(0.85 * dark);
 };
 time.addEventListener("input", setTime);
 setTime();
 
-// The line: the overlay is clipped to the right of it.
+// The line: the overlay is clipped to the scene, right of the line.
 const grid = $("#grid");
 const handle = $(".wipe");
 let at = 0.5;
@@ -39,7 +63,13 @@ const place = () => {
   handle.style.left = `${at * 100}%`;
   handle.setAttribute("aria-valuenow", String(Math.round(at * 100)));
   const canvas = document.querySelector<HTMLCanvasElement>("canvas[data-penumbra-overlay]");
-  if (canvas) canvas.style.clipPath = `inset(0 0 0 ${box.left + box.width * at}px)`;
+  if (canvas) {
+    // Light only the scene, right of the line. Insets are measured from the
+    // canvas, which can be larger than the window.
+    const c = canvas.getBoundingClientRect();
+    const left = box.left + box.width * at - c.left;
+    canvas.style.clipPath = `inset(${box.top - c.top}px ${c.right - box.right}px ${c.bottom - box.bottom}px ${left}px round 0 20px 20px 0)`;
+  }
 };
 const move = (e: PointerEvent) => {
   const box = grid.getBoundingClientRect();
@@ -59,5 +89,5 @@ handle.addEventListener("keydown", (e) => {
 addEventListener("scroll", place, { passive: true });
 addEventListener("resize", place);
 // The overlay canvas appears once the renderer starts.
-new MutationObserver(place).observe(document.body, { childList: true });
+new MutationObserver(place).observe(document.documentElement, { childList: true, subtree: true });
 place();
