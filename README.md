@@ -21,6 +21,14 @@ Mark what's raised, then light the page:
 
 It runs on WebGPU and falls back to CSS in browsers that don't have it. Full docs live in [docs/api.md](docs/api.md).
 
+Building with an AI agent? Run this once and your agent knows how to use Penumbra:
+
+```bash
+npx penumbra-light skill
+```
+
+It installs a skill that Claude Code, Codex, Cursor, Copilot, Gemini CLI and other agents that read `SKILL.md` pick up. Your agent can run it too.
+
 | Without Penumbra | With Penumbra |
 |---|---|
 | ![A smart-home dashboard on a flat dark page: a music card, an amber glass card, an energy card and a metal ball, with no light or shadow](docs/images/hero-off.webp) | ![The same dashboard at night under a warm lamp: shadows fall away from the light, the amber glass glows, the play button and album art light their card](docs/images/hero-evening.webp) |

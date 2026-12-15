@@ -13,6 +13,8 @@ This file is generated from docs/api.md by \`pnpm --filter penumbra-light llms\`
 
 Install: \`npm i penumbra-light\`. The engine never changes layout, hit-testing, focus order or the accessibility tree.
 
+AI coding agents: run \`npx penumbra-light skill\` in the project root. It installs the penumbra-depth skill (into .agents/skills, .claude/skills and the project's other agent folders), which says how much depth each kind of element gets, which material, and when to add a light.
+
 `;
 
 /** Splits a markdown table row into its cells (pipes inside backticks, written `\|`, stay put). */

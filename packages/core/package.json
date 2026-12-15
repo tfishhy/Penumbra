@@ -33,9 +33,14 @@
   },
   "files": [
     "dist",
+    "bin",
+    "skill",
     "README.md",
     "llms.txt"
   ],
+  "bin": {
+    "penumbra-light": "bin/penumbra-light.js"
+  },
   "publishConfig": {
     "exports": {
       ".": {
@@ -63,7 +68,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "vite build && tsc -p tsconfig.build.json && node scripts/fix-dts.ts",
+    "build": "vite build && tsc -p tsconfig.build.json && node scripts/fix-dts.ts && node scripts/copy-skill.ts",
     "typecheck": "tsc -p .",
     "test": "vitest run",
     "size": "node scripts/size.ts",
