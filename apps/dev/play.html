@@ -44,7 +44,7 @@
   .pnote b { display: block; font-weight: 600; } .pnote span { font-size: 14px; }
   .pwidget { right: 17%; top: 250px; width: 150px; padding: 14px 16px; border-radius: 22px; background: rgb(255 255 255 / 0.3); backdrop-filter: blur(18px); color: #2d2638; }
   .pwidget b { display: block; font: 300 40px/1 var(--display); } .pwidget span { font-size: 13px; }
-  /* A dinner card in the lower middle; its button glows on its neighbours. */
+  /* A dinner card in the lower middle; a light under its button lights the card around it. */
   .pdinner { left: 36%; bottom: 52px; display: flex; align-items: center; gap: 18px; padding: 12px 12px 12px 18px; border-radius: 16px; background: #fbf6f1; color: #4b4152; font-size: 14px; }
   .pdinner b { display: block; color: #2d2638; font-weight: 600; }
   .pbook { padding: 10px 16px; border: 0; border-radius: 999px; background: #ff7a59; color: #fff; font: 600 14px var(--body, inherit); }
@@ -87,7 +87,7 @@
     <div class="pwidget" data-depth="18" data-material="frosted"><b>12°</b><span>Toronto, clear</span></div>
         <div class="wipe-labels"><span>Without</span><span>With Penumbra</span></div>
     <div class="wipe" role="slider" aria-label="Compare without and with Penumbra" aria-valuemin="0" aria-valuemax="100" tabindex="0"></div>
-    <div class="pdinner" data-depth="12"><div><b>Dinner, 7:00 pm</b>Table for two</div><button type="button" class="pbook" data-depth="4" data-material="emissive" data-emission="#ff7a59">Book a table</button></div>
+    <div class="pdinner" data-depth="12"><div><b>Dinner, 7:00 pm</b>Table for two</div><button type="button" class="pbook" data-depth="4" data-backlight="#ff7a59">Book a table</button></div>
     <button type="button" class="plamp" data-depth="12" aria-pressed="true"><i data-light="#ffb347" data-material="emissive" data-emission="#ffb347" data-backlight="#ffb347" data-depth="2"></i>Lamp</button>
   </div>
 </main>
