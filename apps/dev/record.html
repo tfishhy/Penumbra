@@ -28,10 +28,10 @@
       </fieldset>
       <div class="room" id="room">
         <!-- The light sources, one shown at a time. -->
-        <div class="src src-lamp orb" data-src="lamp" tabindex="0" role="group" aria-label="Move light with arrow keys or drag"><span class="orb-core" id="pendant-bulb"></span></div>
-        <div class="src src-candle orb small" data-src="candle" tabindex="0" role="group" aria-label="Move light with arrow keys or drag"><span class="orb-core" id="candle-flame"></span></div>
+        <button type="button" class="src src-lamp orb" data-src="lamp" aria-label="Move light with arrow keys or drag"><span class="orb-core" id="pendant-bulb"></span></button>
+        <button type="button" class="src src-candle orb small" data-src="candle" aria-label="Move light with arrow keys or drag"><span class="orb-core" id="candle-flame"></span></button>
         <div class="src src-neon" data-src="neon" data-material="emissive" data-emission="#ff4fb3" data-depth="2">after hours</div>
-        <div class="src src-spot orb" tabindex="0" role="group" aria-label="Aim spotlight with arrow keys or drag"><span class="orb-core"></span></div>
+        <button type="button" class="src src-spot orb" aria-label="Aim spotlight with arrow keys or drag"><span class="orb-core"></span></button>
         <div class="album">
           <div class="vinyl" data-depth="3" data-material="gloss" aria-hidden="true"><i></i></div>
           <article class="sleeve" id="subject" data-depth="14" data-material="paper">
@@ -59,7 +59,7 @@
       <div class="knobs-cli" aria-live="polite"><span aria-hidden="true">›</span><code id="fx-cmd">scene.setBounce({ strength: 0.85 })</code></div>
     </div>
     <p class="knobs-hint">Choose a control below. Drag a fader and watch the record change.</p>
-    <div class="knobs" role="group" aria-label="Lighting knobs">
+    <fieldset class="knobs" aria-label="Lighting knobs">
       <div class="knob-group">
         <span>Cast</span>
         <div class="knob-row">
@@ -149,7 +149,7 @@
           <button type="button" class="knob-chip" data-grounded="0" aria-pressed="false">plates</button>
         </div>
       </div>
-    </div>
+    </fieldset>
   </div>
 </main>
 <script type="module" src="/src/record.ts"></script>

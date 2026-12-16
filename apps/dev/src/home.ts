@@ -94,11 +94,7 @@ function lighting(): { lights: LightInput[]; night: number } {
   const own = lampOn ? [heroLamp()] : [];
   if (mood === "day")
     return {
-      lights: [
-        { type: "directional", ...sunAt(10) },
-        ...own,
-        { type: "ambient", strength: 0.36 },
-      ],
+      lights: [{ type: "directional", ...sunAt(10) }, ...own, { type: "ambient", strength: 0.36 }],
       night: 0,
     };
   if (mood === "night")

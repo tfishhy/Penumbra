@@ -40,10 +40,11 @@ jobs:
           cp -r apps/dev/dist/. site/
           cp -r bench/dist/. site/bench/
           # The product page is the front door. The dev and test pages stay
-          # in the repo (pnpm dev) but aren't published.
+          # in the repo (pnpm dev) but aren't published. play.html and
+          # record.html are the home page's framed examples.
           for f in site/*.html; do
             case "$(basename "$f")" in
-              index.html|gallery.html|play.html) ;;
+              index.html|gallery.html|play.html|record.html) ;;
               *) rm "$f" ;;
             esac
           done

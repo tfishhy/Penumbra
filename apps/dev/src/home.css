@@ -511,7 +511,8 @@ h4 {
   max-width: var(--wrap);
   margin: 0 auto;
   border-block: 1px solid var(--rule);
-}.fact {
+}
+.fact {
   display: grid;
   gap: 4px;
   padding: 26px 28px;
@@ -859,7 +860,10 @@ iframe.record {
   display: flex;
   flex-wrap: nowrap;
   gap: 12px;
-  padding-top: 16px;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 16px 0 0;
   overflow-x: auto;
   scrollbar-width: none;
 }
