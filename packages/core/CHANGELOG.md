@@ -1,5 +1,11 @@
 # penumbra-light
 
+## 0.1.1
+
+### Patch Changes
+
+- 660fe60: A clearer npm description and keywords, and the site as the homepage.
+
 ## 0.1.0
 
 ### Minor Changes
