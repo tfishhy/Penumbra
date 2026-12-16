@@ -56,6 +56,9 @@ You don't need to do anything. Where WebGPU isn't available, Penumbra draws the 
 
 ## Next
 
+- [Browser support](compatibility.md) explains what changes in the CSS fallback.
+- [Releases](releases.md) covers versions and upgrades.
+
 - [Tutorial](tutorial.md): light a full settings page, one step at a time.
 - [Use with an AI agent](agents.md): let your coding agent add the depth.
 - [Frameworks](frameworks.md): React, Vue, Svelte and `<penumbra-scene>`.

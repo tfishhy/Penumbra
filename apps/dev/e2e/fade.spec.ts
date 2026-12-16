@@ -33,7 +33,7 @@ async function load(page: Page, path: string) {
 }
 
 test("the lighting fades in on load", async ({ page }) => {
-  const r = await load(page, "/?quality=medium&theme=light");
+  const r = await load(page, "/fixture.html?quality=medium&theme=light");
   test.info().annotations.push({ type: "fade", description: JSON.stringify(r) });
   expect(r.marked).toBe(true);
   expect(r.done).toBe(true);
@@ -42,13 +42,13 @@ test("the lighting fades in on load", async ({ page }) => {
 });
 
 test("fadeIn: false shows the lighting at once", async ({ page }) => {
-  const r = await load(page, "/?quality=medium&theme=light&fade=0");
+  const r = await load(page, "/fixture.html?quality=medium&theme=light&fade=0");
   expect(r.marked).toBe(false);
   expect(Math.abs(r.end - r.start)).toBeLessThanOrEqual(2);
 });
 
 test("no fade under reduced motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const r = await load(page, "/?quality=medium&theme=light");
+  const r = await load(page, "/fixture.html?quality=medium&theme=light");
   expect(r.marked).toBe(false);
 });

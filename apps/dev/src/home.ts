@@ -1,13 +1,14 @@
 import { createScene, type LightInput, type Scene, sunAt } from "penumbra-light";
 
-// The product page (home.html): Penumbra's landing page, lit by Penumbra.
+// The product page (index.html): Penumbra's landing page, lit by Penumbra.
 //
 // One scene lights the whole page. Its lights are the mood's (day, evening,
-// night) plus two you can touch: the hero's light (drag its handle; a click
-// switches it, fading) and the playground's source (a bulb or a candle you
-// drag, a neon sign, a window). The compare bar switches the
-// renderer (WebGPU, the CSS fallback that browsers without WebGPU get, or
-// off). Renderer and mood are kept in the URL
+// night) plus the hero's light (drag its handle; a click switches it,
+// fading). The two hands-on examples, the before-and-after and the record
+// playground, run in frames with scenes of their own, so their controls
+// never relight the page; they follow its renderer and mood. The compare
+// bar switches the renderer (WebGPU, the CSS fallback that browsers without
+// WebGPU get, or off). Renderer and mood are kept in the URL
 // (?renderer=webgpu|css|off&mood=day|lamp|night) so a view can be shared.
 //
 // The sticky nav and the compare bar sit above the lighting (the scene's
@@ -17,7 +18,6 @@ import { createScene, type LightInput, type Scene, sunAt } from "penumbra-light"
 
 type Renderer = "webgpu" | "css" | "off";
 type Mood = "day" | "lamp" | "night";
-type Kind = "lamp" | "candle" | "neon" | "window";
 
 /** The lighting's stacking level: under the page's chrome (nav, compare bar). */
 const LIGHT_Z = 2_000_000_000;
@@ -33,10 +33,6 @@ if (renderer === "webgpu" && !hasWebGPU) renderer = "css";
 let mood: Mood = (params.get("mood") as Mood | null) ?? "lamp";
 if (!["day", "lamp", "night"].includes(mood)) mood = "lamp";
 let lampOn = true;
-let inPlayground = false;
-
-// The playground's source and its sliders.
-const play = { kind: "lamp" as Kind, height: 220, size: 24, kelvin: 2800 };
 
 const status = $<HTMLOutputElement>("#status");
 let scene: Scene | null = null;
@@ -71,123 +67,82 @@ function heroLamp(): LightInput {
   } as LightInput;
 }
 
-/** The playground's light, from wherever its source is in the room. */
-function playLight(): LightInput {
-  const src = rectOf($(`.src-${play.kind}`));
-  const { height, size, kelvin } = play;
-  switch (play.kind) {
-    case "candle": {
-      const f = centreOf($("#candle-flame"));
-      return {
-        type: "point",
-        x: f.x,
-        y: f.y,
-        height: Math.max(40, Math.round(height * 0.35)),
-        size: 6,
-        radius: 520,
-        flicker: 0.6,
-        temperature: Math.min(kelvin, 2000),
-        intensity: 1.3,
-      } as LightInput;
-    }
-    case "neon":
-      return {
-        type: "tube",
-        x1: src.x + 10,
-        y1: src.y + src.h / 2,
-        x2: src.x + src.w - 10,
-        y2: src.y + src.h / 2,
-        height: Math.max(40, Math.round(height * 0.4)),
-        size: Math.max(2, Math.round(size * 0.25)),
-        radius: 620,
-        color: "#ff4fb3",
-        pulse: 0.15,
-        intensity: 1.2,
-      } as LightInput;
-    case "window":
-      // The sun through the room's window: its panes fall across the whole
-      // page, and Light height sets how high the sun is.
-      return {
-        type: "directional",
-        angle: 135,
-        elevation: Math.round(18 + ((height - 60) / 440) * 50),
-        softness: Math.round(size) / 200,
-        temperature: kelvin,
-        strength: 0.55,
-        pattern: { shape: "window", size: 140 },
-      } as LightInput;
-    default: {
-      // A bare bulb: a point light at the handle, `height` above the page.
-      const { x, y } = centreOf($("#pendant-bulb"));
-      return {
-        type: "point",
-        x,
-        y,
-        height,
-        size,
-        radius: 900,
-        temperature: kelvin,
-        intensity: 1.3,
-      } as LightInput;
-    }
-  }
-}
-
-/** Night's wall lights: one warm light over each section, alternating sides. */
-function sconces(): LightInput[] {
-  return ["#difference", "#playground", "#agents", "#built"].map((id, i) => {
-    const s = rectOf($(id));
+/** A low strip along each top edge spreads light across the whole surface.
+ * Its endpoints follow the section width, including the mobile facts grid. */
+const highlights = $$<HTMLElement>(".facts, .nums, .code[data-highlight]");
+function readingLights(): LightInput[] {
+  return highlights.map((el) => {
+    const { x, y, w } = rectOf(el);
+    const inset = Math.min(36, w * 0.08);
     return {
-      type: "point",
-      x: s.x + s.w * (i % 2 ? 0.8 : 0.2),
-      y: s.y + 140,
-      height: 300,
-      size: 30,
-      radius: 760,
-      temperature: 2600,
-      intensity: 1.15,
-    } as LightInput;
+      type: "tube",
+      x1: x + inset,
+      x2: x + w - inset,
+      y1: y,
+      y2: y,
+      height: 110,
+      size: 48,
+      radius: 320,
+      temperature: 3800,
+      intensity: 0.38,
+    };
   });
 }
 
 /** Everything the page is lit by now, and how dark the room is. */
 function lighting(): { lights: LightInput[]; night: number } {
-  // The playground's light is on only while the playground is on screen: a
-  // window's sun would otherwise fall across the whole page.
-  const own = [...(lampOn ? [heroLamp()] : []), ...(inPlayground ? [playLight()] : [])];
+  const own = lampOn ? [heroLamp()] : [];
   if (mood === "day")
     return {
-      lights: [{ type: "directional", ...sunAt(10) }, ...own, { type: "ambient", strength: 0.3 }],
+      lights: [
+        { type: "directional", ...sunAt(10) },
+        ...own,
+        { type: "ambient", strength: 0.36 },
+      ],
       night: 0,
     };
   if (mood === "night")
     return {
-      lights: [
-        ...own,
-        ...sconces(),
-        { type: "cursor", color: "#ffc98f" },
-        { type: "ambient", strength: 0.22 },
-      ],
-      night: 0.6,
+      lights: [...own, ...readingLights(), { type: "ambient", strength: 0.22 }],
+      night: 0.48,
     };
   // Evening: a warm afternoon sun across the page, and the hero's light.
   return {
     lights: [
-      { type: "directional", ...sunAt(15.5), strength: 0.4 } as LightInput,
+      { type: "directional", ...sunAt(15.5), strength: 0.55 } as LightInput,
       ...own,
-      { type: "ambient", strength: 0.3 },
+      { type: "ambient", strength: 0.38 },
     ],
     night: 0,
   };
 }
 
 function show(text: string, state: string) {
+  document.documentElement.classList.toggle("illuminated", renderer !== "off" && text !== "Unlit");
   status.textContent = text;
   status.dataset.state = state;
 }
 
+// The framed examples follow the page's renderer and mood.
+const materials = document.querySelector<HTMLIFrameElement>("iframe.materials");
+const record = document.querySelector<HTMLIFrameElement>("iframe.record");
+const time = $<HTMLInputElement>("#time");
+function syncMaterials() {
+  materials?.contentWindow?.postMessage(
+    { penumbraRenderer: renderer, penumbraTime: Number(time.value) },
+    location.origin,
+  );
+  record?.contentWindow?.postMessage(
+    { penumbraRenderer: renderer, penumbraMood: mood },
+    location.origin,
+  );
+}
+materials?.addEventListener("load", syncMaterials);
+record?.addEventListener("load", syncMaterials);
+
 /** (Re)start the scene for the chosen renderer; off destroys it. */
 function start() {
+  syncMaterials();
   scene?.destroy();
   scene = null;
   (window as unknown as { penumbra: Scene | null }).penumbra = null;
@@ -220,7 +175,10 @@ function start() {
 function relight(ms = 0) {
   if (!scene) return;
   const { lights, night } = lighting();
-  const ease = ms > 0 ? { duration: ms } : undefined;
+  const ease =
+    ms > 0 && !matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? { duration: ms }
+      : undefined;
   scene.setLights(lights, ease);
   scene.setNight(night, ease);
 }
@@ -263,8 +221,6 @@ function syncButtons() {
     b.setAttribute("aria-pressed", String(b.dataset.mood === mood));
     b.disabled = renderer === "off";
   }
-  for (const b of $$<HTMLButtonElement>("[data-kind]"))
-    b.setAttribute("aria-pressed", String(b.dataset.kind === play.kind));
   const url = new URL(location.href);
   url.searchParams.set("renderer", renderer);
   url.searchParams.set("mood", mood);
@@ -275,6 +231,7 @@ function setRenderer(next: Renderer) {
   if (next === renderer) return;
   renderer = next;
   syncButtons();
+
   start();
 }
 for (const b of $$<HTMLButtonElement>("[data-renderer]"))
@@ -285,6 +242,7 @@ for (const b of $$<HTMLButtonElement>("[data-mood]")) {
     if (next === mood) return;
     mood = next;
     syncButtons();
+    syncMaterials();
     paintNight(true);
     scene?.setTheme(mood === "night" ? "dark" : "light");
     relight(900);
@@ -297,6 +255,16 @@ for (const b of $$<HTMLButtonElement>("[data-mood]")) {
  * height).
  */
 function draggable(el: HTMLElement, box: HTMLElement, limit = { top: 0, bottom: 1 }) {
+  el.addEventListener("keydown", (event) => {
+    const step = event.shiftKey ? 40 : 12;
+    const dx = event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0;
+    const dy = event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0;
+    if (!dx && !dy) return;
+    event.preventDefault();
+    el.style.left = `${Math.max(0, Math.min(el.offsetLeft + dx, box.clientWidth - el.offsetWidth))}px`;
+    el.style.top = `${Math.max(0, Math.min(el.offsetTop + dy, box.clientHeight - el.offsetHeight))}px`;
+    relightSoon();
+  });
   let from: { x: number; y: number; left: number; top: number } | null = null;
   el.addEventListener("pointerdown", (e) => {
     from = { x: e.clientX, y: e.clientY, left: el.offsetLeft, top: el.offsetTop };
@@ -315,13 +283,18 @@ function draggable(el: HTMLElement, box: HTMLElement, limit = { top: 0, bottom: 
     el.style.top = `${top}px`;
     el.style.transform = "none";
     relightSoon();
-    showCode();
   });
   const end = () => {
     from = null;
   };
   el.addEventListener("pointerup", end);
   el.addEventListener("pointercancel", end);
+  new ResizeObserver(() => {
+    if (!el.style.left || !el.offsetWidth) return;
+    el.style.left = Math.max(0, Math.min(el.offsetLeft, box.clientWidth - el.offsetWidth)) + "px";
+    el.style.top = Math.max(0, Math.min(el.offsetTop, box.clientHeight - el.offsetHeight)) + "px";
+    relightSoon();
+  }).observe(box);
 }
 
 // The hero's light: drag it anywhere on the desk; a click (no drag)
@@ -334,66 +307,10 @@ orb.addEventListener("click", () => {
     return;
   }
   lampOn = !lampOn;
+  orb.setAttribute("aria-pressed", String(lampOn));
   orb.classList.toggle("off", !lampOn);
   relight(500);
 });
-
-// The playground.
-const room = $<HTMLElement>("#room");
-draggable($(".src-lamp"), room);
-draggable($(".src-candle"), room);
-const NOTES: Record<Kind, string> = {
-  lamp: "A bare bulb: a point light above the page. Drag it and the shadows swing away from it; raise it and they shorten and soften.",
-  candle:
-    "A candle: a low, warm point light that flickers. Low lights cast long shadows: drag it close to the card.",
-  neon: "A neon sign: a glowing element with a tube light along it. Its pink light falls on the wall and the desk, and it breathes slowly (pulse).",
-  window:
-    "The sun through a window: a directional light with a window pattern. Its panes fall across the whole page; Light height sets the sun's elevation.",
-};
-function showCode() {
-  const light = playLight() as unknown as Record<string, unknown>;
-  const depth = $<HTMLElement>("#subject").dataset.depth;
-  const fmt = (v: unknown): string =>
-    typeof v === "number"
-      ? String(Math.abs(v) >= 10 ? Math.round(v) : Math.round(v * 100) / 100)
-      : typeof v === "object" && v
-        ? `{ ${Object.entries(v)
-            .map(([k, x]) => `${k}: ${fmt(x)}`)
-            .join(", ")} }`
-        : JSON.stringify(v);
-  const body = Object.entries(light)
-    .map(([k, v]) => `    ${k}: ${fmt(v)},`)
-    .join("\n");
-  $("#code").textContent =
-    `scene.setLights([\n  …mood,\n  {\n${body}\n  },\n]);\n\n<article data-depth="${depth}">`;
-  $("#note").textContent = NOTES[play.kind];
-}
-function setKind(kind: Kind) {
-  play.kind = kind;
-  room.dataset.kind = kind;
-  syncButtons();
-  relight(400);
-  showCode();
-}
-for (const b of $$<HTMLButtonElement>("[data-kind]"))
-  b.addEventListener("click", () => setKind(b.dataset.kind as Kind));
-
-const sliders: [string, string, (v: number) => void][] = [
-  ["depth", " px", (v) => $<HTMLElement>("#subject").setAttribute("data-depth", String(v))],
-  ["height", " px", (v) => (play.height = v)],
-  ["size", "", (v) => (play.size = v)],
-  ["temp", " K", (v) => (play.kelvin = v)],
-];
-for (const [id, unit, set] of sliders) {
-  const input = $<HTMLInputElement>(`#s-${id}`);
-  const out = $<HTMLOutputElement>(`#o-${id}`);
-  input.addEventListener("input", () => {
-    out.textContent = `${input.value}${unit}`;
-    set(Number(input.value));
-    if (id !== "depth") relightSoon();
-    showCode();
-  });
-}
 
 // Copy buttons in the install steps.
 for (const b of $$<HTMLButtonElement>("[data-copy]")) {
@@ -409,17 +326,6 @@ for (const b of $$<HTMLButtonElement>("[data-copy]")) {
     }, 1500);
   });
 }
-
-// The playground's light comes on as it scrolls into view, and goes as it
-// leaves (eased).
-new IntersectionObserver(
-  ([e]) => {
-    if (!e || e.isIntersecting === inPlayground) return;
-    inPlayground = e.isIntersecting;
-    relight(600);
-  },
-  { threshold: 0.25 },
-).observe($("#room"));
 
 // Text blocks appear as they scroll in.
 const seen = new IntersectionObserver(
@@ -442,14 +348,17 @@ addEventListener("resize", () => {
   relight();
 });
 
-room.dataset.kind = play.kind;
+const layoutObserver = new ResizeObserver(() => {
+  if (mood === "night") relightSoon();
+});
+for (const section of $$(".hero, .facts, #difference, #playground, #agents, #built, #install")) {
+  layoutObserver.observe(section);
+}
 paintNight(false);
 syncButtons();
-showCode();
 start();
 
 // The time of day for the materials scene: the slider is on this page, the scene in its frame.
-const time = $<HTMLInputElement>("#time");
 time.addEventListener("input", () => {
   const t = Number(time.value);
   const h = Math.floor(t);
@@ -457,15 +366,68 @@ time.addEventListener("input", () => {
   const label = `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
   $("#clock").textContent = label;
   time.setAttribute("aria-valuetext", label);
-  document
-    .querySelector<HTMLIFrameElement>("iframe.materials")
-    ?.contentWindow?.postMessage({ penumbraTime: t }, "*");
+  syncMaterials();
 });
 
-// The materials scene runs in a frame; it reports its height so nothing scrolls inside it.
+// The framed examples report their height so nothing scrolls inside them.
 addEventListener("message", (e) => {
-  const h = (e.data as { penumbraPlayHeight?: number } | null)?.penumbraPlayHeight;
-  const frame = document.querySelector<HTMLIFrameElement>("iframe.materials");
-  if (frame && typeof h === "number" && e.source === frame.contentWindow)
-    frame.style.height = `${h}px`;
+  const data = e.data as { penumbraPlayHeight?: number; penumbraRecordHeight?: number } | null;
+  const play = data?.penumbraPlayHeight;
+  if (materials && typeof play === "number" && play >= 400 && e.source === materials.contentWindow)
+    materials.style.height = `${play}px`;
+  const tall = data?.penumbraRecordHeight;
+  if (record && typeof tall === "number" && tall > 0 && e.source === record.contentWindow)
+    record.style.height = `${tall}px`;
 });
+
+// Soft in-page jumps (Install, Try the playground, …). Wheel / touch / keys
+// cancel mid-flight so the user can take over; pointerdown is left alone so
+// the same click that starts the jump doesn't cancel it.
+let scrollFrame = 0;
+let softScrolling = false;
+const cancelJump = () => {
+  if (scrollFrame) cancelAnimationFrame(scrollFrame);
+  scrollFrame = 0;
+  softScrolling = false;
+};
+for (const event of ["wheel", "touchstart", "keydown"]) {
+  addEventListener(event, () => softScrolling && cancelJump(), { passive: true });
+}
+for (const link of $$<HTMLAnchorElement>('a[href^="#"]')) {
+  link.addEventListener("click", (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) return;
+    const id = link.hash.slice(1);
+    const target = id === "top" ? document.body : document.getElementById(id);
+    if (!target) return;
+    event.preventDefault();
+    cancelJump();
+    const nav = document.querySelector(".nav");
+    const pad = (nav?.getBoundingClientRect().height ?? 0) + 12;
+    const from = scrollY;
+    const top = id === "top" ? 0 : Math.max(0, target.getBoundingClientRect().top + from - pad);
+    if (location.hash !== link.hash) history.pushState(null, "", link.hash);
+    // Longer trips take longer, so a jump down the whole page still reads as
+    // a scroll. Reduced motion gets a short glide instead of a cut.
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const distance = Math.abs(top - from);
+    const duration = calm ? 320 : Math.min(1300, 450 + distance * 0.18);
+    softScrolling = true;
+    const start = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / duration);
+      // ease-in-out cubic — soft settle, not a snap
+      const e = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+      scrollTo(0, from + (top - from) * e);
+      if (t < 1) scrollFrame = requestAnimationFrame(step);
+      else {
+        softScrolling = false;
+        scrollFrame = 0;
+        if (id !== "top") {
+          target.tabIndex = -1;
+          target.focus({ preventScroll: true });
+        }
+      }
+    };
+    scrollFrame = requestAnimationFrame(step);
+  });
+}

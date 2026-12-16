@@ -176,9 +176,9 @@ test("half-res lighting shades rims exactly: medium matches high", async ({ page
   // Frosted has the widest bevel (3 CSS px): at 2× a medium-quality lighting
   // texel is 1 CSS px, so without the composite's bevel band its rim would be
   // interpolated (measured: off by up to 8 levels).
-  await waitForScene(page, "/?quality=high");
+  await waitForScene(page, "/fixture.html?quality=high");
   const high = await rimProfile(page, "frosted");
-  await waitForScene(page, "/?quality=medium");
+  await waitForScene(page, "/fixture.html?quality=medium");
   const medium = await rimProfile(page, "frosted");
   const diff = Math.max(...high.map((v, i) => Math.abs(v - (medium[i] ?? 0))));
   expect(diff).toBeLessThanOrEqual(2);

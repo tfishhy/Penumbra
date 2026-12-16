@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
+<meta name="robots" content="noindex" />
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Penumbra: materials playground</title>
@@ -23,36 +24,51 @@
   .psky::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: #ffc65c; box-shadow: 0 0 0 4px #fff, 0 2px 8px rgb(0 0 0 / 0.25); }
   .psky:focus-visible { outline: 2px solid var(--amber-deep); outline-offset: 2px; border-radius: 8px; }
   .pday { --sky: linear-gradient(90deg, #f6c7a4 0%, #bcd8f1 35%, #f2a56f 70.6%, #7d6a98 80%, #2a2f52 92%, #1f2340 100%); }
-  /* One scene on one dusk wallpaper, so nothing fights for attention. */
+  /* One scene on one dusk wallpaper: the frosted cards need bright shapes
+     behind them to blur, and the glass needs a pale wall to tint. */
   .pgrid { position: relative; height: 500px; border-radius: 20px; overflow: hidden;
-    background: radial-gradient(circle at 82% 30%, #f08a6c 0 9%, transparent 26%), radial-gradient(circle at 70% 72%, #7d8fe0 0 10%, transparent 30%), radial-gradient(circle at 92% 82%, #f2c46d 0 6%, transparent 20%), linear-gradient(150deg, #f4e3d6 0%, #e6c4b8 38%, #b9a3bd 70%, #8e8fb5 100%); }
+    background:
+      radial-gradient(circle at 86% 24%, #f08a6c 0 9%, transparent 26%),
+      radial-gradient(circle at 78% 80%, #7d8fe0 0 10%, transparent 30%),
+      radial-gradient(circle at 94% 70%, #f2c46d 0 6%, transparent 20%),
+      linear-gradient(150deg, #f4e3d6 0%, #e6c4b8 38%, #b9a3bd 70%, #8e8fb5 100%); }
   .pgrid > * { position: absolute; }
-  /* Heights: three app windows, each above the last. */
+  /* Three columns, two objects each: the top row hangs from one line, the
+     bottom row stands on another. */
   .pwin { padding: 14px 16px; border-radius: 14px; background: #fbf6f1; color: #4b4152; font-size: 14px; }
   .pwin span { display: block; margin-bottom: 10px; color: #8b7f88; }
   .pwin .pwin { background: #fffaf6; }
-  .w1 { left: 4%; top: 64px; width: min(300px, 28%); }
+  .w1 { left: 6%; top: 72px; width: min(300px, 28%); }
   .w3 { margin: 0; }
   /* Coloured glass: three panes over the pale part of the wall. */
-  .ppanes { left: 37%; top: 84px; width: 236px; height: 178px; }
+  .ppanes { left: calc(50% - 118px); top: 76px; width: 236px; height: 178px; }
   .ppane { position: absolute; width: 118px; height: 118px; border-radius: 16px; }
   .ppane.r { left: 0; top: 0; background: rgb(232 72 85 / 0.5); }
   .ppane.y { left: 58px; top: 60px; background: rgb(255 196 40 / 0.55); }
   .ppane.b { left: 116px; top: 6px; background: rgb(60 120 255 / 0.5); }
   /* Frosted: a notification and a widget over the bright shapes. */
-  .pnote { right: 5%; top: 80px; width: 280px; padding: 14px 16px; border-radius: 18px; background: rgb(255 255 255 / 0.32); backdrop-filter: blur(18px); color: #2d2638; }
+  .pnote { right: 6%; top: 76px; width: min(280px, 26%); padding: 14px 16px; border-radius: 18px; background: rgb(255 255 255 / 0.32); backdrop-filter: blur(18px); color: #2d2638; }
   .pnote b { display: block; font-weight: 600; } .pnote span { font-size: 14px; }
-  .pwidget { right: 17%; top: 250px; width: 150px; padding: 14px 16px; border-radius: 22px; background: rgb(255 255 255 / 0.3); backdrop-filter: blur(18px); color: #2d2638; }
+  .pwidget { right: 6%; bottom: 64px; width: 150px; padding: 14px 16px; border-radius: 22px; background: rgb(255 255 255 / 0.3); backdrop-filter: blur(18px); color: #2d2638; }
   .pwidget b { display: block; font: 300 40px/1 var(--display); } .pwidget span { font-size: 13px; }
   /* A dinner card in the lower middle; a light under its button lights the card around it. */
-  .pdinner { left: 36%; bottom: 52px; display: flex; align-items: center; gap: 18px; padding: 12px 12px 12px 18px; border-radius: 16px; background: #fbf6f1; color: #4b4152; font-size: 14px; }
+  .pdinner { left: calc(50% - 140px); bottom: 64px; width: 280px; justify-content: space-between; display: flex; align-items: center; gap: 18px; padding: 12px 12px 12px 18px; border-radius: 16px; background: #fbf6f1; color: #4b4152; font-size: 14px; }
   .pdinner b { display: block; color: #2d2638; font-weight: 600; }
   .pbook { padding: 10px 16px; border: 0; border-radius: 999px; background: #ff7a59; color: #fff; font: 600 14px var(--body, inherit); }
   /* Glow: a lamp that lights the scene. Click to switch it. */
-  .plamp { left: 48px; bottom: 56px; display: flex; align-items: center; gap: 10px; padding: 12px 22px 12px 14px; border: 0; border-radius: 999px; background: #fbf6f1; color: #4b4152; font: 500 15px var(--body, inherit); cursor: pointer; }
+  .plamp { left: 6%; bottom: 64px; display: flex; align-items: center; gap: 10px; padding: 12px 22px 12px 14px; border: 0; border-radius: 999px; background: #fbf6f1; color: #4b4152; font: 500 15px var(--body, inherit); cursor: pointer; }
   .plamp i { width: 22px; height: 22px; border-radius: 50%; background: #d8cfc8; }
   .plamp[aria-pressed="true"] i { background: #ffb347; }
-  /* Wipe handle. */
+  .comparison { position: relative; }
+  .unlit { position: absolute; inset: 0; z-index: 2000000010; pointer-events: none; }
+  .wipe { touch-action: none; }
+  .wipe::before { content: ""; position: absolute; inset: 0 -21px; }
+  .wipe::after, .plamp { transition: transform 160ms var(--ease); }
+  @media (hover: hover) and (pointer: fine) {
+    .wipe:hover::after, .plamp:hover { transform: scale(1.06); }
+  }
+  .wipe:active::after, .plamp:active { transform: scale(.96); }
+  .wipe-labels[hidden] { display: none; }
   .wipe { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--amber); cursor: ew-resize; z-index: 2000000020; }
   .wipe::after { content: ""; position: absolute; top: 50%; left: -14px; width: 30px; height: 30px; margin-top: -15px; border-radius: 50%; background: var(--amber); }
   .wipe-labels span { transition: opacity 0.2s; }
@@ -64,12 +80,43 @@
     .pgrid > .ppanes { width: 236px; }
     .pgrid > .plamp { width: auto; }
   }
-  /* Inside the home page: just the controls and the scene. */
-  html.embed body { background: transparent; }
-  html.embed .pplay { max-width: none; padding: 0; }
+  /* Inside the home page: fixed scene height, no inner scrollbar. */
+  html.embed,
+  html.embed body {
+    margin: 0;
+    overflow: hidden !important;
+    background: transparent;
+    scrollbar-width: none;
+  }
+  html.embed::-webkit-scrollbar,
+  html.embed body::-webkit-scrollbar,
+  html.embed .pgrid::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+  html.embed .pplay {
+    max-width: none;
+    padding: 0;
+    overflow: hidden;
+  }
   html.embed h1,
   html.embed .pday { display: none; }
-  html.embed .pgrid { border-radius: 0; }
+  html.embed .comparison {
+    overflow: hidden;
+  }
+  html.embed .pgrid {
+    height: 500px;
+    border-radius: 0;
+    box-shadow: none;
+    overflow: hidden;
+  }
+  @media (max-width: 760px) {
+    html.embed .pgrid {
+      height: auto;
+      min-height: 520px;
+    }
+  }
 </style>
 </head>
 <body>
@@ -80,15 +127,17 @@
     <input id="time" class="psky" type="range" min="6" max="23" step="0.05" value="16" />
     <output id="clock" for="time"></output>
   </div>
+  <div class="comparison">
   <div class="pgrid" id="grid">
     <div class="pwin w1" data-depth="10"><span>Trip to Toronto</span><div class="pwin" data-depth="10"><span>Saturday</span><div class="pwin w3" data-depth="10">Streetcar 504 at 10:40</div></div></div>
     <div class="ppanes"><span class="ppane r" data-depth="26" data-material="glass"></span><span class="ppane y" data-depth="16" data-material="glass"></span><span class="ppane b" data-depth="34" data-material="glass"></span></div>
     <div class="pnote" data-depth="22" data-material="frosted"><b>Maya</b><span>Landing at 6. Dinner at the usual place?</span></div>
     <div class="pwidget" data-depth="18" data-material="frosted"><b>12°</b><span>Toronto, clear</span></div>
         <div class="wipe-labels"><span>Without</span><span>With Penumbra</span></div>
-    <div class="wipe" role="slider" aria-label="Compare without and with Penumbra" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"></div>
+    <div class="wipe" role="slider" aria-label="Compare without and with Penumbra" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" tabindex="0"></div>
     <div class="pdinner" data-depth="12"><div><b>Dinner, 7:00 pm</b>Table for two</div><button type="button" class="pbook" data-depth="4" data-backlight="#ff7a59">Book a table</button></div>
     <button type="button" class="plamp" data-depth="12" aria-pressed="true"><i data-light="#ffb347" data-material="emissive" data-emission="#ffb347" data-backlight="#ffb347" data-depth="2"></i>Lamp</button>
+  </div>
   </div>
 </main>
 <script type="module" src="/src/play.ts"></script>

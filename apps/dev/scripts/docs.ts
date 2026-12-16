@@ -34,9 +34,11 @@ const GROUPS: [string, [string, string, string][]][] = [
     "Reference",
     [
       ["api", "api", "API"],
+      ["compatibility", "compatibility", "Browser support"],
       ["performance", "performance", "Performance"],
       ["troubleshooting", "troubleshooting", "Troubleshooting"],
       ["HOW_IT_WORKS", "how-it-works", "How it works"],
+      ["releases", "releases", "Releases"],
     ],
   ],
 ];
@@ -87,6 +89,34 @@ function render(md: string): string {
   return html.replace(/(href|src)="([^"]+)"/g, (_, attr, url) => `${attr}="${rewrite(url)}"`);
 }
 
+// Use the rendered headings so search targets share the renderer's duplicate ids.
+const plain = (html: string) =>
+  html
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+
+function sections(body: string, slug: string, title: string) {
+  return body
+    .split(/(?=<h[1-6] id=")/)
+    .filter((part) => part.trim())
+    .map((part) => {
+      const heading = part.match(/^<h([1-6]) id="([^"]*)">(.*?)<\/h\1>/s);
+      const anchor = heading && heading[1] !== "1" ? heading[2] : "";
+      return {
+        href: `${slug}.html${anchor ? `#${anchor}` : ""}`,
+        title,
+        heading: plain(heading?.[3] ?? ""),
+        text: plain(part.slice(heading?.[0].length ?? 0)),
+      };
+    });
+}
+
 const sidebar = (current: string) =>
   GROUPS.map(
     ([label, items]) =>
@@ -112,6 +142,7 @@ function page(slug: string, title: string, body: string, description: string): s
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>${esc(title)} · Penumbra docs</title>
 <meta name="description" content="${esc(description)}" />
+<link rel="icon" type="image/svg+xml" href="../penumbra.svg" />
 <link rel="alternate" type="text/markdown" href="${slug}.md" />
 <link rel="canonical" href="${SITE}docs/${slug}.html" />
 <meta property="og:type" content="article" />
@@ -126,15 +157,27 @@ function page(slug: string, title: string, body: string, description: string): s
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300;6..72,400;6..72,500&family=Hanken+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" />
 <link rel="stylesheet" href="/src/home.css" />
 <link rel="stylesheet" href="/src/site.css" />
+<link rel="stylesheet" href="/src/docs-tools.css" />
+<script type="module" src="/src/docs-tools.ts"></script>
 </head>
 <body>
 <header class="nav">
-<a class="brand" href="../"><span class="mark" aria-hidden="true"></span>PENUMBRA</a>
+<a class="brand" href="../"><span class="mark" aria-hidden="true"></span>Penumbra</a>
 <nav aria-label="Site"><a href="../">Home</a><a href="../gallery.html">Gallery</a><a href="install.html" aria-current="page">Docs</a></nav>
 <a class="nav-gh" href="https://github.com/tfishhy/Penumbra">GitHub ↗</a>
 </header>
 <div class="docs">
-<nav class="docs-nav" aria-label="Docs">${sidebar(slug)}</nav>
+<nav class="docs-nav" aria-label="Docs">
+<button type="button" class="docs-search" aria-haspopup="dialog" hidden>Search docs <kbd aria-hidden="true">/</kbd></button>
+${sidebar(slug)}</nav>
+<dialog class="search-panel" aria-label="Search docs">
+<div class="search-bar">
+<input type="search" aria-label="Search docs" placeholder="Search docs…" autocomplete="off" />
+<button type="button">Close</button>
+</div>
+<p role="status"></p>
+<div class="search-results"></div>
+</dialog>
 <main class="prose">
 ${body}
 <footer class="docs-foot">
@@ -155,15 +198,19 @@ rmSync(outHtml, { recursive: true, force: true });
 rmSync(outMd, { recursive: true, force: true });
 mkdirSync(outHtml, { recursive: true });
 mkdirSync(outMd, { recursive: true });
+const index: ReturnType<typeof sections> = [];
 for (const [file, slug, title] of PAGES) {
   const md = readFileSync(join(repo, "docs", `${file}.md`), "utf8");
-  const first = md.split("\n\n").find((p) => p && !p.startsWith("#")) ?? title;
+  const first = md.split(/\r?\n\s*\r?\n/).find((p) => p && !p.startsWith("#")) ?? title;
   const description = first.replace(/[`*_[\]]|\(([^)]*)\)/g, "").slice(0, 160);
-  const html = page(slug, title, render(md), description);
+  const body = render(md);
+  index.push(...sections(body, slug, title));
+  const html = page(slug, title, body, description.replace(/\s+/g, " "));
   writeFileSync(join(outHtml, `${slug}.html`), html);
   if (slug === "install") writeFileSync(join(outHtml, "index.html"), html);
   writeFileSync(join(outMd, `${slug}.md`), md);
 }
+writeFileSync(join(outMd, "search.json"), JSON.stringify(index));
 copyFileSync(join(repo, "packages", "core", "llms.txt"), join(app, "public", "llms.txt"));
 
 // For search engines: every published page, and where to find the list.

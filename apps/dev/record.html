@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="robots" content="noindex" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Penumbra: record playground</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300;6..72,400&family=Hanken+Grotesk:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" />
+<link rel="stylesheet" href="/src/home.css" />
+<script>if (parent !== window) document.documentElement.classList.add("embed");</script>
+<style>
+  /* Standalone: a page of its own. In the home page's frame: just the
+     playground, on the page's paper, sized to its content. */
+  .record { max-width: 1200px; margin: 0 auto; padding: 32px 24px 48px; }
+  html.embed, html.embed body { margin: 0; overflow: hidden; background: transparent; }
+  html.embed .record { max-width: none; padding: 0 0 2px; }
+</style>
+</head>
+<body>
+<main class="record">
+  <div class="play">
+    <div class="play-stage">
+      <fieldset class="kinds" aria-label="Light source">
+        <button type="button" data-kind="lamp" aria-pressed="true">Bulb</button>
+        <button type="button" data-kind="candle" aria-pressed="false">Candle</button>
+        <button type="button" data-kind="neon" aria-pressed="false">Neon sign</button>
+        <button type="button" data-kind="spot" aria-pressed="false">Spotlight</button>
+      </fieldset>
+      <div class="room" id="room">
+        <!-- The light sources, one shown at a time. -->
+        <div class="src src-lamp orb" data-src="lamp" tabindex="0" role="group" aria-label="Move light with arrow keys or drag"><span class="orb-core" id="pendant-bulb"></span></div>
+        <div class="src src-candle orb small" data-src="candle" tabindex="0" role="group" aria-label="Move light with arrow keys or drag"><span class="orb-core" id="candle-flame"></span></div>
+        <div class="src src-neon" data-src="neon" data-material="emissive" data-emission="#ff4fb3" data-depth="2">after hours</div>
+        <div class="src src-spot orb" tabindex="0" role="group" aria-label="Aim spotlight with arrow keys or drag"><span class="orb-core"></span></div>
+        <div class="album">
+          <div class="vinyl" data-depth="3" data-material="gloss" aria-hidden="true"><i></i></div>
+          <article class="sleeve" id="subject" data-depth="14" data-material="paper">
+            <h3>Afterglow</h3>
+            <span>Studio Ensemble</span>
+            <div class="horizon" aria-hidden="true"></div>
+            <footer>Side A <span>33 RPM</span></footer>
+          </article>
+        </div>
+      </div>
+    </div>
+    <aside class="play-code">
+      <p class="mono faint">Live scene code</p>
+      <pre class="code" id="code"></pre>
+      <p class="note" id="note"></p>
+    </aside>
+  </div>
+
+  <div class="knobs-board" id="knobs">
+    <div class="knobs-head">
+      <div>
+        <h3 id="fx-title">Bounce light</h3>
+        <p class="knobs-blurb" id="fx-blurb">Colour from nearby surfaces spills into the shadows — the sleeve warms the vinyl beside it.</p>
+      </div>
+      <div class="knobs-cli" aria-live="polite"><span aria-hidden="true">›</span><code id="fx-cmd">scene.setBounce({ strength: 0.85 })</code></div>
+    </div>
+    <p class="knobs-hint">Choose a control below. Drag a fader and watch the record change.</p>
+    <div class="knobs" role="group" aria-label="Lighting knobs">
+      <div class="knob-group">
+        <span>Cast</span>
+        <div class="knob-row">
+          <label class="knob" data-fx="shadows">
+            <input id="k-shadows" type="range" min="0" max="100" value="70" orient="vertical" />
+            <span>shadows</span>
+          </label>
+          <label class="knob" data-fx="ao">
+            <input id="k-ao" type="range" min="0" max="100" value="40" orient="vertical" />
+            <span>ao</span>
+          </label>
+        </div>
+      </div>
+      <div class="knob-group">
+        <span>Surface</span>
+        <div class="knob-row">
+          <label class="knob active" data-fx="bounce">
+            <input id="k-bounce" type="range" min="0" max="100" value="85" orient="vertical" />
+            <span>bounce</span>
+          </label>
+          <label class="knob" data-fx="gloss">
+            <input id="k-gloss" type="range" min="0" max="100" value="35" orient="vertical" />
+            <span>gloss</span>
+          </label>
+          <label class="knob" data-fx="haze">
+            <input id="k-haze" type="range" min="0" max="100" value="20" orient="vertical" />
+            <span>haze</span>
+          </label>
+          <label class="knob" data-fx="depth">
+            <input id="k-depth" type="range" min="0" max="26" value="14" orient="vertical" />
+            <span>depth</span>
+          </label>
+        </div>
+      </div>
+      <div class="knob-group">
+        <span>Light</span>
+        <div class="knob-row">
+          <label class="knob" data-fx="height">
+            <input id="k-height" type="range" min="60" max="500" value="220" orient="vertical" />
+            <span>height</span>
+          </label>
+          <label class="knob" data-fx="soft">
+            <input id="k-soft" type="range" min="2" max="80" value="24" orient="vertical" />
+            <span>soft</span>
+          </label>
+          <label class="knob" data-fx="warm">
+            <input id="k-warm" type="range" min="1800" max="7000" step="100" value="2800" orient="vertical" />
+            <span>warm</span>
+          </label>
+        </div>
+      </div>
+      <div class="knob-group">
+        <span>Quality</span>
+        <div class="knob-chips" style="--rows: 2">
+          <button type="button" class="knob-chip" data-quality="auto" aria-pressed="true">auto</button>
+          <button type="button" class="knob-chip" data-quality="low" aria-pressed="false">low</button>
+          <button type="button" class="knob-chip" data-quality="medium" aria-pressed="false">medium</button>
+          <button type="button" class="knob-chip" data-quality="high" aria-pressed="false">high</button>
+        </div>
+      </div>
+      <div class="knob-group">
+        <span>Preset</span>
+        <div class="knob-chips" style="--rows: 3">
+          <button type="button" class="knob-chip" data-preset="mood" aria-pressed="true">mood</button>
+          <button type="button" class="knob-chip" data-preset="studio" aria-pressed="false">studio</button>
+          <button type="button" class="knob-chip" data-preset="desk-lamp" aria-pressed="false">desk</button>
+          <button type="button" class="knob-chip" data-preset="sunset" aria-pressed="false">sunset</button>
+          <button type="button" class="knob-chip" data-preset="overcast" aria-pressed="false">overcast</button>
+          <button type="button" class="knob-chip" data-preset="gallery" aria-pressed="false">gallery</button>
+          <button type="button" class="knob-chip" data-preset="neon-night" aria-pressed="false">neon</button>
+        </div>
+      </div>
+      <div class="knob-group">
+        <span>Material</span>
+        <div class="knob-chips" style="--rows: 3">
+          <button type="button" class="knob-chip" data-material="paper" aria-pressed="true">paper</button>
+          <button type="button" class="knob-chip" data-material="gloss" aria-pressed="false">gloss</button>
+          <button type="button" class="knob-chip" data-material="glass" aria-pressed="false">glass</button>
+          <button type="button" class="knob-chip" data-material="frosted" aria-pressed="false">frost</button>
+          <button type="button" class="knob-chip" data-material="emissive" aria-pressed="false">glow</button>
+        </div>
+      </div>
+      <div class="knob-group">
+        <span>Stack</span>
+        <div class="knob-chips" style="--rows: 2">
+          <button type="button" class="knob-chip" data-grounded="1" aria-pressed="true">grounded</button>
+          <button type="button" class="knob-chip" data-grounded="0" aria-pressed="false">plates</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<script type="module" src="/src/record.ts"></script>
+</body>
+</html>

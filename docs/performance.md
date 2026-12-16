@@ -12,7 +12,19 @@ From [`PROJECT_BRIEF.md`](../PROJECT_BRIEF.md) §8:
 | Main-thread JS per frame | ≤ **1 ms** when nothing changed. Idle is near-zero work. | The bench's software runs fail above 1 ms engine-CPU p50, on any idle frame, or on any frame drawn for a DOM change that moved nothing lit (`bench/run.ts`) |
 | Core bundle | ≤ **~30 KB gzip**, excluding chunks that load lazily | `pnpm --filter penumbra-light size`. 29.67 KB after 21.1 (29.68 at the Phase 14 checkpoint) |
 
-**About the numbers below.** They come from the bench under SwiftShader (software WebGPU) in a cloud container. Software GPU times are hundreds of milliseconds and say nothing about real hardware ([ADR 0003](decisions/0003-live-sync-and-half-res-lighting.md)). What they're good for is *comparing features with each other* and measuring *main-thread* cost, which doesn't depend on the GPU. Real-hardware numbers are still pending. Run the bench on your machine for yours.
+**About the numbers below.** They come from the bench under SwiftShader (software WebGPU) in a cloud container. Software GPU times are hundreds of milliseconds and say nothing about real hardware ([ADR 0003](decisions/0003-live-sync-and-half-res-lighting.md)). What they're good for is *comparing features with each other* and measuring *main-thread* cost, which doesn't depend on the GPU. The following hardware results are separate measurements.
+
+## Hardware measurements
+
+These are individual scroll runs at medium quality, transcribed from the benchmark on December 13, 2026. Each link opens the recorded settings. Frame rate also depends on the display refresh rate.
+
+| Device | Lit elements | Effects | Mean GPU time | Frames per second |
+| --- | ---: | --- | ---: | ---: |
+| [NVIDIA Turing](../bench/records/2026-12-13-owner-nvidia-turing.json) | 500 | Off | 1.57 ms | 165 |
+| [NVIDIA Turing](../bench/records/2026-12-13-owner-nvidia-turing-effects.json) | 500 | On | 5.04 ms | 164.9 |
+| [iPhone Safari](../bench/records/2026-12-13-owner-iphone-safari.json) | 100 | Off | 4.97 ms | 58.8 |
+
+Two runs exceeded the 4 ms GPU target. Test your own layout on the slowest device you support before choosing a fixed quality level.
 
 ## Idle costs nothing
 

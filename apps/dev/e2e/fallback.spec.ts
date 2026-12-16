@@ -19,7 +19,7 @@ const shadowOf = (page: Page, selector: string) =>
     .evaluate((el) => getComputedStyle(el).boxShadow);
 
 test.beforeEach(async ({ page }) => {
-  await waitForScene(page, "/?renderer=css&theme=light");
+  await waitForScene(page, "/fixture.html?renderer=css&theme=light");
 });
 
 test("the fallback replaces the canvas with box-shadows", async ({ page }) => {
@@ -86,13 +86,13 @@ test.describe("without WebGPU", () => {
   });
 
   test("renderer auto falls back to CSS", async ({ page }) => {
-    await waitForScene(page, "/?theme=light");
+    await waitForScene(page, "/fixture.html?theme=light");
     expect(await (await scene(page)).evaluate((s) => s.mode)).toBe("css");
     expect(await shadowOf(page, ".card")).not.toBe("none");
   });
 
   test('renderer "webgpu" never falls back', async ({ page }) => {
-    await waitForScene(page, "/?renderer=webgpu");
+    await waitForScene(page, "/fixture.html?renderer=webgpu");
     expect(await (await scene(page)).evaluate((s) => s.mode)).toBe("none");
     expect(await shadowOf(page, ".card")).toBe("none");
     await expect(page.locator("canvas[data-penumbra-overlay]")).toHaveCount(0);
@@ -165,7 +165,7 @@ test("a cursor light's shadows follow the pointer", async ({ page }) => {
 
 test("each element's edge facing the light catches it (roadmap 11.1)", async ({ page }) => {
   // Dark theme: a white edge shows against a dark card.
-  await waitForScene(page, "/?renderer=css&theme=dark");
+  await waitForScene(page, "/fixture.html?renderer=css&theme=dark");
   expect(await shadowOf(page, ".card")).toMatch(/inset/);
   // The default sun lights from the top-left: the card's left edge, 1 px
   // in, is lighter than 8 px in; its right edge (facing away) is not.

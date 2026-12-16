@@ -80,7 +80,7 @@ test.describe("on a touch screen", () => {
   // The index page: the others are laid out wider than a phone, so the
   // browser zooms them out to a viewport as tall as the page.
   test("the canvas stays put while the page scrolls inside it", async ({ page }) => {
-    await waitForScene(page, "/");
+    await waitForScene(page, "/fixture.html");
     await tall(page);
     // Scroll 4 px a frame for 30 frames (120 px): before 25.1 every frame
     // moved the canvas (30 moves); now it moves once, when the viewport
@@ -163,7 +163,7 @@ test.describe("on a touch screen", () => {
         [steps, by],
       );
   test("a scroll inside the still canvas draws nothing", async ({ page }) => {
-    await waitForScene(page, "/");
+    await waitForScene(page, "/fixture.html");
     await tall(page);
     // 20 frames of 2 px: 40 px, inside the 48 px the canvas keeps ahead.
     const drawn = await drawsWhileScrolling(20, 2)({ page });
@@ -172,7 +172,7 @@ test.describe("on a touch screen", () => {
   });
 
   test("with a fixed header the page still redraws while it scrolls", async ({ page }) => {
-    await waitForScene(page, "/");
+    await waitForScene(page, "/fixture.html");
     await page.evaluate(() => {
       const bar = document.createElement("header");
       bar.dataset.depth = "8";

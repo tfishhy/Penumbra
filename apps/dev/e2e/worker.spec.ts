@@ -18,9 +18,9 @@ const maxDiff = (a: Rgb[], b: Rgb[]) =>
   Math.max(...a.map((p, i) => Math.max(...p.map((v, c) => Math.abs(v - (b[i]?.[c] ?? 0))))));
 
 test("the worker renders the same shadows as the main thread", async ({ page }) => {
-  await waitForScene(page, "/?theme=light");
+  await waitForScene(page, "/fixture.html?theme=light");
   const main = await grid(page, ".card");
-  await waitForScene(page, "/?theme=light&worker");
+  await waitForScene(page, "/fixture.html?theme=light&worker");
   expect(
     await page.evaluate(() => (window as unknown as { penumbra: { mode: string } }).penumbra.mode),
   ).toBe("webgpu");
@@ -36,10 +36,10 @@ test("the worker renders the same shadows as the main thread", async ({ page }) 
 test("on a dark page the worker caps shadows like the main thread (it gets the page colour)", async ({
   page,
 }) => {
-  await waitForScene(page, "/?theme=dark");
+  await waitForScene(page, "/fixture.html?theme=dark");
   await page.waitForTimeout(500);
   const main = await grid(page, ".card");
-  await waitForScene(page, "/?theme=dark&worker");
+  await waitForScene(page, "/fixture.html?theme=dark&worker");
   await expect(async () => {
     const worker = await grid(page, ".card");
     test.info().annotations.push({ type: "max diff", description: String(maxDiff(main, worker)) });
@@ -57,7 +57,7 @@ test("bounce light works in the worker (its chunk loads there)", async ({ page }
 });
 
 test("the worker follows scroll and DOM changes", async ({ page }) => {
-  await waitForScene(page, "/?theme=light&worker");
+  await waitForScene(page, "/fixture.html?theme=light&worker");
   const before = await grid(page, ".card");
   await page.evaluate(() => document.querySelector(".card")?.setAttribute("data-depth", "40"));
   await expect.poll(async () => maxDiff(before, await grid(page, ".card"))).toBeGreaterThan(10);
@@ -68,7 +68,7 @@ test("the worker follows scroll and DOM changes", async ({ page }) => {
 // interval and the main thread posts only every Nth animation frame.
 test("auto in the worker spreads its draws out", async ({ page }) => {
   test.setTimeout(180_000);
-  await waitForScene(page, "/?theme=dark&worker&quality=auto");
+  await waitForScene(page, "/fixture.html?theme=dark&worker&quality=auto");
   type S = { level: string; drawInterval: number; lastFrame: { frame: number } | null };
   const stats = () =>
     page.evaluate(() => (window as unknown as { penumbra: { stats(): S } }).penumbra.stats());
@@ -132,7 +132,7 @@ test("a worker the page may not start falls back to the main thread", async ({ p
       }
     } as unknown as typeof Worker;
   });
-  await waitForScene(page, "/?theme=light&worker");
+  await waitForScene(page, "/fixture.html?theme=light&worker");
   const state = await page.evaluate(() => {
     const s = (window as unknown as { penumbra: { mode: string; gpu: object | null } }).penumbra;
     return { mode: s.mode, mainThread: s.gpu !== null };

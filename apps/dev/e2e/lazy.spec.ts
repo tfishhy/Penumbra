@@ -66,10 +66,10 @@ test("extended materials load their shading", async ({ page }) => {
 test("the worker renderer loads only with the worker option", async ({ page }) => {
   test.setTimeout(60_000);
   const seen = chunks(page);
-  await waitForScene(page, "/?theme=light");
+  await waitForScene(page, "/fixture.html?theme=light");
   await page.waitForTimeout(500);
   expect(seen.has("worker-renderer")).toBe(false);
-  await waitForScene(page, "/?theme=light&worker");
+  await waitForScene(page, "/fixture.html?theme=light&worker");
   await expect.poll(() => seen.has("worker-renderer"), { timeout: 10_000 }).toBe(true);
   test.info().annotations.push({ type: "worker", description: [...seen].join(",") });
 });

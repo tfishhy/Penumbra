@@ -16,7 +16,7 @@ const LIT_TOLERANCE = 4;
 const SHADOW_MARGIN = 15;
 
 test.beforeEach(async ({ page }) => {
-  await waitForScene(page, "/?ambient=0");
+  await waitForScene(page, "/fixture.html?ambient=0");
 });
 
 test("the badge casts a shadow onto the card beneath it, away from the light", async ({ page }) => {
@@ -88,7 +88,7 @@ test("higher elements cast softer shadows (height-dependent penumbra)", async ({
 
 test("light direction follows the angle setting", async ({ page }) => {
   // Light from the right (shadows toward 270° = left): the lit side swaps.
-  await waitForScene(page, "/?angle=270&ambient=0");
+  await waitForScene(page, "/fixture.html?angle=270&ambient=0");
   const card = await box(page, ".card");
   await expect(async () => {
     const [right, left] = await samplePixels(page, [

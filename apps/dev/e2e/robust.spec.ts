@@ -186,7 +186,7 @@ test("a change to one of 1,200 elements rescans only its subtree", async ({ page
 // simulated by destroying the scene's device from outside: the scene must
 // carry on with the CSS fallback, keeping its lights.
 test("a lost GPU device falls back to CSS box-shadows, keeping the lights", async ({ page }) => {
-  await waitForScene(page, "/?theme=light");
+  await waitForScene(page, "/fixture.html?theme=light");
   type Scene = {
     mode: string;
     gpu: { device: GPUDevice } | null;
@@ -215,7 +215,7 @@ test("lights past 8 are dropped with one warning per scene", async ({ page }) =>
   page.on("console", (m) => {
     if (m.type() === "warning" && m.text().includes("dropped")) warnings.push(m.text());
   });
-  await waitForScene(page, "/?theme=light");
+  await waitForScene(page, "/fixture.html?theme=light");
   const lamps = (n: number) =>
     Array.from({ length: n }, (_, i) => ({ type: "point", x: 100 + 60 * i, y: 200 }));
   type Scene = { setLights(l: object[]): void };

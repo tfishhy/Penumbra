@@ -10,7 +10,7 @@ const GRID: [number, number][] = [];
 for (let y = 190; y < 600; y += 3) for (let x = 20; x < 1100; x += 3) GRID.push([x, y]);
 
 async function render(page: Page, quality: string) {
-  await waitForScene(page, `/?quality=${quality}`);
+  await waitForScene(page, `/fixture.html?quality=${quality}`);
   await page.waitForTimeout(200);
   return samplePixels(page, GRID);
 }
@@ -44,7 +44,7 @@ test("medium and low quality match full resolution closely", async ({ page }) =>
 test("auto measures GPU time and picks the resolution", async ({ page }) => {
   // SwiftShader's frames take hundreds of ms, far over the 4 ms budget, so
   // auto must step down from medium to low after a window of drawn frames.
-  await waitForScene(page, "/?quality=auto");
+  await waitForScene(page, "/fixture.html?quality=auto");
   type S = { quality: string; level: string; lightingSize: [number, number] };
   const stats = () =>
     page.evaluate(() => (window as unknown as { penumbra: { stats(): S } }).penumbra.stats());

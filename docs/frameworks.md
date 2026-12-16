@@ -1,4 +1,59 @@
-# Penumbra in other frameworks: Angular, Solid and Lit
+# Frameworks
+
+Use React 18.3 or later with the React binding, or Vue 3.3 or later with the Vue binding. Choose one scene owner per page. Give raised elements a height, then mount the scene once near the root of your app.
+
+## React and Next.js
+
+In the Next.js App Router, save this as a client component. Import it from a page or layout. The provider creates the scene after mount and destroys it on unmount.
+
+```tsx
+"use client";
+import { Depth, DepthProvider } from "penumbra-light/react";
+
+export default function Report() {
+  return (
+    <DepthProvider preset="studio">
+      <Depth z={12} material="paper" style={{ background: "white", padding: 24 }}>
+        Monthly report
+      </Depth>
+    </DepthProvider>
+  );
+}
+```
+
+You can also use regular HTML with `data-depth` inside the provider. Avoid starting a second scene with `createScene()` in the same component.
+
+## Vue
+
+```vue
+<script setup>
+import { Depth, DepthProvider } from "penumbra-light/vue";
+</script>
+
+<template>
+  <DepthProvider preset="studio">
+    <Depth :z="12" material="paper" style="background: white; padding: 24px">
+      Monthly report
+    </Depth>
+  </DepthProvider>
+</template>
+```
+
+## Svelte
+
+```svelte
+<script>
+  import { depth, scene } from "penumbra-light/svelte";
+</script>
+
+<main use:scene={{ preset: "studio" }}>
+  <article use:depth={{ z: 12, material: "paper" }} style="background: white; padding: 24px">
+    Monthly report
+  </article>
+</main>
+```
+
+## Angular, Solid and Lit
 
 React, Vue and Svelte have their own bindings (`penumbra-light/react`, `/vue`, `/svelte`, see [`api.md`](api.md)). Every other framework can use the custom element, `<penumbra-scene>` (`penumbra-light/element`): it owns one scene for the `[data-depth]` elements inside it, its attributes are the scene's options, and its `lights` property is the lights. This page shows it in Angular, Solid and Lit.
 

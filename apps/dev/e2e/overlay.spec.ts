@@ -13,7 +13,7 @@ async function screenshotPixel(page: Page, x: number, y: number): Promise<number
 }
 
 test("overlay is created and stays out of layout, hit-testing and a11y", async ({ page }) => {
-  await waitForScene(page, "/");
+  await waitForScene(page, "/fixture.html");
 
   const canvas = page.locator(overlay);
   await expect(canvas).toHaveCount(1);
@@ -44,11 +44,11 @@ test("debug mode: the GPU really draws, blended over the page", async ({ page })
   if (!vp) throw new Error("no viewport");
   const [x, y] = [vp.width - 5, vp.height - 5];
 
-  await waitForScene(page, "/");
+  await waitForScene(page, "/fixture.html");
   const plain = await screenshotPixel(page, x, y);
   expect(plain).toEqual([236, 238, 242]); // the page background, #eceef2: overlay is invisible
 
-  await waitForScene(page, "/?debug");
+  await waitForScene(page, "/fixture.html?debug");
   // Premultiplied "over" blending: out = src + dst × (1 − srcAlpha).
   // src = (0.25, 0, 0.25) × 255, srcAlpha = 0.25, dst = (236, 238, 242).
   const expected = [63.75 + 236 * 0.75, 0 + 238 * 0.75, 63.75 + 242 * 0.75];

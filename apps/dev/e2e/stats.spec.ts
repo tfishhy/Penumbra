@@ -10,7 +10,7 @@ interface Stats {
 }
 
 test("stats report slabs, CPU cost and GPU pass timings", async ({ page }) => {
-  await waitForScene(page, "/?quality=medium");
+  await waitForScene(page, "/fixture.html?quality=medium");
   // Nudge the light a few times so several frames render and GPU timings
   // (read back asynchronously, a few frames late) arrive.
   await expect(async () => {

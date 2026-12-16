@@ -27,13 +27,13 @@ async function rightOfCard(page: Page) {
 
 test("theme auto follows the OS colour scheme, live", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
-  await waitForScene(page, "/?theme=auto");
+  await waitForScene(page, "/fixture.html?theme=auto");
   expect(await theme(page)).toBe("dark");
   await page.screenshot({ path: test.info().outputPath("dark.png") });
   await page.emulateMedia({ colorScheme: "light" });
   await expect.poll(() => theme(page)).toBe("light");
   // A forced theme ignores the OS setting.
-  await waitForScene(page, "/?theme=dark");
+  await waitForScene(page, "/fixture.html?theme=dark");
   expect(await theme(page)).toBe("dark");
 });
 

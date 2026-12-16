@@ -9,7 +9,7 @@ test("the product page switches renderer and mood", async ({ page }) => {
   test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await waitForScene(page, "/home.html?renderer=webgpu&mood=day");
+  await waitForScene(page, "/?renderer=webgpu&mood=day");
   const status = page.locator("#status");
   await expect(status).toHaveText("Lit by WebGPU");
   // zIndex: the lighting sits under the page's nav and compare bar, which
@@ -20,10 +20,12 @@ test("the product page switches renderer and mood", async ({ page }) => {
         getComputedStyle(document.querySelector("canvas[data-penumbra-overlay]") as Element).zIndex,
     ),
   ).toBe("2000000000");
-  // Just below the playground's card: its shadow, or the bare page.
-  await page.locator("#subject").scrollIntoViewIfNeeded();
+  // Just below the playground's card: its shadow, or the bare page. The
+  // playground has its own scene in a frame and follows the page's bar.
+  const record = page.frameLocator("iframe.record");
+  await page.locator("iframe.record").scrollIntoViewIfNeeded();
   await page.waitForTimeout(800);
-  const card = await page.locator("#subject").boundingBox();
+  const card = await record.locator("#subject").boundingBox();
   if (!card) throw new Error("no card");
   const below: [number, number] = [card.x + card.width / 2, card.y + card.height + 6];
   const luma = async () => {
@@ -55,11 +57,29 @@ test("the product page switches renderer and mood", async ({ page }) => {
   expect(await luma()).toBeLessThan(css - 20);
   expect(new URL(page.url()).searchParams.get("mood")).toBe("night");
 
-  // The playground lights the page with its own light, and shows its code.
-  await page.locator("#room").scrollIntoViewIfNeeded();
-  await page.getByRole("button", { name: "Candle", exact: true }).click();
-  await expect(page.locator("#code")).toContainText("flicker: 0.6");
+  // The playground shows the code for its light.
+  await record.getByRole("button", { name: "Candle", exact: true }).click();
+  await expect(record.locator("#code")).toContainText("flicker: 0.6");
   expect(errors).toEqual([]);
+});
+
+// Owner request (2026-12-16): the playground's controls light the example,
+// never the page around it.
+test("the playground's controls leave the page's lighting alone", async ({ page }) => {
+  await waitForScene(page, "/?renderer=css&mood=lamp");
+  const pageLights = () =>
+    page.evaluate(() =>
+      JSON.stringify((window as unknown as { penumbra: { lights: unknown } }).penumbra.lights),
+    );
+  const before = await pageLights();
+  const record = page.frameLocator("iframe.record");
+  await page.locator("iframe.record").scrollIntoViewIfNeeded();
+  await record.getByRole("button", { name: "neon", exact: true }).click();
+  await record.locator("#k-shadows").fill("10");
+  await page.waitForTimeout(400);
+  await expect(record.locator("html")).not.toHaveClass(/night/);
+  await expect(page.locator("html")).not.toHaveClass(/night/);
+  expect(await pageLights()).toBe(before);
 });
 
 // The hero's light (owner review, 2026-12-13: a handle, not a drawing):
@@ -67,7 +87,7 @@ test("the product page switches renderer and mood", async ({ page }) => {
 // page itself turns dark.
 test("the hero's light moves the shadows, and night darkens the page", async ({ page }) => {
   test.setTimeout(120_000);
-  await waitForScene(page, "/home.html?renderer=webgpu&mood=night");
+  await waitForScene(page, "/?renderer=webgpu&mood=night");
   expect(await page.evaluate(() => document.documentElement.classList.contains("night"))).toBe(
     true,
   );
@@ -103,4 +123,24 @@ test("the hero's light moves the shadows, and night darkens the page", async ({ 
   });
   expect(rightA).toBeLessThan(leftA - 4);
   expect(leftB).toBeLessThan(rightB - 4);
+});
+
+test("the CSS divider reveals the unlit layout and Off clears the comparison", async ({ page }) => {
+  await page.goto("/?renderer=css");
+  await page.locator("iframe.materials").scrollIntoViewIfNeeded();
+  const frame = page.frameLocator("iframe.materials");
+  const handle = frame.getByRole("slider", { name: /Compare without/ });
+  await expect(frame.locator(".unlit")).toHaveCount(1);
+  await expect(page.locator("iframe.materials")).toHaveCSS("opacity", "1");
+  await handle.press("Home");
+  const note = await frame.locator("#grid .pnote").boundingBox();
+  if (!note) throw new Error("missing comparison note");
+  const point: [number, number] = [note.x + note.width / 2, note.y + note.height + 6];
+  const [lit] = await samplePixels(page, [point]);
+  await handle.press("End");
+  const [plain] = await samplePixels(page, [point]);
+  expect(Math.abs(plain![1] - lit![1])).toBeGreaterThan(4);
+  await page.locator('[data-renderer="off"]').click();
+  await expect(handle).toBeHidden();
+  await expect(frame.locator(".unlit")).toHaveCount(0);
 });

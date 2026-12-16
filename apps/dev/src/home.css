@@ -1,17 +1,18 @@
-/* The product page (home.html). A quiet stone-grey page so the light is
+/* The product page (index.html). A quiet stone-grey page so the light is
    the loudest thing on it: cool neutrals, one accent (lamplight amber), a light
    serif for headlines, mono labels, hairline rules. Heights and materials
    are in the markup; this file is only the design. */
 :root {
-  --paper: oklch(95.6% 0.005 250);
-  --raised: oklch(99.3% 0.002 250);
-  --deep: oklch(92.4% 0.006 250);
-  --wood: oklch(84% 0.035 65);
+  /* Near-white paper like Impeccable — light enough that day/evening stay airy. */
+  --paper: oklch(97.8% 0.002 250);
+  --raised: oklch(99.6% 0.001 250);
+  --deep: oklch(94.8% 0.004 250);
+  --wood: oklch(86% 0.03 65);
   --ink: oklch(20% 0.012 260);
   --text: oklch(25% 0.012 260);
   --muted: oklch(42% 0.012 260);
   --faint: oklch(48% 0.01 260);
-  --rule: oklch(20% 0.012 260 / 0.11);
+  --rule: oklch(13% 0 0 / 0.08);
   --amber: oklch(82% 0.16 75);
   --amber-deep: oklch(50% 0.13 55);
   --on-amber: oklch(18% 0.03 70);
@@ -22,7 +23,8 @@
   --body: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --wrap: 1200px;
+  --wrap: 1500px;
+  --gutter: clamp(24px, 4vw, 52px);
 }
 /* Night: the page itself goes dark, and the lamps light it. */
 html.night {
@@ -41,7 +43,8 @@ html.night {
   box-sizing: border-box;
 }
 html {
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
+  scroll-padding-block: 88px 110px;
 }
 body {
   margin: 0;
@@ -115,40 +118,50 @@ h4 {
   }
 }
 
-/* Nav. */
+/* Nav — Impeccable-style: taller, frosted, same paper as the page (not a slab). */
 .nav {
   position: sticky;
   top: 0;
-  /* Above the lighting (home.ts LIGHT_Z): drawn over it, never lagging. */
+  /* Above the lighting (home.ts LIGHT_Z): drawn over it, never lagging.
+     Translucent so the lit page shows through the bar. */
   z-index: 2000000010;
-  box-shadow: 0 10px 30px -18px oklch(20% 0.02 60 / 0.45);
   display: flex;
   align-items: center;
   gap: 28px;
-  padding: 14px max(24px, calc((100vw - var(--wrap)) / 2));
+  min-height: 76px;
+  padding: 18px max(var(--gutter), calc((100vw - var(--wrap)) / 2));
   border-bottom: 1px solid var(--rule);
-  background: var(--paper);
+  background: color-mix(in oklab, var(--paper) 92%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
+/* The wordmark: the headline serif, set like a name rather than a label. */
 .brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  font: 600 13px var(--mono);
-  letter-spacing: 0.16em;
+  color: var(--ink);
+  font: 400 24px / 1 var(--display);
+  letter-spacing: -0.02em;
   text-decoration: none;
 }
-/* The mark: a disc half in light, half in shadow (a penumbra). */
 .mark {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: linear-gradient(120deg, var(--amber) 0 48%, var(--ink) 52% 100%);
+  width: 24px;
+  height: 24px;
+  background: url("/penumbra.svg") center / contain no-repeat;
+}
+/* The serif's letters ride above the middle of its line box (no
+   descenders in "Penumbra"): lift the icon to their centre. */
+:is(.brand, .f-brand) .mark {
+  width: 1em;
+  height: 1em;
+  translate: 0 -0.09em;
 }
 .nav nav {
   display: flex;
-  gap: 26px;
+  gap: 28px;
   margin: 0 auto;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 400;
 }
 .nav nav a,
@@ -157,9 +170,11 @@ h4 {
   text-decoration: none;
   transition: color 0.2s;
 }
-.nav nav a:hover,
-.nav-gh:hover {
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .nav nav a:hover,
+  .nav-gh:hover {
+    color: var(--ink);
+  }
 }
 .nav-gh {
   font-size: 14px;
@@ -173,7 +188,7 @@ h4 {
   align-items: center;
   max-width: var(--wrap);
   margin: 0 auto;
-  padding: 80px 24px 64px;
+  padding: 80px var(--gutter) 64px;
 }
 .lead {
   max-width: 32em;
@@ -196,24 +211,28 @@ h4 {
   font-weight: 500;
   text-decoration: none;
   transition:
-    transform 0.35s var(--ease),
+    transform 0.2s var(--ease),
     background 0.2s;
 }
 .btn.dark {
   background: var(--ink);
   color: var(--paper);
 }
-.btn:hover {
-  transform: translateY(-2px);
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover {
+    transform: translateY(-1px);
+  }
 }
 .btn:active {
-  transform: translateY(1px);
+  transform: scale(0.98);
 }
 .btn span {
-  transition: transform 0.35s var(--ease);
+  transition: transform 0.2s var(--ease);
 }
-.btn:hover span {
-  transform: translateX(4px);
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover span {
+    transform: translateX(3px);
+  }
 }
 .btn-link {
   color: var(--ink);
@@ -222,8 +241,10 @@ h4 {
   border-bottom: 1px solid var(--rule);
   transition: border-color 0.25s;
 }
-.btn-link:hover {
-  border-color: var(--amber);
+@media (hover: hover) and (pointer: fine) {
+  .btn-link:hover {
+    border-color: var(--amber);
+  }
 }
 .moods,
 .kinds,
@@ -255,9 +276,11 @@ h4 {
     color 0.25s,
     box-shadow 0.25s;
 }
-.moods button:hover,
-.kinds button:hover {
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .moods button:hover,
+  .kinds button:hover {
+    color: var(--ink);
+  }
 }
 .moods button[aria-pressed="true"],
 .kinds button[aria-pressed="true"] {
@@ -266,20 +289,21 @@ h4 {
   box-shadow: 0 0 0 1px var(--rule);
 }
 
-/* The desk and its lamp. */
+/* The desk and its lamp. Same paper as the page; a hairline + dots mark the stage. */
 .desk {
   position: relative;
   height: 470px;
   border-radius: 18px;
-  background: var(--deep);
+  background-color: var(--paper);
+  background-image: radial-gradient(circle, var(--rule) 0.75px, transparent 1px);
+  background-size: 18px 18px;
   box-shadow: inset 0 0 0 1px var(--rule);
   overflow: hidden;
   /* Scrolling still works over the desk; only the light's handle takes the finger. */
   touch-action: pan-y;
 }
-/* The hero's light: a handle, not a drawing. Its glow is CSS; the light
-   it casts on the page is Penumbra's (a point light at its centre). */
 .orb {
+  z-index: 3;
   position: absolute;
   left: 56%;
   top: 56px;
@@ -291,6 +315,41 @@ h4 {
   background: transparent;
   cursor: grab;
   touch-action: none;
+}
+.orb-core::before {
+  content: "";
+  position: absolute;
+  inset: 28%;
+  background: #80510c;
+  clip-path: polygon(
+    50% 0,
+    72% 22%,
+    56% 22%,
+    56% 44%,
+    78% 44%,
+    78% 28%,
+    100% 50%,
+    78% 72%,
+    78% 56%,
+    56% 56%,
+    56% 78%,
+    72% 78%,
+    50% 100%,
+    28% 78%,
+    44% 78%,
+    44% 56%,
+    22% 56%,
+    22% 72%,
+    0 50%,
+    22% 28%,
+    22% 44%,
+    44% 44%,
+    44% 22%,
+    28% 22%
+  );
+}
+.off .orb-core::before {
+  background: var(--raised);
 }
 .orb:active {
   cursor: grabbing;
@@ -373,7 +432,7 @@ h4 {
 }
 .release {
   position: absolute;
-  left: 34%;
+  left: 23%;
   /* High enough that its shadow stays on the desk. */
   top: 220px;
   width: 300px;
@@ -414,8 +473,9 @@ h4 {
 }
 .toast {
   position: absolute;
-  right: 32px;
-  top: 150px;
+  right: 9%;
+  top: 168px;
+  z-index: 1;
   display: grid;
   gap: 2px;
   padding: 12px 16px;
@@ -451,8 +511,7 @@ h4 {
   max-width: var(--wrap);
   margin: 0 auto;
   border-block: 1px solid var(--rule);
-}
-.fact {
+}.fact {
   display: grid;
   gap: 4px;
   padding: 26px 28px;
@@ -478,7 +537,7 @@ h4 {
 .section {
   max-width: var(--wrap);
   margin: 0 auto;
-  padding: 110px 24px 20px;
+  padding: 110px var(--gutter) 20px;
 }
 .sub {
   max-width: 38em;
@@ -499,9 +558,21 @@ h4 {
   display: block;
   width: 100%;
   height: 500px;
-  border: 0;
+  min-height: 500px;
+  border: 1px solid var(--rule);
   border-radius: 20px;
   overflow: hidden;
+  background: var(--paper);
+}
+/* The record playground (record.html): its own scene, so its controls
+   light that example and nothing else on the page. It reports its height. */
+iframe.record {
+  display: block;
+  width: 100%;
+  height: 1060px;
+  border: 0;
+  overflow: hidden;
+  background: transparent;
 }
 /* Time of day: a thin strip of sky, dawn on the left, night on the right.
      The input is 44px tall so it's easy to grab; the track drawn is 8px. */
@@ -580,11 +651,11 @@ h4 {
 /* Playground: a room with one light source in it. */
 .play {
   display: grid;
-  grid-template-columns: 1.45fr 1fr;
+  grid-template-columns: 1.8fr 1fr;
   border: 1px solid var(--rule);
   border-radius: 14px;
   overflow: hidden;
-  background: var(--raised);
+  background: var(--paper);
 }
 .play-stage {
   padding: 22px;
@@ -596,34 +667,43 @@ h4 {
   gap: 4px;
   padding: 5px;
   border-radius: 999px;
-  background: var(--deep);
+  background: color-mix(in oklab, var(--ink) 6%, var(--paper));
   width: max-content;
   max-width: 100%;
 }
 .room {
   position: relative;
-  height: 400px;
+  height: clamp(340px, 38vw, 480px);
   margin: 18px 0 22px;
   border-radius: 12px;
-  background: linear-gradient(var(--deep) 0 34%, var(--wood) 34% 100%);
+  background: color-mix(in oklab, var(--wood) 18%, var(--paper));
+  box-shadow: inset 0 0 0 1px var(--rule);
   overflow: hidden;
   touch-action: pan-y;
 }
 .src {
   touch-action: none;
   position: absolute;
-  display: none;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 280ms ease,
+    visibility 0s 280ms;
 }
 .room[data-kind="lamp"] .src-lamp,
 .room[data-kind="candle"] .src-candle,
 .room[data-kind="neon"] .src-neon,
-.room[data-kind="window"] .src-window {
-  display: block;
+.room[data-kind="spot"] .src-spot {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition-delay: 0s;
 }
 /* The playground's bulb and candle: handles like the hero's light. */
 .src-lamp {
-  left: 46%;
-  top: 40px;
+  left: 31%;
+  top: 14px;
 }
 .src-candle {
   left: 72%;
@@ -642,150 +722,363 @@ h4 {
   transform: translateX(-50%);
   box-shadow: 0 0 22px 6px oklch(70% 0.25 350 / 0.55);
 }
-/* A window on the wall, the sun coming through it. */
-.src-window {
-  left: 32px;
-  top: 18px;
-  width: 140px;
-  height: 100px;
-  border: 6px solid #f6f2ea;
-  border-radius: 4px;
-  background: linear-gradient(180deg, #bfe1ff, #fff0c8);
+.src-spot {
+  left: 58%;
+  top: 36%;
+}
+.src-spot .orb-core {
+  background: transparent;
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 3px #21212180;
+}
+.src-spot .orb-core::before {
+  background: #fff;
+}
+.album {
+  position: absolute;
+  width: min(77%, 460px);
+  aspect-ratio: 1.64;
+  left: 50%;
+  top: 57%;
+  transform: translate(-50%, -50%);
+  container-type: inline-size;
+}
+.sleeve,
+.vinyl {
+  position: absolute;
+  height: 100%;
+  aspect-ratio: 1;
+}
+.vinyl {
+  right: 0;
+  border-radius: 50%;
+  background:
+    repeating-radial-gradient(circle, #ffffff12 0 0.5px, transparent 1px 2px),
+    conic-gradient(from 15deg, #111116, #393a40 13%, #131317 23% 45%, #49494a 61%, #111116 73%);
+  border: 3px solid #19191c;
+}
+.vinyl i {
+  position: absolute;
+  inset: 33%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #14141a 5%, #ffc35e 6% 46%, #18181b 47% 48%, #ffc35e 49%);
+}
+.sleeve {
+  background: #f6e8cf;
+  color: #252120;
+  padding: 4cqw;
+  border-radius: 2px;
+  overflow: hidden;
+}
+.sleeve h3 {
+  font: 400 10cqw / 1 var(--display);
+  letter-spacing: -0.055em;
+}
+.sleeve > span {
+  font: 500 2.7cqw var(--body);
+}
+.horizon {
+  position: absolute;
+  inset: 33% 0 15%;
+  background:
+    repeating-linear-gradient(transparent 0 1.4cqw, #f6e8cf 1.4cqw 1.8cqw) bottom / 100% 45%
+    no-repeat,
+    radial-gradient(circle at 50% 60%, #ec592d 0 15cqw, transparent 15.2cqw),
+    linear-gradient(transparent 55%, #292831 55%);
+}
+.sleeve footer {
+  position: absolute;
+  inset: auto 4cqw 3cqw;
+  display: flex;
+  justify-content: space-between;
+  font: 500 2.3cqw var(--mono);
+}
+
+.src-neon {
+  z-index: 1;
+}
+.play-stage .kinds {
+  margin-inline: auto;
+}
+/* The control board under the playground, laid out like Impeccable's
+   command board: what the selected control does on top, a hairline, then
+   one row of groups. Every group label sits on the same line; faders and
+   tiles sit on the same floor below them. */
+.knobs-board {
+  margin-top: 28px;
+  padding: 22px 24px 20px;
+  border: 1px solid var(--rule);
+  border-radius: 18px;
+  background: var(--raised);
+}
+.knobs-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 32px;
+  align-items: start;
+}
+.knobs-head h3 {
+  margin: 0 0 4px;
+  font: 300 26px / 1.1 var(--display);
+  letter-spacing: -0.02em;
+}
+.knobs-blurb {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+  max-width: 52ch;
+}
+.knobs-cli {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 300px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--instrument);
+  color: var(--instrument-muted);
+  font: 400 13px / 1.4 var(--mono);
+  white-space: nowrap;
+}
+.knobs-cli code {
+  padding: 0;
+  background: none;
+  color: var(--instrument-text);
+  font: inherit;
+}
+.knobs-hint {
+  margin: 20px 0 0;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.knobs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 12px;
+  padding-top: 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.knobs::-webkit-scrollbar {
   display: none;
 }
-.room[data-kind="window"] .src-window {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+.knob-group {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 14px;
+}
+/* The group's name: a small grey tab, as on Impeccable's board. */
+.knob-group > span {
+  align-self: flex-start;
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--ink) 7%, transparent);
+  color: var(--muted);
+  font: 600 10px / 1.3 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.knob-row,
+.knob-chips {
+  margin-top: auto;
+}
+.knob-row {
+  display: flex;
   gap: 4px;
 }
-.src-window i {
-  background: oklch(100% 0 0 / 0.35);
-}
-.note-card {
-  position: absolute;
-  left: 50%;
-  top: 56%;
-  width: 280px;
-  padding: 18px;
-  border-radius: 10px;
-  background: var(--raised);
-  transform: translate(-50%, -50%);
-}
-.note-card h3 {
-  font: 400 22px var(--display);
-}
-.note-card p {
-  margin: 4px 0 12px;
-  color: var(--muted);
-  font-size: 14px;
-}
-.note-card .row {
+
+/* A fader: a hairline track, a flat cap, a dot that lights when it's the
+   one being described, and its name underneath. */
+.knob {
+  position: relative;
   display: flex;
-  gap: 8px;
-}
-.field {
-  flex: 1;
-  padding: 9px 12px;
-  border-radius: 6px;
-  box-shadow: inset 0 0 0 1px var(--rule);
-  color: var(--faint);
-  font-size: 13px;
-}
-.send {
-  padding: 9px 14px;
-  border-radius: 6px;
-  background: var(--ink);
-  color: var(--paper);
-  font-size: 13px;
-  font-weight: 500;
-}
-.mug {
-  position: absolute;
-  right: 12%;
-  top: 58%;
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 50%, #5a3a22 0 42%, #f4efe7 44%);
-}
-.phone {
-  position: absolute;
-  left: 9%;
-  top: 66%;
-  width: 54px;
-  height: 100px;
-  border-radius: 10px;
-  background: #1f2126;
-  transform: rotate(-10deg);
-}
-/* Big, touch-friendly sliders. */
-.sliders {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 18px 28px;
-}
-.sliders label {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 8px 10px;
+  flex-direction: column;
   align-items: center;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--ink);
+  justify-content: flex-end;
+  width: 46px;
+  height: 140px;
+  padding-bottom: 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  transition:
+    border-color 160ms var(--ease),
+    background-color 160ms var(--ease);
 }
-.sliders output {
-  font: 500 13px var(--mono);
+.knob::before {
+  content: "";
+  position: absolute;
+  top: 9px;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--ink) 18%, transparent);
+  transition: background-color 160ms var(--ease);
+}
+.knob.active {
+  border-color: var(--amber);
+  background: color-mix(in oklab, var(--amber) 8%, transparent);
+}
+.knob.active::before {
+  background: var(--amber-deep);
+}
+@media (hover: hover) and (pointer: fine) {
+  .knob:not(.active):hover {
+    background: color-mix(in oklab, var(--ink) 4%, transparent);
+  }
+}
+.knob > span {
   color: var(--muted);
+  font: 500 11px / 1 var(--mono);
+  transition: color 160ms var(--ease);
 }
-.sliders input[type="range"] {
-  grid-column: 1 / -1;
-  width: 100%;
-  height: 32px;
-  margin: 0;
+.knob.active > span {
+  color: var(--ink);
+  font-weight: 600;
+}
+.knob:has(:disabled) {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+/* Turned on its side: the track runs from y = 22 to y = 106. */
+.knob input[type="range"] {
+  position: absolute;
+  top: 54px;
+  left: 50%;
+  width: 84px;
+  height: 20px;
+  margin: 0 0 0 -42px;
+  transform: rotate(-90deg);
   background: transparent;
   appearance: none;
   -webkit-appearance: none;
-  cursor: pointer;
+  cursor: grab;
 }
-.sliders input[type="range"]::-webkit-slider-runnable-track {
-  height: 8px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--amber), var(--amber-deep));
+.knob input[type="range"]:active {
+  cursor: grabbing;
 }
-.sliders input[type="range"]::-moz-range-track {
-  height: 8px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--amber), var(--amber-deep));
+.knob input[type="range"]::-webkit-slider-runnable-track {
+  height: 2px;
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--ink) 14%, transparent);
 }
-.sliders input[type="range"]::-webkit-slider-thumb {
+.knob input[type="range"]::-moz-range-track {
+  height: 2px;
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--ink) 14%, transparent);
+}
+.knob input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 28px;
-  height: 28px;
-  margin-top: -10px;
-  border-radius: 50%;
+  width: 8px;
+  height: 20px;
+  margin-top: -9px;
+  border-radius: 3px;
   background: var(--raised);
   box-shadow:
-    0 0 0 1px var(--rule),
-    0 2px 6px oklch(0% 0 0 / 0.25);
-  transition: transform 0.2s var(--ease);
+    0 0 0 1px color-mix(in oklab, var(--ink) 22%, transparent),
+    0 1px 3px oklch(20% 0.02 260 / 0.18);
+  transition: transform 160ms var(--ease);
 }
-.sliders input[type="range"]::-moz-range-thumb {
-  width: 28px;
-  height: 28px;
+.knob input[type="range"]::-moz-range-thumb {
+  width: 8px;
+  height: 20px;
   border: 0;
-  border-radius: 50%;
+  border-radius: 3px;
   background: var(--raised);
   box-shadow:
-    0 0 0 1px var(--rule),
-    0 2px 6px oklch(0% 0 0 / 0.25);
+    0 0 0 1px color-mix(in oklab, var(--ink) 22%, transparent),
+    0 1px 3px oklch(20% 0.02 260 / 0.18);
 }
-.sliders input[type="range"]:active::-webkit-slider-thumb {
-  transform: scale(1.12);
+.knob input[type="range"]:active::-webkit-slider-thumb {
+  transform: scaleY(1.12);
 }
-.sliders input[type="range"]:focus-visible {
+.knob input[type="range"]:focus-visible {
   outline: 2px solid var(--amber-deep);
-  outline-offset: 4px;
-  border-radius: 6px;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Tiles: short columns that fill top to bottom, two or three high
+   (--rows), so a group grows sideways instead of towering. */
+.knob-chips {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(var(--rows, 2), 34px);
+  grid-auto-columns: 70px;
+  gap: 6px;
+}
+.knob-chip {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 8px 6px;
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  background: var(--raised);
+  color: var(--text);
+  font: 500 11px / 1 var(--mono);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 1px 0 color-mix(in oklab, var(--ink) 6%, transparent);
+  transition:
+    border-color 160ms var(--ease),
+    transform 160ms var(--ease);
+}
+.knob-chip::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--ink) 18%, transparent);
+  transition: background-color 160ms var(--ease);
+}
+.knob-chip[aria-pressed="true"] {
+  border-color: var(--amber);
+  color: var(--ink);
+  font-weight: 600;
+}
+.knob-chip[aria-pressed="true"]::after {
+  background: var(--amber-deep);
+}
+@media (hover: hover) and (pointer: fine) {
+  .knob-chip:hover {
+    border-color: color-mix(in oklab, var(--ink) 28%, transparent);
+  }
+}
+.knob-chip:active {
+  transform: scale(0.97);
+}
+@media (max-width: 900px) {
+  .knobs-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .knobs-cli {
+    min-width: 0;
+    order: -1;
+    padding: 10px 12px;
+    font-size: 12px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .knobs-board {
+    padding: 18px 16px 16px;
+  }
+  /* The row runs past the edge on narrow screens: fade it out so it reads
+     as "swipe for more" rather than cut off. */
+  .knobs {
+    mask-image: linear-gradient(90deg, #000 82%, transparent);
+  }
 }
 .play-code {
   padding: 22px;
@@ -980,6 +1273,12 @@ h4 {
   padding: 18px 0;
   border-bottom: 1px solid var(--rule);
 }
+/* No rule under the last step: its code block shares a bottom edge with
+   the agent install's beside it. */
+.steps-big li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
 .steps-big h3 {
   display: flex;
   gap: 12px;
@@ -1011,9 +1310,11 @@ h4 {
     color 0.2s,
     border-color 0.2s;
 }
-.copy:hover {
-  color: var(--instrument-text);
-  border-color: oklch(100% 0 0 / 0.4);
+@media (hover: hover) and (pointer: fine) {
+  .copy:hover {
+    color: var(--instrument-text);
+    border-color: oklch(100% 0 0 / 0.4);
+  }
 }
 
 /* Footer. */
@@ -1021,9 +1322,9 @@ h4 {
   display: grid;
   grid-template-columns: 2fr 1fr 1fr 1fr;
   gap: 32px;
-  padding: 56px max(24px, calc((100vw - var(--wrap)) / 2)) 120px;
+  padding: 56px max(var(--gutter), calc((100vw - var(--wrap)) / 2)) 120px;
   border-top: 1px solid var(--rule);
-  background: var(--deep);
+  background: var(--paper);
   font-size: 14px;
 }
 .footer > div {
@@ -1036,16 +1337,19 @@ h4 {
   text-decoration: none;
   transition: color 0.2s;
 }
-.footer a:hover {
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .footer a:hover {
+    color: var(--ink);
+  }
 }
 .footer > .f-brand {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
   align-items: center;
-  font: 600 13px var(--mono);
-  letter-spacing: 0.16em;
+  color: var(--ink);
+  font: 400 24px / 1 var(--display);
+  letter-spacing: -0.02em;
 }
 .f-brand p {
   flex-basis: 100%;
@@ -1059,7 +1363,8 @@ h4 {
 .compare {
   position: fixed;
   left: 50%;
-  bottom: 16px;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  width: max-content;
   z-index: 2000000020;
   box-shadow: 0 14px 34px -10px oklch(10% 0.02 60 / 0.55);
   display: flex;
@@ -1130,9 +1435,6 @@ h4 {
   .hero {
     padding-top: 44px;
   }
-  .nav nav {
-    display: none;
-  }
   .nav-gh {
     margin-left: auto;
   }
@@ -1179,9 +1481,7 @@ h4 {
   .sliders {
     grid-template-columns: 1fr;
   }
-  .note-card {
-    width: 82%;
-  }
+
   .settings {
     grid-template-columns: 1fr;
   }
@@ -1199,7 +1499,6 @@ h4 {
   }
 }
 
-/* While switching day and night, colours glide (home.ts sets 
 /* No lone last words. */
 p {
   text-wrap: pretty;
@@ -1220,18 +1519,66 @@ p {
 .agents ul {
   display: flex;
   flex-wrap: wrap;
-  gap: 13px;
+  gap: 2px;
   margin: 14px 0 0;
   padding: 0;
   list-style: none;
   color: var(--ink);
 }
-.agents li {
+.agents a {
+  position: relative;
   display: grid;
   place-items: center;
-  width: 23px;
-  height: 23px;
+  width: 34px;
+  height: 38px;
+  border-radius: 8px;
+  background: transparent;
+  transition: transform 220ms var(--ease);
 }
+.agents a::after {
+  content: attr(aria-label);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  padding: 4px 8px;
+  background: var(--instrument);
+  color: var(--instrument-text);
+  font: 500 12px var(--body);
+  border-radius: 5px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    opacity 160ms var(--ease),
+    transform 220ms var(--ease);
+}
+.agents a:focus-visible::after {
+  opacity: 1;
+  transform: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .agents a:hover {
+    transform: translateY(-7px);
+    background: transparent;
+    box-shadow: none;
+  }
+  .agents a:hover::after {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (pointer: coarse) {
+  .agents a {
+    width: 44px;
+    height: 44px;
+  }
+}
+@media (max-width: 560px) {
+  .agents a::after {
+    display: none;
+  }
+}
+
 .agents svg {
   width: 22px;
   height: 22px;
@@ -1261,26 +1608,16 @@ p {
     grid-row: auto;
   }
 }
-/* The before-and-after sits on its own full-width band, so it doesn't run
-   into the light playground below. */
+/* Same continuous paper as the rest of the page — no tinted section bands. */
 #difference {
   position: relative;
   padding-bottom: 96px;
-}
-#difference::before {
-  content: "";
-  position: absolute;
-  inset: 56px calc(50% - 50vw) 0;
-  z-index: -1;
-  border-block: 1px solid var(--rule);
-  background: var(--deep);
 }
 .agent-install .sub {
   margin: 8px 0 16px;
 }
 
-/* Phones: the four light choices in two even rows, and the phone and mug
-   moved clear of the card. */
+/* Light choices wrap on phones. */
 @media (max-width: 560px) {
   .kinds {
     display: grid;
@@ -1291,16 +1628,279 @@ p {
   .kinds button {
     border-radius: 12px;
   }
-  .mug {
-    right: 6%;
-    top: 80%;
-    width: 52px;
-    height: 52px;
+  .play-stage {
+    padding: 12px;
   }
-  .phone {
-    left: 6%;
-    top: 78%;
-    width: 40px;
-    height: 74px;
+  .album {
+    width: 89%;
   }
+}
+
+.sliders output {
+  grid-row: 1;
+  grid-column: 2;
+}
+.sliders label:has(:disabled) {
+  opacity: 0.58;
+}
+.sliders input:disabled {
+  cursor: not-allowed;
+}
+.sliders label {
+  min-width: 0;
+}
+.sliders input {
+  min-width: 0;
+}
+.desk-hint {
+  right: 16px;
+}
+.orb-core {
+  transition:
+    transform 160ms var(--ease),
+    background-color 200ms,
+    box-shadow 200ms;
+}
+:where(a, button, input, [tabindex="0"]):focus-visible {
+  outline: 2px solid var(--amber-deep);
+  outline-offset: 4px;
+}
+.seg button:focus-visible {
+  outline-color: var(--amber);
+}
+:where(.moods, .kinds, .seg) button,
+.copy,
+.lg-shot button {
+  transition:
+    transform 140ms var(--ease),
+    color 160ms,
+    background-color 160ms,
+    border-color 160ms;
+}
+@media (hover: hover) and (pointer: fine) {
+  .orb:hover .orb-core {
+    transform: scale(1.1);
+  }
+  :is(.moods, .kinds, .seg) button:enabled[aria-pressed="false"]:hover {
+    background-color: var(--rule);
+  }
+  .seg button:enabled[aria-pressed="false"]:hover {
+    background-color: #ffffff20;
+  }
+  .lg-shot button:hover {
+    border-color: var(--amber-deep);
+  }
+  .sliders input:enabled:hover::-webkit-slider-thumb,
+  .psky:hover::-webkit-slider-thumb {
+    transform: scale(1.1);
+  }
+}
+.orb:active .orb-core {
+  transform: scale(0.94);
+}
+:is(.moods, .kinds, .seg, .lg-shot) button:enabled:active,
+.copy:active {
+  transform: scale(0.97);
+}
+.switching :is(body, .nav, .desk, .release, .play, .room, .panel, .btn) {
+  transition:
+    color 240ms,
+    background-color 240ms,
+    border-color 240ms;
+}
+@media (max-width: 900px) {
+  .nav nav {
+    display: flex;
+    gap: 16px;
+  }
+  .nav {
+    gap: 16px;
+  }
+  .nav nav a[aria-current="page"] {
+    display: none;
+  }
+  .hero,
+  .play,
+  .agent,
+  .install,
+  .built {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .section,
+  #gallery.lg {
+    padding-top: 82px;
+  }
+  .footer {
+    padding-bottom: 150px;
+  }
+}
+@media (max-width: 560px) {
+  .nav {
+    min-height: 64px;
+    padding: 14px 16px;
+    gap: 10px;
+  }
+  .nav nav {
+    gap: 12px;
+  }
+  .brand {
+    font-size: 21px;
+    gap: 8px;
+  }
+  /* At this size the serif renders a pixel higher than it scales to. */
+  .brand .mark {
+    translate: 0 -3px;
+  }
+  .nav-gh,
+  .nav nav {
+    font-size: 13px;
+  }
+  .compare {
+    width: max-content;
+    max-width: calc(100vw - 12px);
+    bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  .seg button {
+    font-size: 11px;
+    min-height: 38px;
+    padding: 6px clamp(4px, 1.65vw, 9px);
+  }
+  .moods button,
+  .kinds button,
+  .lg-shot button {
+    min-height: 44px;
+  }
+  .moods button {
+    padding-inline: 10px;
+  }
+  .sliders input[type="range"] {
+    height: 44px;
+  }
+  .sliders {
+    gap: 8px;
+  }
+  .ctas {
+    gap: 14px;
+  }
+  .desk .orb {
+    top: 50px;
+    left: 20%;
+  }
+  .desk-hint {
+    font-size: 13px;
+    left: 16px;
+  }
+  .release {
+    top: 196px;
+  }
+  .toast {
+    top: 128px;
+  }
+  .fact {
+    padding: 16px 10px;
+  }
+  .play-code {
+    padding: 14px;
+  }
+  .code {
+    font-size: 12px;
+  }
+}
+@media (max-width: 360px) {
+  .nav-gh {
+    display: none;
+  }
+  .nav nav {
+    margin-right: 0;
+  }
+  .moods button {
+    padding-inline: 7px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .agents a:hover,
+  .btn:hover,
+  .btn:hover span,
+  .orb:hover .orb-core {
+    transform: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .hero {
+    gap: 24px;
+    padding-top: 34px;
+  }
+  .hero .pitch {
+    display: contents;
+  }
+  .hero .lead,
+  .hero .moods,
+  .hero .agents {
+    margin-block: 0;
+  }
+  .hero .agents {
+    order: 2;
+  }
+  .hero .moods {
+    justify-self: start;
+  }
+  .hero .desk {
+    order: 1;
+  }
+  .hero .lead {
+    font-size: 16px;
+    line-height: 1.48;
+  }
+  .agents code {
+    display: inline-block;
+  }
+  .hero .btn {
+    padding: 12px 16px;
+  }
+}
+@media (max-width: 390px) {
+  .hero .ctas {
+    font-size: 14px;
+    gap: 12px;
+  }
+  .hero .btn {
+    padding-inline: 10px;
+  }
+  .hero .btn-link {
+    padding-block: 9px;
+  }
+}
+
+.night.illuminated .fact b[data-highlight],
+.night.illuminated .nums dd,
+.night.illuminated .code[data-highlight] {
+  color: #f5d8a9;
+}
+.night .fact span,
+.night .built p,
+.night .sub,
+.night .lead {
+  color: #d3d4d9;
+}
+@media (max-width: 560px) {
+  .code:has(.copy) {
+    padding: 50px 12px 14px;
+  }
+  .copy {
+    min-height: 34px;
+  }
+}
+
+.night.illuminated .facts,
+.night.illuminated .nums,
+.night.illuminated .code[data-highlight] {
+  box-shadow: inset 0 1px rgb(255 211 149 / 28%);
+  background-image: linear-gradient(to bottom, rgb(255 204 132 / 4%), transparent 110px);
 }

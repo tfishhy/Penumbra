@@ -43,7 +43,7 @@ export async function samplePixels(page: Page, points: [number, number][]): Prom
  * to "low" part-way through a test and change the pixels under it. Pixel
  * tests pin "medium" unless the path names a quality.
  */
-export async function waitForScene(page: Page, path = "/"): Promise<void> {
+export async function waitForScene(page: Page, path = "/fixture.html"): Promise<void> {
   if (!/[?&]quality=/.test(path)) path += `${path.includes("?") ? "&" : "?"}quality=medium`;
   await page.goto(path);
   await page.locator("#status[data-state='ready']").waitFor();
@@ -82,7 +82,7 @@ export async function box(page: Page, selector: string) {
  * the page draws only the frames a test asks for, at the times it names,
  * whatever the host's speed.
  */
-export async function waitForStillScene(page: Page, path = "/"): Promise<void> {
+export async function waitForStillScene(page: Page, path = "/fixture.html"): Promise<void> {
   await page.clock.install();
   // Held by an earlier call: let the new page run until it has settled
   // (its first frames read the page and start its shaders' compiles).

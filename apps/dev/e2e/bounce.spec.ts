@@ -93,7 +93,7 @@ test("data-emission sets the glow colour", async ({ page }) => {
 test("pages without emitters never load the bounce code", async ({ page }) => {
   const requested: string[] = [];
   page.on("request", (r) => requested.push(r.url()));
-  await waitForScene(page, "/");
+  await waitForScene(page, "/fixture.html");
   await page.waitForTimeout(500);
   expect(requested.filter((url) => /bounce/.test(url))).toEqual([]);
 

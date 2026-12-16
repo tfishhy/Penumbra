@@ -83,7 +83,7 @@ test.describe("on a touch screen", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   test("scrolling with WebGPU restyles at most once", async ({ page }) => {
     test.setTimeout(120_000);
-    const { on, off } = await measure(page, "/", false, 10);
+    const { on, off } = await measure(page, "/fixture.html", false, 10);
     const line = `index webgpu (touch): ${on.perFrameMs.toFixed(1)} ms/frame (off ${off.perFrameMs.toFixed(1)}), ${on.styles} style recalcs, ${on.layouts} layouts in 10 frames`;
     test.info().annotations.push({ type: "pacing", description: line });
     console.log(line);

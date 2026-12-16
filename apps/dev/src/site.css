@@ -15,7 +15,7 @@
   gap: 64px;
   max-width: var(--wrap);
   margin: 0 auto;
-  padding: 56px 32px 120px;
+  padding: 56px var(--gutter, clamp(24px, 4vw, 52px)) 120px;
 }
 .docs-nav {
   position: sticky;
@@ -39,6 +39,9 @@
   border-left: 2px solid var(--rule);
   color: var(--muted);
   text-decoration: none;
+}
+.docs-nav a {
+  transition: color 160ms;
 }
 .docs-nav a:hover {
   color: var(--ink);
@@ -142,7 +145,7 @@
 .gallery {
   max-width: var(--wrap);
   margin: 0 auto;
-  padding: 72px 32px 120px;
+  padding: 72px var(--gutter, clamp(24px, 4vw, 52px)) 120px;
 }
 .gallery > header {
   max-width: 40em;
