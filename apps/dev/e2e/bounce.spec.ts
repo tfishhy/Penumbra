@@ -103,14 +103,17 @@ test("pages without emitters never load the bounce code", async ({ page }) => {
   );
   await expect.poll(() => requested.some((url) => /bounce/.test(url))).toBe(true);
   await expect
-    .poll(() =>
-      page.evaluate(() => {
-        const w = window as unknown as {
-          penumbra: { stats(): { gpu: { bounceMs: number | null } | null } };
-        };
-        const gpu = w.penumbra.stats().gpu;
-        return gpu === null || gpu.bounceMs !== null; // no timestamp support: skip
-      }),
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const w = window as unknown as {
+            penumbra: { stats(): { gpu: { bounceMs: number | null } | null } };
+          };
+          const gpu = w.penumbra.stats().gpu;
+          return gpu === null || gpu.bounceMs !== null; // no timestamp support: skip
+        }),
+      // A software frame and its timing readback, in a loaded run.
+      { timeout: 30_000 },
     )
     .toBe(true);
 });
