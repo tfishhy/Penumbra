@@ -21,7 +21,6 @@ const range = (px: number[][]) => {
 };
 
 test("patterns: blinds stripe the page, and nothing does without them", async ({ page }) => {
-  test.setTimeout(90_000);
   await waitForScene(page, "/scenarios.html?s=blinds&pattern=0");
   await page.waitForTimeout(800);
   const plain = range(await samplePixels(page, column));
@@ -37,7 +36,6 @@ test("patterns: blinds stripe the page, and nothing does without them", async ({
 });
 
 test("patterns: moving leaves move, and hold still under reduced motion", async ({ page }) => {
-  test.setTimeout(90_000);
   const drift = async () => {
     await waitForScene(page, "/scenarios.html?s=leaves");
     await page.waitForTimeout(800);

@@ -10,7 +10,6 @@ test.use({ viewport: { width: 1280, height: 800 } });
 const warmth = ([r = 0, , b = 0]: number[]) => r - b;
 
 test("golden hour: lit surfaces are warmer, shadows take the sky's blue", async ({ page }) => {
-  test.setTimeout(90_000);
   const sample = async (query: string) => {
     await waitForScene(page, `/scenarios.html?s=golden${query}`);
     await page.waitForTimeout(800);

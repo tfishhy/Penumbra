@@ -38,7 +38,6 @@ async function open(page: import("@playwright/test").Page, r: string) {
 
 for (const r of RECIPES) {
   test(`recipe ${r} runs on WebGPU and lights the page`, async ({ page }) => {
-    test.setTimeout(90_000);
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await open(page, r);
@@ -65,7 +64,6 @@ for (const r of RECIPES) {
 // lamp) is brighter than the far corner, and the page under the pointer
 // brightens when the pointer arrives.
 test("a desk at noon: the lamp's pool and the cursor's both read", async ({ page }) => {
-  test.setTimeout(90_000);
   const luma = ([r, g, b]: number[]) => 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
   await open(page, "desk-at-noon");
   const POOL: [number, number] = [170, 175];
@@ -78,14 +76,13 @@ test("a desk at noon: the lamp's pool and the cursor's both read", async ({ page
   await expect(async () => {
     const [after] = (await samplePixels(page, [UNDER])).map(luma);
     expect((after ?? 0) - (before ?? 0)).toBeGreaterThan(4);
-  }).toPass({ timeout: 10_000 });
+  }).toPass({ timeout: 45_000 });
 });
 
 // Roadmap 25.5: stained glass under a warm lamp. The red panel's shadow is
 // red light on both renderers (24.1 brought it to the fallback).
 for (const renderer of ["webgpu", "css"] as const) {
   test(`the stained-glass recipe's red panel casts red light (${renderer})`, async ({ page }) => {
-    test.setTimeout(90_000);
     await page.goto(`/recipes.html?r=stained-glass&renderer=${renderer}`);
     await page.waitForSelector('#status[data-state="ready"]', { timeout: 30_000 });
     await page.waitForTimeout(1200);

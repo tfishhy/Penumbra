@@ -22,7 +22,7 @@ async function expectPixel(page: Page, x: number, y: number, check: "shadowed" |
     const g = await green(page, x, y);
     if (check === "shadowed") expect(g).toBeLessThan(SHADOWED);
     else expect(g).toBeGreaterThanOrEqual(LIT);
-  }).toPass({ timeout: 5000 });
+  }).toPass({ timeout: 45_000 });
 }
 
 async function addProbe(

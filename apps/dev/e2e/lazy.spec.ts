@@ -29,48 +29,44 @@ test("a plain page loads no shape, emboss, night, material or worker code", asyn
 });
 
 test("night's shading loads once the page goes dark", async ({ page }) => {
-  test.setTimeout(60_000);
   const seen = chunks(page);
   await waitForScene(page, "/lab.html?light=lamp&haze=0&theme=light");
   expect(seen.has("night")).toBe(false);
   await page.evaluate(() => {
     (window as unknown as { penumbra: { setNight(n: number): void } }).penumbra.setNight(1);
   });
-  await expect.poll(() => seen.has("night"), { timeout: 10_000 }).toBe(true);
+  await expect.poll(() => seen.has("night"), { timeout: 45_000 }).toBe(true);
   test.info().annotations.push({ type: "night", description: [...seen].join(",") });
   expect(seen.has("mask-registry")).toBe(false);
 });
 
 test("shapes and embossed text load their code", async ({ page }) => {
-  test.setTimeout(60_000);
   const seen = chunks(page);
   await waitForScene(page, "/letters.html");
-  await expect.poll(() => seen.has("mask-registry"), { timeout: 10_000 }).toBe(true);
+  await expect.poll(() => seen.has("mask-registry"), { timeout: 45_000 }).toBe(true);
   await waitForScene(page, "/presets.html");
-  await expect.poll(() => seen.has("emboss-dom"), { timeout: 10_000 }).toBe(true);
+  await expect.poll(() => seen.has("emboss-dom"), { timeout: 45_000 }).toBe(true);
   test.info().annotations.push({ type: "shapes", description: [...seen].join(",") });
 });
 
 test("extended materials load their shading", async ({ page }) => {
-  test.setTimeout(60_000);
   const seen = chunks(page);
   await waitForScene(page, "/lab.html?light=lamp&haze=0&theme=light");
   await page.waitForTimeout(500);
   expect(seen.has("matx")).toBe(false);
   // The strip has a tile per material: paper, acrylic, velvet… among them.
   await waitForScene(page, "/lab.html?light=lamp&haze=0&theme=light&materials=1");
-  await expect.poll(() => seen.has("matx"), { timeout: 10_000 }).toBe(true);
+  await expect.poll(() => seen.has("matx"), { timeout: 45_000 }).toBe(true);
   test.info().annotations.push({ type: "materials", description: [...seen].join(",") });
 });
 
 test("the worker renderer loads only with the worker option", async ({ page }) => {
-  test.setTimeout(60_000);
   const seen = chunks(page);
   await waitForScene(page, "/fixture.html?theme=light");
   await page.waitForTimeout(500);
   expect(seen.has("worker-renderer")).toBe(false);
   await waitForScene(page, "/fixture.html?theme=light&worker");
-  await expect.poll(() => seen.has("worker-renderer"), { timeout: 10_000 }).toBe(true);
+  await expect.poll(() => seen.has("worker-renderer"), { timeout: 45_000 }).toBe(true);
   test.info().annotations.push({ type: "worker", description: [...seen].join(",") });
 });
 
@@ -78,13 +74,12 @@ test("the worker renderer loads only with the worker option", async ({ page }) =
 // dust) loads only when a light is animated. The lab's lamp holds still;
 // its candle flickers.
 test("light animation loads only for animated lights", async ({ page }) => {
-  test.setTimeout(60_000);
   const seen = chunks(page);
   await waitForScene(page, "/lab.html?light=lamp&haze=0&theme=light");
   await page.waitForTimeout(800);
   expect(seen.has("animate-light")).toBe(false);
   await waitForScene(page, "/lab.html?light=candle&haze=0&theme=dark");
-  await expect.poll(() => seen.has("animate-light"), { timeout: 10_000 }).toBe(true);
+  await expect.poll(() => seen.has("animate-light"), { timeout: 45_000 }).toBe(true);
 });
 
 // Roadmap 20.4: hover and press lifts load with the first lifted element.
@@ -94,5 +89,5 @@ test("hover and press load their code with the first lifted element", async ({ p
   await page.waitForTimeout(800);
   expect(seen.has("lift")).toBe(false);
   await waitForScene(page, "/tutorial.html?step=3");
-  await expect.poll(() => seen.has("lift"), { timeout: 10_000 }).toBe(true);
+  await expect.poll(() => seen.has("lift"), { timeout: 45_000 }).toBe(true);
 });

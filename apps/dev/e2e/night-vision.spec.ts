@@ -19,7 +19,6 @@ const DARK: [number, number][] = [
 const warmth = ([r = 0, , b = 0]: number[]) => r - b;
 
 test("night vision: the dark room is cool, the candle's pool stays warm", async ({ page }) => {
-  test.setTimeout(90_000);
   await waitForScene(page, "/scenarios.html?s=candle");
   await page.waitForTimeout(1200);
   const [pool = [], ...dark] = await samplePixels(page, [POOL, ...DARK]);

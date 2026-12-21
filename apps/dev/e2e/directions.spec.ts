@@ -11,7 +11,6 @@ const errorsOf = (page: import("@playwright/test").Page) => {
 };
 
 test("a direction lights its page and the panel stays unlit", async ({ page }) => {
-  test.setTimeout(120_000);
   const errors = errorsOf(page);
   await waitForScene(page, "/directions.html?d=blinds");
   // Down a strip of open page the slats alternate: light, dark, light.
@@ -31,7 +30,6 @@ test("a direction lights its page and the panel stays unlit", async ({ page }) =
 });
 
 test("moves change the scene, show in the code and the link, and start over", async ({ page }) => {
-  test.setTimeout(120_000);
   const errors = errorsOf(page);
   await waitForScene(page, "/directions.html?d=raking-light&renderer=css");
   const strength = () =>

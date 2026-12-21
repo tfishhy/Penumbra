@@ -32,7 +32,6 @@ async function row(page: import("@playwright/test").Page) {
 }
 
 test("a heading with data-depth-shape=text casts the shadow of its letters", async ({ page }) => {
-  test.setTimeout(60_000);
   await waitForScene(page, "/letters.html");
   await page.waitForTimeout(1500); // the letters rasterise, then upload
   const text = await row(page);
@@ -49,7 +48,6 @@ test("a heading with data-depth-shape=text casts the shadow of its letters", asy
 });
 
 test("changing the text draws the new letters' shadow", async ({ page }) => {
-  test.setTimeout(60_000);
   await waitForScene(page, "/letters.html");
   await page.waitForTimeout(1500);
   const before = await row(page);

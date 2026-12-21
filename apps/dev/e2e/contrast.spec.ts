@@ -34,7 +34,6 @@ for (const { theme, ink, min } of CASES) {
   test(`labels keep AA contrast under glows (${theme}${ink ? `, ${ink} ink` : ""})`, async ({
     page,
   }) => {
-    test.setTimeout(60_000);
     await waitForScene(page, `/contrast.html?theme=${theme}${ink ? `&ink=${ink}` : ""}`);
     await page.waitForTimeout(500); // bounce light settles over a few frames
     const labels = await page.evaluate(() =>
@@ -73,7 +72,6 @@ for (const { theme, ink, min } of CASES) {
 // 88 % of the contrast of one already below it (about 90 % in practice).
 for (const theme of ["light", "dark"]) {
   test(`labels on tinted glass keep their contrast (${theme})`, async ({ page }) => {
-    test.setTimeout(60_000);
     await waitForScene(page, `/contrast.html?theme=${theme}&glass=1`);
     await page.waitForTimeout(500);
     const points = await page.evaluate(() =>

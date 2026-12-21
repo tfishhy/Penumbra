@@ -15,7 +15,6 @@ const NEAR: [number, number] = [Math.round(0.35 * W), Math.round(0.95 * H)];
 const FAR: [number, number] = [Math.round(0.97 * W), Math.round(0.12 * H)];
 
 test("a candle's pool lights the room around it", async ({ page }) => {
-  test.setTimeout(90_000);
   // The candle flickers: under reduced motion it holds still, so the
   // samples don't depend on when they are taken (it failed 1 run in 3 by
   // 0.1 luma on the flicker's phase).

@@ -146,7 +146,6 @@ const CUES: Record<string, [string, (on: Px, off: Px) => void]> = {
 
 for (const [name, [cue, check]] of Object.entries(CUES)) {
   test(`scenario ${name}: ${cue}`, async ({ page }) => {
-    test.setTimeout(60_000);
     const off = await sample(page, `s=${name}&off`);
     const on = await sample(page, `s=${name}`);
     test.info().annotations.push({

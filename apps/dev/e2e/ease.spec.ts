@@ -17,7 +17,6 @@ type Win = {
 };
 
 test("setNight with a duration dims the room gradually", async ({ page }) => {
-  test.setTimeout(60_000);
   await waitForStillScene(page, "/lab.html?light=lamp&haze=0&theme=light");
   await advance(page, 600);
   const far: [number, number][] = [[1200, 120]];
@@ -45,7 +44,6 @@ test("setNight with a duration dims the room gradually", async ({ page }) => {
 test("setLights with a duration shifts a lamp's colour through the colours between", async ({
   page,
 }) => {
-  test.setTimeout(60_000);
   await waitForStillScene(page, "/lab.html?light=lamp&haze=0&theme=dark");
   const red = await page.evaluate(() => {
     const p = (window as unknown as Win).penumbra;
@@ -98,7 +96,6 @@ test("setLights with a duration shifts a lamp's colour through the colours betwe
 });
 
 test("under reduced motion the change is immediate", async ({ page }) => {
-  test.setTimeout(60_000);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await waitForScene(page, "/lab.html?light=lamp&haze=0&theme=light");
   await page.waitForTimeout(600);

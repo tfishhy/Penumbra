@@ -30,7 +30,7 @@ test("the worker renders the same shadows as the main thread", async ({ page }) 
   // take longer than grid()'s 500 ms: retry until it has drawn.
   await expect(async () => {
     expect(maxDiff(main, await grid(page, ".card"))).toBeLessThanOrEqual(2);
-  }).toPass({ timeout: 20_000 });
+  }).toPass({ timeout: 45_000 });
 });
 
 test("on a dark page the worker caps shadows like the main thread (it gets the page colour)", async ({
@@ -44,7 +44,7 @@ test("on a dark page the worker caps shadows like the main thread (it gets the p
     const worker = await grid(page, ".card");
     test.info().annotations.push({ type: "max diff", description: String(maxDiff(main, worker)) });
     expect(maxDiff(main, worker)).toBeLessThanOrEqual(2);
-  }).toPass({ timeout: 20_000 });
+  }).toPass({ timeout: 45_000 });
 });
 
 test("bounce light works in the worker (its chunk loads there)", async ({ page }) => {
@@ -67,7 +67,6 @@ test("the worker follows scroll and DOM changes", async ({ page }) => {
 // draws out as the main-thread renderer does: the worker reports its draw
 // interval and the main thread posts only every Nth animation frame.
 test("auto in the worker spreads its draws out", async ({ page }) => {
-  test.setTimeout(180_000);
   await waitForScene(page, "/fixture.html?theme=dark&worker&quality=auto");
   type S = { level: string; drawInterval: number; lastFrame: { frame: number } | null };
   const stats = () =>

@@ -18,7 +18,6 @@ const lum = ([r = 0, g = 0, b = 0]: number[]) => 0.2126 * r + 0.7152 * g + 0.072
 test("night: far from the lamp the room is dark, in its pool the page keeps its light", async ({
   page,
 }) => {
-  test.setTimeout(90_000);
   await waitForScene(page, "/lab.html?light=lamp&haze=0&theme=light");
   await page.waitForTimeout(800);
   // The lab's lamp hangs at (0.36, 0.42) of the viewport; the far corner is
@@ -45,7 +44,6 @@ test("night: far from the lamp the room is dark, in its pool the page keeps its 
 test("night fill: a sky light keeps the dark readable, and moonlight lights a dark page", async ({
   page,
 }) => {
-  test.setTimeout(90_000);
   await waitForScene(page, "/scenarios.html?s=day");
   await page.waitForTimeout(800);
   // The page under the last card, far from the (off-page) lamp.
@@ -106,7 +104,6 @@ test("night fill: a sky light keeps the dark readable, and moonlight lights a da
 });
 
 test("glare: a lamp glows where it hangs, and nowhere else", async ({ page }) => {
-  test.setTimeout(90_000);
   const at: [number, number] = [Math.round(1280 * 0.36), Math.round(800 * 0.42)];
   const points: [number, number][] = [at, [at[0] + 30, at[1]], [at[0] + 400, at[1] + 300]];
   const sample = async (glare: number) => {
@@ -134,7 +131,6 @@ test("night: a lamp's shadow is the room without that lamp, never darker", async
   // shadow used to be counted twice (the lamp's light taken out of the room
   // *and* the day-time shadow multiplied on top), so a full shadow came out
   // (1 − strength) × as bright as the room with no lamp at all.
-  test.setTimeout(90_000);
   await waitForScene(page, "/scenarios.html?s=day");
   await page.waitForTimeout(800);
   // The page in the gap right of the hero card (24 px high), with a low lamp

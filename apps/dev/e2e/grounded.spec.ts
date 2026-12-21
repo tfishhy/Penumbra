@@ -10,7 +10,6 @@ test.use({ viewport: { width: 1280, height: 800 } });
 const lum = ([r = 0, g = 0, b = 0]: number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
 test("grounded: a long shadow stays attached to its element", async ({ page }) => {
-  test.setTimeout(90_000);
   const sample = async (grounded: 0 | 1) => {
     await waitForScene(page, `/scenarios.html?s=golden&grounded=${grounded}`);
     await page.waitForTimeout(800);

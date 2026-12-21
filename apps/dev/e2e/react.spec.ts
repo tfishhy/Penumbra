@@ -49,7 +49,6 @@ test("unmounting the provider removes the overlay; remounting brings it back", a
 const lum = ([r = 0, g = 0, b = 0]: number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
 test("transition eases a change of night; without it the change is immediate", async ({ page }) => {
-  test.setTimeout(120_000);
   const far: [number, number] = [20, 700];
   // On the page's held clock (roadmap 23.3): under load a screenshot could
   // land seconds after "2.5 s in"; now it samples at exactly 2.5 s of 10.

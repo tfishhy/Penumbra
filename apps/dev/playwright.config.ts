@@ -5,10 +5,18 @@ const PORT = Number(process.env.PW_PORT) || 4173;
 
 export default defineConfig({
   testDir: "e2e",
-  // SwiftShader (software WebGPU) is slow; give GPU setup room. Tests that
-  // load a page several times and take DPR-2 screenshots run 25–30 s on a
-  // slow container, so 60 s leaves headroom without hiding a real hang.
-  timeout: 60_000,
+  // Time limits are for hangs, not for speed: software WebGPU (SwiftShader)
+  // takes up to a few seconds a frame on a shared CI runner, and tests that
+  // load a page several times or take DPR-2 screenshots ran past 60 s there
+  // though nothing was wrong (46 failures on one run, almost all of them
+  // limits). A passing test never waits for a limit.
+  timeout: 180_000,
+  expect: { timeout: 30_000 },
+  // On CI the suite is split over several runners (ci.yml), one test at a
+  // time on each: two at once compete for the CPU that draws the page.
+  // fullyParallel only makes the split even, test by test.
+  fullyParallel: !!process.env.CI,
+  ...(process.env.CI && { workers: 1 }),
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: { baseURL: `http://localhost:${PORT}`, trace: "off" },
   webServer: {

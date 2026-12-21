@@ -312,7 +312,6 @@ test("the cursor's pool stays with the viewport while its layer scrolls", async 
 });
 
 test("the cursor's pool is as bright as on the GPU after scrolling", async ({ page }) => {
-  test.setTimeout(180_000);
   const lumas = async (renderer: string) => {
     await waitForScene(page, `/lab.html?light=cursor&haze=0&theme=light${renderer}`);
     await page.evaluate(() => {

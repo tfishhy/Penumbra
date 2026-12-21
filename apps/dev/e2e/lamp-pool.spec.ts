@@ -55,5 +55,5 @@ test("the cursor's pool reads on a light page, and leaves with the pointer", asy
   await expect(async () => {
     const [left] = (await samplePixels(page, [FAR])) as [Rgb];
     expect(luma(left)).toBeGreaterThan(luma(far) + 8);
-  }).toPass({ timeout: 10_000 });
+  }).toPass({ timeout: 45_000 });
 });

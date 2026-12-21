@@ -216,7 +216,6 @@ for (const [where, query] of [
 test("dark pages show height as lift: higher surfaces come out lighter", async ({ page }) => {
   // Four lab loads and four screenshots: 47–60 s on a slow container
   // (measured in Phase 22, before and after it), so 60 s was the edge.
-  test.setTimeout(120_000);
   // The lab's own sun and sky, with the sky's lift left to the theme or
   // switched off; the same empty spot on the Tall (48 px) and Low (14 px)
   // cards each time.
@@ -327,7 +326,6 @@ test("several lights fill each other's shadows and never compound to black", asy
   });
   // Each level is sampled once the change is drawn (25.4: a fixed 300 ms
   // wait sampled a stale frame under load and the test hit its limit).
-  test.setTimeout(120_000);
   const level = async (lights: unknown[]) => {
     const since = await framesDrawn(page);
     await page.evaluate((lights) => {
@@ -353,7 +351,6 @@ test("rim highlights have the same width and brightness in CSS px at every DPR",
   browser,
 }) => {
   // Three contexts up to DPR 3: 47–54 s on a slow container (Phase 22).
-  test.setTimeout(120_000);
   // The dark gloss card's lit (left) edge: total extra brightness across
   // the rim, per CSS px, compared with the card's flat face.
   const rimAt = async (dpr: number) => {
@@ -583,7 +580,7 @@ test("metal mirrors a nearby glow more strongly than matte, gloss in between", a
     await expect(async () => {
       c = (await samplePixels(page, [spot]))[0] ?? [0, 0, 0];
       expect(c[0] - c[2]).toBeGreaterThan(5);
-    }).toPass({ timeout: 20_000 });
+    }).toPass({ timeout: 45_000 });
     return c[0] - c[2]; // the orange glow: red minus blue
   };
   const matte = await warmth("matte");

@@ -12,11 +12,9 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    # The full e2e suite (228 tests on software WebGPU) takes ~26 minutes
-    # on 4 cores, so 20 cancelled every run since Phase 19. Without a limit,
-    # a hung step (it has happened in the browser install) holds a runner
-    # for GitHub's default of 6 hours.
-    timeout-minutes: 80
+    # Without a limit, a hung step (it has happened in the browser install)
+    # holds a runner for GitHub's default of 6 hours.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4 # reads the version from package.json "packageManager"
@@ -29,12 +27,13 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
-      # Bundle-size budget (brief §8): the core ≤ 30 KB gzip, lazy chunks
+      # Bundle-size budget (brief §8): the core ≤ 31 KB gzip, lazy chunks
       # (bounce light) excluded. Fails the build if exceeded.
       - name: Bundle size
         run: pnpm --filter penumbra-light size
 
-      # Browser tests: headless Chromium with software WebGPU (SwiftShader).
+      # A browser for the smoke test and the benchmark (the browser tests are
+      # the e2e job below).
       - name: Install Playwright Chromium
         timeout-minutes: 8
         run: pnpm --filter @penumbra/dev exec playwright install --with-deps chromium
@@ -44,7 +43,6 @@ jobs:
       # not enough; with Mesa's drivers installed it works (see ADR 0001).
       - name: Install Vulkan loader and Mesa drivers
         run: sudo apt-get install -y --no-install-recommends libvulkan1 mesa-vulkan-drivers
-      - run: pnpm test:e2e
       # M5's exit criterion, automated: pack penumbra-light, npm-install the
       # tarball into a fresh Vite app outside the workspace, type-check and
       # build it, and check in Chromium that a card casts a shadow.
@@ -63,11 +61,37 @@ jobs:
           name: bench-results
           path: bench/results
           if-no-files-found: ignore
+
+  # Browser tests: headless Chromium with software WebGPU (SwiftShader). They
+  # take over an hour on one runner, so they are split over several.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Install Playwright Chromium
+        timeout-minutes: 8
+        run: pnpm --filter @penumbra/dev exec playwright install --with-deps chromium
+      - name: Install Vulkan loader and Mesa drivers # see the check job
+        run: sudo apt-get install -y --no-install-recommends libvulkan1 mesa-vulkan-drivers
+      - name: Browser tests (part ${{ matrix.shard }} of 6)
+        run: pnpm --filter @penumbra/dev test:e2e --shard=${{ matrix.shard }}/6
       - name: Upload screenshots and report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-results
+          name: playwright-results-${{ matrix.shard }}
           path: |
             apps/dev/test-results
             apps/dev/playwright-report

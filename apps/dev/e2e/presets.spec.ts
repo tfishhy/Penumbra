@@ -36,7 +36,6 @@ test("preset pages: desk-lamp throws the hero's shadow away from its lamp; neon-
 });
 
 test("the preset gallery lights all six presets, each in its own frame", async ({ page }) => {
-  test.setTimeout(180_000);
   await page.setViewportSize({ width: 1968, height: 848 });
   await page.goto("/presets.html?gallery=1&quality=medium");
   const frames = page.frameLocator("iframe");

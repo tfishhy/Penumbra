@@ -76,13 +76,12 @@ test("auto measures GPU time and picks the resolution", async ({ page }) => {
     const s = await stats();
     expect(s.level).toBe("medium");
     expect(s.lightingSize).toEqual([640, 488]); // with the 128 px margins
-  }).toPass({ timeout: 20_000 });
+  }).toPass({ timeout: 45_000 });
 });
 
 test("auto degrades gracefully: below low it turns bounce off, then haze, then spreads its draws out", async ({
   page,
 }) => {
-  test.setTimeout(180_000);
   await page.setViewportSize({ width: 1280, height: 800 });
   // The lab with a lamp, haze and the glowing orb. "open" is lit haze with
   // nothing in the way; "glow" is the page just right of the orb, where its

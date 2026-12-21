@@ -9,7 +9,6 @@ test.use({ viewport: { width: 1280, height: 800 } });
 const warmth = ([r = 0, , b = 0]: number[]) => r - b;
 
 test("temperature: a low-kelvin sun warms the page, a high one cools it", async ({ page }) => {
-  test.setTimeout(90_000);
   await waitForScene(page, "/scenarios.html?s=day");
   const at = async (temperature: number) => {
     await page.evaluate((k) => {

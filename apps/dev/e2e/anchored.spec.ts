@@ -59,7 +59,6 @@ test("the anchored overlay doesn't make the page longer or wider", async ({ page
 // canvas was two frames before. Before: the canvas moved only with 48 px
 // left, whatever the speed.
 test("a fast scroll never outruns the canvas", async ({ page }) => {
-  test.setTimeout(150_000);
   // A small window: software draws a frame of a full one in about a second.
   await page.setViewportSize({ width: 480, height: 320 });
   await waitForScene(page, "/fixture.html");
@@ -95,7 +94,6 @@ test("a fast scroll never outruns the canvas", async ({ page }) => {
 // a scroll that starts after an animation, before the page's next frame
 // (held here), shows the same pixels as on a page that never animated.
 test("the canvas outside the viewport catches up after an animation", async ({ page }) => {
-  test.setTimeout(120_000);
   await page.setViewportSize({ width: 480, height: 320 });
   const points = [40, 120, 200, 280, 360, 440].flatMap((x) =>
     [180, 240, 300].map((y) => [x, y] as [number, number]),

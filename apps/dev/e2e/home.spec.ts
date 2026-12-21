@@ -6,7 +6,6 @@ import { samplePixels, waitForScene } from "./pixels.ts";
 // lighting, and three moods. Each choice changes what the page shows, and
 // the page raises no errors.
 test("the product page switches renderer and mood", async ({ page }) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await waitForScene(page, "/?renderer=webgpu&mood=day");
@@ -86,7 +85,6 @@ test("the playground's controls leave the page's lighting alone", async ({ page 
 // drag it and the card's shadow swings to the other side; at night the
 // page itself turns dark.
 test("the hero's light moves the shadows, and night darkens the page", async ({ page }) => {
-  test.setTimeout(120_000);
   await waitForScene(page, "/?renderer=webgpu&mood=night");
   expect(await page.evaluate(() => document.documentElement.classList.contains("night"))).toBe(
     true,

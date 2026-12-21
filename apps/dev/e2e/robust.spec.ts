@@ -127,7 +127,6 @@ test("1200 lit elements: every one gets a slab and a shadow", async ({ page }) =
 // getComputedStyle is counted (the rescan's cost: ~10 ms at 1,200 elements
 // when every lit element is re-read).
 test("a change to one of 1,200 elements rescans only its subtree", async ({ page }) => {
-  test.setTimeout(60_000);
   await page.addInitScript(() => {
     const w = window as unknown as { styleReads: number };
     w.styleReads = 0;
@@ -198,7 +197,7 @@ test("a lost GPU device falls back to CSS box-shadows, keeping the lights", asyn
   expect(await scene.evaluate((s) => s.mode)).toBe("webgpu");
   await scene.evaluate((s) => s.setLight({ angle: 315 })); // shadows toward the top-left
   await scene.evaluate((s) => s.gpu?.device.destroy());
-  await expect.poll(() => scene.evaluate((s) => s.mode), { timeout: 20_000 }).toBe("css");
+  await expect.poll(() => scene.evaluate((s) => s.mode), { timeout: 45_000 }).toBe("css");
   expect(await scene.evaluate((s) => s.gpu)).toBeNull();
   await expect(page.locator("canvas[data-penumbra-overlay]")).toHaveCount(0);
   const shadow = await page
@@ -223,7 +222,7 @@ test("lights past 8 are dropped with one warning per scene", async ({ page }) =>
     () => (window as unknown as { penumbra: Scene }).penumbra,
   );
   await scene.evaluate((s, l) => s.setLights(l), lamps(10));
-  await expect.poll(() => warnings.length, { timeout: 10_000 }).toBe(1);
+  await expect.poll(() => warnings.length, { timeout: 45_000 }).toBe(1);
   expect(warnings[0]).toContain("2 light(s) dropped: at most 8");
   // More changes, more frames: still one warning.
   await scene.evaluate((s, l) => s.setLights(l), lamps(11));

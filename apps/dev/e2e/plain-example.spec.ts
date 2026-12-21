@@ -23,7 +23,6 @@ test.use({ viewport: { width: 1280, height: 800 } });
 test("the plain-HTML example reaches WebGPU, lights its cards and switches moods", async ({
   page,
 }) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => {

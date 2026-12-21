@@ -28,5 +28,5 @@ test("stats report slabs, CPU cost and GPU pass timings", async ({ page }) => {
     // SwiftShader supports timestamp-query, so timings must arrive.
     expect(s.gpu?.shadeMs).toBeGreaterThan(0);
     expect(s.gpu?.compositeMs).toBeGreaterThan(0);
-  }).toPass({ timeout: 10_000 });
+  }).toPass({ timeout: 45_000 });
 });

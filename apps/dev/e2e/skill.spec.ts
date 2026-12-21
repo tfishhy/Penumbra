@@ -15,7 +15,6 @@ const sum = ([r, g, b]: [number, number, number]) => r + g + b;
 
 for (const { name, probe, where, change } of EXAMPLES) {
   test(`the skill's ${name} example lights up`, async ({ page }) => {
-    test.setTimeout(60_000);
     await waitForScene(page, `/skill.html?example=${name}`);
     const { mode, slabs, raised } = await page.evaluate(() => {
       const s = (window as unknown as { penumbra: { mode: string; stats(): { slabs: number } } })

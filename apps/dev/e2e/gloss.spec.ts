@@ -13,7 +13,6 @@ interface Scene {
 const lum = ([r = 0, g = 0, b = 0]: number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
 test("a glossy page reflects a raised element just below it", async ({ page }) => {
-  test.setTimeout(90_000);
   await waitForScene(page, "/lab.html?light=lamp&haze=0&theme=dark");
   await page.waitForTimeout(800);
   // "Clear" (frosted, 30 px up): its reflection lies about 0.75 × 30 px
@@ -50,7 +49,6 @@ test("a glossy page reflects a raised element just below it", async ({ page }) =
 // Roadmap 14.2: a lamp over a glossy page shows its own soft mirror image,
 // REFLECT_DROP (0.75) × its height below where it hangs.
 test("a lamp over a glossy page leaves a soft bright patch below it", async ({ page }) => {
-  test.setTimeout(90_000);
   await waitForScene(page, "/lab.html?light=lamp&haze=0&theme=dark");
   // A lamp over open page (right of the "Low" card, above "Clear"), 160 px
   // up: its image lands 120 px below it.
@@ -81,7 +79,6 @@ test("a lamp over a glossy page leaves a soft bright patch below it", async ({ p
 // A text-shaped element mirrors its letters, not its box (found while
 // making the 14.5 recipes: a heading left a pale plate on a glossy page).
 test("a text-shaped heading reflects its letters, not a plate", async ({ page }) => {
-  test.setTimeout(90_000);
   const reflect: string[] = [];
   page.on("request", (r) => {
     if (/reflect/.test(r.url())) reflect.push(r.url());

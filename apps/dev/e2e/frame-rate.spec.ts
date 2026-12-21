@@ -17,7 +17,6 @@ const frames = (page: Page) =>
   page.evaluate(() => (window as unknown as W).penumbra.stats().frames);
 
 test("animation alone draws at about 30 fps, not every frame", async ({ page }) => {
-  test.setTimeout(120_000);
   await page.clock.install();
   await waitForScene(page, "/lab.html?light=lamp&dust=0.6&haze=0.4&quality=low");
   await page.clock.runFor(1000); // the animation chunk loads
@@ -30,7 +29,6 @@ test("animation alone draws at about 30 fps, not every frame", async ({ page }) 
 });
 
 test("a fade draws every animation frame", async ({ page }) => {
-  test.setTimeout(120_000);
   await page.clock.install();
   await waitForScene(page, "/lab.html?light=lamp&haze=0&quality=low");
   await page.clock.runFor(1000);
