@@ -1,6 +1,6 @@
-import { MAX_LIGHTS as ENGINE_MAX_LIGHTS } from "penumbra-light";
 import { describe, expect, it } from "vitest";
-import { formatFindings, lintHtml, MAX_LIGHTS, RULES } from "./lint.ts";
+import { formatFindings, lintHtml, MAX_LIGHTS, RULES } from "./design-lint.ts";
+import { MAX_LIGHTS as ENGINE_MAX_LIGHTS } from "./light.ts";
 
 const ids = (html: string, opts?: Parameters<typeof lintHtml>[1]) =>
   lintHtml(html, opts).map((f) => f.rule);
@@ -55,10 +55,11 @@ describe("lint_depth rules", () => {
   });
 
   it("counts element lights after the scene's own", () => {
+    const one = { disable: ["glow-everywhere"] };
     const lights = (n: number) => '<div data-light="#fff"></div>'.repeat(n);
-    expect(ids(lights(6))).toEqual([]);
-    expect(ids(lights(7))).toEqual(["too-many-lights"]);
-    expect(ids(lights(7), { sceneLights: 1 })).toEqual([]);
+    expect(ids(lights(6), one)).toEqual([]);
+    expect(ids(lights(7), one)).toEqual(["too-many-lights"]);
+    expect(ids(lights(7), { ...one, sceneLights: 1 })).toEqual([]);
   });
 
   it("warns about many backlights taking the light slots", () => {
@@ -83,6 +84,13 @@ describe("lint_depth rules", () => {
     expect(ids(`<h1 data-depth="4">Hi</h1>`)).toEqual(["text-box-shadow"]);
     expect(ids(`<h1 data-depth="4" data-depth-shape="text">Hi</h1>`)).toEqual([]);
     expect(ids(`<span data-depth="2" style="background: #eee">chip</span>`)).toEqual([]);
+    // A styled chip in the page's own CSS, and an empty span (a knob), are shapes.
+    const css = "<style>.chip { color: red; background: #eee }</style>";
+    expect(ids(`${css}<span class="chip" data-depth="2">New</span>`)).toEqual([]);
+    expect(ids(`<span class="knob" data-depth="2"></span>`)).toEqual([]);
+    // A class whose CSS is elsewhere: a note, not a warning.
+    const [f] = lintHtml(`<span class="tag" data-depth="2">New</span>`);
+    expect(f?.severity).toBe("info");
   });
 
   it("notes raised fields, inline box-shadows and too many levels", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { insertAttributes, lineOf, matches, parseHtml, parseSelector } from "./html.ts";
+import { insertAttributes, lineOf, matches, parseHtml, parseSelector } from "./design-html.ts";
 
 describe("parseHtml", () => {
   it("reads nesting, attributes and text", () => {

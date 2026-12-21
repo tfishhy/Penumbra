@@ -1,7 +1,10 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { LAYER_REACH } from "./css-renderer.ts";
+import { DIRECTION_IDS, MOVE_IDS } from "./design.ts";
 import * as light from "./light.ts";
 import { MATERIAL_NAMES } from "./material.ts";
+import { ANCHOR_MARGIN } from "./overlay.ts";
 import { PRESET_NAMES } from "./presets.ts";
 
 // docs/api.md must show every light, material and preset, each with an
@@ -24,7 +27,22 @@ function glance(heading: string): Map<string, string> {
   return rows;
 }
 
+describe("the scrolling guide", () => {
+  const read = (name: string) => readFileSync(new URL(name, docs), "utf8");
+  it("gives the engine's own numbers and is linked from troubleshooting", () => {
+    const guide = read("scrolling.md");
+    expect(guide).toContain(`\`ANCHOR_MARGIN\` (${2 * ANCHOR_MARGIN} px in all)`);
+    expect(guide).toContain(`\`LAYER_REACH\` (${LAYER_REACH} px)`);
+    expect(guide).toContain("stats().lastFrame");
+    expect(read("troubleshooting.md")).toContain("](scrolling.md)");
+  });
+});
+
 describe("API docs", () => {
+  it("lists every direction and move", () => {
+    for (const id of [...DIRECTION_IDS, ...MOVE_IDS]) expect(api, id).toContain(`\`${id}\``);
+  });
+
   it("shows every light type with an image", () => {
     const types = Object.entries(light)
       .filter(([key]) => /^DEFAULT_.*LIGHT$/.test(key))

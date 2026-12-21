@@ -17,8 +17,18 @@ import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
+import {
+  applyMoves,
+  composeDirection,
+  critiqueScene,
+  type DesignOptions,
+  DIRECTION_IDS,
+  DIRECTIONS,
+  MOVE_IDS,
+  MOVES,
+} from "../../core/src/design.ts";
+import { formatFindings, lintHtml, RULES } from "../../core/src/design-lint.ts";
 import { annotateHtml, summarize } from "./annotate-html.ts";
-import { formatFindings, lintHtml, RULES } from "./lint.ts";
 import { renderPreview } from "./render.ts";
 import { composeScene } from "./scene-options.ts";
 
@@ -41,7 +51,9 @@ export const INSTRUCTIONS = [
   "Penumbra lights a web page from heights: each element gets data-depth (CSS px above its lit " +
     "parent) and optionally data-material, and the scene's lights do the rest. Typical flow: " +
     "annotate_depth adds heights by role, lint_depth checks them, scene_options picks lights for " +
-    "a mood, preview_depth shows the page unlit and lit.",
+    "a mood, preview_depth shows the page unlit and lit. For a page that should be memorable, begin " +
+    "with lighting_direction instead: pick the one whose source of light suits the subject, then " +
+    "adjust_scene with words (bolder, quieter, softer...) while looking at preview_depth.",
   "Wiring the scene into an app: plain script, createScene(options) from penumbra-light. React, " +
     "Vue and Svelte have bindings (penumbra-light/react, /vue, /svelte). Angular, Solid, Lit and " +
     "plain HTML use the custom element <penumbra-scene> (import 'penumbra-light/element') around " +
@@ -272,6 +284,90 @@ export function createServer(): McpServer {
         };
       } catch (error) {
         return failure("scene_options", error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "lighting_direction",
+    {
+      title: "Lighting directions",
+      description:
+        "Start here for a page with no lighting idea yet. A direction is a whole idea with a source of " +
+        "light in the world (a window, a candle, a street sign), composed around the page's hero element: " +
+        "scene options, the data-* attributes for the hero, cards and buttons, and what would spoil it. " +
+        "Without an id, lists them. Directions: " +
+        DIRECTIONS.map((d) => `${d.id} (${d.page} page): ${d.motive}`).join(" "),
+      inputSchema: {
+        id: z.enum(DIRECTION_IDS as [string, ...string[]]).optional(),
+        width: z.number().positive().optional().describe("Page width, CSS px (default 1280)."),
+        height: z.number().positive().optional().describe("Viewport height (default 800)."),
+        hero: z
+          .object({
+            x: z.number(),
+            y: z.number(),
+            width: z.number().positive(),
+            height: z.number().positive(),
+          })
+          .optional()
+          .describe("The hero element's box in document px; the light is aimed at it."),
+      },
+    },
+    async ({ id, width = 1280, height = 800, hero }) => {
+      if (!id) {
+        const list = DIRECTIONS.map(
+          (d) => `- ${d.id} (${d.page} page): ${d.motive} For: ${d.suits}`,
+        );
+        return { content: [{ type: "text", text: list.join("\n") }] };
+      }
+      const composed = composeDirection(id, { width, height, ...(hero ? { hero } : {}) });
+      if (!composed) return failure("lighting_direction", `no direction "${id}"`);
+      const { motive, avoid, elements } = composed.direction;
+      return {
+        content: [
+          { type: "text", text: JSON.stringify(composed.options, null, 2) },
+          {
+            type: "text",
+            text: `Motive: ${motive}\nAvoid: ${avoid}\nElements: ${JSON.stringify(elements)}`,
+          },
+        ],
+      };
+    },
+  );
+
+  server.registerTool(
+    "adjust_scene",
+    {
+      title: "Adjust or critique a scene",
+      description:
+        "Change scene options with words, in order, then review the result as a lighting designer would. " +
+        "With no moves, only reviews. Findings are ranked P0 (people can't use it) to P3 (polish), each " +
+        "with its fix. Moves: " +
+        MOVES.map((m) => `${m.id}: ${m.says}`).join(" "),
+      inputSchema: {
+        options: z.record(z.string(), z.unknown()).describe("createScene options (JSON)."),
+        moves: z.array(z.enum(MOVE_IDS as [string, ...string[]])).optional(),
+      },
+    },
+    async ({ options, moves = [] }) => {
+      try {
+        const next = applyMoves(options as DesignOptions, moves);
+        const findings = critiqueScene(next);
+        return {
+          content: [
+            { type: "text", text: JSON.stringify(next, null, 2) },
+            {
+              type: "text",
+              text: findings.length
+                ? findings
+                    .map((f) => `- P${f.priority} ${f.rule}: ${f.message} ${f.fix}`)
+                    .join("\n")
+                : "Nothing to fix.",
+            },
+          ],
+        };
+      } catch (error) {
+        return failure("adjust_scene", error);
       }
     },
   );

@@ -1,9 +1,9 @@
 ---
 name: penumbra-depth
-description: Add real lighting to a web UI with Penumbra (npm penumbra-light). Gives each element a height (data-depth), a material and, where it helps, its own light, by the element's role (card, button, nav, modal, menu, toast, input, icon), then sets up the scene's lights. Use when someone asks to add depth, shadows, lighting, elevation or a material look to HTML, JSX or a design built on Penumbra, or to make a flat UI feel lit.
+description: Design and add real lighting to a web UI with Penumbra (npm penumbra-light): a lighting idea with a source (window light, candle, spotlight, neon sign), then heights (data-depth), materials and lights for each element by its role (card, button, nav, modal, menu, toast, input, icon). Use when someone asks to add depth, shadows, lighting, elevation, glow, atmosphere or a material look to HTML, JSX or a design built on Penumbra; to make a flat UI feel lit; to make lighting bolder, quieter, warmer, softer or darker; or to critique, audit or polish how a page is lit.
 ---
 
-# Add depth by role with Penumbra
+# Light a page with Penumbra
 
 Penumbra draws shadows, highlights and bounce light over live HTML (WebGPU, with a CSS box-shadow fallback). You don't write shadows: you say **how high** each element is and **what it is made of**, and the lights do the rest. The full reference is `llms.txt` in the `penumbra-light` package (or `docs/api.md` in the repo).
 
@@ -25,6 +25,26 @@ React (`penumbra-light/react`): `<DepthProvider theme="auto">` around the app, a
 
 Full recipes: `docs/frameworks.md` in the repo.
 
+## What are you asked for?
+
+| The request | Do this |
+|---|---|
+| "Add depth", an app screen, a dashboard, a settings page | **Quiet work.** Follow *Steps* below with no `lights`: the theme's sun and sky. Most of the job is restraint. |
+| A landing page, a launch, a portfolio, "make it memorable" | **Find the light first**, below, then *Steps*. |
+| "Bolder", "calmer", "warmer", "softer", "darker", "too much" | A **move**: [reference/moves.md](reference/moves.md). Change the lights, not the layout. |
+| "Does this look good?", "critique", "review", "polish" | [reference/critique.md](reference/critique.md): score it, rank what to fix, fix the top one. |
+| "Something creative", "surprise me" | [reference/ideas.md](reference/ideas.md): things only real lighting can do. |
+
+## Find the light first
+
+Light with a source reads as a place. Light without one reads as an effect, and that is what people mean by "AI-looking": violet glow, everything glass, every card floating at the same height. So before any code:
+
+1. **Write one sentence: where does the light come from?** Something in the subject's own world. A bakery has a window at 6 am. A cinema has a projector. "A soft purple glow" is not a source.
+2. **Name the hero:** the one element the page is about. The light is aimed at it; the rest gets what spills.
+3. **Pick a direction, or write your own the same way.** `npx penumbra-light directions` lists ten (morning-window, blinds, candle-table, follow-spot, poolside, canopy, jeweller, eclipse, wet-street, raking-light). `npx penumbra-light directions candle-table --page 1280x800 --hero 340,220,600,320` prints the scene options and markup composed around your hero's box. Don't take the first that fits any page; take the one that could only be this one.
+4. **Give it a ground.** The page's own colour carries half the mood: candlelight on white is a stain. A direction marked dark needs a mid-dark, coloured page (not `#000`: a black page has nothing to light).
+5. **Save the decision** in `LIGHTING.md` at the project root, and read that file first if it exists: the source in one sentence, the hero, the heights and materials by role, the scene options, and what to leave alone. The next change then belongs to the same room.
+
 ## Steps
 
 1. **Read the UI and name each element's role.** Only things that sit *on* the page get a depth: surfaces, controls, overlays. Text, inline icons, table rows and layout wrappers don't.
@@ -32,7 +52,7 @@ Full recipes: `docs/frameworks.md` in the repo.
 3. **Pick a material** only where it says something (default `matte` is right for most surfaces).
 4. **Add hover and press** to things you click: `data-depth-hover` rises, `data-depth-press` sinks.
 5. **Choose the lights** (often: none, the theme's sun and sky). Add a light only when the design has a reason for one.
-6. **Check** text contrast and the count: at most 8 lights, and nothing deeper than it needs to be.
+6. **Check:** run `npx penumbra-light check src/`, fix every error and warning (or say why it stays), and look at the page. Text must be readable in its darkest spot and under any pattern.
 
 ## Heights by role
 
@@ -87,6 +107,12 @@ Start with **no `lights`**: the theme's sun (upper left) and sky fit almost ever
 Up to 8 lights. Effects such as `haze` and `dust` are for atmosphere, not dashboards.
 
 ## Don't
+
+- Don't light everything. If all the cards are raised, none is; if three things glow, nothing is on.
+- Don't use violet, or magenta with cyan, unless it is the brand's. It is the default, and it shows.
+- Don't put `glass` or `frosted` on more than what floats over content. Glass over a flat colour is a grey card.
+- Don't use more than two or three materials, and keep one of them for the hero alone.
+- Don't let more than one light move. Don't put window, blinds, leaves or water patterns behind long text.
 
 - Don't put `data-depth` on text, inline icons, table rows or every `div`.
 - Don't stack depths to fake hierarchy: nested depths add up.

@@ -18,11 +18,11 @@
  * SceneOptions and LightInput, so a wrong field is a compile error here.
  */
 import type { LightInput, SceneOptions } from "penumbra-light";
+import { MAX_LIGHTS } from "../../core/src/design-lint.ts";
 // The time-of-day model itself, not a copy. Imported by path: the package's
 // entry also pulls in the WGSL shaders, which Node can't load, and this
 // module is plain TypeScript with only a type import.
 import { SUNRISE, SUNSET, sunAt } from "../../core/src/time-of-day.ts";
-import { MAX_LIGHTS } from "./lint.ts";
 
 export interface Lamp {
   /** Position in document CSS px. */

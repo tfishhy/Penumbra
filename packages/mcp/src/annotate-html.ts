@@ -13,7 +13,7 @@
  *   (`card-title` inside `card`), not another card, and is left alone.
  * - Nothing ends up higher than DEPTH_RANGE.max above the page.
  */
-import { AUTO_INTERACTION, AUTO_MATERIAL, DEPTH_RANGE, depthRules, TEXT_TAGS } from "./annotate.ts";
+
 import {
   describe,
   escapeAttr,
@@ -23,7 +23,8 @@ import {
   matches,
   parseHtml,
   parseSelector,
-} from "./html.ts";
+} from "../../core/src/design-html.ts";
+import { AUTO_INTERACTION, AUTO_MATERIAL, DEPTH_RANGE, depthRules, TEXT_TAGS } from "./annotate.ts";
 
 export interface AnnotateOptions {
   /** Heights to set, CSS selector → px; default: the role ladder (AUTO_DEPTH). */
