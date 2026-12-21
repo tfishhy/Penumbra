@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { OVERRIDES } from "./shadow-pass.ts";
 
 // Optional effects keep their WGSL in a file loaded on first use, with a
 // stub standing in until then (shadow-pass.ts, `extras`). These check that
@@ -67,5 +68,16 @@ describe("shader code loaded on demand", () => {
       const used = new RegExp(`\\b${b}\\b`);
       if (used.test(real) && !used.test(coreUses)) expect(stub).toMatch(used);
     }
+  });
+});
+
+// The pipelines' constants are built from OVERRIDES (shadow-pass.ts): WebGPU
+// rejects a constant the shader doesn't declare, and one left out would
+// keep its feature off for good.
+describe("override constants", () => {
+  it("are the shading shader's, all of them", () => {
+    const files = ["common", "shadows", ...LAZY].map((f) => code(shader(f))).join("\n");
+    const declared = [...files.matchAll(/^override (\w+)/gm)].map((m) => m[1] ?? "");
+    expect(OVERRIDES.map((f) => f.toUpperCase()).sort()).toEqual(declared.sort());
   });
 });

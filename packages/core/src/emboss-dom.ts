@@ -19,7 +19,10 @@ const CSS =
  * `rescan` is called (on light and theme changes, not every pointer move).
  */
 export function createEmboss(
-  { embossShadows, keyShadowDirection }: typeof EmbossMath,
+  {
+    embossShadows,
+    keyShadowDirection,
+  }: Pick<typeof EmbossMath, "embossShadows" | "keyShadowDirection">,
   doc: Document = document,
 ) {
   let present = false;

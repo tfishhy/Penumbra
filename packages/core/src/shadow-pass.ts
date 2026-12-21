@@ -239,6 +239,28 @@ interface Features {
 }
 
 /**
+ * The features that are override constants in the shaders (HAZE, TINT…,
+ * their names in capitals), then the two that aren't: `night` and `reflect`
+ * swap a stub for their code instead.
+ */
+export const OVERRIDES = [
+  "haze",
+  "tint",
+  "frame",
+  "hue",
+  "glass",
+  "shaped",
+  "spot",
+  "sky",
+  "matx",
+  "knobs",
+  "bloom",
+  "glare",
+  "grounded",
+  "gobo",
+] as const satisfies readonly (keyof Features)[];
+
+/**
  * How much of the colour beneath a shadow must keep on a page of this
  * background colour: SHADOW_FLOOR on near-black pages, easing to 0 by
  * relative luminance 0.25 (about L* 57). On a dark page a shadow can only
@@ -386,38 +408,8 @@ export function createShadowPass(
   // override constants (HAZE, TINT, FRAME, HUE)
   // are fixed per pipeline, so a variant without a feature carries none of
   // its code (see shadows.wgsl).
-  const shadingPipelines = async ({
-    haze,
-    tint,
-    frame,
-    hue,
-    glass,
-    shaped,
-    spot,
-    sky,
-    matx,
-    knobs,
-    bloom,
-    glare,
-    grounded,
-    gobo,
-  }: Features) => {
-    const constants = {
-      HAZE: haze ? 1 : 0,
-      TINT: tint ? 1 : 0,
-      FRAME: frame ? 1 : 0,
-      HUE: hue ? 1 : 0,
-      GLASS: glass ? 1 : 0,
-      SHAPED: shaped ? 1 : 0,
-      SPOT: spot ? 1 : 0,
-      SKY: sky ? 1 : 0,
-      MATX: matx ? 1 : 0,
-      KNOBS: knobs ? 1 : 0,
-      BLOOM: bloom ? 1 : 0,
-      GLARE: glare ? 1 : 0,
-      GROUNDED: grounded ? 1 : 0,
-      GOBO: gobo ? 1 : 0,
-    };
+  const shadingPipelines = async (on: Features) => {
+    const constants = Object.fromEntries(OVERRIDES.map((f) => [f.toUpperCase(), +on[f]]));
     const module = shadeModule;
     const pipeline = (label: string, entryPoint: string, targets: GPUColorTargetState[]) =>
       device.createRenderPipelineAsync({
@@ -436,8 +428,8 @@ export function createShadowPass(
       ]),
       pipeline("penumbra composite", "fs_composite", [{ format, blend: over }]),
       // Only pages with haze compile the haze pass.
-      haze ? pipeline("penumbra haze", "fs_haze", [{ format: HAZE_FORMAT }]) : null,
-      haze ? pipeline("penumbra haze blur", "fs_haze_blur", [{ format: HAZE_FORMAT }]) : null,
+      on.haze ? pipeline("penumbra haze", "fs_haze", [{ format: HAZE_FORMAT }]) : null,
+      on.haze ? pipeline("penumbra haze blur", "fs_haze_blur", [{ format: HAZE_FORMAT }]) : null,
     ]);
     return { direct, lowres, composite, haze: hazePipeline, hazeBlur };
   };
@@ -447,26 +439,10 @@ export function createShadowPass(
   // compiles are dropped when they finish.
   const variants = new Map<string, Pipelines>();
   let generation = 0;
-  const features: Features = {
-    haze: false,
-    tint: false,
-    frame: false,
-    hue: false,
-    glass: false,
-    shaped: false,
-    spot: false,
-    sky: false,
-    matx: false,
-    knobs: false,
-    bloom: false,
-    glare: false,
-    grounded: false,
-    gobo: false,
-    night: false,
-    reflect: false,
-  };
-  const featureKey = () =>
-    `${features.haze},${features.tint},${features.frame},${features.hue},${features.glass},${features.shaped},${features.spot},${features.sky},${features.matx},${features.knobs},${features.bloom},${features.glare},${features.grounded},${features.gobo},${features.night},${features.reflect}`;
+  const features = Object.fromEntries(
+    [...OVERRIDES, "night", "reflect"].map((f) => [f, false]),
+  ) as unknown as Features;
+  const featureKey = () => Object.values(features).join();
   let pipelines: Pipelines | null = null;
   // One compile at a time, and always of the features wanted *now*: a page
   // turns its features on one by one as it starts (night, haze, a spot…),

@@ -487,27 +487,22 @@ export function kelvinColor(kelvin: number): string {
     .join("")}`;
 }
 
+const DEFAULTS: Record<Light["type"], Light> = {
+  directional: DEFAULT_LIGHT,
+  point: DEFAULT_POINT_LIGHT,
+  cursor: DEFAULT_CURSOR_LIGHT,
+  overhead: DEFAULT_OVERHEAD_LIGHT,
+  edge: DEFAULT_EDGE_LIGHT,
+  area: DEFAULT_AREA_LIGHT,
+  spot: DEFAULT_SPOT_LIGHT,
+  tube: DEFAULT_TUBE_LIGHT,
+  ambient: DEFAULT_AMBIENT_LIGHT,
+};
+
 function resolveFields(input: LightInput): Light {
-  switch (input.type) {
-    case "point":
-      return { ...DEFAULT_POINT_LIGHT, ...input };
-    case "cursor":
-      return { ...DEFAULT_CURSOR_LIGHT, ...input };
-    case "overhead":
-      return { ...DEFAULT_OVERHEAD_LIGHT, ...input };
-    case "edge":
-      return { ...DEFAULT_EDGE_LIGHT, ...input };
-    case "area":
-      return { ...DEFAULT_AREA_LIGHT, ...input };
-    case "spot":
-      return { ...DEFAULT_SPOT_LIGHT, ...input };
-    case "tube":
-      return { ...DEFAULT_TUBE_LIGHT, ...input };
-    case "ambient":
-      return { ...DEFAULT_AMBIENT_LIGHT, ...input };
-    default:
-      return { ...DEFAULT_LIGHT, ...input, type: "directional" };
-  }
+  // An unknown (or missing) type is a sun.
+  const base = DEFAULTS[input.type ?? "directional"] ?? DEFAULT_LIGHT;
+  return { ...base, ...input, type: base.type } as Light;
 }
 
 /**

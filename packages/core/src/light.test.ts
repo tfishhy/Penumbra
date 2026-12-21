@@ -606,3 +606,12 @@ describe("colour temperature", () => {
     expect(resolveLight({ type: "point" }).color).toBe("#ffffff");
   });
 });
+
+describe("resolveLight's defaults", () => {
+  it("come from the light's type; an unknown type is a sun", () => {
+    expect(resolveLight({ type: "tube" })).toEqual(DEFAULT_TUBE_LIGHT);
+    expect(resolveLight({ type: "spot", x: 5 })).toEqual({ ...DEFAULT_SPOT_LIGHT, x: 5 });
+    expect(resolveLight({})).toEqual(DEFAULT_LIGHT);
+    expect(resolveLight({ type: "moon" as "point" })).toEqual(DEFAULT_LIGHT);
+  });
+});
