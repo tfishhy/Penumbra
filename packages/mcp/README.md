@@ -1,12 +1,14 @@
 # @penumbra/mcp
 
-An MCP server for assistants adding depth to a UI with [penumbra-light](../core) (for example with the [penumbra-depth skill](../skill)). Four tools:
+An MCP server for assistants adding depth to a UI with [penumbra-light](../core) (for example with the [penumbra-depth skill](../skill)). Six tools:
 
 | Tool | | Browser |
 |---|---|---|
 | [`preview_depth`](#preview_depth) | Renders a page twice, as it is and lit, and returns both screenshots, so the assistant can see what it did. | Chromium |
 | [`annotate_depth`](#annotate_depth) | Adds `data-depth` (and obvious materials) to HTML by each element's role, and says what it marked and why. | — |
 | [`lint_depth`](#lint_depth) | Warns about depth markup that reads badly once lit. | — |
+| `lighting_direction` | Ten ways to light a page, each with a source of light, composed around the hero element. Start here for a page that should be memorable. | — |
+| `adjust_scene` | Changes scene options with words (bolder, quieter, softer…) and reviews the result, worst first. | — |
 | [`scene_options`](#scene_options) | Composes `createScene` options for a mood (time of day, indoors or out, dark page, gloss, lamps). | — |
 
 Not published: run it from this repository.
@@ -39,11 +41,12 @@ On a machine without a GPU, pass `software: true` (SwiftShader). `PENUMBRA_DIST`
 | `html` | A whole document or a fragment, instead of `url`. |
 | `width`, `height` | Viewport, CSS px (default 1280 × 800). |
 | `options` | `createScene` options as JSON: `{ "preset": "desk-lamp" }`, `{ "theme": "dark", "night": 0.8 }`… |
+| `direction`, `moves` | A lighting direction aimed at the page's hero (`[data-hero]`, `#hero`, `.hero`, else the most prominent raised element), and moves to apply to it. |
 | `depth` | Heights to set, CSS selector → px: `{ ".card": 8, "dialog": 24 }`. Without it, a page with no `data-depth` yet gets heights by role (header and nav 2, buttons 4, cards 8, popovers and toasts 16, dialogs 24), and a page that has some is left as it is. |
 | `settle` | ms to move the page's clock on after the scene is ready, before the second screenshot (default 1200). The clock is held, so fades finish and animated lights (dust, flicker) show their state at that time without the preview waiting on every frame; the page's own timers are held too. |
 | `software` | Software WebGPU. |
 
-It returns a line of text (the renderer used, how many elements are lit and how many it gave heights) and two PNGs, before then after.
+It returns a line of text (the renderer used, how many elements are lit and how many it gave heights) the scene options used, any text the lighting made hard to read (its contrast before and after, and where), and two PNGs, before then after.
 
 How it works: Chromium (Playwright) loads the page; requests under `/__penumbra__/` on the page's own origin are answered from penumbra-light's `dist` folder, so the bundle loads as a module without a server, a port or mixed content; the page's CSP is bypassed for it. An `html` string is served the same way from `https://penumbra.preview/`.
 

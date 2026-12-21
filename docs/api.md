@@ -312,6 +312,35 @@ Two actions, plain functions with no Svelte import, so the package has no svelte
 | `use:scene={{ onscene }}` | `onscene(scene)` is called with the `Scene` on mount and with `null` on unmount: how a component reaches the scene (`stats()`, `refresh()`…). |
 | `use:depth={{ z, material?, emission?, animated?, hover?, press?, shape?, light?, backlight?, text? }}` | Sets `data-depth`, `data-material`, `data-emission`, `data-depth-animated`, `data-depth-hover`, `data-depth-press`, `data-depth-shape`, `data-light`, `data-backlight` and `data-depth-text`. `true` writes a bare attribute (`light: true` shines in the element's own colour), `false` or a missing option removes it; changes update the attributes, and unmounting removes them all. `use:depth={8}` is short for `{{ z: 8 }}`. |
 
+## Deciding how a page is lit: `penumbra-light/design`
+
+Tools for choosing and changing a scene, for you or for an AI agent. They are plain functions on scene options (JSON in, JSON out): no DOM, no GPU, and not part of the core's size. Try them on the [directions page](https://tfishhy.github.io/Penumbra/directions.html).
+
+```ts
+import { createScene } from "penumbra-light";
+import { applyMoves, composeDirection, critiqueScene } from "penumbra-light/design";
+
+const box = document.querySelector("#hero").getBoundingClientRect();
+const candle = composeDirection("candle-table", {
+  width: innerWidth,
+  height: innerHeight,
+  hero: { x: box.x + scrollX, y: box.y + scrollY, width: box.width, height: box.height },
+});
+const options = applyMoves(candle.options, ["bolder"]);
+createScene(options);
+critiqueScene(options); // [] or findings, worst first
+```
+
+| | |
+|---|---|
+| `DIRECTIONS`, `DIRECTION_IDS` | Ten ways to light a page, each with a source of light: `morning-window`, `blinds`, `candle-table`, `follow-spot`, `poolside`, `canopy`, `jeweller`, `eclipse`, `wet-street`, `raking-light`. Each has its `motive`, what it `suits`, the `page` it needs (light or dark), the attributes for its hero, cards and buttons (`elements`) and what to `avoid`. |
+| `composeDirection(id, { width, height, hero? })` | The direction and its scene `options`, aimed at the hero's box (document px). `null` for an unknown id. Compose again when the layout changes. |
+| `MOVES`, `applyMoves(options, ids)` | Change a scene with words, in order: `bolder`, `quieter`, `warmer`, `cooler`, `softer`, `crisper`, `darker`, `brighter`, `hazier`, `distill`. Returns new options; moves keep enough sky at night to read by. |
+| `critiqueScene(options)` | Reviews the lights. Each finding has a `rule`, a `priority` (0: people can't use it, to 3: polish), a `message` and a `fix`. |
+| `lintHtml(html)`, `readableMarkup(source)` | Checks depth markup (`RULES`); `readableMarkup` first turns JSX, Vue and Svelte attributes into HTML ones. |
+
+The same from a terminal: `npx penumbra-light check src/`, `directions [id]`, `move <word...>` and `critique` ([use with an AI agent](agents.md)).
+
 ## Quality "auto"
 
 `quality: "auto"` (the default) measures each drawn frame's GPU time and

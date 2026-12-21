@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lighting directions | Penumbra</title>
+    <meta name="description" content="Ten ways to light a web page, each from a real source: a window, a candle, a pool, a street sign. Push one bolder or softer, then copy the scene." />
+    <link rel="icon" type="image/svg+xml" href="./penumbra.svg" />
+    <link rel="canonical" href="https://tfishhy.github.io/Penumbra/directions.html" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Penumbra" />
+    <meta property="og:title" content="Lighting directions | Penumbra" />
+    <meta property="og:description" content="Ten ways to light a web page, each from a real source. Push one bolder or softer, then copy the scene." />
+    <meta property="og:url" content="https://tfishhy.github.io/Penumbra/directions.html" />
+    <meta property="og:image" content="https://tfishhy.github.io/Penumbra/og.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300;6..72,400&family=Hanken+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap"
+    />
+    <link rel="stylesheet" href="/src/directions.css" />
+  </head>
+  <body>
+    <aside class="panel" aria-label="Lighting directions">
+      <p class="home"><a href="./">Penumbra</a></p>
+      <h1>Lighting directions</h1>
+      <div class="list" id="list" role="radiogroup" aria-label="Direction"></div>
+      <h2 id="moves-label">Push it</h2>
+      <fieldset class="moves" id="moves" aria-labelledby="moves-label"></fieldset>
+      <p class="trail"><span id="trail" aria-live="polite">As composed</span> <button type="button" id="reset" hidden>Start over</button></p>
+      <details>
+        <summary>The scene's code</summary>
+        <pre><code id="code"></code></pre>
+      </details>
+      <button type="button" class="copy" id="copy">Copy the scene</button>
+      <p id="status" class="status" data-state="loading" role="status"></p>
+    </aside>
+    <main id="stage">
+      <section id="hero" class="hero">
+        <h2 id="title">Stay for breakfast</h2>
+        <p id="body"></p>
+        <button type="button" id="cta"></button>
+      </section>
+      <div class="cards">
+        <article class="card"><h3>Room</h3><p></p></article>
+        <article class="card"><h3>Room</h3><p></p></article>
+        <article class="card"><h3>Room</h3><p></p></article>
+      </div>
+      <p class="motive" id="motive"></p>
+    </main>
+    <script type="module" src="/src/directions.ts"></script>
+  </body>
+</html>

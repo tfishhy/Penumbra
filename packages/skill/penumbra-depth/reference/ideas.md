@@ -1,0 +1,32 @@
+# Ideas: what only real lighting can do
+
+A `box-shadow` can make a card look raised. These need a light. Use **one** per page, where the subject asks for it, and leave everything around it plain.
+
+**Light as state**
+- The page is the time of day: `sunAt(hours)` from the visitor's clock, with `night` after dusk. A bakery at 6 am, the same bakery at 10 pm.
+- A switch that is a switch: a lamp with `data-light` on its bulb, turned off by removing the attribute. The room answers.
+- A sold-out card whose light goes out while the rest of the row stays lit.
+- Progress as sunrise: `setNight(1 - done)` while something long finishes.
+
+**Light as attention**
+- Opening a dialog dims the room instead of a grey backdrop: `scene.setNight(0.6, { duration: 400 })`, with one lamp over the dialog, and back again on close.
+- A checkout where the lamp stands over the current step and moves to the next.
+- Search results lit by relevance: the best match nearest the lamp.
+
+**Light as material**
+- Stained glass: `glass` panels with real colours throw coloured shadows on the page (`data-material="glass"`, a tinted background). Overlap two for a third colour.
+- Letterpress: a sun at 12° to 15°, elements 2 to 5 px high, `paper`. Everything looks printed.
+- A wet floor: `floor: { gloss: 0.8 }` under one emissive sign.
+- A screen that lights its room: bare `data-light` on a `<video>` shines in the colour of what it's playing.
+
+**Light as story**
+- Scroll moves the sun (`setLights` with `sunAt`), so a long article runs from morning to night.
+- The eclipse: one round hero, a light behind it, nothing else on the page.
+- Two people, two lamps: a chat where each side is lit in its own warmth.
+
+## Before you ship one
+
+- With reduced motion it holds still and still makes sense. The engine stops its own animation; stop yours.
+- Without WebGPU the CSS fallback draws shadows, pools of light, tints and night, but no patterns, haze or reflections. Open the page with `renderer: "css"`: the idea may shrink, the content may not.
+- Update lights on events, not every frame, unless something is really moving. A still scene costs nothing.
+- If you'd be sad to delete it but nobody would miss it, delete it.

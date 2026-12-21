@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { lintHtml } from "../../core/src/design-lint.ts";
 import { annotateHtml, summarize } from "./annotate-html.ts";
-import { lintHtml } from "./lint.ts";
 
 const PAGE = `<header><nav>Menu</nav></header>
 <main>

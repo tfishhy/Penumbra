@@ -8,8 +8,9 @@
  * findings. Their thresholds come from the engine's documentation
  * (docs/api.md) and the penumbra-depth skill, cited on each rule.
  */
-import { AUTO_INTERACTION, DEPTH_RANGE, FIELD_TAGS, TEXT_TAGS } from "./annotate.ts";
-import { describe, type HtmlDocument, type HtmlElement, lineOf, parseHtml } from "./html.ts";
+import { hueOf } from "./design-critique.ts";
+import { describe, type HtmlDocument, type HtmlElement, lineOf, parseHtml } from "./design-html.ts";
+import { AUTO_INTERACTION, DEPTH_RANGE, FIELD_TAGS, TEXT_TAGS } from "./design-ladder.ts";
 
 export type Severity = "error" | "warning" | "info";
 
@@ -65,7 +66,8 @@ export interface LintRule {
   id: string;
   severity: Severity;
   summary: string;
-  check: (ctx: LintContext) => Omit<Finding, "rule" | "severity">[];
+  /** A finding may lower its rule's severity where the check is less sure. */
+  check: (ctx: LintContext) => (Omit<Finding, "rule" | "severity"> & { severity?: Severity })[];
 }
 
 /** The engine's light limit (MAX_LIGHTS in penumbra-light; a test keeps them equal). */
@@ -97,6 +99,13 @@ const lightKind = (el: HtmlElement): "light" | "backlight" | null =>
 /** The inline style declares a background (colour or image) of its own. */
 const hasInlineBackground = (el: HtmlElement) =>
   /(^|;)\s*background(-color|-image)?\s*:/i.test(el.attrs.get("style") ?? "");
+
+/** A rule in the page's own <style> for one of its classes sets a background. */
+const hasStyledBackground = (source: string, el: HtmlElement) =>
+  (el.attrs.get("class") ?? "")
+    .split(/\s+/)
+    .filter((c) => /^[\w-]+$/.test(c))
+    .some((c) => new RegExp(`\\.${c}(?![\\w-])[^{}]*\\{[^}]*\\bbackground`).test(source));
 
 export const RULES: readonly LintRule[] = [
   {
@@ -234,22 +243,27 @@ export const RULES: readonly LintRule[] = [
     severity: "warning",
     summary:
       "Text with a data-depth casts the shadow of its box, a grey rectangle around letters that have none.",
-    check: ({ lit, depth, at }) =>
+    check: ({ doc, lit, depth, at }) =>
       lit
         .filter(
           (el) =>
             TEXT_TAGS.has(el.tag) &&
             depth(el) > 0 &&
+            // A knob, a bulb, an avatar: a shape that happens to be a span.
+            (el.text !== "" || el.children.length > 0) &&
             !el.attrs.has("data-depth-shape") &&
             el.attrs.get("role") !== "button" &&
-            !hasInlineBackground(el),
+            !hasInlineBackground(el) &&
+            !hasStyledBackground(doc.source, el),
         )
-        .map((el) =>
-          at(
+        .map((el) => ({
+          ...at(
             el,
             `a ${el.tag} casts a rectangle, not its letters. Remove data-depth, use data-depth-shape="text" (large headings), or data-depth-text to emboss it; ignore this if its CSS gives it a background (a chip).`,
           ),
-        ),
+          // Its CSS may be in another file, where this can't look.
+          ...(el.attrs.get("class") ? { severity: "info" as const } : {}),
+        })),
   },
   {
     id: "field-depth",
@@ -308,7 +322,122 @@ export const RULES: readonly LintRule[] = [
           ),
         ),
   },
+  // Lazy lighting: nothing is broken, but it is what comes out when nobody
+  // chose. Each names the choice that is missing.
+  {
+    id: "one-height",
+    severity: "warning",
+    summary: "Six or more lit elements all at one height: raised, but nothing leads.",
+    check: ({ lit, depth, absolute }) => {
+      const raised = lit.filter((el) => depth(el) > 0);
+      if (raised.length < 6 || new Set(raised.map(absolute)).size > 1) return [];
+      return [
+        page(
+          `all ${raised.length} lit elements sit at ${absolute(raised[0] as HtmlElement)} px. Raise the one the page is about (14–26) or put the rest back on the page.`,
+        ),
+      ];
+    },
+  },
+  {
+    id: "glow-everywhere",
+    severity: "warning",
+    summary: "More than two glowing elements: glow says 'look here' and can only say it once.",
+    check: ({ doc }) => {
+      const n = doc.elements.filter(glowColor).length;
+      return n > 2
+        ? [
+            page(
+              `${n} elements glow (emissive, data-light or data-backlight). Keep the one that is on, live or the way in.`,
+            ),
+          ]
+        : [];
+    },
+  },
+  {
+    id: "glass-everywhere",
+    severity: "warning",
+    summary: "Most lit elements are glass: glass needs something solid behind it to be glass.",
+    check: ({ lit }) => {
+      const n = lit.filter((el) =>
+        /^(glass|frosted)$/.test(el.attrs.get("data-material") ?? ""),
+      ).length;
+      return n >= 4 && n > lit.length / 2
+        ? [
+            page(
+              `${n} of ${lit.length} lit elements are glass or frosted. Keep it for what floats over content (a menu, a dialog, a toolbar).`,
+            ),
+          ]
+        : [];
+    },
+  },
+  {
+    id: "material-soup",
+    severity: "warning",
+    summary: "More than four materials on one page: a sample card, not a room.",
+    check: ({ lit }) => {
+      const kinds = new Set(lit.map((el) => el.attrs.get("data-material") || "matte"));
+      return kinds.size > 4
+        ? [
+            page(
+              `${kinds.size} materials (${[...kinds].sort().join(", ")}). Two or three, with one of them for the hero alone.`,
+            ),
+          ]
+        : [];
+    },
+  },
+  {
+    id: "purple-glow",
+    severity: "info",
+    summary: "Violet glow is the default look of generated pages.",
+    check: ({ doc, at }) =>
+      doc.elements.flatMap((el) => {
+        const color = glowColor(el);
+        if (!color?.startsWith("#")) return [];
+        const { hue, saturation } = hueOf(color);
+        return saturation > 0.4 && hue >= 244 && hue <= 292
+          ? [
+              at(
+                el,
+                `glows ${color}. If violet isn't the brand's colour, choose one with a source: a lamp, a sign, a status.`,
+              ),
+            ]
+          : [];
+      }),
+  },
 ];
+
+/** A finding about the whole page. */
+function page(message: string): Omit<Finding, "rule" | "severity"> {
+  return { line: 0, element: "(page)", message };
+}
+
+/** The colour an element glows in ("" if it doesn't say), or null if it doesn't glow. */
+function glowColor(el: HtmlElement): string | null {
+  const a = el.attrs;
+  if (a.has("data-light")) return a.get("data-light") ?? "";
+  if (a.has("data-backlight")) return a.get("data-backlight") ?? "";
+  if (a.get("data-material") === "emissive") return a.get("data-emission") ?? "";
+  return null;
+}
+
+/**
+ * JSX, Vue and Svelte markup as the HTML the rules read: `data-depth={8}`
+ * and `data-material={"glass"}` lose their braces, and the bindings'
+ * `<Depth z={8} material="glass">` becomes the attributes it renders. Every
+ * replacement keeps its line, so findings point at the right one.
+ */
+export function readableMarkup(source: string): string {
+  return source
+    .replace(/=\{\s*(-?[\d.]+)\s*\}/g, '="$1"')
+    .replace(/=\{\s*(["'])([^"'{}\n]*)\1\s*\}/g, '="$2"')
+    .replace(/<Depth\b[^>]*>/g, (tag) =>
+      tag
+        .replace(/(\s)z=/, "$1data-depth=")
+        .replace(/(\s)(material|emission|light|backlight|hover|press)=/g, (_, sp, name) =>
+          name === "hover" || name === "press" ? `${sp}data-depth-${name}=` : `${sp}data-${name}=`,
+        ),
+    );
+}
 
 /** Run the rules over `html`; findings in document order, page-wide ones last. */
 export function lintHtml(html: string, options: LintOptions = {}): Finding[] {

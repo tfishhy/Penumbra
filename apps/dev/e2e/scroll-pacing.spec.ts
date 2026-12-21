@@ -62,6 +62,8 @@ for (const [name, query, night] of [
   ["the lab's lamp", "light=lamp&haze=0", false],
   ["the lab's lamp at night", "light=lamp&haze=0", true],
   ["the lab's tube", "light=tube&haze=0", false],
+  // 26.1: a cursor light with no pointer on the page, as on a phone.
+  ["the lab's cursor light, waiting for a pointer", "light=cursor&haze=0", false],
 ] as const) {
   test(`scrolling ${name} without WebGPU restyles nothing`, async ({ page }) => {
     const { on, off } = await measure(page, `/lab.html?${query}&renderer=css`, night, 30);

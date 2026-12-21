@@ -164,7 +164,7 @@ function page(slug: string, title: string, body: string, description: string): s
 <body>
 <header class="nav">
 <a class="brand" href="../"><span class="mark" aria-hidden="true"></span>Penumbra</a>
-<nav aria-label="Site"><a href="../">Home</a><a href="../gallery.html">Gallery</a><a href="install.html" aria-current="page">Docs</a></nav>
+<nav aria-label="Site"><a href="../">Home</a><a href="../gallery.html">Gallery</a><a href="../directions.html">Directions</a><a href="install.html" aria-current="page">Docs</a></nav>
 <a class="nav-gh" href="https://github.com/tfishhy/Penumbra">GitHub ↗</a>
 </header>
 <div class="docs">
@@ -215,7 +215,12 @@ writeFileSync(join(outMd, "search.json"), JSON.stringify(index));
 copyFileSync(join(repo, "packages", "core", "llms.txt"), join(app, "public", "llms.txt"));
 
 // For search engines: every published page, and where to find the list.
-const urls = ["", "gallery.html", ...PAGES.map(([, slug]) => `docs/${slug}.html`)];
+const urls = [
+  "",
+  "gallery.html",
+  "directions.html",
+  ...PAGES.map(([, slug]) => `docs/${slug}.html`),
+];
 writeFileSync(
   join(app, "public", "sitemap.xml"),
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${SITE}${u}</loc></url>`).join("\n")}\n</urlset>\n`,

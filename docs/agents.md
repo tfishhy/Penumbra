@@ -22,6 +22,36 @@ Make the dashboard feel like a desk at night.
 
 The skill gives cards, menus, dialogs, toasts and buttons heights by their role, so a dialog always sits above the card it covers. It adds hover and press depth to buttons, and it picks lights from the [recipes](recipes.md).
 
+For a page that should be remembered, ask for an idea, then push it:
+
+```
+Find a light for this bakery's landing page. Where would it come from?
+Make it bolder. Now a little warmer.
+Critique the lighting and fix the worst thing.
+```
+
+## How it designs
+
+Asked for lighting with no other guidance, an agent reaches for the same things every time: violet glow, everything glass, every card raised to the same height. The skill works against that:
+
+- **A source first.** Before any code it writes one sentence saying where the light comes from, in the subject's own world, and names the one element the page is about. Ten worked [directions](https://tfishhy.github.io/Penumbra/directions.html) show what that looks like.
+- **Words with a meaning.** `bolder`, `quieter`, `softer` and the others each change the lights in a fixed way, so a request turns into the same move every time.
+- **A checker that isn't a model.** It finds what nobody chose: one height for everything, glow everywhere, a pattern blurred to a stain, text lost in the dark.
+- **A critique** with a score out of 20 and findings ranked P0 to P3, worst first.
+- **A memory.** Decisions go in `LIGHTING.md` in your project, so the next change belongs to the same room.
+
+The tools work without an agent too:
+
+```bash
+npx penumbra-light check src/                       # weak or lazy lighting in your markup
+npx penumbra-light directions                       # the ten directions
+npx penumbra-light directions blinds > scene.json   # one, as scene options and markup
+npx penumbra-light move bolder warmer < scene.json  # change it with words
+npx penumbra-light critique < scene.json            # review its lights
+```
+
+`check` exits with 2 when there is an error or a warning, so it can guard a pull request.
+
 ## What agents can read
 
 - [`llms.txt`](https://tfishhy.github.io/Penumbra/llms.txt) is the whole API as plain text. It also ships inside the npm package, at `node_modules/penumbra-light/llms.txt`.

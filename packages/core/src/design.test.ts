@@ -1,0 +1,193 @@
+import { describe, expect, it } from "vitest";
+import {
+  applyMoves,
+  composeDirection,
+  critiqueScene,
+  type DesignOptions,
+  DIRECTIONS,
+  lintHtml,
+  MOVES,
+  readableMarkup,
+} from "./design.ts";
+import { MAX_LIGHTS, resolveLight } from "./light.ts";
+import { MATERIAL_NAMES } from "./material.ts";
+
+const frame = { width: 1280, height: 800, hero: { x: 340, y: 220, width: 600, height: 320 } };
+const rules = (o: DesignOptions) => critiqueScene(o).map((f) => f.rule);
+const lint = (html: string) => lintHtml(html).map((f) => f.rule);
+
+describe("directions", () => {
+  it.each(DIRECTIONS.map((d) => [d.id, d] as const))("%s holds up to its own critique", (_, d) => {
+    const o = d.compose(frame);
+    expect(rules(o)).toEqual([]);
+    expect(o.lights?.length).toBeLessThanOrEqual(MAX_LIGHTS);
+    expect(o.theme).toBe(d.page);
+    expect(JSON.parse(JSON.stringify(o))).toEqual(o); // plain JSON, for agents
+    for (const attrs of Object.values(d.elements)) {
+      const m = attrs["data-material"];
+      if (m) expect(MATERIAL_NAMES).toContain(m);
+    }
+  });
+
+  it("have markup that passes the lint", () => {
+    for (const d of DIRECTIONS) {
+      const attrs = (role: string) =>
+        Object.entries(d.elements[role] ?? {})
+          .map(([k, v]) => `${k}="${v}"`)
+          .join(" ");
+      const html = `<section ${attrs("hero")}></section><article ${attrs("card")}></article><button ${attrs("button")}>Go</button>`;
+      const serious = lintHtml(html).filter((f) => f.severity !== "info");
+      expect(serious, d.id).toEqual([]);
+    }
+  });
+
+  it("aim at the page's hero, wherever it is", () => {
+    const left = composeDirection("follow-spot", frame)?.options.lights?.[0];
+    const right = composeDirection("follow-spot", {
+      ...frame,
+      hero: { x: 800, y: 500, width: 200, height: 100 },
+    })?.options.lights?.[0];
+    expect(left?.type === "spot" && left.target).toEqual({ x: 640, y: 380 });
+    expect(right?.type === "spot" && right.target).toEqual({ x: 900, y: 550 });
+    // A small hero gets a tighter beam.
+    if (left?.type !== "spot" || right?.type !== "spot") throw new Error("not spots");
+    expect(right.cone ?? 0).toBeLessThan(left.cone ?? 0);
+  });
+
+  it("returns null for a name there isn't", () => {
+    expect(composeDirection("disco", frame)).toBeNull();
+  });
+});
+
+describe("moves", () => {
+  const start = composeDirection("jeweller", frame)?.options as DesignOptions;
+  const key = (o: DesignOptions) => resolveLight(o.lights?.[0] ?? {});
+  const sky = (o: DesignOptions) => resolveLight(o.lights?.at(-1) ?? {}).strength;
+
+  it("bolder lowers and strengthens the key; quieter does the reverse", () => {
+    const sun: DesignOptions = { lights: [{ type: "directional" }, { type: "ambient" }] };
+    const bold = key(applyMoves(sun, ["bolder"]));
+    const calm = key(applyMoves(sun, ["quieter"]));
+    if (bold.type !== "directional" || calm.type !== "directional") throw new Error("not suns");
+    expect(bold.strength).toBeGreaterThan(0.4);
+    expect(bold.elevation).toBeLessThan(40);
+    expect(calm.strength).toBeLessThan(0.4);
+    expect(calm.elevation).toBeGreaterThan(40);
+  });
+
+  it("work on a scene that never set its lights", () => {
+    expect(applyMoves({}, ["bolder"]).lights).toHaveLength(2);
+  });
+
+  it("never leave a dark room unreadable, however often they are applied", () => {
+    for (const d of DIRECTIONS)
+      for (const m of MOVES) {
+        const o = applyMoves(d.compose(frame), [m.id, m.id, m.id, m.id]);
+        const p0 = critiqueScene(o).filter((f) => f.priority === 0);
+        expect(p0, `${d.id} ${m.id}`).toEqual([]);
+      }
+    expect(sky(applyMoves(start, ["bolder", "bolder", "darker"]))).toBeGreaterThanOrEqual(0.2);
+  });
+
+  it("warmer lowers a colour temperature, or mixes a colour toward amber", () => {
+    expect(key(applyMoves(start, ["warmer"])).temperature).toBe(4150);
+    const white: DesignOptions = { lights: [{ type: "directional", color: "#ffffff" }] };
+    expect(key(applyMoves(white, ["warmer"])).color).toBe("#ffe8d1");
+  });
+
+  it("distill keeps the key and one sky", () => {
+    const busy: DesignOptions = {
+      lights: [
+        { type: "point", x: 1, y: 1, strength: 0.2 },
+        { type: "point", x: 2, y: 2, strength: 0.7, haze: 0.4 },
+        { type: "ambient" },
+        { type: "ambient" },
+      ],
+    };
+    expect(applyMoves(busy, ["distill"]).lights).toEqual([
+      { type: "point", x: 2, y: 2, strength: 0.7 },
+      { type: "ambient" },
+    ]);
+  });
+
+  it("don't change the options they were given", () => {
+    const before = JSON.stringify(start);
+    applyMoves(
+      start,
+      MOVES.map((m) => m.id),
+    );
+    expect(JSON.stringify(start)).toBe(before);
+  });
+
+  it("name the moves there are when asked for another", () => {
+    expect(() => applyMoves({}, ["pop"])).toThrow(/bolder/);
+  });
+});
+
+describe("critiqueScene", () => {
+  it("ranks what people can't use first", () => {
+    const f = critiqueScene({
+      theme: "dark",
+      night: 0.8,
+      lights: [
+        { type: "tube", color: "#ff3fd0" },
+        { type: "tube", color: "#2fe8ff" },
+        { type: "ambient", strength: 0.05 },
+      ],
+    });
+    expect(f.map((x) => x.rule)).toEqual(["unreadable-dark", "neon-cliche"]);
+    for (const x of f) expect(x.fix.length).toBeGreaterThan(10);
+  });
+  it("flags two suns, but not a sun and its fill", () => {
+    const sun = (angle: number, strength: number) =>
+      ({ type: "directional", angle, strength }) as const;
+    expect(rules({ lights: [sun(135, 0.4), sun(225, 0.4)] })).toContain("two-suns");
+    expect(rules({ lights: [sun(135, 0.4), sun(225, 0.12)] })).toEqual([]);
+  });
+  it("lets a row of matching spots be one idea", () => {
+    const spot = (x: number) => ({ type: "spot", x, y: 0, strength: 0.3 }) as const;
+    expect(rules({ lights: [spot(1), spot(2), spot(3), { type: "ambient" }] })).toEqual([]);
+  });
+  it("flags a pattern blurred past recognition, and softer never makes one", () => {
+    const panes = (softness: number): DesignOptions => ({
+      lights: [
+        { type: "directional", softness, pattern: { shape: "window", size: 200, distance: 400 } },
+        { type: "ambient" },
+      ],
+    });
+    expect(rules(panes(0.35))).toEqual(["lost-pattern"]);
+    expect(rules(panes(0.02))).toEqual([]);
+    expect(rules(applyMoves(panes(0.02), Array(8).fill("softer")))).toEqual([]);
+  });
+  it("leaves the theme's own rig alone", () => {
+    expect(critiqueScene({})).toEqual([]);
+  });
+});
+
+describe("lazy lighting in markup", () => {
+  const n = (count: number, attrs: string) => `<div ${attrs}></div>`.repeat(count);
+  it("flags a page where everything is raised the same", () => {
+    expect(lint(n(6, 'data-depth="8"'))).toEqual(["one-height"]);
+    expect(lint(`${n(6, 'data-depth="8"')}<div data-depth="20"></div>`)).toEqual([]);
+  });
+  it("flags glow, glass and materials used everywhere", () => {
+    expect(lint(n(3, 'data-material="emissive" data-emission="#ffaa33"'))).toEqual([
+      "glow-everywhere",
+    ]);
+    expect(lint(n(4, 'data-depth="8" data-material="glass"'))).toEqual(["glass-everywhere"]);
+    const soup = ["glass", "metal", "velvet", "paper", "gloss"]
+      .map((m) => `<div data-depth="8" data-material="${m}"></div>`)
+      .join("");
+    expect(lint(soup)).toEqual(["material-soup"]);
+  });
+  it("flags a violet glow, not an amber one", () => {
+    expect(lint('<a data-light="#7c5cff"></a>')).toEqual(["purple-glow"]);
+    expect(lint('<a data-light="#ffb347"></a>')).toEqual([]);
+  });
+  it("reads JSX and the bindings' <Depth>", () => {
+    const jsx =
+      'const a = (\n  <div data-depth={90}>\n    <Depth z={-3} material={"glass"} />\n  </div>\n);';
+    const f = lintHtml(readableMarkup(jsx)).filter((x) => x.rule === "depth-off-ladder");
+    expect(f.map((x) => x.line)).toEqual([2, 3]);
+  });
+});

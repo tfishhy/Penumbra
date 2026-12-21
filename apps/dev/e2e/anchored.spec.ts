@@ -53,7 +53,97 @@ test("the anchored overlay doesn't make the page longer or wider", async ({ page
   expect(await size()).toEqual(lit);
 });
 
-// On a touch screen the canvas reaches 96 px above and below the viewport
+// The owner's report: scrolling fast, the lighting arrived late, an unlit
+// band at the screen's leading edge. What a frame places reaches the screen
+// a frame or two later, so each frame's viewport is compared with where the
+// canvas was two frames before. Before: the canvas moved only with 48 px
+// left, whatever the speed.
+test("a fast scroll never outruns the canvas", async ({ page }) => {
+  test.setTimeout(150_000);
+  // A small window: software draws a frame of a full one in about a second.
+  await page.setViewportSize({ width: 480, height: 320 });
+  await waitForScene(page, "/fixture.html");
+  await page.evaluate(() => {
+    document.body.style.minHeight = "12000px";
+  });
+  await page.waitForTimeout(800);
+  const band = await page.evaluate(async () => {
+    const c = document.querySelector("canvas[data-penumbra-overlay]") as HTMLCanvasElement;
+    const frame = () => new Promise(requestAnimationFrame);
+    const tops: number[] = [];
+    let worst = 0;
+    const step = async (v: number) => {
+      window.scrollBy({ top: v, behavior: "instant" });
+      await frame();
+      await frame();
+      tops.push(c.getBoundingClientRect().top + scrollY);
+      const shown = tops[tops.length - 3];
+      if (shown === undefined) return;
+      worst = Math.max(worst, shown - scrollY, scrollY + innerHeight - shown - c.offsetHeight);
+    };
+    for (let i = 1; i <= 14; i++) await step(Math.min(i * 15, 100));
+    for (let i = 1; i <= 10; i++) await step(-Math.min(i * 15, 100));
+    return worst;
+  });
+  test.info().annotations.push({ type: "unlit band, px", description: String(band) });
+  console.log("unlit band px", band);
+  expect(band).toBeLessThanOrEqual(0);
+});
+
+// While a light animates over a still page, only the part of the canvas near
+// the viewport is drawn; the whole of it is drawn once the light rests. So
+// a scroll that starts after an animation, before the page's next frame
+// (held here), shows the same pixels as on a page that never animated.
+test("the canvas outside the viewport catches up after an animation", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 480, height: 320 });
+  const points = [40, 120, 200, 280, 360, 440].flatMap((x) =>
+    [180, 240, 300].map((y) => [x, y] as [number, number]),
+  );
+  const run = async (animate: boolean) => {
+    await waitForScene(page, "/fixture.html");
+    await page.evaluate(() => {
+      document.body.style.minHeight = "3000px";
+    });
+    await page.waitForTimeout(2500); // the load's own frames are done
+    await page.evaluate(async (animate) => {
+      type P = { setLights(l: unknown[]): void };
+      const scene = (window as unknown as { penumbra: P }).penumbra;
+      const at = (x: number) =>
+        scene.setLights([{ type: "point", x, y: 420, height: 160, intensity: 1, strength: 0.8 }]);
+      // Frames within 100 ms of each other count as an animation; software
+      // frames take longer than that, so the engine's clock runs slow.
+      const now = performance.now.bind(performance);
+      if (animate) performance.now = () => now() / 50;
+      if (animate)
+        for (let i = 0; i < 12; i++) {
+          at(20 + i * 10);
+          await new Promise(requestAnimationFrame);
+        }
+      at(420);
+    }, animate);
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => {
+      window.requestAnimationFrame = () => 0;
+      window.scrollTo(0, 220);
+    });
+    await page.waitForTimeout(600);
+    // The first capture can still hold a frame from before the last one
+    // (software queues several): read the second.
+    await page.screenshot();
+    return samplePixels(page, points);
+  };
+  const moved = await run(true);
+  const fresh = await run(false);
+  const worst = Math.max(
+    ...moved.flatMap((c, i) => c.map((v, k) => Math.abs(v - (fresh[i]?.[k] ?? 0)))),
+  );
+  test.info().annotations.push({ type: "worst difference", description: String(worst) });
+  console.log("worst difference", worst);
+  expect(worst).toBeLessThanOrEqual(2);
+});
+
+// On a touch screen the canvas reaches 256 px past the viewport in all
 // and stays put while the viewport is inside it (roadmap 25.1): iPhone
 // Safari showed the lighting sliding off its elements and snapping back
 // with a canvas moved every frame (its new place and its new image can
@@ -68,13 +158,14 @@ const tall = async (page: import("@playwright/test").Page) => {
 
 test.describe("on a touch screen", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  test("the canvas reaches 96 px above and below the viewport", async ({ page }) => {
+  // At the top of the page all of that is below: nothing is above to light.
+  test("the canvas reaches 256 px past the viewport, all below at the top", async ({ page }) => {
     await waitForScene(page, "/robust.html");
     await page.waitForTimeout(800);
     const box = await page.locator("canvas[data-penumbra-overlay]").boundingBox();
     const height = await page.evaluate(() => window.innerHeight);
-    expect(box?.y).toBeCloseTo(-96, 0);
-    expect(box?.height).toBeCloseTo(height + 192, 0);
+    expect(box?.y).toBeCloseTo(0, 0);
+    expect(box?.height).toBeCloseTo(height + 256, 0);
   });
 
   // The index page: the others are laid out wider than a phone, so the
@@ -82,16 +173,16 @@ test.describe("on a touch screen", () => {
   test("the canvas stays put while the page scrolls inside it", async ({ page }) => {
     await waitForScene(page, "/fixture.html");
     await tall(page);
-    // Scroll 4 px a frame for 30 frames (120 px): before 25.1 every frame
+    // Scroll 10 px a frame for 30 frames (300 px): before 25.1 every frame
     // moved the canvas (30 moves); now it moves once, when the viewport
-    // comes within 48 px of its edge (after 48 px), leaving 144 px ahead.
+    // comes within 48 px of its edge (after 208 px).
     const r = await page.evaluate(async () => {
       const c = document.querySelector("canvas[data-penumbra-overlay]") as HTMLCanvasElement;
       const frame = () => new Promise(requestAnimationFrame);
       let moves = 0;
       let last = c.style.transform;
       for (let i = 0; i < 30; i++) {
-        window.scrollBy(0, 4);
+        window.scrollBy(0, 10);
         await frame();
         await frame();
         if (c.style.transform !== last) moves++;
@@ -101,10 +192,10 @@ test.describe("on a touch screen", () => {
       return { moves, top, scrolled: window.scrollY };
     });
     test.info().annotations.push({ type: "moves", description: JSON.stringify(r) });
-    expect(r.scrolled).toBe(120);
+    expect(r.scrolled).toBe(300);
     expect(r.moves).toBe(1);
     // Moved scrolling down: the viewport sits 48 px below the canvas's top.
-    expect(r.top).toBeGreaterThanOrEqual(-48 - 72 - 0.5);
+    expect(r.top).toBeGreaterThanOrEqual(-48 - 92 - 10 - 0.5);
     expect(r.top).toBeLessThanOrEqual(-48 + 0.5);
   });
 

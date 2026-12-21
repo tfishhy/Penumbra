@@ -2,23 +2,24 @@
 
 A browser scrolls the page on its own thread, a frame or more ahead of the page's own code. Anything a script moves on scroll therefore arrives late, and lighting that arrives late slides off its elements and snaps back when the scroll stops. Penumbra avoids moving anything it can leave alone. This page explains how, what it costs, and how to check your own page.
 
-## With WebGPU: a canvas that stays still
+## With WebGPU: a canvas ahead of the scroll
 
 The canvas is part of the document, not fixed to the screen, so the browser scrolls it together with your elements. What it shows stays on them, however late the page's code runs.
 
-- **It is taller than the screen.** It reaches `ANCHOR_MARGIN` (96 px) past the top and bottom of the viewport, so the strip you scroll into is already lit.
-- **It stays put until the viewport nears its edge.** Within `ANCHOR_SLACK` (48 px) of the edge it moves once, leaving the most room on the side you scroll towards. That is one move for about every 144 px of scrolling.
+- **It is taller than the screen**: `ANCHOR_MARGIN` (128 px) for each side, 256 px in all, so the strip you scroll into is already lit.
+- **It stays put until the viewport nears its edge:** within `ANCHOR_SLACK` (48 px), or three frames of scrolling at the current speed if that is more. Then it moves once and puts all its spare height ahead of the scroll. At the top of the page all of it is already below, ready for the first flick. A flick of 100 px a frame stays lit with the screen two frames behind.
 - **While it stays put, most pages draw nothing.** The image already holds that part of the document.
+- **While a light animates over a still page**, only the part near the viewport is drawn. The rest is drawn once it rests or the page scrolls.
 
-A few things are placed on the screen rather than in the document, and their shadows change as the page moves under them. With any of these the GPU redraws on every scrolled frame:
+A few things are placed on the screen rather than in the document, and their shadows change as the page moves under them. With any of these the GPU redraws on every scrolled frame, and what is fixed to the screen can trail by a frame:
 
-- a lit `position: fixed` element (a header with `data-depth`);
+- a lit `position: fixed` or `sticky` element (a header with `data-depth`);
 - a `cursor`, `overhead` or `edge` light, or a sun with `parallax`;
 - bounce light (any element that glows).
 
-The redraw is the same work as any other frame ([performance](performance.md)), and the page's main thread still does well under 1 ms. If a phone struggles, a fixed header without `data-depth` and a CSS shadow of its own is the cheapest thing to change.
+For a sticky header or a floating toolbar the simplest answer is to keep it out of the scene: pass a lower `zIndex` to `createScene`, give the header a higher one, and draw its shadow in CSS.
 
-The margins cost drawing area: 192 px more height, so about 23 % on a 390 × 844 phone. A very fast flick can still outrun them, which shows as an unlit strip at the edge for a frame.
+With `worker: true` or your own `parent`, the canvas is fixed to the screen and can trail a scroll by a frame.
 
 ## Without WebGPU: layers that stay still
 
@@ -47,7 +48,7 @@ async function scrollCheck(scene, frames = 60) {
 }
 ```
 
-On a page with nothing fixed to the screen, expect a frame drawn every 30 or so. If every frame is drawn, look for one of the three causes listed above. Without WebGPU the count is of repaint checks, not of style changes, so use the next step instead.
+On a page with nothing fixed to the screen, expect a frame only when the canvas moves, every 30 or more. If every frame is drawn, look for one of the three causes listed above. Without WebGPU the count is of repaint checks, not of style changes, so use the next step instead.
 
 **Whether the browser restyles.** In Chrome's DevTools, record a scroll in the **Performance** panel and look for "Recalculate style" in the main thread's track. With Penumbra on and no light on the pointer or the screen's edge, there should be none from it. To see what your page does by itself, call `scene.destroy()` and record again.
 
@@ -59,6 +60,7 @@ On a page with nothing fixed to the screen, expect a frame drawn every 30 or so.
 |---|---|
 | Shadows slide only inside a scroll box moved by a script | The box moves with `transform`, without a scroll event. Put `data-depth-animated` on what moves while it moves. |
 | Lighting drawn over a sticky header | The lighting is above everything. Give the header a greater `data-depth` than what passes under it, or lower the scene's `zIndex` below the header's. |
-| An unlit strip at the edge during a fast flick | The flick outran the canvas's margin; it is lit again within a frame or two. |
+| An unlit strip at the edge during a very fast flick | The flick outran the canvas's spare height; it is lit again within a frame or two. |
+| Scrolling is slow on a phone | Look at the page's own costs first: large `backdrop-filter` blurs and `position: sticky` tables usually cost more than the lighting. |
 
 More in [troubleshooting](troubleshooting.md). For touch and the two viewports, see [phones](phones.md).

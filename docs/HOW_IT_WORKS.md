@@ -423,3 +423,19 @@ What can't be saved is the shadows near the cursor. The light really does move o
 **Don't redraw what hasn't changed.** On a touch screen the WebGPU canvas stays still while the page scrolls inside it, and its image is drawn at document positions. If every light and element is placed in the document, the next frame would be the same image. `followsView` checks for the exceptions (a cursor or bar light, a fixed element, bounce light, whose grid covers the screen); without one, the frame is skipped. An ordinary page went from 59 drawn frames in 60 to 6.
 
 **A fade needs someone to step it.** The cursor's light fades in when the pointer arrives. The WebGPU path steps fades in its frame loop; the fallback has none and shows the end at once. A pointer that moved while the fallback was still loading started a fade that neither would ever step, so the light never came on. The scene now finishes any fade under way when the fallback takes over.
+
+## A canvas that stays ahead of the scroll, and moves in lighting terms (Phase 28)
+
+**Lead by time, not by distance.** What a frame draws reaches the screen L frames later (L is 1 to 3), and by then the page has scrolled L · v px further, v the scroll's speed in px a frame. So the room needed ahead of the viewport isn't a number of px but
+
+    need = max(48, 3 · |v|)
+
+When less is left, the canvas moves and puts all its spare height in front: 256 − 48 = 208 px, two frames at 100 px each. At the ends of the document it stops: there is nothing to light beyond them.
+
+**Draw the spare part only when it can be seen.** The canvas is 256 px taller than the screen, and a flickering candle on a still page would pay for that on every frame. So while frames follow each other within 100 ms and the page isn't scrolling, a scissor rectangle limits shading and compositing to the viewport ± 96 px. A WebGPU canvas starts every frame empty, so the rest is then blank, and one whole frame 200 ms after the last change, or on the first scrolled frame, fills it again.
+
+**Sunlight through leaves is round.** A small gap between leaves works as a pinhole camera: it projects an image of the sun, which is a disc, whatever the gap's own shape. The pattern keeps one disc per cell of a grid (centre, radius and brightness from one hash), and the light at a point is 1 − Π(1 − discᵢ) over the 3 × 3 cells around it, so overlapping discs brighten without a seam.
+
+**What "bolder" means.** Lighting people talk about key and fill: the main light, and what softens its shadows. Here the key is the strongest light that isn't the sky, and the sky is the fill. Most of what people call dramatic or calm is the ratio of the two, so `bolder` strengthens and lowers the key (lower means longer shadows) and takes fill away, and `quieter` does the opposite. At night the fill never drops below 0.24, where muted text can still be read.
+
+**When a pattern stops being one.** Window panes hang d px above the page and blur like any shadow from there: σ = softness · d under a sun, size · d / (h − d) under a lamp at h. Past a quarter of a cell the shapes run together, so the critique reports σ / cell > 0.25, and `softer` stops there.

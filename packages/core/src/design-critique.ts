@@ -1,0 +1,149 @@
+/**
+ * critiqueScene: read a scene's options and say what a lighting designer
+ * would. It checks the choices, not the pixels: whether one light leads,
+ * whether the shadows agree on where the light is, whether text survives
+ * the dark, and whether effects are doing a job. Findings are ranked as in a
+ * design review, P0 (people can't use it) to P3 (polish), each with the fix.
+ */
+import type { DesignOptions } from "./design-directions.ts";
+import { keyLight, NIGHT_FILL, PATTERN_BLUR_MAX, patternBlur } from "./design-moves.ts";
+import { type Light, resolveLight } from "./light.ts";
+import { parseColor } from "./material.ts";
+
+export interface SceneFinding {
+  rule: string;
+  priority: 0 | 1 | 2 | 3;
+  message: string;
+  fix: string;
+}
+
+/** Hue in degrees and saturation 0..1 of a CSS colour. */
+export function hueOf(color: string): { hue: number; saturation: number } {
+  const [r, g, b] = parseColor(color) ?? [1, 1, 1];
+  const max = Math.max(r, g, b);
+  const d = max - Math.min(r, g, b);
+  if (d === 0 || max === 0) return { hue: 0, saturation: 0 };
+  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return { hue: (h * 60 + 360) % 360, saturation: d / max };
+}
+
+const turn = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
+
+export function critiqueScene(options: DesignOptions): SceneFinding[] {
+  const out: SceneFinding[] = [];
+  if (!options.lights) return out; // the theme's own rig
+  const lights: Light[] = options.lights.map((l) => resolveLight(l));
+  const night = options.night ?? 0;
+  const key = keyLight(lights);
+  const directed = lights.filter((l) => l.type !== "ambient");
+  const fill = lights.reduce((sum, l) => sum + (l.type === "ambient" ? l.strength : 0), 0);
+
+  if (night >= 0.5 && fill < 0.2)
+    out.push({
+      rule: "unreadable-dark",
+      priority: 0,
+      message: `Night ${night} with a sky of ${fill}: text away from the lights can't be read.`,
+      fix: `Give the ambient light a strength of ${NIGHT_FILL} to 0.3.`,
+    });
+  if (lights.length > 8)
+    out.push({
+      rule: "too-many-lights",
+      priority: 0,
+      message: `${lights.length} lights; only the first 8 shine.`,
+      fix: "Keep the lights that have a source on the page.",
+    });
+
+  const suns = directed.filter((l) => l.type === "directional" && l.strength >= 0.2);
+  for (const [i, a] of suns.entries())
+    for (const b of suns.slice(i + 1))
+      if (a.type === "directional" && b.type === "directional" && turn(a.angle, b.angle) > 40)
+        out.push({
+          rule: "two-suns",
+          priority: 1,
+          message: `Two strong suns ${Math.round(turn(a.angle, b.angle))}° apart: every element casts two shadows and none says where the light is.`,
+          fix: "Keep one, and drop the other to a fill of 0.15 or less, or use the ambient light.",
+        });
+  if (!key && night < 0.3 && lights.length > 0 && fill < 0.5)
+    out.push({
+      rule: "no-key",
+      priority: 2,
+      message:
+        "Only a faint sky: nothing casts a shadow with a direction, so heights read as blur.",
+      fix: "Add one key light, or raise the sky past 0.6 for a deliberate overcast look.",
+    });
+  if (key && directed.length >= 3) {
+    const rivals = directed.filter((l) => l !== key && l.strength >= key.strength * 0.8);
+    // A row of matching lights (a gallery's track, three pendants) is one idea.
+    const row = directed.every((l) => l.type === key.type && l.color === key.color);
+    if (rivals.length >= 2 && !row)
+      out.push({
+        rule: "no-leader",
+        priority: 2,
+        message: `${rivals.length + 1} lights of about the same strength: they cancel each other's shadows and the page goes flat.`,
+        fix: "Pick the one on the hero as the key and halve the others, or apply the distill move.",
+      });
+  }
+
+  const hues = directed
+    .map((l) => hueOf(l.color))
+    .filter((c) => c.saturation > 0.5)
+    .map((c) => c.hue);
+  const near = (hue: number, at: number, by: number) => turn(hue, at) <= by;
+  if (hues.some((h) => near(h, 312, 26)) && hues.some((h) => near(h, 186, 22)))
+    out.push({
+      rule: "neon-cliche",
+      priority: 3,
+      message: "Magenta against cyan: the first thing anyone reaches for on a dark page.",
+      fix: "Take one light's colour from the brand and leave the other near white.",
+    });
+  else if (hues.length > 0 && hues.every((h) => near(h, 268, 24)))
+    out.push({
+      rule: "purple-glow",
+      priority: 3,
+      message: "Violet light on its own is the default look of generated pages.",
+      fix: "Choose a colour with a source: lamplight, a brand colour, the sky at that hour.",
+    });
+
+  for (const l of directed)
+    if (patternBlur(l) > PATTERN_BLUR_MAX)
+      out.push({
+        rule: "lost-pattern",
+        priority: 2,
+        message: `The ${l.pattern?.shape} pattern blurs by ${Math.round(patternBlur(l) * 100)}% of its own cells: it lands as a stain, not a ${l.pattern?.shape}.`,
+        fix:
+          l.type === "directional"
+            ? "Give the sun a softness of 0.01 to 0.03, or hang the pattern closer (distance)."
+            : "Use a smaller lamp (size), or hang the pattern closer (distance).",
+      });
+
+  const atmosphere = lights.filter((l) => (l.haze ?? 0) > 0);
+  if (atmosphere.length && options.theme === "light" && night < 0.3)
+    out.push({
+      rule: "haze-in-daylight",
+      priority: 2,
+      message: "Haze on a light page has nothing dark to show against; it only greys the page.",
+      fix: "Drop the haze, or make it evening (night 0.5) on a dark theme.",
+    });
+  const moving = lights.filter(
+    (l) =>
+      (l.flicker ?? 0) > 0 ||
+      (l.pulse ?? 0) > 0 ||
+      (l.pattern?.motion ?? 0) > 0 ||
+      (l.dust ?? 0) > 0,
+  );
+  if (moving.length > 1)
+    out.push({
+      rule: "restless",
+      priority: 2,
+      message: `${moving.length} lights move on their own: the eye has nowhere to rest and the page never goes idle.`,
+      fix: "Let one light move and hold the rest still.",
+    });
+  if (lights.some((l) => (l.flicker ?? 0) > 0.6))
+    out.push({
+      rule: "strobe",
+      priority: 1,
+      message: "A flicker above 0.6 reads as a fault, and strong flashing can hurt people.",
+      fix: "A candle is 0.2 to 0.3.",
+    });
+  return out.sort((a, b) => a.priority - b.priority);
+}

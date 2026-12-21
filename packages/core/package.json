@@ -47,7 +47,8 @@
     "./react": "./src/react.ts",
     "./vue": "./src/vue.ts",
     "./element": "./src/element.ts",
-    "./svelte": "./src/svelte.ts"
+    "./svelte": "./src/svelte.ts",
+    "./design": "./src/design.ts"
   },
   "files": [
     "dist",
@@ -80,13 +81,17 @@
       "./svelte": {
         "types": "./dist/svelte.d.ts",
         "import": "./dist/svelte.js"
+      },
+      "./design": {
+        "types": "./dist/design.d.ts",
+        "import": "./dist/design.js"
       }
     },
     "types": "./dist/index.d.ts",
     "access": "public"
   },
   "scripts": {
-    "build": "vite build && tsc -p tsconfig.build.json && node scripts/fix-dts.ts && node scripts/copy-skill.ts",
+    "build": "vite build && vite build -c vite.design.config.ts && node scripts/compact.ts && tsc -p tsconfig.build.json && node scripts/fix-dts.ts && node scripts/copy-skill.ts",
     "typecheck": "tsc -p .",
     "test": "vitest run",
     "size": "node scripts/size.ts",

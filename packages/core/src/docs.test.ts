@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { LAYER_REACH } from "./css-renderer.ts";
+import { DIRECTION_IDS, MOVE_IDS } from "./design.ts";
 import * as light from "./light.ts";
 import { MATERIAL_NAMES } from "./material.ts";
 import { ANCHOR_MARGIN, ANCHOR_SLACK } from "./overlay.ts";
@@ -27,6 +28,10 @@ function glance(heading: string): Map<string, string> {
 }
 
 describe("API docs", () => {
+  it("lists every direction and move", () => {
+    for (const id of [...DIRECTION_IDS, ...MOVE_IDS]) expect(api, id).toContain(`\`${id}\``);
+  });
+
   it("shows every light type with an image", () => {
     const types = Object.entries(light)
       .filter(([key]) => /^DEFAULT_.*LIGHT$/.test(key))

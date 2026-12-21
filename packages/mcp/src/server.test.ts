@@ -11,7 +11,7 @@ describe("penumbra MCP server", () => {
     return client;
   };
 
-  it("offers its four tools", async () => {
+  it("offers its six tools", async () => {
     const client = await connect();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toEqual([
@@ -19,6 +19,8 @@ describe("penumbra MCP server", () => {
       "annotate_depth",
       "lint_depth",
       "scene_options",
+      "lighting_direction",
+      "adjust_scene",
     ]);
     const props = Object.keys(
       (tools[0]?.inputSchema as { properties?: object } | undefined)?.properties ?? {},
@@ -86,5 +88,24 @@ describe("penumbra MCP server", () => {
     expect(notes?.text).toMatch(/^- /);
     const bad = await client.callTool({ name: "scene_options", arguments: { time: 30 } });
     expect(bad.isError).toBe(true);
+  });
+
+  it("composes a direction around the hero, adjusts it with words and reviews it", async () => {
+    const client = await connect();
+    const text = async (name: string, args: Record<string, unknown>) => {
+      const r = await client.callTool({ name, arguments: args });
+      expect(r.isError, JSON.stringify(r.content)).toBeFalsy();
+      return (r.content as { text: string }[]).map((c) => c.text);
+    };
+    expect((await text("lighting_direction", {}))[0]).toContain("candle-table");
+    const hero = { x: 100, y: 100, width: 200, height: 100 };
+    const [json = "", notes] = await text("lighting_direction", { id: "follow-spot", hero });
+    const options = JSON.parse(json);
+    expect(options.lights[0].target).toEqual({ x: 200, y: 150 });
+    expect(notes).toMatch(/Motive: .*\nAvoid: /);
+    const [bold = ""] = await text("adjust_scene", { options, moves: ["bolder"] });
+    expect(JSON.parse(bold).lights[0].height).toBeLessThan(options.lights[0].height);
+    const bad = { night: 0.9, lights: [{ type: "ambient", strength: 0.05 }] };
+    expect((await text("adjust_scene", { options: bad }))[1]).toMatch(/^- P0 unreadable-dark/);
   });
 });

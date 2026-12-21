@@ -1,0 +1,273 @@
+/* The stage is the page: each direction brings its own ground, ink and
+   object, so the light has something of its own kind to fall on. The panel
+   sits above the lighting (SceneOptions.zIndex) and is never lit. */
+:root {
+  --ground: #cfd6d6;
+  --ink: #20262a;
+  --hero: #fbfaf6;
+  --hero-ink: #20262a;
+  --card: #f2f3f0;
+  --cta: #20262a;
+  --cta-ink: #fff;
+  font:
+    16px / 1.55 "Hanken Grotesk",
+    system-ui,
+    sans-serif;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  display: grid;
+  grid-template-columns: 296px minmax(0, 1fr);
+  min-height: 100vh;
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+button {
+  font: inherit;
+  cursor: pointer;
+}
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible,
+pre:focus-visible {
+  outline: 2px solid #b4530a;
+  outline-offset: 2px;
+}
+
+.panel {
+  position: sticky;
+  z-index: 20;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  padding: 20px 20px 16px;
+  overflow-y: auto;
+  background: #fff;
+  color: #1c1d1f;
+}
+.home a {
+  color: #5c6066;
+  font-size: 15px;
+  text-underline-offset: 4px;
+}
+.panel h1 {
+  margin: 4px 0 14px;
+  font:
+    400 27px / 1.1 Newsreader,
+    Georgia,
+    serif;
+  letter-spacing: -0.01em;
+}
+.panel h2 {
+  margin: 18px 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.list button {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+.list button:hover {
+  background: #f1f1ef;
+}
+.list button[aria-checked="true"] {
+  background: #1c1d1f;
+  color: #fff;
+}
+.list i {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+}
+.moves {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.moves button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid #c9cbc8;
+  border-radius: 999px;
+  background: #fff;
+  color: inherit;
+}
+.moves button:hover {
+  border-color: #1c1d1f;
+}
+.trail {
+  min-height: 44px;
+  padding-top: 10px;
+  color: #5c6066;
+  font-size: 14px;
+}
+.trail button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #9a4708;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+details {
+  font-size: 14px;
+}
+summary {
+  padding: 6px 0;
+  cursor: pointer;
+}
+pre {
+  max-height: 220px;
+  margin: 4px 0 0;
+  padding: 12px;
+  overflow: auto;
+  border-radius: 8px;
+  background: #f1f1ef;
+  font:
+    13px / 1.5 "JetBrains Mono",
+    ui-monospace,
+    monospace;
+}
+.copy {
+  min-height: 44px;
+  margin-top: 12px;
+  border: 0;
+  border-radius: 8px;
+  background: #1c1d1f;
+  color: #fff;
+  font-weight: 600;
+}
+.status {
+  min-height: 22px;
+  padding-top: 6px;
+  color: #5c6066;
+  font-size: 13px;
+}
+
+main {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(36px, 7vh, 72px);
+  justify-content: center;
+  padding: clamp(40px, 8vh, 96px) clamp(20px, 6vw, 96px);
+}
+.hero {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  align-items: flex-start;
+  align-self: center;
+  width: min(620px, 100%);
+  padding: clamp(28px, 4vw, 52px);
+  border-radius: 18px;
+  background: var(--hero);
+  color: var(--hero-ink);
+}
+.hero h2 {
+  font:
+    300 clamp(40px, 5.4vw, 72px) / 1 Newsreader,
+    Georgia,
+    serif;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.hero p {
+  max-width: 44ch;
+  font-size: 18px;
+}
+.hero button {
+  min-height: 48px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--cta);
+  color: var(--cta-ink);
+  font-weight: 600;
+}
+/* The eclipse needs a disc in front of its sun. */
+[data-direction="eclipse"] .hero {
+  align-items: center;
+  justify-content: center;
+  width: min(420px, 78vw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  text-align: center;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px;
+  align-self: center;
+  width: min(860px, 100%);
+}
+.card {
+  padding: 18px 20px 20px;
+  border-radius: 14px;
+  background: var(--card);
+}
+.card h3 {
+  font-size: 17px;
+  font-weight: 600;
+}
+.card p {
+  font-size: 15px;
+}
+.motive {
+  align-self: center;
+  max-width: 60ch;
+  text-align: center;
+}
+
+@media (max-width: 860px) {
+  body {
+    display: block;
+  }
+  .panel {
+    position: relative; /* not static: its z-index keeps it above the lighting */
+    height: auto;
+    padding: 16px;
+  }
+  .list {
+    display: flex;
+    gap: 6px;
+    margin: 0 -16px;
+    padding: 0 16px 4px;
+    overflow-x: auto;
+  }
+  .list button {
+    flex: none;
+    width: auto;
+    min-height: 44px;
+    white-space: nowrap;
+  }
+  .moves button {
+    min-height: 44px;
+  }
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

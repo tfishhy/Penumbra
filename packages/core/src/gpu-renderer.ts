@@ -5,6 +5,9 @@ import type { FrameStats, Renderer } from "./renderer.ts";
 import { createShadowPass } from "./shadow-pass.ts";
 import type { Slab } from "./slab.ts";
 
+/** Frames closer together than this (ms) are an animation. */
+const ANIMATING_MS = 100;
+
 export interface GpuRendererOptions {
   /** DOM mode: the root whose `[data-depth]` elements are lit. */
   root: Element;
@@ -43,6 +46,17 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
   let slabCount = 0;
   let lastFrame: FrameStats | null = null;
   let sinceDraw = 0;
+  // While something animates over a page that isn't scrolling, only the part
+  // of the canvas near the viewport is drawn: it reaches well past it to
+  // stay ahead of a scroll (ANCHOR_MARGIN). The whole canvas is drawn again
+  // once the animation rests or the page scrolls.
+  let drawnAt = Number.NEGATIVE_INFINITY;
+  let partlyDrawn = false;
+  const drawWhole = () => {
+    drawnAt = Number.NEGATIVE_INFINITY;
+    changed();
+  };
+  let settle: ReturnType<typeof setTimeout> | undefined;
 
   let sync: DomSync | null = null;
   if (options.slabs) {
@@ -105,7 +119,7 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
       viewX: frame.viewport?.x ?? frame.originX,
       viewY: frame.viewport?.y ?? frame.originY,
     };
-    if (!sceneDirty && sameView(view, shown, shadows.followsView)) {
+    if (!sceneDirty && sameView(view, shown, shadows.followsView || partlyDrawn)) {
       lastFrame = {
         frame: overlay.frames,
         cpuMs: performance.now() - start,
@@ -119,15 +133,28 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
     // Quality "auto" at its floor and still over budget: draw every Nth
     // animation frame only, keeping the change pending, so the engine's GPU
     // time per displayed frame stays near the budget (roadmap 6.3).
-    if (++sinceDraw < shadows.drawInterval) {
+    // Never when the canvas has to move: the page is scrolling out of it.
+    const still = sameView(view, shown, false);
+    if (++sinceDraw < shadows.drawInterval && still) {
       sceneDirty = true;
       overlay.invalidate();
       return false;
     }
     sinceDraw = 0;
     sceneDirty = false;
+    const partial = sameView(view, shown, true) && start - drawnAt < ANIMATING_MS;
     shown = view;
-    shadows.encode(encoder, frame, view.scrollX, view.scrollY, frame.viewport);
+    drawnAt = start;
+    clearTimeout(settle);
+    partlyDrawn = shadows.encode(
+      encoder,
+      frame,
+      view.scrollX,
+      view.scrollY,
+      frame.viewport,
+      partial,
+    );
+    if (partlyDrawn) settle = setTimeout(drawWhole, 2 * ANIMATING_MS);
 
     return () => {
       shadows.afterSubmit();
@@ -219,6 +246,7 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
       sync?.refresh();
     },
     destroy() {
+      clearTimeout(settle);
       document.removeEventListener("scroll", onScroll, { capture: true });
       sync?.destroy();
       overlay.setFrameCallback(null);

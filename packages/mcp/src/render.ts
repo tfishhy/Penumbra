@@ -2,7 +2,9 @@ import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type LaunchOptions, type Page } from "playwright";
+import { applyMoves, composeDirection, type DesignOptions } from "../../core/src/design.ts";
 import { annotate, depthRules } from "./annotate.ts";
+import { type Box, type DimLabel, dimLabelsInPage, heroInPage, labelsInPage } from "./look.ts";
 
 export interface PreviewInput {
   /** The page to light: an http(s) URL… */
@@ -14,6 +16,10 @@ export interface PreviewInput {
   height?: number;
   /** Options for createScene (lights, theme, night, floor…), as JSON. */
   options?: Record<string, unknown>;
+  /** A lighting direction (penumbra-light/design), aimed at the page's hero; `options` win over it. */
+  direction?: string;
+  /** Moves applied to the scene, in order: "bolder", "softer"… */
+  moves?: string[];
   /**
    * Heights to set, CSS selector → px (data-depth). Without it, a page with
    * no data-depth yet gets heights by role (see AUTO_DEPTH).
@@ -43,6 +49,12 @@ export interface PreviewResult {
   slabs: number;
   /** How many elements were given a height by this preview. */
   marked: number;
+  /** The scene options used, after the direction and the moves. */
+  options: Record<string, unknown>;
+  /** The element the direction was aimed at, document px (null: none found). */
+  hero: Box | null;
+  /** Text that was readable and no longer is once lit, worst first. */
+  dim: DimLabel[];
 }
 
 /** Where penumbra-light's built bundle is: PENUMBRA_DIST, else this workspace's. */
@@ -126,13 +138,41 @@ async function light(
     return scene.ready;
   })()`;
   const mode = (await page.evaluate(script)) as string;
-  const now = (await page.evaluate("Date.now()")) as number;
-  await page.clock.pauseAt(now + 50);
+  // The clock runs until it is paused at a time still to come; on a busy
+  // machine that time can pass before the call arrives, so look further ahead.
+  for (let ahead = 50; ; ahead *= 4) {
+    const now = (await page.evaluate("Date.now()")) as number;
+    try {
+      await page.clock.pauseAt(now + ahead);
+      break;
+    } catch (error) {
+      if (ahead > 10_000) throw error;
+    }
+  }
   const ms = Math.max(Number(settle) || 0, 0);
   if (ms > 32) await page.clock.fastForward(ms - 32);
   await page.clock.runFor(Math.min(ms, 32));
   const slabs = (await page.evaluate("globalThis.__penumbraPreview.stats().slabs")) as number;
   return { mode, slabs };
+}
+
+/** The scene to preview: the direction around the hero, the caller's options, then the moves. */
+export function sceneFor(
+  input: Pick<PreviewInput, "direction" | "moves" | "options" | "width" | "height">,
+  hero: Box | null,
+): Record<string, unknown> {
+  let options: Record<string, unknown> = {};
+  if (input.direction) {
+    const composed = composeDirection(input.direction, {
+      width: input.width ?? 1280,
+      height: input.height ?? 800,
+      ...(hero ? { hero } : {}),
+    });
+    if (!composed) throw new Error(`No direction "${input.direction}".`);
+    options = { ...composed.options };
+  }
+  options = { ...options, ...input.options };
+  return input.moves?.length ? { ...applyMoves(options as DesignOptions, input.moves) } : options;
 }
 
 /** Render a page twice, as it is and lit by Penumbra, and return both screenshots. */
@@ -177,9 +217,19 @@ export async function renderPreview(input: PreviewInput): Promise<PreviewResult>
       onlyIfBare: !input.depth,
     });
     const before = await page.screenshot();
-    const { mode, slabs } = await light(page, input.options ?? {}, input.settle ?? 1200);
+    const hero = await page.evaluate(heroInPage);
+    const options = sceneFor(input, hero);
+    const labels = await page.evaluate(labelsInPage);
+    const { mode, slabs } = await light(page, options, input.settle ?? 1200);
     const after = await page.screenshot();
-    return { before, after, mode, slabs, marked };
+    // Compared on a page of its own: this one's clock is held.
+    const desk = await context.newPage();
+    const dim = await desk.evaluate(dimLabelsInPage, {
+      before: before.toString("base64"),
+      after: after.toString("base64"),
+      labels,
+    });
+    return { before, after, mode, slabs, marked, options, hero, dim };
   } finally {
     await browser.close();
   }

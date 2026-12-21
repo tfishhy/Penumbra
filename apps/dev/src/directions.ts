@@ -1,0 +1,313 @@
+import { createScene, type Scene } from "penumbra-light";
+import {
+  applyMoves,
+  composeDirection,
+  type DesignOptions,
+  DIRECTIONS,
+  type Direction,
+  MOVE_IDS,
+  MOVES,
+} from "penumbra-light/design";
+
+// Lighting directions: pick a source of light, push it with moves, copy the
+// scene. The same functions an agent calls (penumbra-light/design), so what
+// is seen here is what `npx penumbra-light directions` prints.
+//   ?d=<direction>&moves=bolder,softer   share a look
+//   ?renderer=css                        without WebGPU
+
+interface Look {
+  title: string;
+  body: string;
+  cta: string;
+  cards: [string, string][];
+  /** ground, ink, hero, hero ink, card, button, button ink */
+  colors: [string, string, string, string, string, string, string];
+}
+
+const LOOKS: Record<string, Look> = {
+  "morning-window": {
+    title: "Stay for breakfast",
+    body: "Nine rooms above the harbour. The kitchen opens at seven and the bread is still warm at ten.",
+    cta: "See the rooms",
+    cards: [
+      ["Harbour room", "Two windows, one bath"],
+      ["Attic room", "Low beams, best light"],
+      ["Garden room", "Opens onto the herbs"],
+    ],
+    colors: ["#cdd7d8", "#1f2a2e", "#fbfbf8", "#1f2a2e", "#eff3f2", "#1f4a52", "#fff"],
+  },
+  blinds: {
+    title: "The Long Second Shift",
+    body: "A night clerk, a missing guest and a phone that only rings after three. In cinemas this winter.",
+    cta: "Watch the trailer",
+    cards: [
+      ["Friday", "21:10 and 23:40"],
+      ["Saturday", "18:30 and 22:00"],
+      ["Sunday", "20:15"],
+    ],
+    colors: ["#3a3f45", "#eceae5", "#4a5057", "#f6f3ec", "#434950", "#d8d2c4", "#1f2225"],
+  },
+  "candle-table": {
+    title: "Supper at eight",
+    body: "One table, twelve chairs, whatever the boats brought in. Bring someone you like listening to.",
+    cta: "Ask for a chair",
+    cards: [
+      ["First", "Oysters, burnt butter"],
+      ["Then", "Brill on the bone"],
+      ["Last", "Quince and cream"],
+    ],
+    colors: ["#5a2f28", "#fff3e6", "#f1dfc6", "#3a1d17", "#5f3128", "#7a2417", "#fff"],
+  },
+  "follow-spot": {
+    title: "Opening night",
+    body: "Forty dancers, one bare stage. Tickets go on sale the moment the lights come up.",
+    cta: "Get two seats",
+    cards: [
+      ["Stalls", "From £28"],
+      ["Circle", "From £22"],
+      ["Standing", "£8 on the day"],
+    ],
+    colors: ["#2b3437", "#ffffff", "#8e2419", "#fff", "#364144", "#fff", "#4a0f08"],
+  },
+  poolside: {
+    title: "Open till sundown",
+    body: "Lanes before nine, floats after noon. Towels are free and so is the shade.",
+    cta: "Book a lounger",
+    cards: [
+      ["Lanes", "07:00 to 09:00"],
+      ["Families", "10:00 to 16:00"],
+      ["Last swim", "19:30"],
+    ],
+    colors: [
+      "#7fcdd3",
+      "#083a42",
+      "rgb(255 255 255 / 0.62)",
+      "#083a42",
+      "rgb(255 255 255 / 0.55)",
+      "#d8432b",
+      "#fff",
+    ],
+  },
+  canopy: {
+    title: "Saturday under the limes",
+    body: "Twenty-two growers, a knife sharpener and the good cheese van. Come early for the strawberries.",
+    cta: "Who's coming",
+    cards: [
+      ["Bread", "Stall 4, sells out"],
+      ["Honey", "Stall 11"],
+      ["Coffee", "By the fountain"],
+    ],
+    colors: ["#b7c69a", "#26331a", "#fdfcf4", "#26331a", "#eef2e0", "#3f6b2a", "#fff"],
+  },
+  jeweller: {
+    title: "No. 7",
+    body: "A hand-wound watch in brushed steel. Thirty-one made, each one timed for a month before it leaves.",
+    cta: "Hold one",
+    cards: [
+      ["Case", "38 mm, 9 mm deep"],
+      ["Reserve", "72 hours"],
+      ["Glass", "Domed sapphire"],
+    ],
+    colors: ["#2a2c2e", "#ffffff", "#aeb4b9", "#121416", "#35383a", "#1b1d1f", "#fff"],
+  },
+  eclipse: {
+    title: "Totality",
+    body: "2 August 2027, over Cádiz, Luxor and Jeddah.",
+    cta: "Remind me",
+    cards: [
+      ["Cádiz", "About 3 minutes"],
+      ["Luxor", "About 6 minutes"],
+      ["Jeddah", "About 5 minutes"],
+    ],
+    colors: ["#232a35", "#dfe5ee", "#1a202a", "#f3ead9", "#1f2631", "#f0c987", "#231a0c"],
+  },
+  "wet-street": {
+    title: "Ramen till four",
+    body: "Pork bones since noon, noodles to order. If the sign is on, there's a stool for you.",
+    cta: "Order ahead",
+    cards: [
+      ["Shio", "Clear, bright, salt"],
+      ["Miso", "For the cold"],
+      ["Tantan", "Sesame and heat"],
+    ],
+    colors: ["#2b363c", "#e6eef0", "#3a2620", "#ffe9dc", "#34424a", "#ff6a3d", "#2b0f05"],
+  },
+  "raking-light": {
+    title: "Set by hand",
+    body: "Two hundred sheets of cotton paper, one colour, one pull each. You can feel every letter.",
+    cta: "Order a proof",
+    cards: [
+      ["Paper", "600 gsm cotton"],
+      ["Ink", "One warm black"],
+      ["Press", "A 1954 Vandercook"],
+    ],
+    colors: ["#dcdcd8", "#232323", "#ecece8", "#232323", "#e6e6e2", "#232323", "#fff"],
+  },
+};
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const params = new URLSearchParams(location.search);
+const css = params.get("renderer") === "css";
+const pinned = params.get("quality");
+const first = DIRECTIONS[0] as Direction;
+let current = DIRECTIONS.find((d) => d.id === params.get("d")) ?? first;
+let moves = (params.get("moves") ?? "").split(",").filter((m) => MOVE_IDS.includes(m));
+let scene: Scene | null = null;
+
+const hero = $("hero");
+const setAttributes = (el: Element, attrs: Record<string, string> = {}) => {
+  for (const name of el.getAttributeNames())
+    if (name.startsWith("data-") && !(name in attrs)) el.removeAttribute(name);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+};
+
+/** The direction around the hero as it is laid out now, then the moves. */
+function options(): DesignOptions {
+  const r = hero.getBoundingClientRect();
+  const composed = composeDirection(current.id, {
+    width: document.documentElement.clientWidth,
+    height: innerHeight,
+    hero: { x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height },
+  });
+  return applyMoves(composed?.options ?? {}, moves);
+}
+
+function describe(o: DesignOptions) {
+  const json = JSON.stringify(o, null, 2).replace(/"(\w+)":/g, "$1:");
+  $("code").textContent = `createScene(${json});`;
+  $("trail").textContent = moves.length ? `${current.name}, ${moves.join(", ")}` : "As composed";
+  $("reset").hidden = moves.length === 0;
+  const q = new URLSearchParams(params);
+  q.set("d", current.id);
+  if (moves.length) q.set("moves", moves.join(","));
+  else q.delete("moves");
+  history.replaceState(null, "", `?${q}`);
+}
+
+function show(direction: Direction) {
+  current = direction;
+  const look = LOOKS[direction.id] as Look;
+  const [ground, ink, heroBg, heroInk, card, cta, ctaInk] = look.colors;
+  const root = document.documentElement;
+  root.dataset.direction = direction.id;
+  for (const [k, v] of Object.entries({
+    ground,
+    ink,
+    hero: heroBg,
+    "hero-ink": heroInk,
+    card,
+    cta,
+    "cta-ink": ctaInk,
+  }))
+    root.style.setProperty(`--${k}`, v);
+  $("title").textContent = look.title;
+  $("body").textContent = look.body;
+  $("cta").textContent = look.cta;
+  $("motive").textContent = direction.motive;
+  setAttributes(hero, direction.elements.hero);
+  setAttributes($("cta"), direction.elements.button);
+  document.querySelectorAll(".card").forEach((el, i) => {
+    setAttributes(el, direction.elements.card);
+    const [h, p] = look.cards[i] ?? ["", ""];
+    (el.querySelector("h3") as HTMLElement).textContent = h;
+    (el.querySelector("p") as HTMLElement).textContent = p;
+  });
+  for (const b of $("list").querySelectorAll("button")) {
+    const on = b.value === direction.id;
+    b.setAttribute("aria-checked", String(on));
+    b.tabIndex = on ? 0 : -1;
+    // On a phone the list scrolls sideways: keep the choice in view.
+    if (on) {
+      const list = $("list");
+      if (list.scrollWidth > list.clientWidth)
+        list.scrollLeft = b.offsetLeft - list.offsetLeft - 16;
+    }
+  }
+  const o = options();
+  describe(o);
+  const status = $("status");
+  status.dataset.state = "loading";
+  scene?.destroy();
+  const next = createScene({
+    ...o,
+    zIndex: 10, // under the panel
+    ...(css ? { renderer: "css" as const } : {}),
+    ...(pinned ? { quality: pinned as "low" | "medium" | "high" | "auto" } : {}),
+  });
+  scene = next;
+  Object.assign(window, { penumbra: next });
+  void next.ready.then((mode) => {
+    if (scene !== next) return;
+    status.dataset.state = "ready";
+    status.dataset.mode = mode;
+    status.textContent = mode === "css" ? "No WebGPU here: this is the CSS version." : "";
+  });
+}
+
+/** Lights and night ease to where the moves put them. */
+function relight() {
+  const o = options();
+  describe(o);
+  const ease = { duration: 500 };
+  scene?.setLights(o.lights ?? [], ease);
+  scene?.setNight(o.night ?? 0, ease);
+}
+
+for (const d of DIRECTIONS) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.value = d.id;
+  b.setAttribute("role", "radio");
+  const dot = document.createElement("i");
+  const [ground, , heroBg] = (LOOKS[d.id] as Look).colors;
+  dot.style.background = `linear-gradient(135deg, ${heroBg} 50%, ${ground} 50%), ${ground}`;
+  b.append(dot, d.name);
+  b.addEventListener("click", () => {
+    moves = [];
+    show(d);
+  });
+  $("list").append(b);
+}
+// A radio group is one tab stop; the arrow keys move through it.
+$("list").addEventListener("keydown", (e) => {
+  const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  const i = DIRECTIONS.indexOf(current) + step;
+  const next = DIRECTIONS[(i + DIRECTIONS.length) % DIRECTIONS.length] as Direction;
+  moves = [];
+  show(next);
+  $("list").querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
+});
+for (const m of MOVES) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.textContent = m.id;
+  b.title = m.says;
+  b.addEventListener("click", () => {
+    moves.push(m.id);
+    relight();
+  });
+  $("moves").append(b);
+}
+$("reset").addEventListener("click", () => {
+  moves = [];
+  relight();
+});
+$("copy").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText($("code").textContent ?? "");
+    $("status").textContent = "Copied.";
+  } catch {
+    (document.querySelector("details") as HTMLDetailsElement).open = true;
+    $("status").textContent = "Copying is blocked here: select the code above.";
+  }
+});
+
+// The lights are aimed at the hero: aim again when the layout changes.
+let timer: ReturnType<typeof setTimeout> | undefined;
+addEventListener("resize", () => {
+  clearTimeout(timer);
+  timer = setTimeout(relight, 150);
+});
+show(current);

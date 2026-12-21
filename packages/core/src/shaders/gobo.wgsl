@@ -7,6 +7,8 @@ const GOBO_WATER = 4u;
 // Window frame bars, half their width in cells; blind slats' open half-gap.
 const GOBO_BAR = 0.035;
 const GOBO_GAP = 0.22;
+// The leaves' average openness (measured over 10⁶ points).
+const GOBO_LEAF_MEAN = 0.28;
 
 fn goboHash(c: vec2f) -> f32 {
   return fract(sin(dot(c, vec2f(127.1, 311.7))) * 43758.5453);
@@ -66,14 +68,31 @@ fn goboAt(l: Light, index: u32, p: vec2f, z: f32, lp: vec2f) -> f32 {
     open = goboBand(abs(fract(c.y) - 0.5), GOBO_GAP, f);
     mean = 2.0 * GOBO_GAP;
   } else if (shape == GOBO_LEAVES) {
-    // Dappled light: the canopy blocks most of it; where two octaves of
-    // noise peak there's a gap. The leaves sway with the phase.
-    // The branches sway slowly; the small leaves (the finer octave) flutter.
-    let sway = vec2f(sin(g.w * 1.3), cos(g.w * 0.9)) * 0.2;
-    let flutter = vec2f(sin(g.w * 4.1 + 1.0), cos(g.w * 3.3)) * 0.15;
-    let n = 0.65 * goboNoise(c + sway) + 0.35 * goboNoise(c * 2.3 + flutter + 17.0);
-    open = smoothstep(0.56 - 0.04 - f, 0.56 + 0.04 + f, n);
-    mean = 0.3;
+    // Dappled light. A gap between leaves is a pinhole: whatever its own
+    // shape, it projects a round image of the sun, so the ground is covered
+    // in soft overlapping discs, not in leaf outlines. One disc per cell,
+    // its centre, size and brightness from the cell's hash; the 3 × 3 cells
+    // around p are all that can reach it (a centre is within 0.4 of its cell's
+    // middle, so the next ring's are over 1.1 away; radius + blur ≤ 0.9). The shade left is the product of what
+    // each disc leaves, so overlaps brighten without a seam.
+    // The boughs sway together; each gap also opens and closes on its own.
+    let at = c + vec2f(sin(g.w * 1.3), cos(g.w * 0.9)) * 0.2;
+    let cell = floor(at);
+    // Boughs: a slow noise thins the gaps out in places, so the light
+    // comes in drifts instead of an even polka dot.
+    let bough = goboNoise(c * 0.37 + 11.0);
+    let soft = min(0.06 + f, 0.3);
+    var shade = 1.0;
+    for (var k = 0u; k < 9u; k++) {
+      let o = cell + vec2f(f32(k % 3u), f32(k / 3u)) - 1.0;
+      let h = goboHash(o);
+      let j = fract(h * vec2f(17.3, 61.7)); // more numbers from the one hash
+      let r = min((0.16 + 0.34 * j.x * j.x + 0.05 * sin(g.w * 3.0 + h * 40.0)) * (0.65 + bough), 0.6);
+      let d = distance(at, o + 0.5 + (j.yx - 0.5) * 0.5 + (h - 0.5) * vec2f(0.3, -0.3));
+      shade *= 1.0 - (0.55 + 0.45 * j.y) * (1.0 - smoothstep(r - soft, r + soft, d));
+    }
+    open = 1.0 - shade;
+    mean = GOBO_LEAF_MEAN;
   } else if (shape == GOBO_WATER) {
     // Light off water: a bright net where the ripples focus it, over a
     // steady base. Two crossed, wobbling sine fields; their product is near
