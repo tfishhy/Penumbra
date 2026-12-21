@@ -33,6 +33,15 @@
         <summary>The scene's code</summary>
         <pre><code id="code"></code></pre>
       </details>
+      <details id="own">
+        <summary>Try it on your page</summary>
+        <label for="html">Paste its HTML. Nothing leaves your browser, and its scripts don't run.</label>
+        <textarea id="html" rows="6" spellcheck="false" autocapitalize="off"></textarea>
+        <p class="own-buttons">
+          <button type="button" id="light-own">Light my page</button>
+          <button type="button" id="back" hidden>Back to the example</button>
+        </p>
+      </details>
       <button type="button" class="copy" id="copy">Copy the scene</button>
       <p id="status" class="status" data-state="loading" role="status"></p>
     </aside>
@@ -49,6 +58,7 @@
       </div>
       <p class="motive" id="motive"></p>
     </main>
+    <iframe id="own-page" class="own-page" title="Your page, lit" hidden></iframe>
     <script type="module" src="/src/directions.ts"></script>
   </body>
 </html>

@@ -45,6 +45,7 @@ export default defineConfig({
         tour: resolve(import.meta.dirname, "tour.html"),
         gallery: resolve(import.meta.dirname, "gallery.html"),
         directions: resolve(import.meta.dirname, "directions.html"),
+        directionsPage: resolve(import.meta.dirname, "directions-page.html"),
         fixture: resolve(import.meta.dirname, "fixture.html"),
         hero: resolve(import.meta.dirname, "hero.html"),
         readmeArticle: resolve(import.meta.dirname, "readme-article.html"),

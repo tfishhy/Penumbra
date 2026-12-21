@@ -152,6 +152,50 @@ pre {
     ui-monospace,
     monospace;
 }
+#own label {
+  display: block;
+  margin-bottom: 6px;
+  color: #5c6066;
+}
+#own textarea {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #c9cbc8;
+  border-radius: 8px;
+  color: inherit;
+  resize: vertical;
+  font:
+    13px / 1.5 "JetBrains Mono",
+    ui-monospace,
+    monospace;
+}
+#own textarea:focus-visible {
+  outline: 2px solid #b4530a;
+  outline-offset: 1px;
+}
+.own-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 0 4px;
+}
+.own-buttons button {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid #1c1d1f;
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+}
+.own-page {
+  width: 100%;
+  height: 100vh;
+  border: 0;
+  background: #fff;
+}
+[hidden] {
+  display: none !important;
+}
 .copy {
   min-height: 44px;
   margin-top: 12px;

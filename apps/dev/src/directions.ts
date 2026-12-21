@@ -8,6 +8,7 @@ import {
   MOVE_IDS,
   MOVES,
 } from "penumbra-light/design";
+import type { PageMessage, PageReply } from "./directions-page.ts";
 
 // Lighting directions: pick a source of light, push it with moves, copy the
 // scene. The same functions an agent calls (penumbra-light/design), so what
@@ -184,6 +185,45 @@ function describe(o: DesignOptions) {
   history.replaceState(null, "", `?${q}`);
 }
 
+// Someone's own page, pasted: shown in a frame (directions-page.ts), which
+// composes the direction around that page's hero and answers with the scene.
+let own: string | null = null;
+const frame = $<HTMLIFrameElement>("own-page");
+const send = (html?: string) => {
+  $("status").dataset.state = "loading";
+  frame.contentWindow?.postMessage(
+    {
+      direction: current.id,
+      moves,
+      ...(html === undefined ? {} : { html }),
+      ...(css ? { renderer: "css" as const } : {}),
+    } satisfies PageMessage,
+    location.origin,
+  );
+};
+addEventListener("message", (e: MessageEvent<PageReply | { penumbraPage: "waiting" }>) => {
+  if (e.origin !== location.origin || e.source !== frame.contentWindow || own === null) return;
+  if (e.data.penumbraPage === "waiting") return send(own);
+  if (e.data.penumbraPage !== true) return;
+  describe(e.data.options);
+  const status = $("status");
+  status.dataset.state = "ready";
+  status.dataset.mode = e.data.mode;
+  status.textContent = e.data.raised
+    ? `${e.data.raised} element${e.data.raised === 1 ? "" : "s"} raised.`
+    : 'Nothing here is raised yet: give a card data-depth="8".';
+});
+function lightOwn(html: string) {
+  own = html;
+  scene?.destroy(); // the example's; hidden under the frame
+  scene = null;
+  $("stage").hidden = true;
+  $("back").hidden = false;
+  frame.hidden = false;
+  if (frame.src) send(html);
+  else frame.src = "./directions-page.html"; // it asks for the page once loaded
+}
+
 function show(direction: Direction) {
   current = direction;
   const look = LOOKS[direction.id] as Look;
@@ -223,6 +263,7 @@ function show(direction: Direction) {
         list.scrollLeft = b.offsetLeft - list.offsetLeft - 16;
     }
   }
+  if (own !== null) return send();
   const o = options();
   describe(o);
   const status = $("status");
@@ -246,6 +287,7 @@ function show(direction: Direction) {
 
 /** Lights and night ease to where the moves put them. */
 function relight() {
+  if (own !== null) return send();
   const o = options();
   describe(o);
   const ease = { duration: 500 };
@@ -293,6 +335,18 @@ for (const m of MOVES) {
 $("reset").addEventListener("click", () => {
   moves = [];
   relight();
+});
+$("light-own").addEventListener("click", () => {
+  const html = $<HTMLTextAreaElement>("html").value.trim();
+  if (html) lightOwn(html);
+  else $("html").focus();
+});
+$("back").addEventListener("click", () => {
+  own = null;
+  frame.hidden = true;
+  $("back").hidden = true;
+  $("stage").hidden = false;
+  show(current);
 });
 $("copy").addEventListener("click", async () => {
   try {

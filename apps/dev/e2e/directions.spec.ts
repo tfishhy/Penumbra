@@ -66,3 +66,28 @@ test.describe("on a phone", () => {
     await expect(page.getByRole("radio", { name: "Candle on the table" })).toBeInViewport();
   });
 });
+
+// Roadmap 29.5: someone's own page in place of the example.
+test("a pasted page is lit, and nothing in it runs", async ({ page }) => {
+  const errors = errorsOf(page);
+  await waitForScene(page, "/directions.html?d=raking-light&renderer=css");
+  await page.getByText("Try it on your page").click();
+  await page.locator("#html").fill(`<!doctype html><html><head>
+    <style>body{margin:0;background:#dfe3e0} .card{margin:80px;padding:60px;background:#fff}</style>
+    <script>parent.ran = "head"; document.title = "ran"</script></head>
+    <body onload="parent.ran = 'onload'"><script>parent.ran = "body"</script>
+    <div class="card"><h1>Mine</h1><img src="x" onerror="parent.ran = 'onerror'"></div></body></html>`);
+  await page.getByRole("button", { name: "Light my page" }).click();
+  await expect(page.locator("#status")).toHaveText("1 element raised.");
+  const card = page.frameLocator("#own-page").locator(".card");
+  await expect(card).toHaveAttribute("data-depth", "8");
+  expect(await card.evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe("none");
+  // A move reaches it, and the code is its scene.
+  const before = await page.locator("#code").textContent();
+  await page.getByRole("button", { name: "bolder" }).click();
+  await expect(page.locator("#code")).not.toHaveText(before ?? "");
+  expect(await page.evaluate(() => (window as unknown as { ran?: string }).ran)).toBeUndefined();
+  await page.getByRole("button", { name: "Back to the example" }).click();
+  await expect(page.locator("#hero")).toBeVisible();
+  expect(errors).toEqual([]);
+});
