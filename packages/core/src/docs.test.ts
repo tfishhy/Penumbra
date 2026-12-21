@@ -1,7 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { LAYER_REACH } from "./css-renderer.ts";
 import * as light from "./light.ts";
 import { MATERIAL_NAMES } from "./material.ts";
+import { ANCHOR_MARGIN, ANCHOR_SLACK } from "./overlay.ts";
 import { PRESET_NAMES } from "./presets.ts";
 
 // docs/api.md must show every light, material and preset, each with an
@@ -49,5 +51,22 @@ describe("API docs", () => {
     );
     expect(images.length).toBeGreaterThanOrEqual(40);
     for (const image of images) expect(existsSync(new URL(image, docs)), image).toBe(true);
+  });
+});
+
+// The guide to scrolling (roadmap 26.4) names the engine's own margins with
+// their values, so changing one without the guide fails here.
+describe("the scrolling guide", () => {
+  const guide = readFileSync(new URL("scrolling.md", docs), "utf8");
+
+  it("gives the margins their real values, and how to check a page", () => {
+    expect(guide).toContain(`\`ANCHOR_MARGIN\` (${ANCHOR_MARGIN} px)`);
+    expect(guide).toContain(`\`ANCHOR_SLACK\` (${ANCHOR_SLACK} px)`);
+    expect(guide).toContain(`\`LAYER_REACH\` (${LAYER_REACH} px)`);
+    expect(guide).toContain("stats().lastFrame");
+  });
+
+  it("is linked from troubleshooting", () => {
+    expect(readFileSync(new URL("troubleshooting.md", docs), "utf8")).toContain("(scrolling.md)");
   });
 });
