@@ -682,6 +682,14 @@ export function createScene(options: SceneOptions = {}): Scene {
     }
     renderer = next;
     mode = nextMode;
+    // The fallback has no frame loop to step a fade begun while it loaded
+    // (the pointer already moving, a setNight with a duration): finish it,
+    // or the cursor's would never end and its light stay off for good.
+    if (mode === "css") {
+      if (presenceFade) presence = presenceFade.to;
+      if (glide || (presenceFade && !presence)) pointer = null;
+      fade = nightFade = presenceFade = glide = null;
+    }
     // Everything configured so far (slabs were passed at creation).
     renderer?.setQuality(quality);
     renderer?.setBounce(bounce);

@@ -804,3 +804,55 @@ describe("text-shaped elements without WebGPU (owner's product page)", () => {
     expect(rule).not.toContain("inset");
   });
 });
+
+describe("layers with a fixed part (roadmap 26.1)", () => {
+  const at = (scrollY: number) => ({ scrollX: 0, scrollY, width: 1000, height: 800, margin: 320 });
+  const frame = { view: { ...at(0), margin: 48 }, pointer: { x: 98, y: 108 } };
+  const lamp = resolveLight({ type: "point", x: 300, y: 200, color: "#ffb060" });
+  const cursor = resolveLight({ type: "cursor", color: "#80a0ff" });
+  const bar = resolveLight({ type: "overhead" });
+
+  it("puts the viewport's pools in the part and the page's in the layer", () => {
+    for (const css of [
+      nightLayer([lamp, cursor], 1, at(100), null, frame),
+      poolLayer([lamp, cursor], 0, at(100), null, 0, [], frame),
+      poolLayer([lamp, cursor], 0, at(100), null, 1, [], frame),
+      tintLayer([lamp, cursor], 0, at(100), null, undefined, frame),
+    ]) {
+      const [layer = "", part = "", ...rest] = css.split("\n");
+      expect(rest).toEqual([]);
+      expect(layer).toContain("at 300px 100px");
+      expect(layer).not.toContain("at 98px 108px");
+      expect(part).toContain("> div { position: fixed; inset: -48px;");
+      expect(part).toContain("at 98px 108px");
+      expect(part).not.toContain("at 300px 100px");
+    }
+  });
+
+  it("paints the dark once: in the part when there is one", () => {
+    for (const css of [
+      nightLayer([lamp, cursor], 1, at(0), null, frame),
+      poolLayer([lamp, bar], 0, at(0), null, 0, [], frame),
+    ])
+      expect(css.match(/background: rgb/g)).toHaveLength(1);
+  });
+
+  it("has no part without a light fixed to the viewport", () => {
+    expect(nightLayer([lamp], 1, at(0), null, frame)).toBe(nightLayer([lamp], 1, at(0), null));
+    expect(poolLayer([lamp], 0, at(0), null, 0, [], frame)).toBe(poolLayer([lamp], 0, at(0), null));
+    expect(tintLayer([lamp], 0, at(0), null, undefined, frame)).toBe(
+      tintLayer([lamp], 0, at(0), null),
+    );
+  });
+
+  it("places the tint's cut-outs from the layer's corner, the bar from the viewport's", () => {
+    const warm = resolveLight({ type: "overhead", color: "#ffb060" });
+    const box = { cx: 500, cy: 300, halfW: 60, halfH: 40, z: 20, receiverZ: 0, opacity: 1 };
+    const plain = tintCuts([box], [warm], null, { ...at(0), margin: 0 });
+    const moved = tintCuts([box], [warm], null, { ...at(0), margin: 0 }, { x: -320, y: -320 });
+    expect(plain.cuts).toHaveLength(1);
+    expect(moved.cuts[0]?.x).toBeCloseTo((plain.cuts[0]?.x ?? 0) + 320);
+    expect(moved.cuts[0]?.y).toBeCloseTo((plain.cuts[0]?.y ?? 0) + 320);
+    expect(moved.keeps[0]?.x).toBeCloseTo((plain.keeps[0]?.x ?? 0) + 320);
+  });
+});

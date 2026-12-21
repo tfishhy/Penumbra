@@ -287,3 +287,55 @@ test("data-transmission sets a glass element's shadow in the fallback too", asyn
   console.log(test.info().annotations.at(-1)?.description);
   expect(Math.abs(css - gpu)).toBeLessThanOrEqual(10);
 });
+
+// Roadmap 26.1: a light fixed to the viewport has its pool in a fixed part
+// of the layers. Between a scroll and the next repaint the layer moves with
+// the page and the pool stays under the pointer; and the page is as bright
+// as the GPU draws it, before and after scrolling, in daylight.
+test("the cursor's pool stays with the viewport while its layer scrolls", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=cursor&haze=0&renderer=css");
+  await page.mouse.move(640, 560);
+  await page.evaluate(() => {
+    document.body.style.minHeight = "3000px";
+  });
+  await page.waitForTimeout(400);
+  const r = await page.evaluate(() => {
+    const layer = document.querySelector('[data-penumbra-layer="pool"]');
+    const tops = () => [layer, layer?.firstElementChild].map((e) => e?.getBoundingClientRect().top);
+    const before = tops();
+    window.scrollBy(0, 100);
+    return { before, during: tops() };
+  });
+  expect(r.during[0]).toBe((r.before[0] ?? 0) - 100);
+  expect(r.before[1]).toBe(-48); // the fixed part, LAYER_MARGIN past the edge
+  expect(r.during[1]).toBe(-48);
+});
+
+test("the cursor's pool is as bright as on the GPU after scrolling", async ({ page }) => {
+  test.setTimeout(180_000);
+  const lumas = async (renderer: string) => {
+    await waitForScene(page, `/lab.html?light=cursor&haze=0&theme=light${renderer}`);
+    await page.evaluate(() => {
+      document.body.style.minHeight = "3000px";
+      window.scrollTo(0, 150);
+    });
+    await page.mouse.move(600, 620);
+    await page.mouse.move(640, 620);
+    await page.waitForTimeout(renderer ? 600 : 4000);
+    // Bare page: beside the pointer, and the bottom corners.
+    return (
+      await samplePixels(page, [
+        [640, 600],
+        [20, 700],
+        [1240, 700],
+      ])
+    ).map(luma);
+  };
+  const css = await lumas("&renderer=css");
+  const gpu = await lumas("");
+  console.log(`cursor pool luma css ${css.map(Math.round)} gpu ${gpu.map(Math.round)}`);
+  css.forEach((v, i) => {
+    expect(Math.abs(v - (gpu[i] ?? 0))).toBeLessThanOrEqual(10);
+  });
+  expect((css[0] ?? 0) - (css[2] ?? 0)).toBeGreaterThan(4);
+});

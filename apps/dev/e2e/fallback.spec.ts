@@ -163,6 +163,47 @@ test("a cursor light's shadows follow the pointer", async ({ page }) => {
   await expect.poll(async () => offsetX(await shadowOf(page, ".pillar"))).toBeGreaterThan(2);
 });
 
+// The pointer moving before the fallback has loaded began a fade that
+// nothing stepped: the cursor's light never came on (roadmap 26.1).
+test("a cursor light comes on when the pointer moved during loading", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((r) => {
+    release = r;
+  });
+  await page.route(/css-renderer/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  // Animation frames wait too, so the fade is still under way when the
+  // fallback arrives, however long that takes.
+  await page.addInitScript(() => {
+    const raf = window.requestAnimationFrame.bind(window);
+    const queue = new Map<number, FrameRequestCallback>();
+    let id = 1e9; // never one of the browser's own ids
+    window.requestAnimationFrame = (cb) => {
+      queue.set(++id, cb);
+      return id;
+    };
+    const cancel = window.cancelAnimationFrame.bind(window);
+    window.cancelAnimationFrame = (id) => (queue.delete(id) ? undefined : cancel(id));
+    Object.assign(window, {
+      releaseFrames: () => {
+        window.requestAnimationFrame = raf;
+        for (const cb of queue.values()) raf(cb);
+        queue.clear();
+      },
+    });
+  });
+  await page.goto("/lab.html?light=cursor&renderer=css&theme=light");
+  await page.waitForFunction(() => "penumbra" in window, null, { polling: 50 });
+  const pillar = await box(page, ".pillar");
+  await page.mouse.move(pillar.right + 200, pillar.cy);
+  release();
+  await page.locator("#status[data-state='ready']").waitFor();
+  await page.evaluate(() => (window as unknown as { releaseFrames(): void }).releaseFrames());
+  await expect.poll(async () => offsetX(await shadowOf(page, ".pillar"))).toBeLessThan(-2);
+});
+
 test("each element's edge facing the light catches it (roadmap 11.1)", async ({ page }) => {
   // Dark theme: a white edge shows against a dark card.
   await waitForScene(page, "/fixture.html?renderer=css&theme=dark");

@@ -156,6 +156,39 @@ export interface LampView {
   margin?: number;
 }
 
+/**
+ * The frame of a layer's fixed part (roadmap 26.1): the viewport itself, so
+ * what is drawn in it doesn't change when the page scrolls.
+ */
+export interface FixedFrame {
+  /** The viewport, at scroll 0, with the part's `margin` past its edges. */
+  view: LampView;
+  /** The pointer in the fixed part's px, null when there is none. */
+  pointer: { x: number; y: number } | null;
+}
+
+/** Lights fixed to the viewport rather than placed on the page. */
+const fixedToView = (l: Light) => l.type === "cursor" || l.type === "overhead" || l.type === "edge";
+
+/**
+ * The rule for a layer's fixed part: a child of the layer's element that
+ * holds what follows the viewport (a cursor's or a bar's pool), while the
+ * layer itself scrolls with the page. Its layer's mask applies to it too,
+ * and a mask of a masked element multiplies: a pool of the page leaves
+ * (1 − D) of a layer, one of the viewport (1 − F), and both together
+ * (1 − D)·(1 − F), which is what one mask with the union of both pools
+ * (source-over) leaves. So splitting the pools changes no pixel, and
+ * neither part's rule changes on scroll.
+ */
+const fixedPart = (selector: string, frame: FixedFrame, declarations: string) =>
+  `\n${selector} > div { position: fixed; inset: ${-(frame.view.margin ?? 0)}px;${declarations} }`;
+
+/** A mask that cuts the union of `pools` out of the whole layer. */
+const cutPools = (pools: readonly string[]) =>
+  pools.length
+    ? ` mask-image: linear-gradient(#000, #000), ${pools.join(", ")}; mask-composite: subtract${", add".repeat(pools.length)};`
+    : "";
+
 /** An element as the lamps see it: its box (document px) and heights. */
 export interface LampBox {
   cx: number;
@@ -675,8 +708,9 @@ export const CSS_NIGHT_DARK = 0.88;
  * radial gradients in a mask: the full layer minus the union of the pools
  * (mask-composite: subtract over add). Sky (ambient) and moonlight
  * (directional) fill the room, so the layer is thinner where they are
- * strong, as on the GPU. Pools are in viewport px (`view`), so the rule is
- * rewritten when the page scrolls. Overhead and edge bars cut no pool.
+ * strong, as on the GPU. Pools are in the layer's px (`view`); with `frame`
+ * the cursor's goes in the layer's fixed part instead (fixedPart), so the
+ * rule holds while the page scrolls. Overhead and edge bars cut no pool.
  * Empty when night is 0.
  */
 export function nightLayer(
@@ -684,10 +718,12 @@ export function nightLayer(
   night: number,
   view: LampView,
   pointer: { x: number; y: number } | null,
+  frame?: FixedFrame,
 ): string {
   if (!(night > 0)) return "";
   let fill = 0;
   const pools: string[] = [];
+  const fixed: string[] = [];
   for (const l of lights) {
     if (l.type === "ambient") fill += l.strength * 0.6;
     else if (l.type === "directional") fill += l.intensity * l.strength * 0.5;
@@ -705,21 +741,27 @@ export function nightLayer(
         (l.y1 + l.y2) / 2,
         Math.hypot(l.x2 - l.x1, l.y2 - l.y1) / 2 + l.height * 1.3,
       ];
+    else if (l.type === "cursor" && frame?.pointer)
+      [x, y, r] = [frame.pointer.x, frame.pointer.y, l.height * 1.3];
     else if (l.type === "cursor" && pointer)
       [x, y, r] = [pointer.x + view.scrollX, pointer.y + view.scrollY, l.height * 1.3];
     else continue;
     if (l.radius > 0) r = Math.min(r, l.radius);
     const a = Math.min(Math.max(l.intensity, 0), 1);
-    const at = `${round(x - view.scrollX)}px ${round(y - view.scrollY)}px`;
-    pools.push(
+    const inFrame = frame && l.type === "cursor";
+    const from = inFrame ? frame.view : view;
+    const at = `${round(x - from.scrollX)}px ${round(y - from.scrollY)}px`;
+    (inFrame ? fixed : pools).push(
       `radial-gradient(circle ${round(r)}px at ${at}, rgb(0 0 0 / ${round(a)}) 0, rgb(0 0 0 / ${round(a * 0.85)}) 30%, rgb(0 0 0 / ${round(a * 0.4)}) 65%, transparent)`,
     );
   }
   const dark = round(CSS_NIGHT_DARK * Math.min(night, 1) * (1 - Math.min(fill, 0.85)) * 100) / 100;
-  const mask = pools.length
-    ? ` mask-image: linear-gradient(#000, #000), ${pools.join(", ")}; mask-composite: subtract${", add".repeat(pools.length)};`
-    : "";
-  return `:where(html)::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2147483647; background: rgb(6 8 16 / ${dark});${mask} }`;
+  const paint = ` background: rgb(6 8 16 / ${dark});`;
+  const split = frame && fixed.length > 0;
+  const rule = `:where(html)::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2147483647;${split ? "" : paint}${cutPools(pools)} }`;
+  return split
+    ? rule + fixedPart('[data-penumbra-layer="night"]', frame, paint + cutPools(fixed))
+    : rule;
 }
 
 /** Each stop's paint for a pool E there (an alpha in some colour). */
@@ -851,6 +893,27 @@ function poolShapes(
 }
 
 /**
+ * The pools drawn in the layer itself and those in its fixed part: with a
+ * `frame`, the lights fixed to the viewport go in the fixed part.
+ */
+function splitShapes(
+  lights: readonly Light[],
+  view: LampView,
+  pointer: { x: number; y: number } | null,
+  frame: FixedFrame | undefined,
+): { page: PoolShape[]; fixed: PoolShape[] } {
+  if (!frame) return { page: poolShapes(lights, view, pointer), fixed: [] };
+  return {
+    page: poolShapes(
+      lights.filter((l) => !fixedToView(l)),
+      view,
+      null,
+    ),
+    fixed: poolShapes(lights.filter(fixedToView), frame.view, frame.pointer),
+  };
+}
+
+/**
  * A lamp's pool by day without WebGPU (roadmap 17.1), the CSS twin of the
  * shader's `dim` (poolDim in shadow.ts): away from its positioned lights
  * the page misses their share of the light, so it is dimmed by
@@ -874,11 +937,14 @@ export function poolLayer(
   pointer: { x: number; y: number } | null,
   dark = 0,
   holes: readonly ViewRect[] = [],
+  frame?: FixedFrame,
 ): string {
   const scale = 1 - Math.min(Math.max(night, 0), 1);
   if (!(scale > 0)) return "";
-  const pools = poolShapes(lights, view, pointer);
+  const { page, fixed } = splitShapes(lights, view, pointer, frame);
+  const pools = [...page, ...fixed];
   if (!pools.length) return "";
+  const child = '[data-penumbra-layer="pool"]';
   if (dark > 0) {
     // A dark page (roadmap 19.1): the GPU adds the lamps' light to the page
     // where it lands, DAY_ADD × (1 − e^(−2·i·E)) in their colour (the grey
@@ -886,13 +952,16 @@ export function poolLayer(
     // raised elements' boxes (`holes`, viewport px) cut out of it, as the
     // GPU adds none over their tops (their labels keep their contrast).
     const k = CSS_DAY_ADD * scale * Math.min(dark, 1);
-    const images = pools.map((p) =>
-      p.make((e) => `rgb(${p.rgb} / ${a3(k * (1 - Math.exp(-2 * p.i * e)))})`),
-    );
+    const images = (shapes: readonly PoolShape[]) =>
+      shapes.length
+        ? ` background-image: ${shapes
+            .map((p) => p.make((e) => `rgb(${p.rgb} / ${a3(k * (1 - Math.exp(-2 * p.i * e)))})`))
+            .join(", ")};`
+        : "";
     // Each hole is the element's own rounded box (maskRect), so no square
     // notch of unlit page shows outside a rounded card's corners (23.1).
     const mask = holes.length ? maskLayers([FULL_MASK, ...holes.map(maskRect)], 0) : "";
-    return `:where(html)::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2147483646; mix-blend-mode: screen; background-image: ${images.join(", ")};${mask} }`;
+    return `:where(html)::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2147483646; mix-blend-mode: screen;${images(page)}${mask} }${frame && fixed.length ? fixedPart(child, frame, images(fixed)) : ""}`;
   }
   let sum = 0;
   let peak = 0;
@@ -902,8 +971,12 @@ export function poolLayer(
   }
   const dim = a3(POOL_SHARE * peak * scale);
   if (!(dim > 0)) return "";
-  const images = pools.map((p) => p.make((e) => `rgb(0 0 0 / ${a3((p.i / sum) * e)})`));
-  return `:where(html)::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2147483646; background: rgb(0 0 0 / ${dim}); mask-image: linear-gradient(#000, #000), ${images.join(", ")}; mask-composite: subtract${", add".repeat(images.length)}; }`;
+  const cut = (shapes: readonly PoolShape[]) =>
+    cutPools(shapes.map((p) => p.make((e) => `rgb(0 0 0 / ${a3((p.i / sum) * e)})`)));
+  const paint = ` background: rgb(0 0 0 / ${dim});`;
+  const split = frame && fixed.length > 0;
+  const rule = `:where(html)::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2147483646;${split ? "" : paint}${cut(page)} }`;
+  return split ? rule + fixedPart(child, frame, paint + cut(fixed)) : rule;
 }
 
 /** TINT_GAIN and TINT_MAX in shadows.wgsl. */
@@ -1047,13 +1120,15 @@ export function tints(l: Light): boolean {
  * tube's diagonal shadow cuts a little more than it covers). Only elements
  * resting on the page: a nested element's shadow lies on its parent's kept
  * face. `pointer` is the cursor in document px; boxes are in document px;
- * the result is in viewport px.
+ * the result is in px from `origin` (document px), the viewport's corner by
+ * default, or the layer's.
  */
 export function tintCuts(
   boxes: readonly LampBox[],
   lights: readonly Light[],
   pointer: readonly [number, number] | null,
   view: LampView,
+  origin: { x: number; y: number } = { x: view.scrollX, y: view.scrollY },
 ): { cuts: ViewRect[]; keeps: ViewRect[] } {
   const cuts: ViewRect[] = [];
   const keeps = new Set<LampBox>();
@@ -1072,8 +1147,8 @@ export function tintCuts(
     const hw = box.halfW + wider / 2 + spread;
     const hh = box.halfH + taller / 2 + spread;
     cuts.push({
-      x: box.cx + dx - hw - view.scrollX,
-      y: box.cy + dy - hh - view.scrollY,
+      x: box.cx + dx - hw - origin.x,
+      y: box.cy + dy - hh - origin.y,
       w: 2 * hw,
       h: 2 * hh,
       blur: sigma,
@@ -1142,8 +1217,8 @@ export function tintCuts(
   return {
     cuts,
     keeps: [...keeps].map((b) => ({
-      x: b.cx - b.halfW - view.scrollX,
-      y: b.cy - b.halfH - view.scrollY,
+      x: b.cx - b.halfW - origin.x,
+      y: b.cy - b.halfH - origin.y,
       w: 2 * b.halfW,
       h: 2 * b.halfH,
       radius: b.radius ?? 0,
@@ -1157,20 +1232,27 @@ export function tintLayer(
   view: LampView,
   pointer: { x: number; y: number } | null,
   holes: { cuts: readonly ViewRect[]; keeps: readonly ViewRect[] } = { cuts: [], keeps: [] },
+  frame?: FixedFrame,
 ): string {
   const scale = 1 - Math.min(Math.max(night, 0), 1);
   if (!(scale > 0)) return "";
-  const images: string[] = [];
-  for (const p of poolShapes(lights, view, pointer)) {
-    const [r, g, b] = p.color;
-    const peak = Math.max(r, g, b);
-    if (!(peak > 0)) continue;
-    const saturation = 1 - Math.min(r, g, b) / peak;
-    if (saturation <= 0.01) continue;
-    const chroma = [r, g, b].map((c) => round((c / peak) * 255)).join(" ");
-    const k = CSS_TINT_GAIN * p.intensity * saturation * scale;
-    images.unshift(p.make((e) => `rgb(${chroma} / ${a3(Math.min(k * e, CSS_TINT_MAX))})`));
-  }
+  const veils = (shapes: readonly PoolShape[]) => {
+    const out: string[] = [];
+    for (const p of shapes) {
+      const [r, g, b] = p.color;
+      const peak = Math.max(r, g, b);
+      if (!(peak > 0)) continue;
+      const saturation = 1 - Math.min(r, g, b) / peak;
+      if (saturation <= 0.01) continue;
+      const chroma = [r, g, b].map((c) => round((c / peak) * 255)).join(" ");
+      const k = CSS_TINT_GAIN * p.intensity * saturation * scale;
+      out.unshift(p.make((e) => `rgb(${chroma} / ${a3(Math.min(k * e, CSS_TINT_MAX))})`));
+    }
+    return out;
+  };
+  const shapes = splitShapes(lights, view, pointer, frame);
+  const images = veils(shapes.page);
+  const fixed = veils(shapes.fixed);
   // A coloured sun lights the whole page, so its veil is flat: the same β
   // with E = 1 (the GPU's pool for a directional light, roadmap 21.2). Over
   // the lamps' gradients (each lamp is painted over it, as it is nearer).
@@ -1184,7 +1266,7 @@ export function tintLayer(
     const a = a3(Math.min(CSS_TINT_GAIN * l.intensity * saturation * scale, CSS_TINT_MAX));
     images.push(`linear-gradient(rgb(${chroma} / ${a}), rgb(${chroma} / ${a}))`);
   }
-  if (!images.length) return "";
+  if (!images.length && !fixed.length) return "";
   // The mask (tintCuts): layers listed top to bottom are the kept boxes, the
   // full layer, then the cuts. mask-composite works from the bottom up, each
   // layer onto the result below it: the cuts add into their union, the full
@@ -1196,18 +1278,20 @@ export function tintLayer(
         holes.keeps.length,
       )
     : "";
-  return `[data-penumbra-tint] { position: fixed; inset: 0; pointer-events: none; z-index: 2147483646; background-image: ${images.join(", ")};${mask} }`;
+  const background = (list: readonly string[]) =>
+    list.length ? ` background-image: ${list.join(", ")};` : "";
+  return `[data-penumbra-tint] { position: fixed; inset: 0; pointer-events: none; z-index: 2147483646;${background(images)}${mask} }${frame && fixed.length ? fixedPart("[data-penumbra-tint]", frame, background(fixed)) : ""}`;
 }
 
 /**
- * How far the fallback's layers reach past the viewport on every side, CSS
- * px (roadmap 25.1): drawn already for the strip a flick scrolls into
- * before the next repaint moves them.
+ * How far the layers' fixed parts (fixedPart) reach past the viewport on
+ * every side, CSS px: room for a phone's toolbar sliding away, which grows
+ * the visible page before the browser reports a new viewport.
  */
 export const LAYER_MARGIN = 48;
 /**
- * How far the layers reach past the viewport when no light is fixed to it
- * (roadmap 25.1): they then stay put while the page scrolls inside them,
+ * How far the layers reach past the viewport on every side, CSS px
+ * (roadmap 25.1, 26.1): they stay put while the page scrolls inside them,
  * and move (and repaint) once the viewport comes LAYER_SLACK from their
  * edge, every ~LAYER_REACH px of scrolling.
  */
@@ -1266,15 +1350,16 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   // rather than fixed layers. Their pools and cut-outs are drawn for
   // document positions; a fixed layer stayed put while the browser scrolled
   // the page on its own thread, so they slid off their elements until the
-  // next repaint and snapped back (iPhone Safari above all). Placed at the
-  // scroll offset, LAYER_MARGIN px larger on every side, each repaint moves
-  // and redraws them together, and between repaints they scroll with the
-  // page; the margin is drawn already for the strip a flick scrolls into.
+  // next repaint and snapped back (iPhone Safari above all). In the
+  // document they scroll with the page. The pools of lights fixed to the
+  // viewport are the opposite case, so each layer has a fixed part for them
+  // (fixedPart, roadmap 26.1).
   const anchor = createDocumentAnchor();
   anchor.box.dataset.penumbraLayers = "";
   const layerEl = (name: string) => {
     const el = document.createElement("div");
     el.dataset.penumbraLayer = name;
+    el.append(document.createElement("div")); // its fixed part (fixedPart)
     anchor.box.append(el);
     return el;
   };
@@ -1295,19 +1380,15 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     height: document.documentElement.clientHeight,
   });
   const writeNight = (page: LampView = viewNow()) => {
-    // The layers' own frame (document px): where they are, and how far
-    // they reach past the viewport. With a light fixed to the viewport (the
-    // cursor, a bar) they are rewritten every scroll frame anyway: centred
-    // on the viewport, LAYER_MARGIN larger. Otherwise nothing in them
-    // moves with the viewport, so they stay put while the viewport is
-    // inside them (LAYER_REACH past it on every side) and their rules don't
-    // change: no style, layout or mask repaint while the page scrolls
-    // (25.1 measured 15–57 ms of main thread per scroll frame before).
-    const follows = lights.some(
-      (l) => l.type === "cursor" || l.type === "overhead" || l.type === "edge",
-    );
-    const m = follows ? LAYER_MARGIN : LAYER_REACH;
-    const slack = follows ? 0 : LAYER_SLACK;
+    // The layers' own frame (document px): where they are. They stay put
+    // while the viewport is inside them (LAYER_REACH past it on every side)
+    // and what follows the viewport is in their fixed parts, so their rules
+    // don't change: no style, layout or mask repaint while the page scrolls
+    // (25.1 measured 15–57 ms of main thread per scroll frame before). Only
+    // a coloured cursor or bar still moves something: its shadows, and so
+    // the tint's cut-outs.
+    const m = LAYER_REACH;
+    const slack = LAYER_SLACK;
     const w = page.width + 2 * m;
     const h = page.height + 2 * m;
     const inside =
@@ -1321,10 +1402,10 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     if (!inside) layerAt = { x: page.scrollX - m, y: page.scrollY - m, w, h };
     const area = layerAt ?? { x: page.scrollX - m, y: page.scrollY - m, w, h };
     const view: LampView = { ...page, scrollX: area.x, scrollY: area.y, margin: m };
-    // The pointer (viewport px) in the layers' frame.
-    const at = pointer && {
-      x: pointer.x + page.scrollX - area.x,
-      y: pointer.y + page.scrollY - area.y,
+    // The layers' fixed parts: the viewport, LAYER_MARGIN px larger.
+    const frame: FixedFrame = {
+      view: { ...page, scrollX: 0, scrollY: 0, margin: LAYER_MARGIN },
+      pointer: pointer && { x: pointer.x + LAYER_MARGIN, y: pointer.y + LAYER_MARGIN },
     };
     // The viewport, not the layers: they reach past the page's end, clipped,
     // and re-measuring for them would lay the page out every frame.
@@ -1346,20 +1427,22 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       lights,
       night,
       view,
-      at,
+      null,
       tracking
         ? tintCuts(
             lit.flatMap((e) => (e.box ? [e.box] : [])),
             lights,
-            at ? [at.x + view.scrollX, at.y + view.scrollY] : null,
-            view,
+            pointer ? [pointer.x + page.scrollX, pointer.y + page.scrollY] : null,
+            page,
+            area,
           )
         : undefined,
+      frame,
     );
     const place = `position: absolute; left: ${round(area.x)}px; top: ${round(area.y)}px; width: ${round(w)}px; height: ${round(h)}px;`;
     const text = [
-      nightLayer(lights, night, view, at),
-      poolLayer(lights, night, view, at, pageDark, holes),
+      nightLayer(lights, night, view, null, frame),
+      poolLayer(lights, night, view, null, pageDark, holes, frame),
       tint,
     ]
       .filter(Boolean)

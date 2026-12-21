@@ -45,7 +45,7 @@ Work that does run while the page looks still:
 | Hover and press lifts | A frame per step while the depth eases (about 0.2 s), then nothing. |
 | Cursor lights and follow-spots | A pointer listener. A redraw per pointer move (and per scroll for follow-spots). |
 | Media lights (`data-light` on `<video>`, `<canvas>`, `<img>`) | Every 250 ms (`MEDIA_SAMPLE_MS`), live media is drawn into an 8 × 8 canvas and averaged. There's a redraw only if the colour moved. A paused video or a loaded image is sampled once. |
-| CSS fallback | No per-frame JS. A rescan on DOM changes. With lamps on, one box read per element on layout changes, and one string per element per cursor frame. With a viewport-fixed lamp (cursor, overhead, edge) or `night`, it repaints on scroll. |
+| CSS fallback | No per-frame JS. A rescan on DOM changes. With lamps on, one box read per element on layout changes, and one string per element per cursor frame. The light layers stay put while the page scrolls. With a viewport-fixed lamp (cursor, overhead, edge), the elements within its reach get a new shadow each scroll frame. |
 
 ## What costs what
 

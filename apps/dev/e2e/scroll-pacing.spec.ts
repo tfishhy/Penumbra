@@ -17,7 +17,7 @@ import { waitForScene } from "./pixels.ts";
 // Times here are noisy (software paint, one CPU shared with the GPU
 // process): they are recorded, not asserted. The counts are exact.
 
-type Scene = { destroy(): void; setNight(n: number): void };
+type Scene = { destroy(): void; setNight(n: number): void; setLights(l: object[]): void };
 
 async function scrollFrames(page: Page, frames: number) {
   const cdp = await page.context().newCDPSession(page);
@@ -70,6 +70,52 @@ for (const [name, query, night] of [
     console.log(line);
     expect(on.styles).toBe(0);
     expect(on.layouts).toBe(0);
+  });
+}
+
+// Roadmap 26.1: a cursor's or a bar's pool follows the viewport. It sat in
+// the same layer as the page's pools, so the layers were rewritten on every
+// scroll frame (29 times in 30). It is now in a fixed part of its own. What
+// still changes is the shadow of an element within the light's reach: the
+// light moves over the page, so the shadow must. Out of its reach (the
+// second case) nothing is restyled at all.
+for (const [name, query, reach] of [
+  ["the lab's cursor", "light=cursor", 900],
+  ["a cursor away from the cards", "light=cursor", 120],
+  ["the lab's cursor at night", "light=cursor&night", 900],
+  ["the lab's overhead bar", "light=overhead", 0],
+] as const) {
+  test(`scrolling under ${name} without WebGPU leaves the layers alone`, async ({ page }) => {
+    await waitForScene(page, `/lab.html?${query}&haze=0&renderer=css`);
+    await page.mouse.move(1270, 700);
+    await page.evaluate(
+      ([reach, night]) => {
+        document.body.style.minHeight = "3000px";
+        const scene = (window as unknown as { penumbra: Scene }).penumbra;
+        if (reach) scene.setLights([{ type: "cursor", height: 80, radius: reach }]);
+        if (night) scene.setNight(0.8);
+        const w = window as unknown as { layerWrites: number };
+        w.layerWrites = 0;
+        const sheet = document.querySelector("style[data-penumbra-night]");
+        if (!sheet) throw new Error("no layers");
+        setTimeout(() => {
+          new MutationObserver((l) => {
+            w.layerWrites += l.length;
+          }).observe(sheet, { childList: true, characterData: true, subtree: true });
+        }, 300);
+      },
+      [reach, query.includes("night")] as const,
+    );
+    await page.waitForTimeout(600);
+    const on = await scrollFrames(page, 30);
+    const writes = await page.evaluate(
+      () => (window as unknown as { layerWrites: number }).layerWrites,
+    );
+    const line = `${name} css: ${on.perFrameMs.toFixed(1)} ms/frame, ${writes} layer writes, ${on.styles} style recalcs in 30 frames`;
+    test.info().annotations.push({ type: "pacing", description: line });
+    console.log(line);
+    expect(writes).toBe(0);
+    if (reach === 120) expect(on.styles).toBe(0);
   });
 }
 
