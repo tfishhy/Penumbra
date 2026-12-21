@@ -99,7 +99,7 @@ fn receiverAt(p: vec2f, tile: u32, pxPerCss: f32) -> Receiver {
       // covered): the page's shading, often a shadow, then reaches right up
       // to the icon's edge. Outward, the band would show the unshaded page
       // between the icon and its shadow: a light seam.
-      let texelCss = 2.0 * max(s.rect.z, s.rect.w) / 128.0;
+      let texelCss = maskTexel(s.mask, s.rect.zw);
       let width = max(texelCss, 2.0 / pxPerCss);
       let inward = min(0.35 * texelCss, 0.5 / pxPerCss);
       sdCss = (0.5 - maskCover(s.mask, local, s.rect.zw, 0.0)) * width + inward;

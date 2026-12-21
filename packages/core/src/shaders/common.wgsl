@@ -391,7 +391,8 @@ fn lightFalloff(l: Light, p: vec2f, lp: vec2f) -> f32 {
 // by sigma. sigma < 0 means "no shadow".
 // --- Alpha-shaped shadows (mask atlas, see src/mask.ts) ---------------------
 //
-// The atlas holds MASK_SLOTS shapes in 128 px slots, 4 × 2, each with the
+// The atlas holds MASK_SLOTS cells of 256 px, 4 × 2; a shape takes one, or
+// for a wide heading two or four side by side (maskSpan). Each has the
 // element's box drawn over its middle 128 px (the rest is room for blur),
 // and a mip chain. A shadow blurred by σ looks like the shape filtered by a
 // kernel about 2σ wide, so we sample the mip level whose texel is 2σ:
@@ -402,6 +403,17 @@ fn lightFalloff(l: Light, p: vec2f, lp: vec2f) -> f32 {
 @group(0) @binding(20) var maskAtlas: texture_2d<f32>;
 @group(0) @binding(21) var maskSampler: sampler; // trilinear, clamp
 
+// A shape takes 1, 2 or 4 cells side by side: `slot` is its first cell
+// + 8·log2(cells) (maskCode in src/mask.ts).
+fn maskCells(slot: i32) -> f32 {
+  return f32(1 << u32(slot / 8));
+}
+// CSS px per texel of level 0, the coarser way, for a shape of half size
+// `half`.
+fn maskTexel(slot: i32, half: vec2f) -> f32 {
+  return max(2.0 * half.x / maskCells(slot), 2.0 * half.y) / 128.0;
+}
+
 // How much of the shadow of mask `slot` covers `local` (relative to the
 // shadow's centre, in the slab's frame), for a shadow of half size `half`.
 fn maskCover(slot: i32, local: vec2f, half: vec2f, sigma: f32) -> f32 {
@@ -409,11 +421,11 @@ fn maskCover(slot: i32, local: vec2f, half: vec2f, sigma: f32) -> f32 {
   if (any(abs(t) >= vec2f(1.0))) {
     return 0.0; // past the slot's padding
   }
-  let inSlot = 0.5 + 0.5 * t; // the box covers the middle half of the slot
-  let cell = vec2f(f32(slot % 4), f32(slot / 4));
-  let uv = (cell + inSlot) * vec2f(0.25, 0.5);
-  let texelCss = 2.0 * max(half.x, half.y) / 128.0; // CSS px per level-0 texel
-  let lod = clamp(log2(max(2.0 * sigma / texelCss, 1.0)), 0.0, 6.0);
+  let cells = maskCells(slot);
+  let first = slot % 8;
+  let inSlot = (0.5 + 0.5 * t) * vec2f(cells, 1.0); // the box covers its middle half
+  let uv = (vec2f(f32(first % 4), f32(first / 4)) + inSlot) * vec2f(0.25, 0.5);
+  let lod = clamp(log2(max(2.0 * sigma / maskTexel(slot, half), 1.0)), 0.0, 6.0);
   return textureSampleLevel(maskAtlas, maskSampler, uv, lod).a;
 }
 

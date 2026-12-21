@@ -10,13 +10,16 @@
         font: 13px system-ui, sans-serif; }
       .poster { margin: 40px 60px; padding: 48px 56px; border-radius: 10px; background: #fbf8f2; }
       h1 { display: inline-block; margin: 0; font-size: 120px; line-height: 1; letter-spacing: 0.04em; }
+      /* ?wide: a heading as on a landing page, two lines and ~900 px across. */
+      .wide h1 { width: 900px; font-size: 96px; }
       p { max-width: 520px; font: 18px/1.5 system-ui, sans-serif; }
     </style>
   </head>
   <body>
     <!-- Letters that cast shadows (roadmap 12.3): a display heading with
          data-depth-shape="text" casts the shadow of its glyphs, not its box.
-         ?shape=box drops the attribute, for comparison; ?theme=dark. -->
+         ?shape=box drops the attribute, for comparison; ?wide is a two-line
+         heading 900 px across; ?theme=dark. -->
     <header class="top">
       <strong>Letters that cast shadows</strong>
       <output id="status" data-state="starting">starting…</output>

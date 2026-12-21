@@ -3,17 +3,24 @@
 // an element with data-depth-shape (dom-sync.ts), so pages without shapes
 // don't carry it.
 import {
+  MASK_COLUMNS,
   MASK_CONTENT_PX,
   MASK_MIPS,
   MASK_SLOT_PX,
   MASK_SLOTS,
   type MaskImage,
   type MaskRegistry,
+  maskCode,
+  maskSpan,
 } from "./mask.ts";
 
-/** A shape's slot; `drawn` once its first image is ready; `ticket` names its latest draw. */
+/**
+ * A shape's first cell and how many it takes side by side; `drawn` once its
+ * first image is ready; `ticket` names its latest draw.
+ */
 interface Shape {
   slot: number;
+  span: number;
   drawn: boolean;
   ticket: number;
 }
@@ -22,7 +29,23 @@ interface Shape {
 export function createMaskRegistry(onReady: () => void): MaskRegistry {
   // null: it can't be drawn (keep the box shadow).
   const shapes = new Map<Element, Shape | null>();
-  const free = Array.from({ length: MASK_SLOTS }, (_, i) => i);
+  const free = new Set(Array.from({ length: MASK_SLOTS }, (_, i) => i));
+  const cells = (slot: number, span: number) => Array.from({ length: span }, (_, i) => slot + i);
+  const release = (s: Shape) => {
+    for (const c of cells(s.slot, s.span)) free.add(c);
+  };
+  // The first run of `span` free cells within a row, or a shorter run when
+  // the atlas has no room for that many: coarser, but still its shape.
+  const take = (span: number): { slot: number; span: number } | null => {
+    for (let slot = 0; slot < MASK_SLOTS; slot += span) {
+      if ((slot % MASK_COLUMNS) + span > MASK_COLUMNS) continue;
+      const run = cells(slot, span);
+      if (!run.every((c) => free.has(c))) continue;
+      for (const c of run) free.delete(c);
+      return { slot, span };
+    }
+    return span > 1 ? take(span / 2) : null;
+  };
   let ready: MaskImage[] = [];
   const isText = (el: Element) => (el as HTMLElement).dataset.depthShape === "text";
 
@@ -33,7 +56,7 @@ export function createMaskRegistry(onReady: () => void): MaskRegistry {
     try {
       const image = await sourceOf(el);
       if (stale()) return;
-      ready.push({ slot: s.slot, levels: mipChain(image) });
+      ready.push({ slot: s.slot, levels: mipChain(image, s.span) });
       s.drawn = true;
       onReady();
     } catch {
@@ -41,7 +64,7 @@ export function createMaskRegistry(onReady: () => void): MaskRegistry {
       // redraw that fails keeps the shape it had.)
       if (!stale() && !s.drawn) {
         shapes.set(el, null);
-        free.push(s.slot);
+        release(s);
       }
     }
   };
@@ -49,10 +72,11 @@ export function createMaskRegistry(onReady: () => void): MaskRegistry {
   return {
     slotFor(el) {
       const known = shapes.get(el);
-      if (known !== undefined) return known?.drawn ? known.slot : undefined;
-      const slot = free.shift();
-      if (slot === undefined) return undefined; // atlas full
-      const s = { slot, drawn: false, ticket: 0 };
+      if (known !== undefined) return known?.drawn ? maskCode(known.slot, known.span) : undefined;
+      const { width, height } = el.getBoundingClientRect();
+      const place = take(maskSpan(width, height));
+      if (!place) return undefined; // atlas full
+      const s = { ...place, drawn: false, ticket: 0 };
       shapes.set(el, s);
       void rasterise(el, s);
       return undefined;
@@ -66,7 +90,7 @@ export function createMaskRegistry(onReady: () => void): MaskRegistry {
       for (const [el, s] of shapes) {
         if (els.has(el)) continue;
         shapes.delete(el);
-        if (s) free.push(s.slot);
+        if (s) release(s);
       }
     },
     redraw(el) {
@@ -115,20 +139,30 @@ async function sourceOf(el: Element): Promise<ImageBitmap> {
   }
 }
 
-/** The slot's mip chain: the shape in the middle of level 0, then halvings. */
-function mipChain(image: ImageBitmap): OffscreenCanvas[] {
+/**
+ * The slot's mip chain: the shape in the middle of level 0 (`span` cells
+ * wide), then halvings. Every level is drawn with high-quality smoothing,
+ * the first above all: it shrinks the shape's own image, often several
+ * times over, and the default reads only a few of the pixels under each
+ * texel, which left grain in the letters' edges.
+ */
+function mipChain(image: ImageBitmap, span: number): OffscreenCanvas[] {
   const levels: OffscreenCanvas[] = [];
   const pad = (MASK_SLOT_PX - MASK_CONTENT_PX) / 2;
-  const base = new OffscreenCanvas(MASK_SLOT_PX, MASK_SLOT_PX);
-  base.getContext("2d")?.drawImage(image, pad, pad, MASK_CONTENT_PX, MASK_CONTENT_PX);
+  const base = new OffscreenCanvas(MASK_SLOT_PX * span, MASK_SLOT_PX);
+  const ctx = base.getContext("2d");
+  if (ctx) {
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(image, pad * span, pad, MASK_CONTENT_PX * span, MASK_CONTENT_PX);
+  }
   levels.push(base);
   for (let l = 1; l < MASK_MIPS; l++) {
     const size = MASK_SLOT_PX >> l;
-    const level = new OffscreenCanvas(size, size);
+    const level = new OffscreenCanvas(size * span, size);
     const ctx = level.getContext("2d");
     if (ctx) {
       ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(levels[l - 1] as OffscreenCanvas, 0, 0, size, size);
+      ctx.drawImage(levels[l - 1] as OffscreenCanvas, 0, 0, size * span, size);
     }
     levels.push(level);
   }

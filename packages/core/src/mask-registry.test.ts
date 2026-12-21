@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { maskCode, maskSpan } from "./mask.ts";
 
 // No DOM in Node: the text rasteriser is mocked (each call returns a promise
 // the test resolves), and OffscreenCanvas is a stub that records nothing.
@@ -12,7 +13,11 @@ vi.mock("./mask-text.ts", () => ({
 
 const { createMaskRegistry } = await import("./mask-registry.ts");
 
-const text = () => ({ dataset: { depthShape: "text" } }) as unknown as Element;
+const text = (width = 100, height = 40) =>
+  ({
+    dataset: { depthShape: "text" },
+    getBoundingClientRect: () => ({ width, height }),
+  }) as unknown as Element;
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 beforeEach(() => {
@@ -87,7 +92,7 @@ describe("text shapes", () => {
 
   it("give back the slot of an element removed while it was still drawing", async () => {
     const reg = createMaskRegistry(() => {});
-    const els = Array.from({ length: 8 }, text);
+    const els = Array.from({ length: 8 }, () => text());
     for (const el of els) reg.slotFor(el);
     const late = text();
     expect(reg.slotFor(late)).toBeUndefined(); // atlas full
@@ -95,5 +100,42 @@ describe("text shapes", () => {
     reg.slotFor(late);
     await flush();
     expect(draws.map((d) => d.el)).toContain(late);
+  });
+});
+
+// Roadmap 27.1: a wide heading squeezed into one square cell cast a grainy,
+// smeared shadow. It takes several cells side by side.
+describe("wide shapes", () => {
+  it("take as many cells as make their texels about square", () => {
+    expect(maskSpan(32, 32)).toBe(1); // an icon
+    expect(maskSpan(128, 20)).toBe(1); // already one texel per px
+    expect(maskSpan(300, 120)).toBe(2);
+    expect(maskSpan(900, 160)).toBe(4);
+    expect(maskSpan(900, 900)).toBe(1); // squeezed alike both ways
+  });
+
+  it("get a run of cells in one row, shorter when there's no room", async () => {
+    const reg = createMaskRegistry(() => {});
+    const els = [text(), text(900, 160), text(900, 160), text(300, 120)];
+    for (const el of els) reg.slotFor(el);
+    await flush();
+    for (const d of draws) d.resolve({});
+    await flush();
+    // The icon-sized one in cell 0; the first heading in the whole second
+    // row; the next has two cells left (2 and 3); the last, the one beside.
+    expect(els.map((el) => reg.slotFor(el))).toEqual([
+      maskCode(0, 1),
+      maskCode(4, 4),
+      maskCode(2, 2),
+      maskCode(1, 1),
+    ]);
+    // Freed together, taken together.
+    reg.retain(new Set([els[0] as Element, els[2] as Element, els[3] as Element]));
+    const next = text(900, 160);
+    reg.slotFor(next);
+    await flush();
+    draws.at(-1)?.resolve({});
+    await flush();
+    expect(reg.slotFor(next)).toBe(maskCode(4, 4));
   });
 });

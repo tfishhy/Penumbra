@@ -29,8 +29,31 @@ export const MASK_ROWS = 2;
 /** Mip levels: down to 4 px per slot, so no level mixes two slots. */
 export const MASK_MIPS = 7;
 
+/**
+ * How many atlas cells side by side a shape of this size (CSS px) takes:
+ * 1, 2 or 4 (roadmap 27.1). One cell gives the box MASK_CONTENT_PX texels
+ * across whatever its width, so a 900 px heading got one texel per 7 px
+ * across and one per 1 px down: its letters' shadows came out grainy and
+ * smeared sideways. Doubled until a texel is about as wide as it is tall,
+ * and never past one texel per CSS px, which small shapes (icons) already
+ * have in one cell.
+ */
+export function maskSpan(width: number, height: number): number {
+  const target = Math.max(height / MASK_CONTENT_PX, 1); // CSS px per texel, down
+  let span = 1;
+  while (span < MASK_COLUMNS && width / (MASK_CONTENT_PX * span) > target * 1.5) span *= 2;
+  return span;
+}
+
+/**
+ * A shape's place in the atlas as one number, the slab's `mask`: its first
+ * cell, plus MASK_SLOTS × log2(cells). maskCover() in common.wgsl undoes it.
+ */
+export const maskCode = (cell: number, span: number) => cell + MASK_SLOTS * Math.log2(span);
+
 /** One rasterised slot: its mip chain, largest first. */
 export interface MaskImage {
+  /** Its first cell in the atlas. */
   slot: number;
   /** Mip chain, largest first: canvases, or bitmaps once sent to a worker. */
   levels: (OffscreenCanvas | ImageBitmap)[];

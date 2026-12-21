@@ -80,3 +80,27 @@ test("changing the text draws the new letters' shadow", async ({ page }) => {
   expect(spread(was)).toBeGreaterThan(40);
   expect(spread(after)).toBeLessThan(15);
 });
+
+// Roadmap 27.1: every shape was squeezed into the same square of the atlas,
+// so a heading 900 px across got one texel per 7 px: its letters' shadows
+// were grainy, doubled and edged with light. A word casts the same shadow
+// in a wide heading as it does alone.
+test("a wide heading casts the shadow each of its words would", async ({ page }) => {
+  const word = async (path: string) => {
+    await waitForScene(page, path);
+    await page.waitForTimeout(1500); // the letters rasterise, then upload
+    const b = await box(page, "#title");
+    const points: [number, number][] = [];
+    // "Light" and its shadow, short of the next word's.
+    for (let y = -10; y < 110; y += 2)
+      for (let x = -10; x < 240; x += 2) points.push([b.x + x, b.y + y]);
+    return (await samplePixels(page, points)).map(luma);
+  };
+  const alone = await word("/letters.html?wide=word");
+  const inside = await word("/letters.html?wide");
+  const off = alone.reduce((sum, v, i) => sum + Math.abs(v - (inside[i] ?? 0)), 0) / alone.length;
+  const line = `mean difference ${off.toFixed(2)} levels`;
+  test.info().annotations.push({ type: "wide heading", description: line });
+  console.log(line);
+  expect(off).toBeLessThan(4);
+});

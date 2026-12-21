@@ -1,7 +1,8 @@
 import { createScene, type Quality } from "penumbra-light";
 
 // Letters that cast shadows (roadmap 12.3). ?shape=box: the heading casts
-// its box's shadow instead. ?theme=dark.
+// its box's shadow instead. ?wide: a large two-line heading.
+// ?theme=dark.
 const params = new URLSearchParams(location.search);
 const theme = params.get("theme") === "dark" ? "dark" : "light";
 if (theme === "dark") {
@@ -12,6 +13,16 @@ if (theme === "dark") {
 }
 if (params.get("shape") === "box")
   document.querySelector("#title")?.removeAttribute("data-depth-shape");
+
+// ?wide: two lines, ~900 px across (roadmap 27.1).
+if (params.has("wide")) {
+  document.body.classList.add("wide");
+  const title = document.querySelector<HTMLElement>("#title");
+  // ?wide=word: its first word alone, in a box that just fits it.
+  const word = params.get("wide") === "word";
+  if (title) title.textContent = word ? "Light" : "Light that lands on your page";
+  if (title && word) title.style.width = "auto";
+}
 
 const scene = createScene({
   theme,

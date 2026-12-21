@@ -996,7 +996,7 @@ export function createShadowPass(
         device.queue.copyExternalImageToTexture(
           { source: level },
           { texture: maskAtlas as GPUTexture, mipLevel, origin: [column * size, row * size] },
-          [size, size],
+          [level.width, level.height],
         );
       });
     },
