@@ -402,8 +402,24 @@ Neighbours overlap by α·σ, so their blurred edges add up to about α at the s
 
 What it draws at document positions stays on its elements however late the image is. It moves once every ~144 px of scrolling, with the most room left on the side the page is scrolling towards. It also keeps the tallest viewport seen, so Safari's toolbar collapsing doesn't resize (and clear) it mid-scroll.
 
-**The fallback had the same bug, and a bigger cost.** Its night, pool and tint layers were fixed to the viewport, with pools drawn at document positions, so they slid too. They also changed on every scroll frame, which restyled the page and repainted their masks each frame: 29 style recalcs in 30 frames, measured with Chromium's own counters, not just our JS. Now they're elements in a document-sized box (shared with the canvas), placed 320 px larger than the viewport, and left alone while the viewport is inside them: their rules don't change, so scrolling restyles nothing. Only a light fixed to the viewport (the cursor, a bar) makes them follow every frame.
+**The fallback had the same bug, and a bigger cost.** Its night, pool and tint layers were fixed to the viewport, with pools drawn at document positions, so they slid too. They also changed on every scroll frame, which restyled the page and repainted their masks each frame: 29 style recalcs in 30 frames, measured with Chromium's own counters, not just our JS. Now they're elements in a document-sized box (shared with the canvas), placed 320 px larger than the viewport, and left alone while the viewport is inside them: their rules don't change, so scrolling restyles nothing. A light fixed to the viewport (the cursor, a bar) still made them follow every frame until Phase 26, below.
 
 **One formula for what a shadow blocks.** `shadowOpacity(material, transmission)`: an emitter blocks nothing, otherwise 1 − max(transmission, translucency). The GPU's slabs and the fallback both use it, so `data-transmission` on a card gives the same shadow on both.
 
 **Tiles step where the light fades.** Phase 24's tiled copies each have one darkness. Past a tube's end the light's reach falls off along the shadow, so the copies stepped where the GPU's shadow fades. For a short sweep with a steep falloff the fallback uses overlapping layers one blur apart instead: each a small step, together a fade.
+
+## A cursor light that costs nothing to scroll, and frames the GPU skips (Phase 26)
+
+**A mask under a mask multiplies.** Without WebGPU, night is a dark layer with holes where lamps shine: one mask, the whole layer minus the union of the pools. A lamp's hole must move with the page and the cursor's must stay under the pointer, so with both in one mask, something had to be rewritten on every scrolled frame. Two dark layers don't work: each is dark in the other's hole. A child inside the layer does:
+
+    layer (scrolls with the page)   mask: 1 − D     D = the page's pools
+      └ child (fixed on screen)     mask: 1 − F     F = the cursor's pool, painted dark
+    what is left of the darkness:   (1 − D) · (1 − F)
+
+The union of two pools drawn over each other is D + F − D·F, and 1 minus that is the same product. So splitting them changes no pixel, and neither rule changes when the page scrolls: the browser moves one part and holds the other. Rewrites of the layers in 30 scrolled frames: 29 before, 0 after.
+
+What can't be saved is the shadows near the cursor. The light really does move over the page as it scrolls, so they really do turn.
+
+**Don't redraw what hasn't changed.** On a touch screen the WebGPU canvas stays still while the page scrolls inside it, and its image is drawn at document positions. If every light and element is placed in the document, the next frame would be the same image. `followsView` checks for the exceptions (a cursor or bar light, a fixed element, bounce light, whose grid covers the screen); without one, the frame is skipped. An ordinary page went from 59 drawn frames in 60 to 6.
+
+**A fade needs someone to step it.** The cursor's light fades in when the pointer arrives. The WebGPU path steps fades in its frame loop; the fallback has none and shows the end at once. A pointer that moved while the fallback was still loading started a fade that neither would ever step, so the light never came on. The scene now finishes any fade under way when the fallback takes over.
