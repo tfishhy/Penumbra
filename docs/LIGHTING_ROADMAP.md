@@ -1076,7 +1076,7 @@ decision: the ideas, not the content: Penumbra's directions, moves and rules are
 
 ### Checkpoint: Phase 27
 
-- @@E2E@@
+- Full e2e (2 workers): 256 passed, 18 failed in 48.5 min. Rerun alone after three tests got the canvas's new size and one a longer wait: 17 of the 18 pass. `home.spec.ts:88` still times out, as it does on f4a35c7 before this phase. The full run was before 28.1 and hasn't been repeated since. Unit: core 465.
 - ADR 0040; HOW_IT_WORKS, REBRIEF, api.md, llms.txt and agents.md updated.
 
 ## Phase 28 — Screen-fixed lighting, cheaper shading on phones, room in the core
@@ -1093,7 +1093,15 @@ decision: room first, since 28.2 needs it; then what the owner sees while scroll
 - [ ] **28.4 The same contrast check on any page, from the terminal.** `npx penumbra-light check <url>` uses an installed Chrome, as `preview_depth` does. Test: `cli.test.ts` against a local page with one label in the dark.
 - [ ] **28.5 Try a direction on your own page, without a terminal.** The directions page takes a page's HTML (pasted) and lights that in place of its own. Test: `directions.spec.ts`, a pasted card is lit and scripts in the paste don't run.
 
-Handoff (2026-12-21): Phases 26 and 27 are done; start at 28.2. Notes: `pnpm test` through turbo hides `PLAYWRIGHT_BROWSERS_PATH`, so the MCP render tests may only find a browser with `pnpm --filter @penumbra/mcp test`. Wall-clock times of single e2e tests vary by a factor of two between runs: compare frames drawn (`stats().frames`) and GPU ms instead. Run nothing else in a browser during the full e2e. A second git worktree with `PW_PORT` set lets it run while work goes on.
+Handoff (2026-12-21), for merging the branch `claude/youthful-mayer-cb652i` into `main`: this work was done beside another session that pushed its own Phase 26 to `main` (up to be7a031).
+
+- **Only on this branch, keep all of it:** the canvas that stays ahead of a fast scroll (`overlay.ts`, `anchor.ts`, `gpu-renderer.ts`, `shadow-pass.ts`), `penumbra-light/design` with the `check`, `directions`, `move` and `critique` commands, the two MCP tools and the preview that measures text contrast, the rewritten skill, `/directions.html`, light through leaves, and `scripts/compact.ts`.
+- **Done twice, keep one:** 26.1 (`css-renderer.ts`): keep `main`'s, and this branch's test if it passes on it. 26.4 (`scrolling.md`): one guide, but the canvas numbers are this branch's: 256 px in all, three frames ahead. 26.2b: both savings add up; run `size` after.
+- **Same names:** both have a Phase 27 and an ADR 0040. `main` keeps its own; this branch's become Phase 28 and ADR 0041, and its Phase 28 plan becomes Phase 29.
+- **Conflicts:** `css-renderer.ts`, `docs.test.ts`, HOW_IT_WORKS, REBRIEF, phones, scrolling, troubleshooting and this file. `shadow-pass.ts` merges by itself, but both sides changed it: read the result. Regenerate `llms.txt` (`pnpm --filter penumbra-light llms`).
+- **Then:** lint, types, unit tests, size and one full e2e before pushing to `main`.
+- **Open:** CI on `main` has failed since b3659e4 or earlier; on f4a35c7 it had 46 e2e failures, those seen in the log mostly time limits on slow runners. Likely fix: longer limits in `playwright.config.ts` and the suite split over several jobs. `home.spec.ts:88` is too slow in software; whether that page redraws while idle wasn't measured.
+- **Notes:** `pnpm test` through turbo hid `PLAYWRIGHT_BROWSERS_PATH` from the MCP render tests here (`main` has a fix). Run nothing else in a browser during the full e2e. Times of single tests vary by a factor of two; compare frames drawn and GPU ms.
 
 ## Later (not this run)
 
