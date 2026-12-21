@@ -1304,7 +1304,9 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     // change: no style, layout or mask repaint while the page scrolls
     // (25.1 measured 15–57 ms of main thread per scroll frame before).
     const follows = lights.some(
-      (l) => l.type === "cursor" || l.type === "overhead" || l.type === "edge",
+      // A cursor light with no pointer on the page (a phone, or a mouse that
+      // hasn't come yet) lights nothing, so nothing has to follow (26.1).
+      (l) => (l.type === "cursor" && pointer) || l.type === "overhead" || l.type === "edge",
     );
     const m = follows ? LAYER_MARGIN : LAYER_REACH;
     const slack = follows ? 0 : LAYER_SLACK;
