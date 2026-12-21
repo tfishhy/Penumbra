@@ -1,7 +1,15 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { asDocument, bundleFile, distDir, launchOptions, renderPreview } from "./render.ts";
+import { DIRECTIONS } from "../../core/src/design.ts";
+import {
+  asDocument,
+  bundleFile,
+  distDir,
+  launchOptions,
+  renderPreview,
+  sceneFor,
+} from "./render.ts";
 
 describe("bundleFile", () => {
   it("maps bundle requests into the dist folder", () => {
@@ -39,6 +47,16 @@ describe("launchOptions", () => {
   });
 });
 
+describe("sceneFor", () => {
+  it("lets the caller's options win over the direction, then applies moves", () => {
+    const o = sceneFor({ direction: "blinds", options: { night: 0.5 }, moves: ["darker"] }, null);
+    expect(o.night).toBe(0.7);
+    expect(o.theme).toBe("dark");
+    expect(sceneFor({ options: { preset: "studio" } }, null)).toEqual({ preset: "studio" });
+    expect(() => sceneFor({ direction: "disco" }, null)).toThrow(/disco/);
+  });
+});
+
 describe("renderPreview", () => {
   it("rejects a missing or doubled target and non-http urls", async () => {
     await expect(renderPreview({})).rejects.toThrow(/exactly one/);
@@ -65,6 +83,65 @@ describe("renderPreview", () => {
       expect(r.slabs).toBe(2);
       expect(r.before.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a"); // PNG
       expect(r.after.equals(r.before)).toBe(false);
+    },
+    60_000,
+  );
+
+  // Roadmap 28.4 and 28.5: a direction aimed at the page's own hero, and
+  // text the light leaves unreadable reported with where it is.
+  it.runIf(existsSync(join(distDir(), "index.js")))(
+    "aims a direction at the page's hero and reports text lost in the dark",
+    async () => {
+      const page = {
+        html: `<style>body{margin:0;background:#39434a;color:#aab4ba;font:16px sans-serif}
+          div,p{position:absolute;margin:0}
+          #big{left:60px;top:60px;width:220px;height:120px;background:#8e2419;color:#fff;padding:12px}
+          #small{left:460px;top:80px;width:90px;height:60px;background:#46525a}
+          p{left:470px;top:320px}</style>
+          <div id="big" data-depth="20">Opening night</div>
+          <div id="small" data-depth="6"></div><p>Small print in the corner</p>`,
+        width: 640,
+        height: 360,
+        software: true,
+      };
+      const lit = await renderPreview({ ...page, direction: "follow-spot" });
+      expect(lit.hero).toMatchObject({ x: 60, y: 60 });
+      expect((lit.options.lights as { target: unknown }[])[0]?.target).toEqual({ x: 182, y: 132 });
+      expect(lit.dim.map((d) => d.text)).toEqual(["Small print in the corner"]);
+      expect(lit.dim[0]?.after).toBeLessThan(4.5);
+      expect(lit.dim[0]?.before).toBeGreaterThanOrEqual(4.5);
+      const day = await renderPreview({ ...page, options: { theme: "light" } });
+      expect(day.dim).toEqual([]);
+    },
+    60_000,
+  );
+
+  // Every dark direction keeps a page's text readable, away from its light
+  // too: when first written, the eclipse took a card's label from 9.9:1 to
+  // 1.8:1 and the spotlight left the cards outside it at 2.1:1.
+  it
+    .runIf(existsSync(join(distDir(), "index.js")))
+    .each(DIRECTIONS.filter((d) => d.page === "dark").map((d) => d.id))(
+    "%s leaves no text in the dark",
+    async (id) => {
+      const attrs = (role: string) =>
+        Object.entries(DIRECTIONS.find((d) => d.id === id)?.elements[role] ?? {})
+          .map(([k, v]) => `${k}="${v}"`)
+          .join(" ");
+      const card = (name: string) => `<div class="c" ${attrs("card")}><b>${name}</b></div>`;
+      const r = await renderPreview({
+        html: `<style>*{box-sizing:border-box}body{margin:0;background:#30363b;color:#fff;font:16px sans-serif}
+          .hero{margin:50px auto 40px;width:420px;height:200px;padding:30px;border-radius:16px;background:#22282d}
+          .r{display:flex;gap:24px;width:640px;margin:auto}.c{flex:1;padding:16px;border-radius:12px;background:#22282d}</style>
+          <section class="hero" ${attrs("hero")}>The one thing</section>
+          <div class="r">${card("One")}${card("Two")}${card("Three")}</div>`,
+        width: 760,
+        height: 480,
+        software: true,
+        direction: id,
+      });
+      expect(r.mode).toBe("webgpu");
+      expect(r.dim).toEqual([]);
     },
     60_000,
   );

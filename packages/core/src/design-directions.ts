@@ -141,7 +141,7 @@ export const DIRECTIONS: readonly Direction[] = [
       const { h, diagonal } = measure(f);
       return {
         theme: "dark",
-        night: 0.62,
+        night: 0.28,
         lights: [
           {
             type: "point",
@@ -157,7 +157,7 @@ export const DIRECTIONS: readonly Direction[] = [
             glare: 0.4,
             flicker: 0.25,
           },
-          sky(0.3, { color: "#ffd2a6" }),
+          sky(0.34, { color: "#ffd2a6" }),
         ],
       };
     },
@@ -169,7 +169,7 @@ export const DIRECTIONS: readonly Direction[] = [
     suits: "Launches, countdowns, event pages, an award, one product and nothing else.",
     page: "dark",
     elements: {
-      hero: { "data-depth": "26", "data-material": "gloss" },
+      hero: { "data-depth": "26", "data-material": "plastic" },
       card: { "data-depth": "6" },
       button: { "data-depth": "5", "data-depth-hover": "12", "data-depth-press": "1" },
     },
@@ -181,7 +181,7 @@ export const DIRECTIONS: readonly Direction[] = [
       const cone = Math.round((Math.atan((reach * 1.15) / height) * 180) / Math.PI);
       return {
         theme: "dark",
-        night: 0.7,
+        night: 0.36,
         lights: [
           {
             type: "spot",
@@ -192,13 +192,13 @@ export const DIRECTIONS: readonly Direction[] = [
             cone: Math.min(Math.max(cone, 18), 60),
             feather: 0.35,
             size: 40,
-            strength: 0.8,
-            intensity: 1.3,
+            strength: 0.38,
+            intensity: 0.7,
             color: "#fff4e0",
-            haze: 0.35,
+            haze: 0.07,
             dust: 0.5,
           },
-          sky(0.25, { color: "#a9b8e8" }),
+          sky(0.36, { color: "#a9b8e8" }),
         ],
       };
     },
@@ -277,7 +277,7 @@ export const DIRECTIONS: readonly Direction[] = [
       const { h, cx, cy } = measure(f);
       return {
         theme: "dark",
-        night: 0.45,
+        night: 0.28,
         floor: { gloss: 0.35 },
         lights: [
           {
@@ -289,11 +289,11 @@ export const DIRECTIONS: readonly Direction[] = [
             cone: 40,
             feather: 0.7,
             size: 12,
-            strength: 0.7,
+            strength: 0.38,
             intensity: 1.7,
             temperature: 5200,
           },
-          sky(0.25),
+          sky(0.34),
         ],
       };
     },
@@ -315,7 +315,7 @@ export const DIRECTIONS: readonly Direction[] = [
       const across = Math.max(h.width, h.height);
       return {
         theme: "dark",
-        night: 0.45,
+        night: 0.3,
         lights: [
           {
             type: "point",
@@ -324,12 +324,12 @@ export const DIRECTIONS: readonly Direction[] = [
             // Below the hero's top (34), so its face stays dark; as wide as
             // the hero, so the glare's bright core ends just past its edge.
             height: 16,
-            size: Math.round(across * 0.86),
-            radius: Math.round(across * 4),
+            size: Math.round(across * 0.7),
+            radius: Math.round(across * 1.8),
             color: "#ffb45c",
             strength: 0.3,
-            intensity: 1.6,
-            glare: 0.7,
+            intensity: 0.8,
+            glare: 0.15,
           },
           sky(0.28, { color: "#9fb0dc", gradient: 0.4 }),
         ],
@@ -343,7 +343,7 @@ export const DIRECTIONS: readonly Direction[] = [
     suits: "Nightlife, ramen, records, games, delivery apps after midnight.",
     page: "dark",
     elements: {
-      hero: { "data-depth": "18", "data-material": "gloss" },
+      hero: { "data-depth": "18", "data-material": "plastic" },
       card: { "data-depth": "10", "data-material": "plastic" },
       button: { "data-depth": "5", "data-material": "emissive", "data-emission": "#ff6a3d" },
     },
@@ -352,7 +352,7 @@ export const DIRECTIONS: readonly Direction[] = [
       const { h } = measure(f);
       return {
         theme: "dark",
-        night: 0.6,
+        night: 0.3,
         floor: { gloss: 0.8 },
         lights: [
           {
@@ -366,12 +366,12 @@ export const DIRECTIONS: readonly Direction[] = [
             radius: Math.round(f.width * 0.7),
             color: "#ff6a3d",
             strength: 0.6,
-            intensity: 1.2,
-            glare: 0.35,
+            intensity: 0.4,
+            glare: 0.05,
             pulse: 0.08,
             pulsePeriod: 5,
           },
-          sky(0.27, { color: "#8fb3c9" }),
+          sky(0.32, { color: "#8fb3c9" }),
         ],
       };
     },

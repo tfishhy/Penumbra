@@ -4,7 +4,7 @@ First the machine, then your eyes. Never the other way round: it is easy to like
 
 1. `npx penumbra-light check src/` for the markup (exit code 2 when there is something to fix; `--json` for tools).
 2. `npx penumbra-light critique` with your scene options (JSON) on stdin, or `critiqueScene(options)` from `penumbra-light/design`, for the lights.
-3. A screenshot at desktop and phone width, with and without the lighting (`scene.destroy()`), if you can take one. If you can't, say so.
+3. A screenshot at desktop and phone width, with and without the lighting (`scene.destroy()`), if you can take one. If you can't, say so. With the Penumbra MCP server, `preview_depth` takes both pictures and lists the text the light made hard to read: each line of that is a P0.
 
 ## Score it, 0 to 4 each
 

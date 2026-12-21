@@ -56,7 +56,7 @@ const LOOKS: Record<string, Look> = {
       ["Then", "Brill on the bone"],
       ["Last", "Quince and cream"],
     ],
-    colors: ["#5a2f28", "#f6e4d2", "#f1dfc6", "#3a1d17", "#6d3b31", "#8c2f1f", "#fff"],
+    colors: ["#5a2f28", "#fff3e6", "#f1dfc6", "#3a1d17", "#5f3128", "#7a2417", "#fff"],
   },
   "follow-spot": {
     title: "Opening night",
@@ -67,7 +67,7 @@ const LOOKS: Record<string, Look> = {
       ["Circle", "From £22"],
       ["Standing", "£8 on the day"],
     ],
-    colors: ["#2b3437", "#e9eeee", "#c23a2b", "#fff", "#364144", "#fff", "#7c1d12"],
+    colors: ["#2b3437", "#ffffff", "#8e2419", "#fff", "#364144", "#fff", "#4a0f08"],
   },
   poolside: {
     title: "Open till sundown",
@@ -108,7 +108,7 @@ const LOOKS: Record<string, Look> = {
       ["Reserve", "72 hours"],
       ["Glass", "Domed sapphire"],
     ],
-    colors: ["#2a2c2e", "#e7e8e8", "#aeb4b9", "#121416", "#35383a", "#1b1d1f", "#fff"],
+    colors: ["#2a2c2e", "#ffffff", "#aeb4b9", "#121416", "#35383a", "#1b1d1f", "#fff"],
   },
   eclipse: {
     title: "Totality",
@@ -119,7 +119,7 @@ const LOOKS: Record<string, Look> = {
       ["Luxor", "About 6 minutes"],
       ["Jeddah", "About 5 minutes"],
     ],
-    colors: ["#232a35", "#dfe5ee", "#1a202a", "#f3ead9", "#2c3441", "#f0c987", "#231a0c"],
+    colors: ["#232a35", "#dfe5ee", "#1a202a", "#f3ead9", "#1f2631", "#f0c987", "#231a0c"],
   },
   "wet-street": {
     title: "Ramen till four",

@@ -98,6 +98,17 @@ export function createServer(): McpServer {
           .record(z.string(), z.unknown())
           .optional()
           .describe('createScene options, e.g. { "theme": "dark", "preset": "desk-lamp" }.'),
+        direction: z
+          .enum(DIRECTION_IDS as [string, ...string[]])
+          .optional()
+          .describe(
+            "Light the page with this direction (see lighting_direction), aimed at its hero: " +
+              "[data-hero], #hero or .hero, else the most prominent raised element.",
+          ),
+        moves: z
+          .array(z.enum(MOVE_IDS as [string, ...string[]]))
+          .optional()
+          .describe("Moves to apply to the scene, in order (see adjust_scene)."),
         depth: z
           .record(z.string(), z.number())
           .optional()
@@ -125,11 +136,21 @@ export function createServer(): McpServer {
             : r.mode === "css"
               ? " No WebGPU here, so this is the CSS fallback; try software: true."
               : " Nothing was lit.";
+        const scene =
+          args.direction || args.moves?.length
+            ? `\nScene: ${JSON.stringify(r.options)}${args.direction ? `\nAimed at: ${r.hero ? JSON.stringify(r.hero) : "the middle of the page (no hero found)"}` : ""}`
+            : "";
+        const dim = r.dim.length
+          ? `\nP0: the lighting makes this text hard to read (contrast as designed → lit, where it is worst):\n${r.dim
+              .slice(0, 8)
+              .map((d) => `- "${d.text}" at ${d.x},${d.y}: ${d.before} → ${d.after}`)
+              .join("\n")}`
+          : "";
         return {
           content: [
             {
               type: "text",
-              text: `Before, then after. Renderer: ${r.mode}; ${r.slabs} lit elements (${r.marked} given heights by this preview).${note}`,
+              text: `Before, then after. Renderer: ${r.mode}; ${r.slabs} lit elements (${r.marked} given heights by this preview).${note}${scene}${dim}`,
             },
             { type: "image", data: r.before.toString("base64"), mimeType: "image/png" },
             { type: "image", data: r.after.toString("base64"), mimeType: "image/png" },
