@@ -1081,17 +1081,19 @@ decision: the ideas, not the content: Penumbra's directions, moves and rules are
 
 ## Phase 28 — Screen-fixed lighting, cheaper shading on phones, room in the core
 
-Plan: what is fixed to the screen (a sticky header, the cursor light) still trails a scroll by a frame, because it is drawn on the canvas that scrolls with the page (28.2). The iPhone run was over budget at medium, all of it shading (28.3). The core has 0.1 KB left, so room comes first (28.1). Then the design tools reach people's own pages: the contrast check from the terminal (28.4) and directions on pasted HTML (28.5).
+Plan: what is fixed to the screen (a sticky header, the cursor light) still trails a scroll by a frame, because it is drawn on the canvas that scrolls with the page (28.2). The iPhone run was over budget at medium, all of it shading (28.3). The core had 0.1 KB left, so room came first (28.1). Then the design tools reach people's own pages: the contrast check from the terminal (28.4) and directions on pasted HTML (28.5).
 
 decision: room first, since 28.2 needs it; then what the owner sees while scrolling; then range.
 
-- [ ] **28.1 Room in the core: to 30.4 KB or less.** (Was 26.2b.) Candidates from `size.ts --breakdown`: `dom-sync.ts` (4.1 KB), the media and lift parts only some pages use; `light.ts` (3.1 KB), bar and parallax packing; `presets.ts` (0.5 KB), whose rigs could load on use if `presetLights` stays synchronous for those who import it. Test: the size, and the moved feature's e2e unchanged.
+- [x] **28.1 Room in the core.** (Was 26.2b.) The published files carried their indentation and the bundler's region comments: over 1 KB of the core's gzip size.
+  - **Done:** `scripts/compact.ts` takes them out after the build and moves the source maps to match; 30.89 → 29.81 KB. decision: this before splitting `dom-sync.ts`, since it takes nothing from anyone. An app that bundles Penumbra already lost the whitespace, so there the size is unchanged; what gets smaller is the file served from npm or a CDN. A full minify would save 3 KB but drops the `@__PURE__` marks bundlers need.
+  - **Test:** `compact.test.ts`: template literals and marks survive, and a mapping still points at its source after the move. Every file in `dist` parses.
 - [ ] **28.2 A screen-fixed layer.** Fixed casters and viewport-fixed lights drawn on a second canvas fixed to the screen, only on pages that have them. Test: a fixed header's shadow stays within 1 px of it in the same task as a scroll (today it moves with the page until the next frame).
 - [ ] **28.3 Cheaper shading on phones.** Measure the shading pass by feature in software, then cut what costs most at medium. Test: the bench's shade p50 at n=100, before and after, and no visible change in the lab.
 - [ ] **28.4 The same contrast check on any page, from the terminal.** `npx penumbra-light check <url>` uses an installed Chrome, as `preview_depth` does. Test: `cli.test.ts` against a local page with one label in the dark.
 - [ ] **28.5 Try a direction on your own page, without a terminal.** The directions page takes a page's HTML (pasted) and lights that in place of its own. Test: `directions.spec.ts`, a pasted card is lit and scripts in the paste don't run.
 
-Handoff (2026-12-21): Phases 26 and 27 are done; start at 28.1. Notes: `pnpm test` through turbo hides `PLAYWRIGHT_BROWSERS_PATH`, so the MCP render tests may only find a browser with `pnpm --filter @penumbra/mcp test`. Wall-clock times of single e2e tests vary by a factor of two between runs: compare frames drawn (`stats().frames`) and GPU ms instead. Run nothing else in a browser during the full e2e. A second git worktree with `PW_PORT` set lets it run while work goes on.
+Handoff (2026-12-21): Phases 26 and 27 are done; start at 28.2. Notes: `pnpm test` through turbo hides `PLAYWRIGHT_BROWSERS_PATH`, so the MCP render tests may only find a browser with `pnpm --filter @penumbra/mcp test`. Wall-clock times of single e2e tests vary by a factor of two between runs: compare frames drawn (`stats().frames`) and GPU ms instead. Run nothing else in a browser during the full e2e. A second git worktree with `PW_PORT` set lets it run while work goes on.
 
 ## Later (not this run)
 
