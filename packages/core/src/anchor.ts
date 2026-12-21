@@ -19,6 +19,8 @@
 export interface DocumentAnchor {
   /** The box; layers go in it. */
   readonly box: HTMLDivElement;
+  /** The document's height as last measured, CSS px. */
+  readonly height: number;
   /** Put the box in the document and start measuring. */
   mount(): void;
   /** Re-measure if a rectangle (document px) reaches past the box. */
@@ -54,6 +56,9 @@ export function createDocumentAnchor(): DocumentAnchor {
   const onResize = () => measure();
   return {
     box,
+    get height() {
+      return docH;
+    },
     mount() {
       html.append(box);
       measure();

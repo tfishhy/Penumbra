@@ -58,6 +58,12 @@ import {
 import { MAX_PER_TILE, TILE_SIZE } from "./tiles.ts";
 
 /**
+ * How far past the viewport a partial frame still draws, CSS px: room for
+ * a scroll to begin before the next frame draws the whole canvas again.
+ */
+const PARTIAL_REACH = 96;
+
+/**
  * GPU resources and per-frame commands for shadows:
  *   1. bin (compute): build each tile's list of relevant slabs;
  *   2a. quality "high": shade the canvas directly, or
@@ -102,6 +108,10 @@ export interface ShadowPass {
    * corner. `view`: the viewport's rectangle in the document (fixed
    * elements and viewport-fixed lights are placed against it); defaults to
    * the canvas itself.
+   *
+   * `partial`: draw only a strip around the viewport (PARTIAL_REACH), for
+   * animation over a page that isn't scrolling. Returns whether it did: the
+   * rest of the canvas is then empty until a whole frame is drawn.
    */
   encode(
     encoder: GPUCommandEncoder,
@@ -109,7 +119,8 @@ export interface ShadowPass {
     scrollX: number,
     scrollY: number,
     view?: { x: number; y: number; width: number; height: number },
-  ): void;
+    partial?: boolean,
+  ): boolean;
   /** Run after the frame was submitted (starts the GPU timing readback). */
   afterSubmit(): void;
   /** Latest GPU pass times in ms, or null without timestamp-query support. */
@@ -1033,7 +1044,7 @@ export function createShadowPass(
       loadBounce();
     },
 
-    encode(encoder, frame, scrollX, scrollY, view) {
+    encode(encoder, frame, scrollX, scrollY, view, partial = false) {
       const viewport = {
         width: view?.width ?? frame.width / frame.pxPerCss,
         height: view?.height ?? frame.height / frame.pxPerCss,
@@ -1052,6 +1063,8 @@ export function createShadowPass(
         label: string,
         targets: { view: GPUTextureView; clearValue: GPUColorDict }[],
         draw?: { pipeline: GPURenderPipeline; group: GPUBindGroup; timing: number },
+        rows?: readonly [top: number, height: number],
+        width = frame.width,
       ) => {
         const rp = encoder.beginRenderPass({
           label,
@@ -1064,6 +1077,7 @@ export function createShadowPass(
           ...(draw && timer?.writes(draw.timing)),
         });
         if (draw) {
+          if (rows) rp.setScissorRect(0, rows[0], width, rows[1]);
           rp.setPipeline(draw.pipeline);
           rp.setBindGroup(0, draw.group);
           rp.draw(3); // the full-screen triangle
@@ -1079,7 +1093,7 @@ export function createShadowPass(
       const bin = binPipeline;
       if (!set || !box || !bin || slabCount === 0 || (lightCount === 0 && !bounceActive())) {
         fullScreenPass("penumbra clear", [canvas]); // nothing to light (yet)
-        return;
+        return false;
       }
 
       // Lighting resolution. At scale 1 the lighting buffer *is* the canvas.
@@ -1185,8 +1199,15 @@ export function createShadowPass(
           timing: PASS_SHADE,
         });
         timer?.resolve(encoder);
-        return;
+        return false;
       }
+      // The strip around the viewport, as rows of a target `k` px per CSS px.
+      const strip = (k: number, height: number): readonly [number, number] | undefined => {
+        if (!partial || !view) return undefined;
+        const top = Math.max(Math.floor((view.y - PARTIAL_REACH - scrollY) * k), 0);
+        const end = Math.ceil((view.y + view.height + PARTIAL_REACH - scrollY) * k);
+        return [top, Math.max(Math.min(end, height) - top, 0)];
+      };
       const none = { r: 0, g: 0, b: 0, a: 0 };
       fullScreenPass(
         "penumbra shade (low-res)",
@@ -1199,15 +1220,19 @@ export function createShadowPass(
           group: groups.lowres,
           timing: PASS_SHADE,
         },
+        strip(frame.pxPerCss * scale, lh),
+        lw,
       );
       const composite = groups.composite;
       if (!composite) throw new Error("composite bind group missing");
-      fullScreenPass("penumbra composite", [canvas], {
-        pipeline: set.composite,
-        group: composite,
-        timing: PASS_COMPOSITE,
-      });
+      fullScreenPass(
+        "penumbra composite",
+        [canvas],
+        { pipeline: set.composite, group: composite, timing: PASS_COMPOSITE },
+        strip(frame.pxPerCss, frame.height),
+      );
       timer?.resolve(encoder);
+      return partial;
     },
 
     afterSubmit() {

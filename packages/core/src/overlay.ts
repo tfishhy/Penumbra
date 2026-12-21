@@ -339,33 +339,68 @@ interface Place {
 }
 
 /**
- * How far the anchored canvas reaches above and below the viewport, CSS px.
- * Until 2026-12-13 a mouse got no margin (it cost +18 % GPU at 1280 × 720)
- * and a canvas moved every frame; the owner then saw unlit bands at the
- * top and bottom of the screen while wheel-scrolling on a PC, where the
- * browser scrolls ahead of the page's frames as a phone does. Now every
- * pointer gets the margin (≈ +0.3 ms GPU on the owner's PC).
+ * How much taller than the viewport the anchored canvas is, on each side,
+ * CSS px. The browser scrolls on its own thread and the page's frames
+ * follow one to three frames later, so whatever scrolls into view before
+ * the canvas has moved is unlit: a band at the screen's leading edge.
  *
- * The canvas stays where it is (roadmap 25.1)
- * while the viewport is inside it, and moves only when the viewport comes
- * within ANCHOR_SLACK of its edge. iPhone Safari showed the lighting
- * sliding off its elements while scrolling and snapping back with a canvas
- * moved every frame: if the new place reaches the screen a frame before
- * (or after) the image drawn for it, everything drawn on it is one frame's
- * scroll out of place for as long as the page scrolls. A canvas that stays
- * put can't be out of step with itself: what it shows at document
- * positions stays on its elements, and a move happens once every
- * 2·ANCHOR_MARGIN − ANCHOR_SLACK px of scrolling (144 px) instead of every
- * frame. It costs drawing area: +23 % on a 390 × 844 phone (+11 % with
- * 21.1's 48 px margin).
+ * The canvas stays where it is while the viewport is well inside it
+ * (roadmap 25.1: a canvas that stays put can't be out of step with its own
+ * image) and moves when the viewport nears its edge (placeCanvas). All the
+ * spare room then goes ahead of the scroll: 2 · ANCHOR_MARGIN −
+ * ANCHOR_SLACK = 208 px, two frames of a hard flick (100 px a frame). Its
+ * cost is drawing area (+7 % over the 96 px it was; 184 px made full frames
+ * of a page with bounce light half as slow again), paid in full only when
+ * the canvas moves: while lights animate over a still page, only the part
+ * near the viewport is shaded again (ShadowPass.encode's `partial`).
  */
-export const ANCHOR_MARGIN = 96;
-/**
- * How close (CSS px) the viewport may come to the canvas's edge before it
- * moves: a frame or two of a flick, which the browser scrolls before the
- * page's next frame can move the canvas.
- */
+export const ANCHOR_MARGIN = 128;
+/** The least room (CSS px) kept between the viewport and the canvas's edge. */
 export const ANCHOR_SLACK = 48;
+/**
+ * Frames of scrolling to stay ahead of: the frame being drawn, the one the
+ * GPU is still working on, and one for the browser to put it on screen.
+ */
+export const ANCHOR_LEAD_FRAMES = 3;
+
+/**
+ * Where the canvas's top goes (document px) for a viewport at `viewY`.
+ * It stays at `at` while there is room ahead for the next few frames at the
+ * current speed: need = max(ANCHOR_SLACK, ANCHOR_LEAD_FRAMES · |Δy|). A
+ * fixed 48 px was not enough: at 60 px a frame the canvas began to move
+ * with less than one frame's scroll left, and the page ran past it.
+ * Otherwise it moves, all its spare room on the side the page scrolls to.
+ * It never leaves the document: there is nothing to light past its ends,
+ * so at the top all of the room is already below, ready for the first flick.
+ */
+export function placeCanvas(
+  at: number | null,
+  viewY: number,
+  viewH: number,
+  lastY: number,
+  height: number,
+  docH: number,
+): number {
+  const speed = viewY - lastY;
+  const end = Math.max(docH - height, 0);
+  const need = (moving: boolean) =>
+    moving ? Math.max(ANCHOR_SLACK, ANCHOR_LEAD_FRAMES * Math.abs(speed)) : ANCHOR_SLACK;
+  if (
+    at !== null &&
+    at <= end &&
+    (at <= 0 || viewY - at >= need(speed < 0)) &&
+    (at >= end || at + height - viewY - viewH >= need(speed > 0))
+  )
+    return at;
+  const y =
+    speed > 0
+      ? viewY - ANCHOR_SLACK
+      : speed < 0
+        ? viewY + viewH + ANCHOR_SLACK - height
+        : viewY - (height - viewH) / 2;
+  return clamp(y, 0, end);
+}
+
 const coarse = () => window.matchMedia?.("(pointer: coarse)").matches ?? false;
 
 /**
@@ -388,11 +423,7 @@ function anchorCanvas(canvas: HTMLCanvasElement) {
     willChange: "transform",
   } satisfies Partial<CSSStyleDeclaration>);
   anchor.box.append(canvas);
-  // Every pointer since the owner saw unlit bands at the screen's top and
-  // bottom while wheel-scrolling on a PC (2026-12-13): a desktop browser
-  // scrolls ahead of the page's frames too.
   const touch = coarse();
-  const margin = ANCHOR_MARGIN;
   // The canvas's height: the viewport's plus the margins. On a touch screen
   // the tallest viewport seen at this width: iPhone Safari's toolbar
   // collapses as the page scrolls, and resizing the canvas then would clear
@@ -406,7 +437,7 @@ function anchorCanvas(canvas: HTMLCanvasElement) {
     if (window.innerWidth !== width || !touch) tallest = 0;
     width = window.innerWidth;
     tallest = Math.max(tallest, window.innerHeight);
-    height = tallest + 2 * margin;
+    height = tallest + 2 * ANCHOR_MARGIN;
     canvas.style.width = `${width}px`;
     canvas.style.height = `${height}px`;
   };
@@ -428,27 +459,17 @@ function anchorCanvas(canvas: HTMLCanvasElement) {
         height: html.clientHeight,
       };
       anchor.fit(view.x + view.width, view.y + view.height);
-      const slack = ANCHOR_SLACK;
-      const inside =
-        at &&
-        at.x === view.x &&
-        view.y - slack >= at.y &&
-        view.y + view.height + slack <= at.y + height;
-      if (!inside) {
-        // Moving: leave the most room on the side the page scrolls towards
-        // (the viewport `slack` from the edge it came from), centred when
-        // it isn't scrolling (a resize, the first frame).
-        const y =
-          view.y > lastY
-            ? view.y - slack
-            : view.y < lastY
-              ? view.y + view.height + slack - height
-              : view.y - margin;
-        at = { x: view.x, y };
-      }
+      const y = placeCanvas(
+        at && at.x === view.x ? at.y : null,
+        view.y,
+        view.height,
+        at ? lastY : view.y,
+        height,
+        anchor.height,
+      );
+      at = { x: view.x, y };
       lastY = view.y;
-      const { x, y } = at ?? view;
-      return { originX: x, originY: y, view };
+      return { originX: view.x, originY: y, view };
     },
     apply(place: Place) {
       const t = `translate(${place.originX}px, ${place.originY}px)`;
