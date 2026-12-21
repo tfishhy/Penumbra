@@ -9,7 +9,9 @@
     "typecheck": {
       "dependsOn": ["^typecheck"]
     },
-    "test": {},
+    "test": {
+      "passThroughEnv": ["CI", "PLAYWRIGHT_*"]
+    },
     "test:e2e": {
       "dependsOn": ["build"],
       "outputs": ["test-results/**"],
