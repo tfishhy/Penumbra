@@ -153,7 +153,7 @@ Measured in this cloud container with SwiftShader (software WebGPU), 1280 × 720
 - **GPU per pass at 100 elements (p50, ms):** baseline 373 (bin 8, shade 97, composite 268); haze 0.6 adds 29 (its own pass) plus 11 in shade; 4 glowing elements add 45 (bounce). The effects scene, with every Phase 3–4 material and viewport-fixed lamps and bars, costs 970 (bin 21, shade 367, composite 583): extended materials, caustics and bloom roughly quadruple shading. Binning grows linearly with element count (8 ms at 100, 200 at 3,200).
 - **Most lit elements at 60 fps:** 0 under SwiftShader, which takes ~370 ms for any frame; on real hardware this is the number to collect.
 - **Scrolling without WebGPU:** 0 style recalcs per scroll frame after Phase 25 (29 in 30 frames before), 9–13 ms of main thread a frame in software paint instead of 40–108.
-- **Bundle:** core 29.99 KB gzip after Phase 25 (budget 30: new code belongs in lazy chunks), plus lazy chunks for bounce light, the worker, the CSS fallback, hover and press, and several shader parts.
+- **Bundle:** core 29.81 KB gzip after 28.1 (budget 31: new code belongs in lazy chunks), plus lazy chunks for bounce light, the worker, the CSS fallback, hover and press, and several shader parts.
 
 ## Open items
 

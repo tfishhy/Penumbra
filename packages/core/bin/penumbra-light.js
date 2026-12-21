@@ -152,10 +152,13 @@ async function directions(id) {
 }
 
 /** The scene options on stdin; also takes what `directions <id>` prints. */
-function readOptions(name) {
+async function readOptions(name) {
   try {
-    const text = process.stdin.isTTY ? "" : readFileSync(0, "utf8").trim();
-    const input = text ? JSON.parse(text) : {};
+    // Read to the end, not with readFileSync(0): in a pipe the command
+    // before this one may not have written anything yet (EAGAIN).
+    let text = "";
+    if (!process.stdin.isTTY) for await (const chunk of process.stdin) text += chunk;
+    const input = text.trim() ? JSON.parse(text) : {};
     return input.options ?? input;
   } catch {
     fail(`${name} reads scene options as JSON on stdin.`);
@@ -164,7 +167,7 @@ function readOptions(name) {
 
 async function critique() {
   const { critiqueScene } = await design();
-  const findings = critiqueScene(readOptions("critique"));
+  const findings = critiqueScene(await readOptions("critique"));
   for (const f of findings)
     console.log(`P${f.priority}  ${f.rule}\n    ${f.message}\n    ${f.fix}`);
   if (!findings.length) console.log("Nothing to fix.");
@@ -177,7 +180,7 @@ async function move(names) {
     for (const m of MOVES) console.log(`${m.id.padEnd(9)} ${m.says}`);
     return;
   }
-  const options = readOptions("move");
+  const options = await readOptions("move");
   try {
     const next = applyMoves(options, names);
     console.log(JSON.stringify({ options: next, findings: critiqueScene(next) }, null, 2));

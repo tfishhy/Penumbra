@@ -76,6 +76,14 @@ describe("penumbra-light check, directions and move", () => {
     expect(JSON.parse(d.stdout).options.lights[0].target).toEqual({ x: 200, y: 150 });
     const m = exec(["move", "quieter"], d.stdout);
     expect(JSON.parse(m.stdout).options.night).toBeLessThan(JSON.parse(d.stdout).options.night);
+    // A real pipe: the second command starts before the first has written.
+    const piped = spawnSync(
+      "sh",
+      ["-c", '"$0" "$1" directions blinds | "$0" "$1" move bolder', process.execPath, bin],
+      { encoding: "utf8" },
+    );
+    expect(piped.stderr).toBe("");
+    expect(JSON.parse(piped.stdout).options.lights).toHaveLength(2);
     expect(exec(["critique"], d.stdout).stdout).toContain("Nothing to fix");
     const dark = exec(["critique"], '{"night":0.9,"lights":[{"type":"ambient","strength":0}]}');
     expect(dark.status).toBe(2);
