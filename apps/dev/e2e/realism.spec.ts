@@ -210,7 +210,7 @@ for (const [where, query] of [
       expect(sum(open) - sum(rim), `${rim} vs open ${open}`).toBeGreaterThan(30);
       // The shape is rasterised asynchronously (and in worker mode sent with
       // a later frame): under a full parallel run that took over 10 s.
-    }).toPass({ timeout: 30_000 });
+    }).toPass({ timeout: 90_000 });
   });
 
 test("dark pages show height as lift: higher surfaces come out lighter", async ({ page }) => {

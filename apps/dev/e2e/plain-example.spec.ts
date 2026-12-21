@@ -55,7 +55,7 @@ test("the plain-HTML example reaches WebGPU, lights its cards and switches moods
   await expect(async () => {
     const [s = [], o = []] = await samplePixels(page, [below, open]);
     expect(luma(o) - luma(s)).toBeGreaterThan(10);
-  }).toPass({ timeout: 30_000 });
+  }).toPass({ timeout: 90_000 });
   // A mood button sets the scene's attributes.
   await page.getByRole("button", { name: "Neon night" }).click();
   const scene = page.locator("penumbra-scene");

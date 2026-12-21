@@ -35,7 +35,7 @@ test("the glow keeps the emitter's hue, brightening up to its edge with no rim",
     // The bounce code arrives as its own chunk, then the rim shader's: wait
     // for the glow (30 s: a full parallel run on SwiftShader once took over 10).
     expect(sum(px[0] ?? [0, 0, 0])).toBeGreaterThan(120);
-  }).toPass({ timeout: 30_000 });
+  }).toPass({ timeout: 90_000 });
 
   const outside = px.slice(0, 16); // x < edge
   const inside = px.slice(16); // x ≥ edge

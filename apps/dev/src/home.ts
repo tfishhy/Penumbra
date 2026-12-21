@@ -1,4 +1,4 @@
-import { createScene, type LightInput, type Scene, sunAt } from "penumbra-light";
+import { createScene, type LightInput, type Quality, type Scene, sunAt } from "penumbra-light";
 
 // The product page (index.html): Penumbra's landing page, lit by Penumbra.
 //
@@ -153,7 +153,8 @@ function start() {
     renderer,
     lights,
     night,
-    quality: "auto",
+    // ?quality=low: a fixed one, for the tests (auto is still measuring).
+    quality: (params.get("quality") as Quality | null) ?? "auto",
     zIndex: LIGHT_Z,
   });
   scene = next;

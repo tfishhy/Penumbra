@@ -85,7 +85,10 @@ test("the playground's controls leave the page's lighting alone", async ({ page 
 // drag it and the card's shadow swings to the other side; at night the
 // page itself turns dark.
 test("the hero's light moves the shadows, and night darkens the page", async ({ page }) => {
-  await waitForScene(page, "/?renderer=webgpu&mood=night");
+  // The hero alone: the page's framed demos each draw a scene of their own,
+  // and one software GPU for all three takes minutes (their tests are above).
+  await page.route(/play\.html|record\.html/, (route) => route.abort());
+  await waitForScene(page, "/?renderer=webgpu&mood=night&quality=low");
   expect(await page.evaluate(() => document.documentElement.classList.contains("night"))).toBe(
     true,
   );
@@ -105,7 +108,8 @@ test("the hero's light moves the shadows, and night darkens the page", async ({ 
   const drag = async (x: number) => {
     await page.mouse.move(orb.x + orb.width / 2, orb.y + orb.height / 2);
     await page.mouse.down();
-    await page.mouse.move(x, card.y - 60, { steps: 8 });
+    // Few steps: in software each one is a redraw of the whole page.
+    await page.mouse.move(x, card.y - 60, { steps: 2 });
     await page.mouse.up();
     orb.x = x - orb.width / 2;
     orb.y = card.y - 60 - orb.height / 2;

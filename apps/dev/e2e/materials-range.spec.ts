@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { type Rgb, samplePixels, waitForScene } from "./pixels.ts";
+import { drawn, type Rgb, samplePixels, waitForScene } from "./pixels.ts";
 
 // Roadmap Phase 3: materials, on the light lab's material strip
 // (lab.html?materials=1, 1280×800). Tiles are 110×64, 16 px apart, in the
@@ -281,31 +281,27 @@ test("caustics: glass focuses a lamp's light into a bright band just inside its 
   // 11 px outside the plate's. A row of pixels runs out from the plate's
   // right edge across the shadow and its penumbra.
   await waitForScene(page, "/glow.html?bounce=0");
-  await page.evaluate(() => {
-    for (const el of document.querySelectorAll("[data-depth]")) el.removeAttribute("data-depth");
-    const add = (css: string, depth: string, material: string) => {
-      const d = document.createElement("div");
-      d.dataset.depth = depth;
-      d.dataset.material = material;
-      d.style.cssText = `position:absolute;${css}`;
-      document.body.append(d);
-    };
-    add("left:340px;top:200px;width:600px;height:400px;background:#6b6f78", "2", "matte");
-    add(
-      "left:540px;top:340px;width:200px;height:120px;border-radius:12px;background:rgba(255,255,255,0.15)",
-      "32",
-      "glass",
-    );
-    (window as unknown as { penumbra: { setLights(l: unknown[]): void } }).penumbra.setLights([
-      { type: "point", x: 640, y: 400, height: 310, size: 10, strength: 0.6, intensity: 1.2 },
-    ]);
-  });
-  await page.waitForTimeout(800);
-  // The glass's caustics compile in the background once a frame has read it.
-  await page.evaluate(() =>
-    (window as unknown as { penumbra: { settled(): Promise<void> } }).penumbra.settled(),
+  await drawn(page, () =>
+    page.evaluate(() => {
+      for (const el of document.querySelectorAll("[data-depth]")) el.removeAttribute("data-depth");
+      const add = (css: string, depth: string, material: string) => {
+        const d = document.createElement("div");
+        d.dataset.depth = depth;
+        d.dataset.material = material;
+        d.style.cssText = `position:absolute;${css}`;
+        document.body.append(d);
+      };
+      add("left:340px;top:200px;width:600px;height:400px;background:#6b6f78", "2", "matte");
+      add(
+        "left:540px;top:340px;width:200px;height:120px;border-radius:12px;background:rgba(255,255,255,0.15)",
+        "32",
+        "glass",
+      );
+      (window as unknown as { penumbra: { setLights(l: unknown[]): void } }).penumbra.setLights([
+        { type: "point", x: 640, y: 400, height: 310, size: 10, strength: 0.6, intensity: 1.2 },
+      ]);
+    }),
   );
-  await page.waitForTimeout(800);
   const xs = Array.from({ length: 20 }, (_, i) => 742 + i);
   const px = await samplePixels(
     page,

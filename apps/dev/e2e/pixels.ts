@@ -124,3 +124,28 @@ export async function waitForFrames(page: Page, since: number, timeout = 45_000)
     await page.waitForTimeout(50);
   }
 }
+
+/**
+ * Make a change and wait until what it leads to is on the canvas: a frame
+ * with it, the shaders that frame asked for (they compile in the background,
+ * the old look drawing meanwhile), and the frames after those, until none
+ * has come for half a second. A fixed wait is a guess about the host's speed.
+ */
+export async function drawn(page: Page, change: () => Promise<unknown>): Promise<void> {
+  const since = await framesDrawn(page);
+  await change();
+  await waitForFrames(page, since);
+  await page.evaluate(async () => {
+    const scene = (
+      window as unknown as {
+        penumbra: { settled(): Promise<void>; stats(): { frames: number } };
+      }
+    ).penumbra;
+    await scene.settled();
+    let last = -1;
+    while (last !== scene.stats().frames) {
+      last = scene.stats().frames;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  });
+}

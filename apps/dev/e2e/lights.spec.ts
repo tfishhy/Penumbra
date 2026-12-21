@@ -37,7 +37,7 @@ async function expectShadowOn(page: Page, side: "left" | "right" | "none") {
     }
     // A SwiftShader frame takes ~1 s alone and a screenshot under a loaded
     // run waits 8–20 s for the busy GPU (22.1): 5 s timed out (25.4).
-  }).toPass({ timeout: 30_000 });
+  }).toPass({ timeout: 90_000 });
 }
 
 test.beforeEach(async ({ page }) => {
@@ -104,5 +104,5 @@ test("several lights each cast their own shadow", async ({ page }) => {
     expect(s.right).toBeLessThan(BACKGROUND - SHADOW_MARGIN);
     // A SwiftShader frame takes ~1 s alone and a screenshot under a loaded
     // run waits 8–20 s for the busy GPU (22.1): 5 s timed out (25.4).
-  }).toPass({ timeout: 30_000 });
+  }).toPass({ timeout: 90_000 });
 });
