@@ -44,13 +44,14 @@ The tools work without an agent too:
 
 ```bash
 npx penumbra-light check src/                       # weak or lazy lighting in your markup
+npx penumbra-light check http://localhost:3000      # text your lighting makes hard to read
 npx penumbra-light directions                       # the ten directions
 npx penumbra-light directions blinds > scene.json   # one, as scene options and markup
 npx penumbra-light move bolder warmer < scene.json  # change it with words
 npx penumbra-light critique < scene.json            # review its lights
 ```
 
-`check` exits with 2 when there is an error or a warning, so it can guard a pull request.
+`check` exits with 2 when there is an error or a warning, so it can guard a pull request. With a URL it opens the page with your project's Playwright (`npm i -D playwright`; it falls back to an installed Chrome or Edge), compares each line of text with the lighting on and off, and lists what was readable and no longer is, with both contrast ratios and where to look. `--page 390x844` checks a phone's width; only the first screen is read.
 
 ## What agents can read
 

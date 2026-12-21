@@ -339,7 +339,7 @@ critiqueScene(options); // [] or findings, worst first
 | `critiqueScene(options)` | Reviews the lights. Each finding has a `rule`, a `priority` (0: people can't use it, to 3: polish), a `message` and a `fix`. |
 | `lintHtml(html)`, `readableMarkup(source)` | Checks depth markup (`RULES`); `readableMarkup` first turns JSX, Vue and Svelte attributes into HTML ones. |
 
-The same from a terminal: `npx penumbra-light check src/`, `directions [id]`, `move <word...>` and `critique` ([use with an AI agent](agents.md)).
+The same from a terminal: `npx penumbra-light check src/`, `check <url>` (text the lighting makes hard to read), `directions [id]`, `move <word...>` and `critique` ([use with an AI agent](agents.md)).
 
 ## Quality "auto"
 

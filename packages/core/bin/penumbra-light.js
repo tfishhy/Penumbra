@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // The penumbra-light command:
 //   skill       install the penumbra-depth agent skill
-//   check       find weak or lazy lighting in HTML, JSX, Vue and Svelte files
+//   check       find weak or lazy lighting in HTML, JSX, Vue and Svelte files,
+//               or text a running page's lighting makes hard to read
 //   directions  list the lighting directions, or compose one as JSON
 //   move        change a scene with words ("bolder", "softer")
 //   critique    review a scene's lights
@@ -13,9 +14,10 @@
 // folder the project already has. --global installs into the home folder.
 // Re-running replaces the old copy, so it also updates the skill.
 import { cpSync, existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { dirname, extname, join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const NAME = "penumbra-depth";
 const here = dirname(fileURLToPath(import.meta.url));
@@ -28,6 +30,11 @@ const USAGE = `Usage: npx penumbra-light <command>
   check <path...> [--json]  Find weak or lazy lighting in .html, .jsx, .tsx,
                             .vue, .svelte and .astro files. Exits 2 when there
                             is an error or a warning.
+  check <url>               Open a page that runs Penumbra and find text its
+                            lighting makes hard to read. Needs Playwright in
+                            the project (npm i -D playwright); it uses its
+                            browser, or an installed Chrome or Edge.
+                            --page 390x844 sets the window (1280x800).
   directions [id]           List the lighting directions. With an id, print its
                             scene options and markup as JSON; place it with
                             --page 1280x800 --hero x,y,width,height
@@ -52,6 +59,15 @@ const fail = (message) => {
   console.error(`penumbra-light: ${message}`);
   process.exit(1);
 };
+const numbers = (text, count, name) => {
+  const n = String(text).split(/[x,]/).map(Number);
+  if (n.length !== count || !n.every(Number.isFinite)) fail(`--${name} needs ${count} numbers.`);
+  return n;
+};
+// Everything Penumbra puts on a page: its canvas, and the fallback's layers.
+const LIGHTING = "[data-penumbra-overlay], [data-penumbra-layer], [data-penumbra-tint]";
+const SHEETS = "style[data-penumbra-fallback], style[data-penumbra-night]";
+
 // The build in the package; the TypeScript source in the repo before one.
 const design = () => {
   const built = join(here, "..", "dist", "design.js");
@@ -92,7 +108,8 @@ function installSkill() {
 }
 
 async function check(paths) {
-  if (!paths.length) fail("check needs a file or folder, such as src/");
+  if (!paths.length) fail("check needs a file or folder, such as src/, or a page's URL");
+  if (/^https?:\/\//i.test(paths[0])) return checkPage(paths[0]);
   const { lintHtml, readableMarkup } = await design();
   const KINDS = new Set([".html", ".htm", ".jsx", ".tsx", ".vue", ".svelte", ".astro"]);
   const files = [];
@@ -123,6 +140,83 @@ async function check(paths) {
   if (found.some((f) => f.severity !== "info")) process.exitCode = 2;
 }
 
+// The project's own Playwright: this package doesn't depend on one.
+async function playwright() {
+  const from = createRequire(join(process.cwd(), "package.json"));
+  for (const name of ["playwright", "@playwright/test", "playwright-core"]) {
+    try {
+      const m = await import(pathToFileURL(from.resolve(name)).href);
+      return m.chromium ?? m.default.chromium;
+    } catch {
+      // not this one
+    }
+  }
+  return fail("checking a page needs Playwright here: npm i -D playwright");
+}
+
+// Its browser, else an installed Chrome or Edge.
+async function openBrowser() {
+  const chromium = await playwright();
+  let first;
+  for (const channel of [undefined, "chrome", "msedge"]) {
+    try {
+      return await chromium.launch({ channel, args: ["--enable-unsafe-webgpu"] });
+    } catch (error) {
+      first ??= error;
+    }
+  }
+  return fail(`no browser to open the page with. ${String(first?.message).split("\n")[0]}`);
+}
+
+async function checkPage(url) {
+  const { dimLabelsInPage, labelsInPage } = await design();
+  const [width, height] = numbers(flags.page ?? "1280x800", 2, "page");
+  const browser = await openBrowser();
+  try {
+    const page = await browser.newPage({ viewport: { width, height } });
+    await page.goto(url, { waitUntil: "load" }).catch((e) => fail(e.message.split("\n")[0]));
+    const found = await page
+      .waitForSelector(`${LIGHTING}, ${SHEETS}`, { state: "attached", timeout: 15_000 })
+      .catch(() => null);
+    if (!found) fail(`no Penumbra scene on ${url} after 15 s.`);
+    // Loaded, compiled and faded in.
+    await page.waitForTimeout(2000);
+    await page.waitForFunction("!document.querySelector('[data-penumbra-fading]')");
+    const shot = async () =>
+      (await page.screenshot({ animations: "disabled", scale: "css" })).toString("base64");
+    const labels = await page.evaluate(labelsInPage);
+    const lit = await shot();
+    await page.evaluate(
+      ([lighting, sheets]) => {
+        for (const el of document.querySelectorAll(lighting)) el.style.visibility = "hidden";
+        for (const el of document.querySelectorAll(sheets)) el.disabled = true;
+      },
+      [LIGHTING, SHEETS],
+    );
+    const plain = await shot();
+    // Read on a page of its own: the site's CSP might not allow it there.
+    const desk = await browser.newPage();
+    const dim = await desk.evaluate(dimLabelsInPage, { before: plain, after: lit, labels });
+    if (flags.json) console.log(JSON.stringify(dim, null, 2));
+    else {
+      for (const d of dim)
+        console.log(
+          `"${d.text}"  at ${d.x},${d.y}\n    contrast ${d.before}:1 as designed, ${d.after}:1 lit`,
+        );
+      console.log(
+        `${labels.length} line(s) of text checked, ${
+          dim.length
+            ? `${dim.length} hard to read. Add ambient light ("softer"), lower the night, or move the light nearer.`
+            : "all readable."
+        }`,
+      );
+    }
+    if (dim.length) process.exitCode = 2;
+  } finally {
+    await browser.close();
+  }
+}
+
 async function directions(id) {
   const { composeDirection, critiqueScene, DIRECTIONS } = await design();
   if (!id) {
@@ -130,11 +224,6 @@ async function directions(id) {
       console.log(`${d.id} (${d.page} page)\n    ${d.motive}\n    For: ${d.suits}\n`);
     return;
   }
-  const numbers = (text, count, name) => {
-    const n = String(text).split(/[x,]/).map(Number);
-    if (n.length !== count || !n.every(Number.isFinite)) fail(`--${name} needs ${count} numbers.`);
-    return n;
-  };
   const [width, height] = numbers(flags.page ?? "1280x800", 2, "page");
   const frame = { width, height };
   if (flags.hero) {

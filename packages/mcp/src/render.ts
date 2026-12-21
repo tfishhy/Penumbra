@@ -3,8 +3,14 @@ import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type LaunchOptions, type Page } from "playwright";
 import { applyMoves, composeDirection, type DesignOptions } from "../../core/src/design.ts";
+import {
+  type Box,
+  type DimLabel,
+  dimLabelsInPage,
+  heroInPage,
+  labelsInPage,
+} from "../../core/src/design-look.ts";
 import { annotate, depthRules } from "./annotate.ts";
-import { type Box, type DimLabel, dimLabelsInPage, heroInPage, labelsInPage } from "./look.ts";
 
 export interface PreviewInput {
   /** The page to light: an http(s) URL… */

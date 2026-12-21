@@ -52,7 +52,7 @@ Light with a source reads as a place. Light without one reads as an effect, and 
 3. **Pick a material** only where it says something (default `matte` is right for most surfaces).
 4. **Add hover and press** to things you click: `data-depth-hover` rises, `data-depth-press` sinks.
 5. **Choose the lights** (often: none, the theme's sun and sky). Add a light only when the design has a reason for one.
-6. **Check:** run `npx penumbra-light check src/`, fix every error and warning (or say why it stays), and look at the page. Text must be readable in its darkest spot and under any pattern.
+6. **Check:** run `npx penumbra-light check src/`, fix every error and warning (or say why it stays), and look at the page. If it runs somewhere and the project has Playwright, `npx penumbra-light check http://localhost:3000` measures the text's contrast with the light on and off. Text must be readable in its darkest spot and under any pattern.
 
 ## Heights by role
 
