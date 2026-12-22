@@ -329,6 +329,29 @@ Fourteen degrees is plenty: past twenty a face that turns away gets hard to read
 
 ![Records under a lamp: one turned to it, one level, one turned away](images/recipes/records.png)
 
+## A menu with a back
+
+A menu card that turns over under a lamp: food on one side, wines on the other. CSS turns it; the light goes over the paper as it does, and only the face that shows is lit.
+
+```html
+<div class="menu"><div class="turn">
+  <section class="face" data-depth="16" data-material="paper" aria-label="Food">…</section>
+  <section class="face back" data-depth="16" data-material="paper" aria-label="Wines" inert>…</section>
+</div></div>
+```
+
+```css
+.menu { perspective: 1100px; }
+.turn { position: relative; transform-style: preserve-3d; transition: transform 0.9s; }
+.turn.over { transform: rotateY(180deg); }
+.face { position: absolute; inset: 0; backface-visibility: hidden; }
+.back { transform: rotateY(180deg); }
+```
+
+Set `inert` on the face that is away, so that a screen reader doesn't read it and the keyboard doesn't stop on it, and move the focus along. The whole page is `apps/dev/flip.html`.
+
+![A menu with a back: the food, on its way over, and the wines](images/recipes/menu-card.png)
+
 ## Making your own
 
 - Start from the light, not the effect: where is it, how high, how big, what colour? A high, large light gives soft, short shadows; a low, small one long, crisp ones.

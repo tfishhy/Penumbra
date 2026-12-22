@@ -37,6 +37,9 @@ export function matrixOf(style: CSSStyleDeclaration, within = false): DOMMatrix 
   return m.is2D && a === 1 && b === 0 && c === 0 && d === 1 ? null : m;
 }
 
+/** A box without a size: it casts nothing and nothing falls on it. */
+const NOTHING: Frame = { angle: 0, scaleX: 0, scaleY: 0, lean: undefined, offset: [0, 0] };
+
 /**
  * How an element is turned by `m`: its own matrix and its ancestors',
  * outermost first. Null when it is neither turned nor scaled.
@@ -48,6 +51,11 @@ export function matrixOf(style: CSSStyleDeclaration, within = false): DOMMatrix 
  */
 export function frameOf(m: DOMMatrix, el: HTMLElement): Frame | null {
   const { a, b, c, d } = m;
+  // Seen from behind: a card that is turned over shows its other face, and
+  // this one is there without being seen, with all that is on it.
+  if (m.m33 < 0)
+    for (let a: Element | null = el; a; a = a.parentElement)
+      if (getComputedStyle(a).backfaceVisibility === "hidden") return NOTHING;
   const scaleX = Math.hypot(a, b);
   const scaleY = Math.hypot(c, d);
   const mirrored = Math.sign(a * d - b * c) || 1;
@@ -57,7 +65,7 @@ export function frameOf(m: DOMMatrix, el: HTMLElement): Frame | null {
   const frame = { angle: turned ? angle : 0, scaleX, scaleY };
   if (!m.m31 && !m.m32) return { ...frame, lean: undefined, offset: [0, 0] };
 
-  const depth = Math.hypot(m.m31, m.m32, m.m33);
+  const depth = Math.hypot(m.m31, m.m32, m.m33) * (Math.sign(m.m33) || 1);
   const bend = Math.max(-m.m34 / m.m33, 0) || 0;
   // Where its corners are seen, from its middle: the near ones further out.
   const xs: number[] = [];

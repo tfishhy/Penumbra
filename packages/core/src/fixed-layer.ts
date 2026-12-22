@@ -14,15 +14,8 @@
 import { zoomOf } from "./anchor.ts";
 import { beamPoint } from "./beam.ts";
 import { type Box, influenceBox, type LightReach } from "./influence.ts";
-import {
-  areaShape,
-  areaSize,
-  edgeBar,
-  type Light,
-  shadowStep,
-  skyShift,
-  tubeShape,
-} from "./light.ts";
+import { type Light, shadowStep, skyShift } from "./light.ts";
+import { areaShape, areaSize, edgeBar, tubeShape } from "./long-lights.ts";
 import { EMISSIVE } from "./material.ts";
 import type { Overlay } from "./overlay.ts";
 import source from "./shaders/fixed.wgsl?raw";

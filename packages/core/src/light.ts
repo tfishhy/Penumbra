@@ -646,12 +646,6 @@ function resolveFields(input: LightInput): Light {
 }
 
 /**
- * Half the length of a bar light that spans the viewport (overhead and edge
- * lights): far longer than any screen, so its ends are never seen.
- */
-export const BAR_HALF_LENGTH = 1e5;
-
-/**
  * A positioned light's shape: centred at `c`, `along` = its direction × half
  * length, `halfWidth` across that. A point is along = (0, 0); a bar has
  * halfWidth 0; a panel has both.
@@ -765,44 +759,6 @@ export const LIGHT_SHAPE_FLOATS = 16;
 
 /** Light kinds on the GPU (params.x). Must match KIND_* in common.wgsl. */
 export const LIGHT_KIND = { directional: 0, positioned: 1, ambient: 2 } as const;
-
-/**
- * An area light's panel as a light shape: `along` = its width direction ×
- * half its width, half its depth across. A zero width is nudged to 0.01 px,
- * so the shape still has a direction for its depth.
- */
-export function areaShape(light: AreaLight): LightShape {
-  const a = (light.angle * Math.PI) / 180;
-  const half = Math.max(light.width, 0.02) / 2;
-  return {
-    c: [light.x, light.y],
-    along: [Math.cos(a) * half, Math.sin(a) * half],
-    halfWidth: Math.max(light.depth, 0) / 2,
-  };
-}
-
-/**
- * A tube light as a light shape: centred between its ends, `along` = half
- * the segment. A zero-length tube is nudged to 0.01 px, so it stays a bar
- * (and the pass still treats it as shaped).
- */
-export function tubeShape(light: TubeLight): LightShape {
-  const dx = (light.x2 - light.x1) / 2;
-  const dy = (light.y2 - light.y1) / 2;
-  return {
-    c: [(light.x1 + light.x2) / 2, (light.y1 + light.y2) / 2],
-    along: dx === 0 && dy === 0 ? [0.01, 0] : [dx, dy],
-    halfWidth: 0,
-  };
-}
-
-/**
- * An area light's penumbra size (the `size` of a lamp): its own `size` if
- * set, else the panel's mean half-extent, (width + depth) / 4.
- */
-export function areaSize(light: AreaLight): number {
-  return light.size > 0 ? light.size : (Math.max(light.width, 0) + Math.max(light.depth, 0)) / 4;
-}
 
 /**
  * A spotlight's cone on the GPU: `axis`, the unit vector from the lamp to
@@ -943,30 +899,6 @@ export function needsViewport(light: Light): boolean {
   return light.type === "edge" && (light.side === "right" || light.side === "bottom");
 }
 
-/**
- * A bar along a viewport edge, `offset` outside it: its centre (viewport
- * px) and its half-length vector. Right and bottom edges need the
- * viewport's size; null without it.
- */
-export function edgeBar(
-  side: Side,
-  offset: number,
-  viewport: { width: number; height: number } | null,
-): { c: [number, number]; along: [number, number] } | null {
-  const o = Math.max(offset, 0);
-  const out = o > 0 ? -o : 0; // (not −0)
-  switch (side) {
-    case "top":
-      return { c: [0, out], along: [BAR_HALF_LENGTH, 0] };
-    case "left":
-      return { c: [out, 0], along: [0, BAR_HALF_LENGTH] };
-    case "right":
-      return viewport ? { c: [viewport.width + o, 0], along: [0, BAR_HALF_LENGTH] } : null;
-    default:
-      return viewport ? { c: [0, viewport.height + o], along: [BAR_HALF_LENGTH, 0] } : null;
-  }
-}
-
 /** beam.ts's packBeam, loaded with the beams' shader. */
 export type PackBeam = (
   light: BeamLight,
@@ -977,6 +909,13 @@ export type PackBeam = (
 
 /** pack-extras.ts's packExtras, loaded with the shader of a pattern, a glare or a second colour. */
 export type PackExtras = typeof import("./pack-extras.ts").packExtras;
+
+/** long-lights.ts's packLong, loaded with the first light that has a length. */
+export type PackLong = typeof import("./long-lights.ts").packLong;
+
+/** Bars along a viewport edge, panels and tubes. */
+export const isLong = (l: Light): l is OverheadLight | EdgeLight | AreaLight | TubeLight =>
+  /^(overhead|edge|area|tube)$/.test(l.type);
 
 /**
  * Pack lights into `out` (resized as needed). Cursor lights use `pointer`
@@ -996,6 +935,7 @@ export function packLights(
   elements: ReadonlyMap<Light, { slab: number; fixed: boolean }> | null = null,
   packBeam: PackBeam | null = null,
   packExtras: PackExtras | null = null,
+  packLong: PackLong | null = null,
 ): {
   data: Float32Array<ArrayBuffer>;
   shapes: Float32Array<ArrayBuffer>;
@@ -1054,41 +994,23 @@ export function packLights(
         [0, skyShift(light), 0, lift, LIGHT_KIND.ambient, strength, Math.max(light.spread, 0), 0],
         o,
       );
-    } else if (light.type === "overhead" || light.type === "edge") {
-      // A bar along a viewport edge (overhead: the top), fixed to the
-      // viewport, `offset` outside it.
-      const bar = edgeBar(light.type === "overhead" ? "top" : light.side, light.offset, viewport);
-      if (!bar) continue;
+    } else if (isLong(light)) {
+      // (Not loaded yet, or an edge whose place isn't known: not drawn.)
+      const long = packLong?.(light, viewport);
+      if (!long) continue;
       out.set(
         [
-          bar.c[0],
-          bar.c[1],
+          ...long.c,
           Math.max(light.height, 1),
-          1,
+          long.fixed,
           LIGHT_KIND.positioned,
           strength,
-          Math.max(light.size, 0),
+          long.size,
           Math.max(light.radius, 0),
         ],
         o,
       );
-      shapes.set([bar.along[0], bar.along[1], 0, 0], n * LIGHT_SHAPE_FLOATS);
-    } else if (light.type === "area" || light.type === "tube") {
-      const shape = light.type === "area" ? areaShape(light) : tubeShape(light);
-      out.set(
-        [
-          shape.c[0],
-          shape.c[1],
-          Math.max(light.height, 1),
-          0,
-          LIGHT_KIND.positioned,
-          strength,
-          light.type === "area" ? areaSize(light) : Math.max(light.size, 0),
-          Math.max(light.radius, 0),
-        ],
-        o,
-      );
-      shapes.set([shape.along[0], shape.along[1], shape.halfWidth, 0], n * LIGHT_SHAPE_FLOATS);
+      shapes.set([...long.along, long.halfWidth], n * LIGHT_SHAPE_FLOATS);
     } else if (light.type === "beam") {
       // (Not loaded yet, or an outline without an area: not drawn.)
       const next = packBeam ? packBeam(light, n, shapes, points) : -1;

@@ -56,13 +56,17 @@ fn leanLight(lean: vec2f, ldir: vec3f) -> f32 {
 // third of the error (the shadow's slide per px of height × the slope), so
 // three are plenty. A side that dips below the receiver touches it.
 const LEAN_STEPS = 3;
+const MAX_SLOPE = 0.35;
 fn leanShadow(i: u32, s: Slab, l: Light, z: f32, lp: vec2f, p: vec2f, level: CastShadow) -> CastShadow {
   let k = floor(slabs[i].look.z * 0.5);
   if (k == 0.0 || k > 1024.0) {
     return level; // or it lies along what it is on, which leans as it does
   }
   let n = leanOf(i32(i));
-  let slope = -n / sqrt(max(1.0 - dot(n, n), 1e-4)); // px of height per px
+  // Px of height per px, up to about 20°: steeper, the rounds below no longer
+  // close in on an answer, and a card on its way over is soon past it.
+  var slope = -n / sqrt(max(1.0 - dot(n, n), 1e-4));
+  slope *= min(1.0, MAX_SLOPE / max(length(slope), 1e-4));
   let reach = rotatedExtent(s, s.rect.zw);
   var sh = level;
   var gap = 0.0;

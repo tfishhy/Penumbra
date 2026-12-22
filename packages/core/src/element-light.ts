@@ -1,5 +1,8 @@
 // Elements that are lights (data-light, data-backlight): loaded by the shadow
 // pass with a page's first one.
+// (An element shines as a panel: packed with the lights that have a length.)
+export { packLong } from "./long-lights.ts";
+
 import { type AreaLight, DEFAULT_AREA_LIGHT, type Light } from "./light.ts";
 import type { Slab } from "./slab.ts";
 

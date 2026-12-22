@@ -92,15 +92,21 @@ const BUDGET_ENGINE_CPU_P50_MS = 1;
 /**
  * Reading the page after one card turned. Its layout is in there, which the
  * browser owes the page anyway, and software rendering keeps every core busy:
- * 2.3 ms for 500 elements here, where a walk over the others came to 12.
+ * 2.3 ms for 500 elements here, where a walk over the others came to 12. The
+ * least of the few turns there is time for: another program can only add.
  */
-const BUDGET_TURN_READ_P50_MS = 6;
+const BUDGET_TURN_READ_MS = 6;
 
 interface BenchResult {
   env: Record<string, unknown>;
   idle: { engineFrames: number };
   ticker: { ticks: number; drawn: number; skipped: number };
-  turn: { frames: number; cpuMs: { p50: number }; layoutReadMs: { p50: number } };
+  turn: {
+    frames: number;
+    cpuMs: { p50: number };
+    layoutReadMs: { p50: number };
+    leastReadMs: number;
+  };
   scroll: {
     frames: number;
     fps: number;
@@ -189,7 +195,7 @@ async function main() {
       await page.waitForSelector("body[data-bench-done]", {
         state: "attached",
         // The effects scenes draw a frame a second or slower in software.
-        timeout: (duration + 28 + n / 100 + (effects ? 60 : 0)) * 1000,
+        timeout: (duration + 45 + n / 100 + (effects ? 60 : 0)) * 1000,
       });
     } catch {
       const status = await page.textContent("#status");
@@ -218,9 +224,9 @@ async function main() {
         failures.push(
           `${label}: ${r.ticker.drawn} frames drawn for DOM changes that moved nothing lit`,
         );
-      if (r.turn.layoutReadMs.p50 > BUDGET_TURN_READ_P50_MS)
+      if (r.turn.leastReadMs > BUDGET_TURN_READ_MS)
         failures.push(
-          `${label}: reading the page took ${r.turn.layoutReadMs.p50} ms after one card turned, > ${BUDGET_TURN_READ_P50_MS} ms`,
+          `${label}: reading the page took at least ${r.turn.leastReadMs} ms after one card turned, > ${BUDGET_TURN_READ_MS} ms`,
         );
       if (s.engineCpuMs.p50 > BUDGET_ENGINE_CPU_P50_MS)
         failures.push(

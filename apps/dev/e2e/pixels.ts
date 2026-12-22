@@ -88,8 +88,17 @@ export async function waitForStillScene(page: Page, path = "/fixture.html"): Pro
   // (its first frames read the page and start its shaders' compiles).
   await page.clock.resume();
   await waitForScene(page, path);
-  const now = await page.evaluate(() => Date.now());
-  await page.clock.pauseAt(now + 100);
+  // Just ahead of now; on a slow machine that may be past by the time it is
+  // asked for ("Cannot fast-forward to the past"): then a little further.
+  for (let ahead = 100; ; ahead *= 3) {
+    const now = await page.evaluate(() => Date.now());
+    try {
+      await page.clock.pauseAt(now + ahead);
+      break;
+    } catch (error) {
+      if (ahead > 5000) throw error;
+    }
+  }
 }
 
 /**

@@ -19,7 +19,7 @@ import { droppedFrames, estimateRefreshMs, round, type Summary, summarize } from
  *   3. ticker: 1 s of a clock element changing its text 10×/s, as dashboards
  *      do. Each tick forces a layout read, but nothing lit moves, so the
  *      engine should draw nothing;
- *   4. turn: one card turns, a step a frame for TURNS frames, as under a
+ *   4. turn: one card turns, a step at a time, at most TURNS, as under a
  *      pointer. Everything is measured again then, but what the others are
  *      hasn't changed: what that costs is the engine's to keep small;
  *   5. scroll: `duration` s of continuous scrolling, one step per frame,
@@ -164,7 +164,7 @@ interface Result {
   env: Record<string, unknown>;
   idle: { ms: number; engineFrames: number };
   ticker: { ticks: number; drawn: number; skipped: number; cpuMs: Summary };
-  turn: { frames: number; cpuMs: Summary; layoutReadMs: Summary };
+  turn: { frames: number; cpuMs: Summary; layoutReadMs: Summary; leastReadMs: number };
   scroll: {
     frames: number;
     refreshMs: number;
@@ -239,7 +239,9 @@ async function run(scene: Scene, engineFrames: FrameStats[]): Promise<Result> {
   status.textContent = "Turning a card…";
   const card = $<HTMLElement>(".card:nth-child(3), .card");
   engineFrames.length = 0;
-  for (let i = 0; i < TURNS; i++) {
+  const turning = performance.now();
+  // (Fewer where a frame takes a second, as in software at "high".)
+  for (let i = 0; i < TURNS && (i < 4 || performance.now() - turning < 3000); i++) {
     card.style.transform = `perspective(900px) rotateY(${(8 * Math.sin(i / 4)).toFixed(2)}deg)`;
     // Two: on a slow GPU the frame that draws it isn't always the next.
     await nextFrame();
@@ -313,6 +315,7 @@ async function run(scene: Scene, engineFrames: FrameStats[]): Promise<Result> {
       frames: turned.length,
       cpuMs: roundSummary(summarize(turnCpu)),
       layoutReadMs: roundSummary(summarize(turnRead)),
+      leastReadMs: round(Math.min(...turnRead), 3),
     },
     scroll: {
       frames: frameMs.length,

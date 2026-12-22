@@ -35,6 +35,7 @@ export default defineConfig({
         switches: resolve(import.meta.dirname, "switches.html"),
         day: resolve(import.meta.dirname, "day.html"),
         tilt: resolve(import.meta.dirname, "tilt.html"),
+        flip: resolve(import.meta.dirname, "flip.html"),
         component: resolve(import.meta.dirname, "component.html"),
         presets: resolve(import.meta.dirname, "presets.html"),
         robust: resolve(import.meta.dirname, "robust.html"),

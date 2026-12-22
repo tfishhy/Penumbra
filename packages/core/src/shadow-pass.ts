@@ -6,6 +6,7 @@ import type { Haze } from "./haze-gpu.ts";
 import {
   chaseOf,
   endOf,
+  isLong,
   LIGHT_FLOATS,
   LIGHT_KIND,
   LIGHT_SHAPE_FLOATS,
@@ -14,6 +15,7 @@ import {
   needsViewport,
   type PackBeam,
   type PackExtras,
+  type PackLong,
   packLights,
 } from "./light.ts";
 import type { MaskImage } from "./mask.ts";
@@ -343,6 +345,8 @@ export function createShadowPass(
     wanted: false,
     loading: false,
   });
+  let packLong: PackLong | null = null; // with the first light that has a length
+  let longCode = false;
   let packBeam: PackBeam | null = null; // with the beams' shader
   let packExtras: PackExtras | null = null;
   let haze: Haze | null = null; // with its shader
@@ -609,6 +613,7 @@ export function createShadowPass(
         elementLoading = true;
         part("element lights", import("./element-light.ts"), (m) => {
           element = m;
+          packLong = m.packLong;
           if (readElements()) onChange?.();
         });
       }
@@ -897,6 +902,14 @@ export function createShadowPass(
         onChange?.();
       });
     }
+    if (!packLong && !longCode && all.some(isLong)) {
+      longCode = true;
+      part("long lights", import("./long-lights.ts"), (m) => {
+        packLong = m.packLong;
+        uploadLights();
+        onChange?.();
+      });
+    }
     const packed = packLights(
       lights,
       lastLights.pointer,
@@ -906,6 +919,7 @@ export function createShadowPass(
       elements.sources,
       packBeam,
       packExtras,
+      packLong,
     );
     lightData = packed.data;
     shapeData = packed.shapes;

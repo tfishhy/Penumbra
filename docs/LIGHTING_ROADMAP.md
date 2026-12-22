@@ -1754,7 +1754,24 @@ Plan: 56 lit a leaning face to its corners and left its shadow a level card's. B
 - Unit: core 658, MCP 57; lint and types clean. Core and renderer 30.99 KB gzip with WebGPU, 21.2 KB without.
 - No ADR. api.md updated.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 59. Next: Phase 60, first open item. Notes:
+## Phase 60 — Room again, and a card turned over
+
+Plan: the core was 10 bytes under its budget. And the other card that turns, the one with a back, had not been tried.
+
+- [x] **60.1 Room in the core.** 30.99 to 30.76 KB: bars, panels and tubes are packed by code that loads with the first of them (`long-lights.ts`), as beams are; most pages have none.
+- [x] **60.2 A card turned over.** The face that doesn't show (`backface-visibility: hidden`) was lit as if it did, over the one that does, with all that is on it. And past 25° or so a shadow came apart: its height is worked out up to 20° now.
+  - **Test:** `tilt.spec.ts`, "a card turned over".
+- [x] **60.3 The turning card in the benchmark** took longer than CI waits, at a frame a second: it stops by the clock, and the gate takes the best of its turns.
+- [x] **60.4 A card with a back, to copy.** A [recipe](recipes.md#a-menu-with-a-back), [image](images/recipes/menu-card.png): a menu that turns over under a lamp, by a button, with the focus along.
+  - **Test:** `tilt.spec.ts`, "the menu turns over".
+  - Known limit: past some 45°, what is far from the middle of a turning card is lit a few px beside itself, for the moment that takes.
+
+### Checkpoint: Phase 60
+
+- Unit: core 659, MCP 57; lint and types clean. Core and renderer 30.76 KB gzip with WebGPU, 21.5 KB without.
+- No ADR. recipes.md updated.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. Next: plan Phase 61. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on b3a551c; on 5cd893a all but one, a test that raced (58.2).
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `vite preview` refuses a second server for one project: serve another build from a second checkout.
@@ -2127,3 +2144,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 58.1 · a restaurant and a record shop in the gallery.
 - 2026-12-22 · 58.2, 58.3, 59.1 · steadier tests; the home page's record leans; the shadow of a card that leans.
 - 2026-12-22 · 59.2 · a page of web components read four times as fast; late components take their shape.
+- 2026-12-22 · 60.1 to 60.3 · room in the core; a card turned over is lit on the face that shows.
+- 2026-12-22 · 60.4 · a recipe: a menu with a back.

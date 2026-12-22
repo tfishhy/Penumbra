@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A menu with a back | Penumbra</title>
+    <meta name="description" content="A menu card that turns over under a lamp, by a button." />
+    <link rel="icon" type="image/svg+xml" href="./penumbra.svg" />
+    <!-- Roadmap 60.4: turned with a plain CSS transform. The face that is away
+         is inert: not read out, not reached with the keyboard, not lit. -->
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #1a1613;
+        color: #2a211a; font: 17px/1.5 system-ui, sans-serif; }
+      .menu { width: 320px; height: 420px; margin-top: 60px; perspective: 1100px; }
+      .turn { position: relative; height: 100%; transform-style: preserve-3d; transition: transform 0.9s cubic-bezier(.5,.1,.3,1); }
+      .turn.over { transform: rotateY(180deg); }
+      .face { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 30px 28px 26px;
+        border-radius: 10px; background: #d9c3a0; backface-visibility: hidden; }
+      .back { transform: rotateY(180deg); background: #a9553f; color: #fff4e6; }
+      h2 { margin: 0 0 18px; font: 600 32px/1.1 Georgia, serif; }
+      dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 12px 20px; }
+      dd { margin: 0; font-variant-numeric: tabular-nums; }
+      button { margin-top: auto; padding: 11px 16px; border: 0; border-radius: 8px; background: #2a211a; color: #fff4e6;
+        font: 600 16px/1.4 system-ui, sans-serif; cursor: pointer; }
+      button:focus-visible { outline: 3px solid #ffb877; outline-offset: 3px; }
+      @media (prefers-reduced-motion: reduce) { .turn { transition: none; } }
+    </style>
+  </head>
+  <body>
+    <penumbra-scene theme="dark" night="0.4">
+      <div class="menu">
+        <penumbra-light from="top" y="-60" x="-70" temperature="2700" height="240" size="30" radius="760" glare="0.5"></penumbra-light>
+        <div class="turn">
+          <section class="face" data-depth="16" data-material="paper" aria-label="Food">
+            <h2>Tonight</h2>
+            <dl><dt>Charred leeks</dt><dd>9</dd><dt>Mussels in cider</dt><dd>14</dd><dt>Plum tart</dt><dd>8</dd></dl>
+            <button type="button" data-depth="4">See the wines</button>
+          </section>
+          <section class="face back" data-depth="16" data-material="paper" aria-label="Wines" inert>
+            <h2>Wines</h2>
+            <dl><dt>Gamay, light and cold</dt><dd>7</dd><dt>Chenin, dry</dt><dd>8</dd><dt>Perry, sparkling</dt><dd>6</dd></dl>
+            <button type="button" data-depth="4">Back to the food</button>
+          </section>
+        </div>
+      </div>
+    </penumbra-scene>
+    <output id="status" style="position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; overflow: hidden"></output>
+    <script>
+      const turn = document.querySelector(".turn");
+      const faces = turn.querySelectorAll(".face");
+      turn.addEventListener("click", (e) => {
+        if (!e.target.closest("button")) return;
+        const over = turn.classList.toggle("over");
+        faces[0].inert = over;
+        faces[1].inert = !over;
+        faces[+over].querySelector("button").focus({ preventScroll: true });
+      });
+    </script>
+    <script type="module">
+      import "penumbra-light/element";
+
+      // For the tests: the scene, and when it is ready.
+      window.penumbra = document.querySelector("penumbra-scene").scene;
+      await window.penumbra.ready;
+      document.querySelector("#status").dataset.state = "ready";
+    </script>
+  </body>
+</html>

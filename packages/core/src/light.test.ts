@@ -10,16 +10,12 @@ import {
 } from "./element-light.ts";
 import {
   type AreaLight,
-  areaShape,
-  areaSize,
-  BAR_HALF_LENGTH,
   type BeamLight,
   DEFAULT_AREA_LIGHT,
   DEFAULT_BEAM_LIGHT,
   DEFAULT_LIGHT,
   DEFAULT_SPOT_LIGHT,
   DEFAULT_TUBE_LIGHT,
-  edgeBar,
   falloff,
   isAnimated,
   kelvinColor,
@@ -31,7 +27,7 @@ import {
   MAX_LIGHTS,
   MAX_SHADOW_SCALE,
   nightPool,
-  packLights,
+  packLights as pack,
   resolveLight,
   SKY_SHIFT,
   type SpotLight,
@@ -41,14 +37,25 @@ import {
   spotCone,
   spotReach,
   type TubeLight,
-  tubeShape,
   warmFade,
 } from "./light.ts";
+import {
+  areaShape,
+  areaSize,
+  BAR_HALF_LENGTH,
+  edgeBar,
+  packLong,
+  tubeShape,
+} from "./long-lights.ts";
 import { parseColor } from "./material.ts";
 import { packExtras, packPattern } from "./pack-extras.ts";
 import { lightPoint, pointShadow } from "./shadow.ts";
 
 const light = (angle: number, elevation: number) => ({ ...DEFAULT_LIGHT, angle, elevation });
+
+/** With the lights that have a length, as once their code is here. */
+const packLights = (...[a, b, c, d, e, f, g, h]: Parameters<typeof pack>) =>
+  pack(a, b, c, d, e, f, g, h, packLong);
 
 describe("shadowStep", () => {
   it("points along the CSS angle (0 = up, clockwise)", () => {

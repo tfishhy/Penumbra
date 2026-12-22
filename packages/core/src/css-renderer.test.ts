@@ -20,7 +20,8 @@ import {
   tintCuts,
   tintLayer,
 } from "./css-renderer.ts";
-import { type Light, resolveLight, shadowStep, tubeShape } from "./light.ts";
+import { type Light, resolveLight, shadowStep } from "./light.ts";
+import { tubeShape } from "./long-lights.ts";
 import { MATERIALS } from "./material.ts";
 import { lampPool, POOL_SHARE, pointShadow } from "./shadow.ts";
 

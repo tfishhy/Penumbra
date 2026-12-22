@@ -189,3 +189,42 @@ test("the high side of a leaning card throws the longer shadow", async ({ page }
   for (const x of [60, 350, 640]) on.push(await reach(x + 141, 282, [x + 80, 220], 14));
   for (const n of on) expect(Math.abs(n - (on[1] ?? 0))).toBeLessThanOrEqual(3);
 });
+
+test("a card turned over is lit on the face that shows, and not on the other", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=sun&theme=light&haze=0");
+  await put(
+    page,
+    `<style>.w { position:absolute; left:300px; top:200px; width:240px; height:160px; perspective:900px }
+       .f { height:100%; transform-style:preserve-3d; position:relative; transform:rotateY(135deg) }
+       .f > div { position:absolute; inset:0; backface-visibility:hidden; background:#ffd9a8 }
+       .f > .k { transform:rotateY(180deg) }</style>
+     <div class="w"><div class="f"><div data-depth="14"></div><div class="k" data-depth="14"></div></div></div>`,
+  );
+  await page.waitForTimeout(300);
+  await quiet(page);
+  // Its left side is the far one, some 15 px in from where the hidden face's
+  // near side would be: there, the page.
+  const [beyond = 0, far = 0, page0 = 0] = (
+    await samplePixels(page, [
+      [330, 208],
+      [330, 192],
+      [100, 500],
+    ])
+  ).map(lum);
+  expect(Math.abs(beyond - far)).toBeLessThan(12);
+  expect(page0 - beyond).toBeLessThan(25);
+});
+
+test("the menu turns over by its button, with the keyboard along", async ({ page }) => {
+  await waitForScene(page, "/flip.html");
+  await page.getByRole("button", { name: "See the wines" }).press("Enter");
+  await expect(page.getByRole("button", { name: "Back to the food" })).toBeFocused();
+  expect(
+    await page.locator(".face").evaluateAll((all) => all.map((f) => f.matches("[inert]"))),
+  ).toEqual([true, false]);
+  await page.waitForTimeout(1200);
+  await quiet(page);
+  // The wines' red, lit; the food's face isn't drawn over it.
+  const [c = [0, 0, 0]] = await samplePixels(page, [[450, 400]]);
+  expect(c[0]).toBeGreaterThan(c[2] + 50);
+});

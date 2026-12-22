@@ -3,13 +3,10 @@ import { hasComponents } from "./has-components.ts";
 import {
   type AreaLight,
   aimOf,
-  areaShape,
-  areaSize,
   type BeamLight,
   type CursorLight,
   type DirectionalLight,
   type EdgeLight,
-  edgeBar,
   endOf,
   falloff,
   type Light,
@@ -22,8 +19,8 @@ import {
   skyShift,
   spotReach,
   type TubeLight,
-  tubeShape,
 } from "./light.ts";
+import { areaShape, areaSize, edgeBar, tubeShape } from "./long-lights.ts";
 import {
   inStyle,
   lightThrough,
