@@ -891,6 +891,19 @@ export function nightLayer(
     : rule;
 }
 
+/** A tube that goes from one colour to another as two of one each; others as `oneColor`. */
+const halvesOf = (l: Light): Light[] => {
+  const end = endOf(l);
+  if (l.type !== "tube" || !end) return [oneColor(l)];
+  const [x, y] = [(l.x1 + l.x2) / 2, (l.y1 + l.y2) / 2];
+  const { colorEnd: _, ...one } = l;
+  return [
+    { ...one, x2: x, y2: y },
+    { ...one, x1: x, y1: y, color: end },
+  ];
+};
+const hasGlare = (l: Light) =>
+  l.type !== "ambient" && l.type !== "directional" && (l.glare ?? 0) > 0;
 const hasPattern = (l: Light) => l.type !== "ambient" && !!l.pattern;
 /** Each stop's paint for a pool E there (an alpha in some colour). */
 type Paint = (e: number) => string;
@@ -908,6 +921,8 @@ interface PoolShape {
   make: (paint: Paint) => string;
   /** The light, if it is a beam. */
   beam?: BeamLight;
+  /** One that lights only so far to each side: what is beside it is in its shadow. */
+  cut?: { light: BeamLight | SpotLight; make: PoolShape["make"] };
 }
 const a3 = (v: number) => Math.round(v * 1000) / 1000;
 
@@ -949,6 +964,7 @@ function poolShapes(
     if (!isLamp(l) || !(l.intensity > 0)) continue;
     const i = Math.min(l.intensity, 1);
     let make: (paint: Paint) => string;
+    let cone: ((paint: Paint) => string) | undefined;
     if (l.type === "beam") {
       const draw = beams;
       if (!draw) continue;
@@ -964,32 +980,12 @@ function poolShapes(
       const at = `${round(p.x - view.scrollX)}px ${round(p.y - view.scrollY)}px`;
       make = (paint) => `radial-gradient(circle ${round(r)}px at ${at}, ${stops(paint)})`;
     } else if (l.type === "spot") {
-      // Centred on its aim; E is the lamp's law times the cone's reach,
-      // averaged over four directions from the aim.
-      const t = aimOf(l);
-      const r = Math.min(
-        outer(l),
-        l.height * Math.tan((Math.min(l.cone, 80) * Math.PI) / 180) * 1.5,
-      );
-      const e = (d: number) => {
-        let sum = 0;
-        for (const [ux, uy] of [
-          [1, 0],
-          [-1, 0],
-          [0, 1],
-          [0, -1],
-        ] as const) {
-          const x = t.x + ux * d;
-          const y = t.y + uy * d;
-          const lp = law(l)(Math.hypot(x - l.x, y - l.y));
-          sum += lp * spotReach(l, x, y);
-        }
-        return sum / 4;
-      };
-      const stops = profile(l, 0, Math.max(r, 1), e);
-      const at = `${round(t.x - view.scrollX)}px ${round(t.y - view.scrollY)}px`;
-      make = (paint) =>
-        `radial-gradient(circle ${round(Math.max(r, 1))}px at ${at}, ${stops(paint)})`;
+      const draw = beams;
+      if (!draw) continue; // (loaded with the first spotlight: setLights)
+      const at = [l.x - view.scrollX, l.y - view.scrollY] as const;
+      // By day all of its reach is as bright, as for any lamp with a radius.
+      make = (paint) => draw.spotImage(l, l.radius === 0 || night >= 0.5, ...at, paint);
+      cone = (paint) => draw.spotImage(l, false, ...at, paint);
     } else if (l.type === "area" || l.type === "tube") {
       const shape = l.type === "area" ? areaShape(l) : tubeShape(l);
       const [ax, ay] = shape.along;
@@ -1024,7 +1020,8 @@ function poolShapes(
       rgb: `${round(r * 255)} ${round(g * 255)} ${round(b * 255)}`,
       color: [r, g, b],
       make,
-      ...(l.type === "beam" && { beam: l }),
+      ...(l.type === "beam" && { beam: l, cut: { light: l, make } }),
+      ...(l.type === "spot" && cone && { cut: { light: l, make: cone } }),
     });
   }
   return pools;
@@ -1114,25 +1111,32 @@ export function poolLayer(
     sum += p.i;
     peak = Math.max(peak, p.i);
   }
-  // The page beside a beam is in its shadow, as on the GPU: its share of the
+  // The page beside a beam or a spotlight is in its shadow, as on the GPU: its share of the
   // direct lights' weights (see combineShadows in shadow.ts).
   const weight = (l: Light) =>
     l.type === "ambient" ? 0 : 1 / (1 - Math.min(Math.max(l.strength, 0), 0.95)) - 1;
   const all = 1 + lights.reduce((s, l) => s + weight(l), 0);
-  const shade = (p: PoolShape) => (p.beam ? weight(p.beam) / all : 0);
+  const shade = (p: PoolShape) => (p.cut ? weight(p.cut.light) / all : 0);
   const shared = POOL_SHARE * peak;
   const most = shared + pools.reduce((s, p) => s + shade(p), 0);
   const dim = a3(most * scale);
   if (!(dim > 0)) return "";
   const cut = (shapes: readonly PoolShape[]) =>
     cutPools(
-      shapes.map((p) => {
-        const part = ((p.i / sum) * shared + shade(p)) / most;
-        return p.make((e) => `rgb(0 0 0 / ${a3(part * e)})`);
+      // (A spotlight takes two pictures: its light grows faint with the way,
+      // its shade doesn't. A beam's do so alike.)
+      shapes.flatMap((p) => {
+        const part = ((p.i / sum) * shared) / most;
+        const beside = shade(p) / most;
+        if (p.beam) return [p.make((e) => `rgb(0 0 0 / ${a3((part + beside) * e)})`)];
+        return [
+          ...(beside > 0 && p.cut ? [p.cut.make((e) => `rgb(0 0 0 / ${a3(beside * e)})`)] : []),
+          p.make((e) => `rgb(0 0 0 / ${a3((part * e) / (1 - beside))})`),
+        ];
       }),
     );
   // In the colour of the beam's shadow, or grey.
-  const paint = ` background: rgb(${shadowRgb(pools.find((p) => p.beam)?.beam?.shadowColor, null)} / ${dim});`;
+  const paint = ` background: rgb(${shadowRgb(pools.find((p) => p.cut)?.cut?.light.shadowColor, null)} / ${dim});`;
   const split = frame && fixed.length > 0;
   const rule = `:where(html)::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2147483646;${split ? "" : paint}${cut(page)} }`;
   return split ? rule + fixedPart(child, frame, paint + cut(fixed)) : rule;
@@ -1547,6 +1551,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   const { root } = options;
   let quality = options.quality;
   let lights: readonly Light[] = [];
+  /** The same as they came, those of two colours with both. */
+  let given: readonly Light[] = [];
   let pointer: { x: number; y: number } | null = null;
   let glow = 1;
   let gloss = 0;
@@ -1614,6 +1620,21 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       (error: unknown) => console.warn("penumbra: patterns failed to load", error),
     );
   };
+  // Lights that glow where they hang (css-glare.ts), the same.
+  let glares: ReturnType<typeof import("./css-glare.ts").createCssGlare> | null = null;
+  let glaresLoading = false;
+  const loadGlares = () => {
+    if (glaresLoading) return;
+    glaresLoading = true;
+    import("./css-glare.ts").then(
+      (m) => {
+        if (!alive) return;
+        glares = m.createCssGlare(anchor.box, () => anchor.left);
+        writeNight();
+      },
+      (error: unknown) => console.warn("penumbra: the lights' glare failed to load", error),
+    );
+  };
   const writeNight = (page: LampView = viewNow()) => {
     // The layers' own frame (document px): where they are. They stay put
     // while the viewport is inside them (LAYER_REACH past it on every side)
@@ -1663,8 +1684,10 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     const lamps = night > 0 ? halos?.lamps() : undefined;
     if (lamps?.changing) schedule();
     const all = lamps?.lights.length ? [...lights, ...lamps.lights.map(oneColor)] : lights;
+    // (A tube of two colours tints each half of its way in its own.)
+    const tinted = [...given, ...(lamps?.lights ?? [])].flatMap(halvesOf);
     const tint = tintLayer(
-      all,
+      tinted,
       night,
       view,
       null,
@@ -1706,7 +1729,15 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
           ),
       );
     else if (patterned) loadPatterns();
-    if ((text || patterned) && !anchored) {
+    const glows = lights.some(hasGlare);
+    if (glares)
+      glares.paint(
+        given,
+        pointer && { x: pointer.x + page.scrollX, y: pointer.y + page.scrollY },
+        Math.round(options.zIndex ?? 2147483647),
+      );
+    else if (glows) loadGlares();
+    if ((text || patterned || glows) && !anchored) {
       anchor.mount();
       anchored = true;
     }
@@ -2148,15 +2179,17 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
 
   return {
     setLights(next, nextPointer) {
-      if (!beams && next.some((l) => l.type === "beam")) {
+      if (!beams && next.some((l) => l.type === "beam" || l.type === "spot")) {
         void loadBeams().then(
           // Drawn as the lights are by then, if the scene is still there.
           () => alive && this.setLights(lights, pointer),
           (error: unknown) => console.warn("penumbra: beams failed to load", error),
         );
       }
+      if (next.some((l) => l.type === "spot")) beams?.whenStill(() => alive && schedule());
       const hadLamps = lampsOn;
       const wasTracking = tracking;
+      given = next;
       lights = next.map(oneColor);
       moved = true;
       pointer = nextPointer;
@@ -2218,6 +2251,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       halos?.destroy();
       textures?.destroy();
       patterns?.destroy();
+      glares?.destroy();
       cuts?.destroy();
       outlines?.destroy();
       observer.disconnect();

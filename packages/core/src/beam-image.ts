@@ -8,7 +8,8 @@ import { BEAM_KIND, BEAM_SOFT, beamField, beamShape } from "./beam.ts";
 
 export { beamPoint, beamReach } from "./beam.ts";
 
-import type { BeamLight } from "./light.ts";
+import { aimOf, type BeamLight, falloff, type SpotLight, spotReach } from "./light.ts";
+import { lampPool } from "./shadow.ts";
 
 /** At most this many cells along the longer side, and no finer than MIN_CELL px. */
 const CELLS = 256;
@@ -96,7 +97,113 @@ export function beamImage(
     [shape, outline, length, thickness, corner],
     [angle, opening, spread, radius, feather],
   ]);
-  const grid = remember(grids, key, () => beamGrid(light));
+  return imageOf(key, () => beamGrid(light), x, y, paint);
+}
+
+/** Cells for a spotlight at rest, and for one that moves (it follows the pointer). */
+const SPOT_CELLS = 220;
+const SPOT_CELLS_MOVING = 52;
+/** A spotlight that was drawn elsewhere this long ago moves, ms. */
+const STILL = 300;
+/** By where its lamp hangs, which it does while it turns. */
+const lastAt = new Map<string, { key: string; time: number; moves: boolean }>();
+let rest = 0;
+/** Called once a spotlight that moved has come to rest, to draw it finely. */
+let onRest: () => void = () => {};
+export const whenStill = (then: () => void) => {
+  onRest = then;
+};
+
+/**
+ * The cone of a spotlight on a grid around where it falls, by the function the
+ * shader is checked against (spotReach). A cone that comes in at an angle lands
+ * as an ellipse, long on the far side. With `falls` it is what of its light
+ * lands: less the further it had to come.
+ */
+export function spotGrid(light: SpotLight, falls: boolean, cells = SPOT_CELLS): BeamGrid {
+  const aim = aimOf(light);
+  const h = Math.max(light.height, 1);
+  const [dx, dy] = [aim.x - light.x, aim.y - light.y];
+  const out = Math.hypot(dx, dy);
+  const [ux, uy] = out > 0 ? [dx / out, dy / out] : [1, 0];
+  // Along the way it leans, its two edges are at tan(tilt ∓ cone) heights from
+  // the point under it. (Not to the horizon: it is faint long before.)
+  const cone = (Math.min(light.cone, 80) * Math.PI) / 180;
+  const tilt = Math.atan2(out, h);
+  const most = light.radius > 0 ? light.radius : NO_END;
+  const edge = (a: number) => Math.min(h * Math.tan(Math.min(a, 1.4)), most);
+  const [near, far] = [Math.max(edge(tilt - cone), -most), edge(tilt + cone)];
+  // Across, it is at most as wide as at its far end.
+  const wide = Math.min(Math.tan(cone) * Math.hypot(h, far), most);
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (const a of [near, far])
+    for (const b of [-wide, wide]) {
+      xs.push(a * ux - b * uy);
+      ys.push(a * uy + b * ux);
+    }
+  const [x, y] = [Math.min(...xs), Math.min(...ys)];
+  const [width, height] = [Math.max(...xs) - x, Math.max(...ys) - y];
+  const cell = Math.max(Math.max(width, height) / cells, MIN_CELL);
+  const cols = Math.max(Math.ceil(width / cell), 1);
+  const rows = Math.max(Math.ceil(height / cell), 1);
+  const values = new Float32Array(cols * rows);
+  for (let i = 0; i < cols * rows; i++) {
+    const px = x + (((i % cols) + 0.5) * width) / cols;
+    const py = y + ((Math.floor(i / cols) + 0.5) * height) / rows;
+    values[i] =
+      spotReach(light, light.x + px, light.y + py) *
+      falloff(Math.hypot(px, py), light.radius) *
+      (falls ? lampPool(Math.hypot(px, py), light.height) : 1);
+  }
+  return { x, y, width, height, cols, rows, values };
+}
+
+/** A spotlight's light, or its cone alone, as beamImage; its lamp at (x, y). */
+export function spotImage(
+  light: SpotLight,
+  falls: boolean,
+  x: number,
+  y: number,
+  paint: (e: number) => string,
+): string {
+  const aim = aimOf(light);
+  const { height, cone, feather, radius } = light;
+  const shape = JSON.stringify([
+    [Math.round(aim.x - light.x), Math.round(aim.y - light.y)],
+    [height, cone, feather, radius],
+  ]);
+  const owner = `${light.x} ${light.y} ${height}`;
+  const now = performance.now();
+  let last = lastAt.get(owner);
+  if (!last || last.key !== shape) {
+    if (lastAt.size > 40) lastAt.clear();
+    last = { key: shape, time: now, moves: !!last && now - last.time < STILL };
+    lastAt.set(owner, last);
+  } else if (now - last.time >= STILL) last.moves = false;
+  const cells = last.moves ? SPOT_CELLS_MOVING : SPOT_CELLS;
+  if (last.moves) {
+    clearTimeout(rest);
+    rest = window.setTimeout(() => onRest(), STILL + 50);
+  }
+  return imageOf(
+    `spot ${shape} ${falls} ${cells}`,
+    () => spotGrid(light, falls, cells),
+    x,
+    y,
+    paint,
+  );
+}
+
+/** A grid as a layer, remembered by what it is of. */
+function imageOf(
+  key: string,
+  make: () => BeamGrid,
+  x: number,
+  y: number,
+  paint: (e: number) => string,
+): string {
+  const grid = remember(grids, key, make);
   const url = remember(images, `${key}${paint(0.5)}${paint(1)}`, () => draw(grid, paint));
   if (!url) return NOTHING;
   const px = (v: number) => `${Math.round(v * 100) / 100}px`;

@@ -2278,6 +2278,21 @@ Plan: the light itself, on whatever a page is made of. A page of odd but common 
   - A sun left on at night, or a moon, lights the fallback's room by how bright it is, and dark pages in its colour, as with WebGPU.
   - Found by its test: with WebGPU a sun with a pattern drew nothing on a page without raised elements.
   - **Test:** `patterns.spec.ts`, "blinds fall where they do with it, and stay there on a scroll"; `css-pattern.test.ts`. Image: `92.9-patterns-without-webgpu.png` (left with WebGPU, right without).
+### Checkpoint: Phase 92
+
+- Unit: core 782, MCP 61; lint and types clean. Core and renderer 30.99 KB gzip with WebGPU, 22.82 KB without; CI green.
+- ADR 0048 (lighting in the stylesheet). HOW_IT_WORKS ("Light that knows what is there"), api.md, compatibility.md, frameworks.md, REBRIEF and the skill updated.
+
+## Phase 93 — Every light in both renderers
+
+Plan: the same page, under each kind of light, with WebGPU and without, side by side. Phase 92 did night and patterns that way; what was left were lights whose fallback was a shadow under the cards and nothing else.
+
+- [x] **93.1 Spotlights by day.** With WebGPU a spotlight is a pool on the page with everything else in its shade; without, it left no trace by day, and a circle at night. Now it is the ellipse its cone makes, worked out by the function the shader is checked against, as a small picture (the way beams are drawn).
+  - One that follows the pointer is drawn coarsely while it moves, and finely once it rests: 2.2 ms a frame (5.6 before that, with peaks of 20), 60 fps.
+  - **Test:** `fallback-pools.spec.ts`, "a spotlight without WebGPU falls where it does with it"; `spot-image.test.ts`.
+- [x] **93.2 The lamp itself.** A light's `glare`, the glow where it hangs, was missing: a neon tube lit the page and wasn't there. A white-hot core and a wide halo, as a mask over the light's colour; for a tube a capsule along its length, from one end's colour to the other's. The page beside a tube of two colours has both as well.
+  - decision: a panel's and a beam's opening stay without, as do bars, which hang off the screen.
+  - **Test:** `css-glow.spec.ts`, "a neon tube without WebGPU"; `css-glare.test.ts`. Image: `93.2-glare-without-webgpu.png` (left with WebGPU, right without).
 
 Handoff (2026-12-22): Phases 29 to 91 are done; nothing is half done. Next: plan Phase 92, on the lighting itself (see "Scope" at the top: no more props such as paper or cut-outs). Notes:
 - What found the most on 2026-12-22 was a page of odd but common CSS (a header flush in a rounded card, a mark over two lines, a mask, every material on one shape), looked at in a screenshot. It takes minutes: a page in `apps/dev` served by `vite`, deleted afterwards.
@@ -2745,3 +2760,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 92.7 · night without WebGPU as with it: the room, the pools, their colour, and elements that are lamps.
 - 2026-12-22 · 92.8 · patterns are visible under a default sun, and `<penumbra-light>` takes all of a pattern and a place to aim at.
 - 2026-12-22 · 92.9 · light patterns without WebGPU.
+- 2026-12-22 · checkpoint: phase 92.
+- 2026-12-22 · 93.1, 93.2 · spotlights by day, and lamps and neon tubes that glow, without WebGPU.

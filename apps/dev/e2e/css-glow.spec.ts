@@ -130,3 +130,46 @@ test("so does one in a cascade layer (Tailwind's utilities)", async ({ page }) =
   expect(shadows[1]).not.toContain("rgb(1, 2, 3)");
   expect(shadows[1]).not.toBe("none");
 });
+
+test("a neon tube without WebGPU glows along its length, in both its colours", async ({ page }) => {
+  // Roadmap 93.2: a light with a glare lit the page and wasn't there itself.
+  await waitForScene(page, "/lab.html?light=sun&theme=dark&haze=0&renderer=css");
+  await page.evaluate(() => {
+    document.querySelector("#toolbar")?.remove();
+    const stage = document.querySelector<HTMLElement>(".stage");
+    if (stage) stage.innerHTML = "";
+    const { penumbra } = window as unknown as { penumbra: { setLights(l: object[]): void } };
+    penumbra.setLights([
+      {
+        type: "tube",
+        x1: 300,
+        y1: 300,
+        x2: 800,
+        y2: 400,
+        height: 70,
+        color: "#ff3080",
+        colorEnd: "#30a0ff",
+        glare: 0.8,
+      },
+    ]);
+  });
+  // On it at both ends and between, 30 px beside each end, and far off.
+  const read = () =>
+    samplePixels(page, [
+      [310, 302],
+      [550, 350],
+      [790, 398],
+      [322, 272],
+      [796, 368],
+      [600, 690],
+    ]);
+  await expect
+    .poll(async () => (await read())[1]?.[1] ?? 0, { timeout: 30_000 })
+    .toBeGreaterThan(150);
+  const [start, , end, byStart, byEnd, far] = await read();
+  for (const c of [start, end]) expect(Math.min(...(c ?? [0]))).toBeGreaterThan(110); // white-hot
+  // Pink beside one end, blue beside the other (the page itself is bluish).
+  const warm = (c: number[] | undefined) => (c?.[0] ?? 0) - (c?.[2] ?? 0);
+  expect(warm(byStart) - warm(byEnd)).toBeGreaterThan(30);
+  expect(Math.max(...(far ?? [255]))).toBeLessThan(80);
+});

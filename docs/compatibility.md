@@ -29,6 +29,7 @@ console.log("Initial renderer", await scene.ready);
 | Elevation and shadows | Shadows can land on other raised surfaces | Layered element shadows approximate the direction and blur |
 | Holes, round edges, textures | Lit at every point, letters and icons too | Inset shadows, a tiled background, an SVG filter for letters and icons |
 | Cut-out shapes (`clip-path`, `mask`) | Lit and shaded by their outline | An SVG of the outline casts their shadow, over everything it falls on |
+| Spotlights, night, a lamp's glow (`glare`) | Per-pixel lighting | The same curves as CSS gradients and small pictures |
 | Patterns (blinds, a window, leaves, water) | On every surface at its height, moving if asked | A layer over the page, still |
 | Coloured lights | Per-pixel lighting | Gradient layers with approximate masking |
 | Emissive surfaces | Light spreads to nearby surfaces with occlusion | Local glow |

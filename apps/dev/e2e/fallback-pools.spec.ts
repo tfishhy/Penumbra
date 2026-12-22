@@ -338,3 +338,53 @@ test("the cursor's pool is as bright as on the GPU after scrolling", async ({ pa
   });
   expect((css[0] ?? 0) - (css[2] ?? 0)).toBeGreaterThan(4);
 });
+
+test("a spotlight without WebGPU falls where it does with it, and the page beside it is in its shade", async ({
+  page,
+}) => {
+  // Roadmap 93.1: by day it left no trace but the shadows of cards.
+  const points = Array.from({ length: 24 * 14 }, (_, i): [number, number] => [
+    30 + 52 * (i % 24),
+    30 + 52 * Math.floor(i / 24),
+  ]);
+  const read = async (renderer: string) => {
+    await waitForScene(page, `/lab.html?light=sun&theme=light&haze=0&renderer=${renderer}`);
+    await page.evaluate(() => {
+      document.querySelector("#toolbar")?.remove();
+      const stage = document.querySelector<HTMLElement>(".stage");
+      if (!stage) return;
+      stage.className = "";
+      stage.innerHTML = "";
+      const { penumbra } = window as unknown as { penumbra: { setLights(l: object[]): void } };
+      penumbra.setLights([
+        {
+          type: "spot",
+          x: 150,
+          y: -40,
+          height: 420,
+          target: { x: 620, y: 330 },
+          cone: 24,
+          strength: 0.7,
+        },
+      ]);
+    });
+    const at = async () =>
+      (await samplePixels(page, points)).map(([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b);
+    const spread = async () => {
+      const l = await at();
+      return Math.max(...l) - Math.min(...l);
+    };
+    await expect.poll(spread, { timeout: 30_000 }).toBeGreaterThan(80);
+    await page.waitForTimeout(500);
+    return at();
+  };
+  const gpu = await read("webgpu");
+  const css = await read("css");
+  const middle = (l: number[]) => (Math.max(...l) + Math.min(...l)) / 2;
+  const [a, b] = [middle(gpu), middle(css)];
+  const wrong = gpu.filter((v, i) => v > a !== (css[i] ?? 0) > b).length;
+  test.info().annotations.push({ type: "wrong", description: `${wrong} of ${gpu.length}` });
+  // Lit and unlit in the same places, but for a few on the soft edge.
+  expect(wrong).toBeLessThan(gpu.length * 0.05);
+  expect(Math.abs(a - b)).toBeLessThan(25);
+});

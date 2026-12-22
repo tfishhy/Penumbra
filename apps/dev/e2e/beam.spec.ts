@@ -311,7 +311,7 @@ test("without WebGPU: every shape is lit where it is with it, to 10 %", async ({
   page.on("request", (r) => {
     if (/beam-image/.test(r.url())) asked.push(r.url());
   });
-  await waitForScene(page, "/lab.html?renderer=css&light=spot&theme=light&haze=0");
+  await waitForScene(page, "/lab.html?renderer=css&light=sun&theme=light&haze=0");
   expect(asked).toEqual([]); // no beam yet
   await page.evaluate(() => document.querySelector(".stage")?.replaceChildren());
   /** Sets one beam, and waits until its picture is in a stylesheet and drawn. */
