@@ -116,3 +116,16 @@ test("what fills a rounded card's corner is as round as the card", async ({ page
   expect(corner).toBeLessThan(195); // the open page is 212
   expect(face).toBeLessThan(225); // the card is white
 });
+
+test("a mask of gradients cuts the shadow too", async ({ page }) => {
+  await waitForScene(page, "/outlines.html");
+  await quiet(page);
+  // Down the stamp's right edge, in the holes: page in the stamp's shade,
+  // which was as bright as the open page where the stamp counted as a box.
+  const b = await box(page, "#stamp");
+  const holes = await at(
+    page,
+    Array.from({ length: 8 }, (_, i): [number, number] => [b.right - 1.5, b.y + 24 + 12 * i]),
+  );
+  for (const hole of holes) expect(hole).toBeLessThan(185);
+});

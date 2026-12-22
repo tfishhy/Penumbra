@@ -1,5 +1,5 @@
 // The outline CSS gives a box when it is no rounded rectangle: cut by a
-// `clip-path`, with corners cut off, notched or scooped (`corner-shape`), or
+// `clip-path` or a `mask`, with corners cut off, notched or scooped (`corner-shape`), or
 // with elliptical ones (`border-radius: 50%` on an oblong, a blob), or that
 // of a piece of text over several lines, a box on each. Drawn as
 // an SVG for the shape atlas (mask.ts). Loaded with a page's first shape.
@@ -120,6 +120,9 @@ export function outlineOf(el: HTMLElement): { svg?: string; round: number[] } {
     });
   const corners = cornersOf(w, h);
   const clip = style.clipPath || "none";
+  // A mask of gradients works on a path as well (a perforated edge, a fade). One
+  // with an image doesn't: an SVG drawn as an image loads nothing.
+  const mask = /^$|none|url\(/.test(style.maskImage ?? "") ? "" : style.mask;
   // Text over several lines has a box on each. It is one box cut up, with its
   // corners at its two ends, or with `box-decoration-break: clone` each line's.
   const lines = [...el.getClientRects()].filter((r) => r.width > 0);
@@ -141,7 +144,7 @@ export function outlineOf(el: HTMLElement): { svg?: string; round: number[] } {
         return outlinePath(rw, rh, own, (r.left - all.left) * k, (r.top - all.top) * k);
       })
       .join("");
-  } else if (clip === "none" && !corners.some(isBent)) {
+  } else if (clip === "none" && !mask && !corners.some(isBent)) {
     return { round: corners.map((c) => roundFor(c.bend)) };
   }
   // A clip from the page's own SVG comes along.
@@ -149,7 +152,8 @@ export function outlineOf(el: HTMLElement): { svg?: string; round: number[] } {
   const own = id && document.getElementById(id);
   const def = own ? new XMLSerializer().serializeToString(own) : "";
   const value = own ? `url(#${id})` : clip;
-  const quoted = value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w * SCALE}" height="${h * SCALE}" viewBox="0 0 ${w} ${h}">${def}<path d="${path}" style="clip-path:${quoted}"/></svg>`;
+  const css = `clip-path:${value}${mask && `;mask:${mask}`}`;
+  const quoted = css.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w * SCALE}" height="${h * SCALE}" viewBox="0 0 ${w} ${h}">${def}<path d="${path}" style="${quoted}"/></svg>`;
   return { svg, round: [] };
 }

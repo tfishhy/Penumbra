@@ -138,7 +138,13 @@ export function createMaskRegistry(onReady: () => void): MaskRegistry {
     }
     let s = outlines.get(svg);
     if (!s) {
-      const place = take(maskSpan(w, h));
+      const span = maskSpan(w, h);
+      let place = take(span);
+      // No room beside the shape it had: in its place, and a box until then.
+      if (!place && has.delete(el)) {
+        sweep();
+        place = take(span);
+      }
       if (place) {
         s = { ...place, drawn: false, ticket: 0 };
         outlines.set(svg, s);

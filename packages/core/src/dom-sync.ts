@@ -3,7 +3,7 @@ import type { Components } from "./components.ts";
 import { glowCap } from "./contrast.ts";
 import type { Frame } from "./frame.ts";
 import type { Lamp } from "./lamp-attributes.ts";
-import { type MaskImage, type MaskRegistry, wantsMask } from "./mask.ts";
+import type { MaskImage, MaskRegistry } from "./mask.ts";
 import { inStyle, type MaterialKnobs, materialId, parseColor, parseUnit } from "./material.ts";
 import type { MediaWatcher } from "./media-light.ts";
 import type { Slab } from "./slab.ts";
@@ -83,7 +83,7 @@ interface Entry {
   radii: string[];
   /** CSS zoom on it (zoomOf). */
   zoom: number;
-  /** Its outline may be no rounded box: clip-path, corner-shape, elliptical corners. */
+  /** Its outline may be no rounded box: data-depth-shape, clip-path, mask, corner-shape, elliptical corners. */
   odd: boolean;
   /** Text in a line: it may run over several, a box on each. */
   inline: boolean;
@@ -589,8 +589,10 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       if (shown < FAINT) continue;
 
       const style = box === el ? own : getComputedStyle(box);
-      // Its outline, if that is no rounded box: cut by CSS, or with corners that aren't round (mask-registry.ts sees to it).
-      let odd = style.clipPath !== "none";
+      // Its outline, if that is no rounded box: a shape, cut by CSS, or with corners that aren't round (mask-registry.ts sees to it).
+      let odd =
+        /alpha|text/.test(el.dataset.depthShape ?? "") ||
+        style.clipPath + style.maskImage !== "nonenone";
       const radii = cornersOf(style);
       if (
         /[1-9]/.test(style.borderRadius) &&
@@ -765,7 +767,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         bottom = Math.min(bottom, clip[3]);
       }
       if (right - left < 0.5 || bottom - top < 0.5) return null;
-      if (!(e.frame || odd || wantsMask(e.el))) {
+      if (!(e.frame || odd)) {
         const sides = [left, top, right, bottom];
         const own = sidesOf(r);
         for (const c of e.clippers) {
@@ -829,7 +831,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     ) as unknown as NonNullable<Slab["radii"]>;
     if (masks) {
       // (A percentage on an oblong is an ellipse.)
-      if (odd || wantsMask(e.el) || (e.radii[0]?.includes("%") && Math.abs(width - height) > 4))
+      if (odd || (e.radii[0]?.includes("%") && Math.abs(width - height) > 4))
         shapes()?.shape(slab, e.el, e.box);
     }
     return slab;

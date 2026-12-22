@@ -2122,6 +2122,14 @@ Plan: `clip-path` was ignored (1.7), and browsers have `corner-shape` now. A tag
 - [x] **85.4 Corners cut by a rounded card.** A header image with a depth of its own, flush with the top of a card with `overflow: hidden`, was lit as a square there: outside of the card's round corners the page was as bright as the image, and the card's shadow broke off. A corner that lies in a rounded one of what cuts it is as round as that now, and less the further it has scrolled off it.
   - decision: only for `overflow`. A `clip-path` on an ancestor is still not looked at (troubleshooting.md says so).
   - **Test:** `outlines.spec.ts`, "what fills a rounded card's corner".
+- [x] **85.5 Masks.** A `mask` of gradients goes on the SVG path as `clip-path` does: a stamp's perforated edge throws a perforated shadow, a card that fades out has a shadow that fades. [Image](images/roadmap/85.5-stamp.png).
+  - decision: not one with an image in it. An SVG drawn as an image loads nothing; such an element stays a box.
+  - **Test:** `outlines.spec.ts`, "a mask of gradients cuts the shadow too".
+
+### Checkpoint: Phase 85
+
+- Unit: core 736, MCP 61; lint and types clean. Core and renderer 30.91 KB gzip with WebGPU, 22.27 KB without: `data-depth-shape` is one more way not to be a box, so the core asks once.
+- ADR 0047 (the browser draws outlines). HOW_IT_WORKS ("The outline CSS gives a box"), api.md, troubleshooting.md, REBRIEF and the skill updated.
 
 Handoff (2026-12-22): Phases 29 to 84 are done; nothing is half done. Next: plan Phase 85. Notes:
 - Read CI for the last commit on `main` first. What failed on 2026-12-22 was in the tests and is fixed: fixed waits on a slow machine, and a pointer that Chromium remembers from an earlier test and tells a new page about (the cursor light comes on; see `tutorial-sun.spec.ts`).
@@ -2158,6 +2166,8 @@ Handoff (2026-12-22): Phases 29 to 84 are done; nothing is half done. Next: plan
 ---
 
 ## Owner checks (needs real hardware or eyes)
+
+- After Phase 85: open `/outlines.html` on the PC and the iPhone. Does each shape have a shadow of its own outline there, the stamp too? (Safari draws the outlines by itself, and no Safari has been tried.) Are the edges clean on your screen?
 
 - After Phase 71: open `/notebook.html` and `/controls.html` on the PC and the iPhone. Does the leather look like leather on your screen, and does it hold still while you scroll? What does `penumbra.stats().gpu` say there? `/controls.html` isn't in the published site's list of pages (see the note on `pages.yml` below); its docs page is.
 
@@ -2554,3 +2564,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 85.1, 85.2 · ad90162 · elements are lit by the outline CSS cuts; the wide shadows of shapes are smooth. Bench n=100 medium 480.7 ms (software).
 - 2026-12-22 · 85.3 · text over several lines is lit line by line; core 30.90 KB.
 - 2026-12-22 · 85.4 · what fills a rounded clip's corner is as round as it; core 31.00 KB. A read of 500 elements in 25 scroll boxes: 1.85 ms a scrolled frame (1.6 before), a full scan 16 ms as before.
+- 2026-12-22 · 85.5 · masks of gradients cut the light too; core 30.91 KB. checkpoint: phase 85.

@@ -64,7 +64,7 @@ export interface MaskImage {
 export interface MaskRegistry {
   /**
    * Give an element's slab its shape, once rasterised: what
-   * `data-depth-shape` asks for, or the outline CSS gives its `box` (clip-path,
+   * `data-depth-shape` asks for, or the outline CSS gives its `box` (clip-path, mask,
    * corner-shape, elliptical corners, several lines: mask-outline.ts), drawn
    * again when that changes. The slab stays a box while its shape loads, if
    * the atlas is full, or if it can't be drawn (a cross-origin image without

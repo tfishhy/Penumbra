@@ -139,6 +139,7 @@ Pages on the dev server (`pnpm dev`):
   - See the red and blue glass cast coloured light.
   - URL parameters: `?light=lamp&haze=1&theme=dark`; `&materials=1` adds the material strip.
 - `/showcase.html`: materials next to plain CSS shadows.
+- `/outlines.html`: shapes cut by CSS alone (`clip-path`, `mask`, `corner-shape`, elliptical corners, a mark over two lines), each with its own shadow (Phase 85, ADR 0047).
 - `/robust.html`: real-page cases (scroll box, `overflow: hidden`, fixed header, sticky note; `?many=1200`).
 - `/contrast.html`: body-text labels on surfaces that can glow, under a low lamp and beside a glowing button (`?theme=dark`, `?lamp=0`).
 - `/scenarios.html`: one ordinary page lit sixteen ways (`?s=day|lamp|screen|window|panes|blinds|leaves|pool|candle|studio|golden|moon|neon|gallery|flashlight|fire`, `?off` for before/after).

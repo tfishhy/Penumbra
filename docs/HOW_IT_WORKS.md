@@ -526,7 +526,7 @@ Leather isn't a pattern of light and dark. It is a pattern of slopes, which ligh
 
 A box is lit by a formula: how far a point is from a rounded rectangle. CSS can cut a box into anything, and there is no formula for anything. So an element that isn't a rounded rectangle is drawn, once, as a small picture of its outline, and the shader looks its shape up there.
 
-**The browser draws it.** Reading `polygon()`, `inset()`, `path()`, `shape()` and the rest would be a second CSS engine. Instead the edge of the box is written as an SVG path, and the element's own `clip-path` is put on that path. It works there as on a box, percentages too. The page isn't looked at: the picture is made from computed styles only.
+**The browser draws it.** Reading `polygon()`, `inset()`, `path()`, `shape()` and the rest would be a second CSS engine. Instead the edge of the box is written as an SVG path, and the element's own `clip-path` and `mask` are put on that path. They work there as on a box, percentages too. The page isn't looked at: the picture is made from computed styles only.
 
 **Text over several lines** is a box on each, and the path has a loop for each.
 

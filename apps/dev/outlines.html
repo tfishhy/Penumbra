@@ -33,6 +33,10 @@
       .icon + .icon { background: #7a4b8c; }
       .icon + .icon + .icon { background: #c9622e; }
       .icons { gap: 28px; }
+      /* A stamp: holes along its edges, half of each cut out by a mask. */
+      .stamp { width: 132px; height: 156px; padding: 18px; background: #f7f1e4;
+        mask: radial-gradient(circle at 50% 50%, #0000 4.5px, #000 5px) -6px -6px / 12px 12px, linear-gradient(#000 0 0) center / calc(100% - 12px) calc(100% - 12px) no-repeat; }
+      .stamp div { height: 100%; display: grid; place-items: center; background: #3a6ea5; color: #fff; font: 700 30px Georgia, serif; }
       .note { width: 400px; font: 24px/2 Georgia, serif; }
       .note mark { padding: 4px 10px; border-radius: 12px; background: #f3dc6b; color: inherit;
         -webkit-box-decoration-break: clone; box-decoration-break: clone; }
@@ -60,6 +64,7 @@
           <div class="icon" id="icon" data-depth="14"></div>
           <div class="icon" data-depth="14"></div>
           <div class="icon" data-depth="14"></div>
+          <div class="stamp" id="stamp" data-depth="6"><div>40c</div></div>
           <p class="note">Boarding closes <mark id="mark" data-depth="6">ten minutes before the ferry</mark> leaves.</p>
         </div>
       </main>

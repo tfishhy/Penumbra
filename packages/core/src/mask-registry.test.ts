@@ -156,3 +156,54 @@ describe("wide shapes", () => {
     expect(slotOf(reg, next)).toBe(maskCode(4, 4));
   });
 });
+
+describe("outlines", () => {
+  // Blocks with a clip-path, as far as outlineOf looks at them.
+  class Block {
+    dataset = {};
+    offsetWidth = 100;
+    offsetHeight = 100;
+    constructor(public clipPath: string) {}
+    getClientRects = () => [{ width: 100 }];
+  }
+  const corner = { borderTopLeftRadius: "0px", borderTopRightRadius: "0px" };
+  const base = { ...corner, borderBottomRightRadius: "0px", borderBottomLeftRadius: "0px" };
+  beforeEach(() => {
+    vi.stubGlobal("HTMLElement", Block);
+    vi.stubGlobal("getComputedStyle", (el: Block) => ({ ...base, clipPath: el.clipPath }));
+    vi.stubGlobal(
+      "Image",
+      class {
+        decode = async () => {};
+      },
+    );
+    vi.stubGlobal("createImageBitmap", async () => ({}));
+  });
+  const block = (clip: string) => new Block(clip) as unknown as Element & { clipPath: string };
+  const settle = async () => {
+    for (let i = 0; i < 5; i++) await flush();
+  };
+
+  it("cut alike share a place", async () => {
+    const reg = createMaskRegistry(() => {});
+    const [a, b, c] = [block("circle(40%)"), block("circle(40%)"), block("circle(30%)")];
+    for (const el of [a, b, c]) slotOf(reg, el);
+    await settle();
+    expect([a, b, c].map((el) => slotOf(reg, el))).toEqual([0, 0, 1]);
+  });
+
+  it("are drawn again when they change, with the atlas full too", async () => {
+    const reg = createMaskRegistry(() => {});
+    const els = Array.from({ length: MASK_SLOTS }, (_, i) => block(`circle(${i + 1}%)`));
+    for (const el of els) slotOf(reg, el);
+    await settle();
+    const last = els.at(-1) as Element & { clipPath: string };
+    expect(slotOf(reg, last)).toBe(MASK_SLOTS - 1);
+    reg.takeReady();
+    last.clipPath = "circle(50%)";
+    slotOf(reg, last);
+    await settle();
+    expect(slotOf(reg, last)).toBe(MASK_SLOTS - 1);
+    expect(reg.takeReady().map((m) => m.slot)).toEqual([MASK_SLOTS - 1]);
+  });
+});
