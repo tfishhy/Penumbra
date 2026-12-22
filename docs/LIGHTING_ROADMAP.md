@@ -2263,6 +2263,12 @@ Plan: the light itself, on whatever a page is made of. A page of odd but common 
 - [x] **92.6 Slanted boxes.** `skewX()`, or a card that is turned inside of something stretched, has corners that aren't square; it was lit as a turned box, which stuck out behind it, and so did its shadow. Now it is an outline in its bounding box (Phase 85), with the element's own matrix on it: `clip-path` and frames in it are right as well.
   - Not done: one block over several columns (`columns: 2`) is still lit as one box, gaps included. To know it, every element's ancestors would have to be asked for one more style, and the core has no room.
   - **Test:** `outlines.spec.ts`, "a card CSS slants".
+- [x] **92.7 Night without WebGPU, and what glows.** An ordinary page under a lamp that is an element, at night, in both renderers side by side:
+  - *The room was far too dark* (text kept 40 % of its brightness, with WebGPU 75), and pools were small discs. The night layer had a formula of its own; it has the engine's now, for the room and for each lamp (`1 − e^(−2E)`, inverse-square within its reach), so bars and panels light it as well.
+  - *An element with `data-light` lit nothing but its own halo.* It is a lamp for the night layer, by the same `elementLight` the GPU packs, and follows as it comes on or is switched.
+  - *A lamp's colour went at night,* where it should show most, and nothing was added to a dark page.
+  - *A glowing element cast a shadow* without WebGPU. With it, it was dimmed by day in its own bright halo: a brown disc.
+  - **Test:** `fallback.spec.ts`, "a night is as dark as with it" and "what glows casts no shadow"; `css-renderer.test.ts`. Image: `92.7-night-without-webgpu.png` (left with WebGPU, right without).
 
 Handoff (2026-12-22): Phases 29 to 91 are done; nothing is half done. Next: plan Phase 92, on the lighting itself (see "Scope" at the top: no more props such as paper or cut-outs). Notes:
 - What found the most on 2026-12-22 was a page of odd but common CSS (a header flush in a rounded card, a mark over two lines, a mask, every material on one shape), looked at in a screenshot. It takes minutes: a page in `apps/dev` served by `vite`, deleted afterwards.
@@ -2727,3 +2733,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 92.4 · dark pages and metal: no frame inside cards at night, no outline round glass shadows, glare that keeps its colour, brass that looks like brass.
 - 2026-12-22 · 92.5 · the checker reads lighting in stylesheets.
 - 2026-12-22 · 92.6 · slanted boxes (`skew`) are lit in their own shape.
+- 2026-12-22 · 92.7 · night without WebGPU as with it: the room, the pools, their colour, and elements that are lamps.

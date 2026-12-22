@@ -4,7 +4,9 @@
 // halo as a custom property, a list of shadows, which the stylesheet's
 // box-shadow (a word's text-shadow) begins with.
 import type { Components } from "./components.ts";
-import { colorsIn } from "./material.ts";
+import { elementLight } from "./element-light.ts";
+import type { Light } from "./light.ts";
+import { colorsIn, inStyle, parseColor } from "./material.ts";
 import type { ElementStart } from "./start-up.ts";
 import { lightOf } from "./start-up.ts";
 
@@ -80,6 +82,11 @@ export function haloOf(
 type Lamp = HTMLElement | SVGElement;
 
 export interface CssGlow {
+  /**
+   * What light the page's lamps give now, for the pools they light at night,
+   * and whether that is changing by itself (one is coming on, or going out).
+   */
+  lamps(): { lights: Light[]; changing: boolean };
   /** Looks in the shadow roots of the page's web components too. */
   look(parts: Components): void;
   destroy(): void;
@@ -88,8 +95,11 @@ export interface CssGlow {
 /** As wantsMask in mask.ts, and the stylesheet's `:is(img, svg)`. */
 const isShape = (el: Lamp) => el.dataset.depthShape === "alpha" && /^(img|svg)$/i.test(el.tagName);
 
-/** Keeps the halos of `root`'s lights as they are in the markup. */
-export function createCssGlow(root: Element): CssGlow {
+/**
+ * Keeps the halos of `root`'s lights as they are in the markup. `onChange`:
+ * one is there, is gone, or begins to change (hovered, switched).
+ */
+export function createCssGlow(root: Element, onChange: () => void = () => {}): CssGlow {
   const style = document.createElement("style");
   style.dataset.penumbraFallback = "glow";
   style.textContent = RULES;
@@ -148,7 +158,16 @@ export function createCssGlow(root: Element): CssGlow {
         begin();
       }
     }
+    onChange();
   };
+  // (A frame later: by then what was switched has begun.)
+  const soon = (e: Event) => {
+    if (e instanceof TransitionEvent && e.propertyName !== LIT) return;
+    if (starts.size) requestAnimationFrame(onChange);
+  };
+  const EVENTS = ["transitionrun", "transitionend", "change", "input", "click", "toggle"];
+  for (const type of EVENTS)
+    document.addEventListener(type, soon, { passive: true, capture: true });
   const observer = new MutationObserver(scan);
   const watched: MutationObserverInit = {
     subtree: true,
@@ -168,6 +187,41 @@ export function createCssGlow(root: Element): CssGlow {
   observer.observe(root, watched);
   scan();
   return {
+    lamps() {
+      const lights: Light[] = [];
+      let changing = false;
+      for (const el of starts.keys()) {
+        const box = parts?.boxOf(el as HTMLElement) ?? el;
+        const r = box.getBoundingClientRect();
+        if (!r.width || !r.height) continue;
+        const style = getComputedStyle(box);
+        changing ||= el
+          .getAnimations()
+          .some((a) => a.playState === "running" && !(a as CSSAnimation).animationName);
+        const amount = Number(getComputedStyle(el).getPropertyValue(LIT));
+        if (!(amount > 0)) continue;
+        const { light, backlight, lightHover, emission, depth } = el.dataset;
+        const [first, second] = colorsIn(inStyle(light ?? backlight ?? lightHover ?? "", style));
+        const own = parseColor(first) ?? parseColor(emission) ?? parseColor(style.backgroundColor);
+        const end = parseColor(second);
+        // The light the engine makes of it, in the page's px.
+        lights.push(
+          elementLight({
+            x: r.left + window.scrollX,
+            y: r.top + window.scrollY,
+            width: r.width,
+            height: r.height,
+            radius: Number.parseFloat(style.borderTopLeftRadius) || 0,
+            z: Number.parseFloat(depth ?? "") || 0,
+            light: own ?? [1, 1, 1],
+            ...(end && { lightEnd: end }),
+            lightAmount: amount,
+            lightBehind: light === undefined && backlight !== undefined,
+          }),
+        );
+      }
+      return { lights, changing };
+    },
     look(components) {
       parts = components;
       const found = [...components.roots].filter((inner) => !looked.has(inner));
@@ -185,6 +239,7 @@ export function createCssGlow(root: Element): CssGlow {
     },
     destroy() {
       observer.disconnect();
+      for (const type of EVENTS) document.removeEventListener(type, soon, { capture: true });
       style.remove();
       for (const inner of looked)
         inner.adoptedStyleSheets = inner.adoptedStyleSheets.filter((s) => s !== sheet);

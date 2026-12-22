@@ -1031,8 +1031,13 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   let kDay = (1.0 - lost / (1.0 + weights)) * dim;
   let rest = occlusion * rimK * inner;
   var k = max(kDay * rest, vec3f(u.shadowFloor));
-  // Emitters are light sources: the dark room doesn't dim them.
-  if (u.night > 0.0 && !(index >= 0 && m.b.w > 0.0)) {
+  // Emitters are light sources: neither a dark room nor the shade dims them.
+  // (By day a page is darker away from its lamps, and what glowed there was a
+  // brown disc in its own bright halo.)
+  let emits = index >= 0 && m.b.w > 0.0;
+  if (emits) {
+    k = vec3f(1.0);
+  } else if (u.night > 0.0) {
     let n = nightShade(lamps, fill, kDay, rest, dark);
     k = n.k;
     fresnel *= n.mirrored;
@@ -1084,12 +1089,12 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     veilCap = mix(1.0, max(cap - peak, 0.0) / max(1.0 - peak, 1e-3), held);
   }
   var c = tinted(saturate(k), light);
-  if (HUE && !(index >= 0 && m.b.w > 0.0)) {
+  if (HUE && !emits) {
     // Emitters keep their own colour; elsewhere the veil goes over the rest.
     c = hue + c * (1.0 - hue.a);
   }
   // Emitters are the source of the glow: they aren't veiled by it.
-  if (u.bounceGain <= 0.0 || (index >= 0 && m.b.w > 0.0)) {
+  if (u.bounceGain <= 0.0 || emits) {
     return c;
   }
   // Metals mirror nearby glowing elements: more of their light, in the

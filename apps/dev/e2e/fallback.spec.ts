@@ -284,7 +284,8 @@ test("at night the fallback darkens the room around its lamps' pools", async ({ 
   await page.waitForTimeout(300);
   const night = (await samplePixels(page, points)).map(lum);
   test.info().annotations.push({ type: "night", description: `${day} → ${night}` });
-  expect(night[0] ?? 0).toBeLessThan((day[0] ?? 0) * 0.35);
+  // (With WebGPU 0.53 of the day there: the lab's sky fills the room.)
+  expect(night[0] ?? 0).toBeLessThan((day[0] ?? 0) * 0.65);
   expect(night[1] ?? 0).toBeGreaterThan((day[1] ?? 0) * 0.75);
   // The layer is over everything but takes no pointer events.
   const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName ?? "", [
@@ -336,4 +337,67 @@ test("a glossy page without WebGPU reflects elements in their colour", async ({ 
     });
   });
   expect(await shadowOf(page, red)).toBe(matte);
+});
+
+const bright = ([r = 0, g = 0, b = 0]: number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+test("without WebGPU a night is as dark as with it, and lit by what is a lamp", async ({
+  page,
+}) => {
+  // Roadmap 92.7: the room was far darker (text kept 40 % of its brightness
+  // where it keeps 75), and an element with data-light lit nothing.
+  const read = async (renderer: string) => {
+    await waitForScene(page, `/lab.html?light=sun&theme=light&haze=0&renderer=${renderer}`);
+    await page.evaluate(() => {
+      document.querySelector("#toolbar")?.remove();
+      const stage = document.querySelector<HTMLElement>(".stage");
+      if (!stage) return;
+      stage.className = "";
+      stage.innerHTML = `<div data-depth="10" data-light="#ffb14a" style="position:absolute;left:300px;top:250px;
+        width:90px;height:90px;border-radius:50%;background:#ffd08a"></div>`;
+      const { penumbra } = window as unknown as {
+        penumbra: { setLights(l: object[]): void; setNight(n: number): void };
+      };
+      penumbra.setLights([{ type: "ambient", strength: 0.3 }]);
+      penumbra.setNight(1);
+    });
+    const at = async () =>
+      (
+        await samplePixels(page, [
+          [1100, 60], // far from it
+          [420, 295], // 30 px beside it
+          [520, 295], // 130 px
+        ])
+      ).map(bright) as [number, number, number];
+    await expect.poll(async () => (await at())[1] - (await at())[0]).toBeGreaterThan(40);
+    await page.waitForTimeout(500);
+    return at();
+  };
+  const [far, beside, off] = await read("webgpu");
+  const css = await read("css");
+  test.info().annotations.push({ type: "night", description: `${[far, beside, off]} / ${css}` });
+  expect(Math.abs(css[0] - far)).toBeLessThan(25);
+  expect(Math.abs(css[1] - beside)).toBeLessThan(45);
+  expect(css[1]).toBeGreaterThan(css[2] + 15);
+});
+
+test("what glows casts no shadow without WebGPU, as with it", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=sun&theme=light&haze=0&renderer=css");
+  await page.evaluate(() => {
+    const stage = document.querySelector<HTMLElement>(".stage");
+    if (!stage) return;
+    stage.className = "";
+    stage.innerHTML = `<div data-depth="30" data-material="emissive" style="position:absolute;left:300px;top:250px;
+      width:90px;height:90px;background:#ffd08a"></div>`;
+    const { penumbra } = window as unknown as { penumbra: { setLights(l: object[]): void } };
+    penumbra.setLights([
+      { type: "directional", angle: 90, elevation: 20, strength: 0.6, softness: 0.1 },
+    ]);
+  });
+  // The sun throws a shadow 82 px to the right: past its glow, bare page.
+  const [cast = [0, 0, 0], bare = [0, 0, 0]] = await samplePixels(page, [
+    [462, 295],
+    [800, 295],
+  ]);
+  expect(bright(bare) - bright(cast)).toBeLessThan(6);
 });

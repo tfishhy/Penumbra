@@ -129,7 +129,7 @@ describe("fallbackStylesheet", () => {
   });
 
   it("adds the emissive glow last, only while bounce is on", () => {
-    expect(fallbackStylesheet([["4", "emissive"]], [sun], 0)).not.toContain("emissive");
+    expect(fallbackStylesheet([["4", "emissive"]], [sun], 0)).not.toContain("--penumbra-glow");
     const css = fallbackStylesheet([["4", "emissive"]], [sun], 1);
     expect(css.lastIndexOf("emissive")).toBeGreaterThan(css.indexOf(':where([data-depth="4"])'));
     expect(css).toContain("var(--penumbra-glow");
@@ -298,7 +298,8 @@ describe("fallbackStylesheet with lamps", () => {
     expect(css).toContain(
       ":where([data-depth]) { box-shadow: var(--penumbra-lamp, 0 0 #0000), var(--penumbra-shadow",
     );
-    expect(css).toMatch(/emissive"\]\) \{ box-shadow: var\(--penumbra-lamp/);
+    // What glows casts no shadow, as with WebGPU: only its glow is left.
+    expect(css).toMatch(/emissive"\]\) \{ box-shadow: 0 0 /);
   });
 });
 
@@ -339,7 +340,13 @@ describe("nightLayer (roadmap 12.5)", () => {
     expect(css).toContain("pointer-events: none");
     expect(css).toContain(`background: rgb(6 8 16 / ${CSS_NIGHT_DARK})`);
     // The lamp at document (300, 400) is at (300, 300) in the viewport.
-    expect(css).toContain("circle 260px at 300px 300px");
+    expect(css).toContain("circle 800px at 300px 300px");
+    // Right under it hardly any dark is left; a height away, about half of it.
+    const left = [...css.matchAll(/rgb\(0 0 0 \/ ([\d.]+)\) (\d+)px/g)].map(
+      (m) => [Number(m[2]), 1 - Number(m[1])] as const,
+    );
+    expect(left.find(([at]) => at === 0)?.[1]).toBeLessThan(0.15);
+    expect(left.find(([at]) => at === 200)?.[1]).toBeCloseTo(Math.exp(-2 * 2 ** -1.5), 1);
     expect(css).toContain("mask-composite: subtract, add;");
   });
 
@@ -588,10 +595,13 @@ describe("tintLayer (roadmap 20.2)", () => {
       at: Number(m[5]),
     }));
 
-  it("is nothing for white light or at full night", () => {
+  it("is nothing for white light, by day or on a light page", () => {
     expect(tintLayer([resolveLight({ type: "point", x: 1, y: 1 })], 0, view, null)).toBe("");
     expect(tintLayer([resolveLight({ type: "directional" })], 0, view, null)).toBe("");
-    expect(tintLayer([warm], 1, view, null)).toBe("");
+    expect(tintLayer([resolveLight({ type: "point", x: 1, y: 1 })], 1, view, null)).toBe("");
+    // At night it is what shows on a dark one.
+    const night = tintLayer([warm], 1, view, null, undefined, undefined, 1);
+    expect(stops(night)[0]?.a).toBeGreaterThan(stops(tintLayer([warm], 0, view, null))[0]?.a ?? 1);
   });
 
   it("veils the whole page evenly under a coloured sun (roadmap 21.2)", () => {
@@ -621,12 +631,12 @@ describe("tintLayer (roadmap 20.2)", () => {
     expect(s.at(-1)?.a).toBe(0);
   });
 
-  it("is capped so text under it keeps its contrast, and fades with night", () => {
+  it("is capped so text under it keeps its contrast, and stays at night", () => {
     const bright = { ...warm, intensity: 5 } as Light;
     expect(stops(tintLayer([bright], 0, view, null))[0]?.a).toBe(CSS_TINT_MAX);
     const day = stops(tintLayer([warm], 0, view, null))[0]?.a ?? 0;
     const dusk = stops(tintLayer([warm], 0.5, view, null))[0]?.a ?? 0;
-    expect(dusk).toBeCloseTo(day / 2, 2);
+    expect(dusk).toBeCloseTo(day, 2);
   });
 });
 

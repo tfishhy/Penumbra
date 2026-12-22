@@ -813,11 +813,13 @@ export function fallbackStylesheet(
       `:where([data-depth="${depth}"][data-material="${material}"]) { --penumbra-shadow: ${cssShadow(Number(depth), opacity, lights)}; }`,
     );
   }
-  if (glow > 0) {
-    // Last, at the same (zero) specificity: emissive elements keep their
-    // shadow and add the glow (its colour is set per element).
+  if (glow > 0 || special.some(([, m]) => m === "emissive")) {
+    // Last, at the same (zero) specificity: emissive elements glow (their
+    // colour is set per element) and cast nothing: their own light is where a
+    // shadow would fall (shadowOpacity).
     const size = round(GLOW_PX * glow);
-    const list = `${lamp}var(--penumbra-shadow, ${NO_SHADOW}), 0 0 ${size}px ${round(size / 6)}px var(--penumbra-glow, transparent)`;
+    const list =
+      glow > 0 ? `0 0 ${size}px ${round(size / 6)}px var(--penumbra-glow, transparent)` : NO_SHADOW;
     rules.push(`:where([data-depth][data-material="emissive"]) { box-shadow: ${list}; }`);
     if (shining)
       rules.push(
@@ -837,6 +839,10 @@ const HAZE_GAIN = 0.6;
 
 /** How dark a night room gets without WebGPU, at night 1 with no fill. */
 export const CSS_NIGHT_DARK = 0.88;
+/** NIGHT_GAIN and NIGHT_SKY in shadows.wgsl, NIGHT_ADD in night.wgsl. */
+const NIGHT_GAIN = 2;
+const NIGHT_SKY = 1.2;
+const NIGHT_ADD = 0.25;
 
 /**
  * Night without WebGPU (roadmap 12.5): one rule for a fixed layer over the
@@ -845,9 +851,9 @@ export const CSS_NIGHT_DARK = 0.88;
  * radial gradients in a mask: the full layer minus the union of the pools
  * (mask-composite: subtract over add). Sky (ambient) and moonlight
  * (directional) fill the room, so the layer is thinner where they are
- * strong, as on the GPU. Pools are in the layer's px (`view`); with `frame`
- * the cursor's goes in the layer's fixed part instead (fixedPart), so the
- * rule holds while the page scrolls. Overhead and edge bars cut no pool.
+ * strong, as on the GPU. Pools are those of the day (poolShapes), in the layer's
+ * px (`view`); with `frame` those fixed to the screen go in the layer's fixed
+ * part instead (fixedPart), so the rule holds while the page scrolls.
  * Empty when night is 0.
  */
 export function nightLayer(
@@ -858,53 +864,25 @@ export function nightLayer(
   frame?: FixedFrame,
 ): string {
   if (!(night > 0)) return "";
+  // What fills the room without a lamp (E in shadows.wgsl): the sky by its
+  // strength, a moon by how bright it is.
   let fill = 0;
-  const pools: string[] = [];
-  const fixed: string[] = [];
   for (const l of lights) {
-    if (l.type === "ambient") fill += l.strength * 0.6;
-    else if (l.type === "directional") fill += l.intensity * l.strength * 0.5;
-    let x: number;
-    let y: number;
-    let r: number;
-    if (beams && l.type === "beam") {
-      const [left, top] = [l.x - view.scrollX, l.y - view.scrollY];
-      pools.push(
-        beams.beamImage(
-          l,
-          left,
-          top,
-          (e) => `rgb(0 0 0 / ${a3(1 - Math.exp(-2 * l.intensity * e))})`,
-        ),
-      );
-      continue;
-    }
-    if (l.type === "point") [x, y, r] = [l.x, l.y, l.height * 1.3];
-    else if (l.type === "spot") {
-      const t = aimOf(l);
-      [x, y, r] = [t.x, t.y, l.height * Math.tan((Math.min(l.cone, 80) * Math.PI) / 180) * 1.2];
-    } else if (l.type === "area") [x, y, r] = [l.x, l.y, (l.width + l.depth) / 2 + l.height * 0.6];
-    else if (l.type === "tube")
-      [x, y, r] = [
-        (l.x1 + l.x2) / 2,
-        (l.y1 + l.y2) / 2,
-        Math.hypot(l.x2 - l.x1, l.y2 - l.y1) / 2 + l.height * 1.3,
-      ];
-    else if (l.type === "cursor" && frame?.pointer)
-      [x, y, r] = [frame.pointer.x, frame.pointer.y, l.height * 1.3];
-    else if (l.type === "cursor" && pointer)
-      [x, y, r] = [pointer.x + view.scrollX, pointer.y + view.scrollY, l.height * 1.3];
-    else continue;
-    if (l.radius > 0) r = Math.min(r, l.radius);
-    const a = Math.min(Math.max(l.intensity, 0), 1);
-    const inFrame = frame && l.type === "cursor";
-    const from = inFrame ? frame.view : view;
-    const at = `${round(x - from.scrollX)}px ${round(y - from.scrollY)}px`;
-    (inFrame ? fixed : pools).push(
-      `radial-gradient(circle ${round(r)}px at ${at}, rgb(0 0 0 / ${round(a)}) 0, rgb(0 0 0 / ${round(a * 0.85)}) 30%, rgb(0 0 0 / ${round(a * 0.4)}) 65%, transparent)`,
-    );
+    if (l.type === "ambient") fill += l.strength * NIGHT_SKY;
+    else if (l.type === "directional") fill += l.intensity * l.strength;
   }
-  const dark = round(CSS_NIGHT_DARK * Math.min(night, 1) * (1 - Math.min(fill, 0.85)) * 100) / 100;
+  // The room as bright as the engine's (nightRoom in night.wgsl), so what this
+  // layer takes: 1 − that.
+  const n = Math.min(night, 1);
+  const dark = round(n * CSS_NIGHT_DARK * Math.exp(-NIGHT_GAIN * fill) * 100) / 100;
+  // Each lamp takes it off again where its light lands, on the same curve.
+  const cut = (shapes: readonly PoolShape[]) =>
+    shapes.map((p) =>
+      p.make((e) => `rgb(0 0 0 / ${a3(1 - Math.exp(-NIGHT_GAIN * p.intensity * e))})`),
+    );
+  const shapes = splitShapes(lights, view, pointer, frame, n);
+  const pools = cut(shapes.page);
+  const fixed = cut(shapes.fixed);
   const paint = ` background: rgb(6 8 16 / ${dark});`;
   const split = frame && fixed.length > 0;
   const rule = `:where(html)::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2147483647;${split ? "" : paint}${cutPools(pools)} }`;
@@ -944,6 +922,7 @@ function poolShapes(
   lights: readonly Light[],
   view: LampView,
   pointer: { x: number; y: number } | null,
+  night = 0,
 ): PoolShape[] {
   const pools: PoolShape[] = [];
   // E at STOPS × the outer distance, written as alpha stops (× weight later).
@@ -962,7 +941,9 @@ function poolShapes(
   // How far a pool reaches: its radius, or where the inverse-square law
   // has fallen to ~1 % (4 heights).
   const outer = (l: Lamp) => (l.radius > 0 ? l.radius : 4 * Math.max(l.height, 1));
-  const law = (l: Lamp) => (d: number) => (l.radius > 0 ? 1 : lampPool(d, l.height));
+  // At night a lamp falls off by that law within its reach as well (nightPool).
+  const law = (l: Lamp) => (d: number) =>
+    l.radius > 0 ? 1 - night * (1 - lampPool(d, l.height)) : lampPool(d, l.height);
   for (const l of lights) {
     if (!isLamp(l) || !(l.intensity > 0)) continue;
     const i = Math.min(l.intensity, 1);
@@ -999,7 +980,7 @@ function poolShapes(
         ] as const) {
           const x = t.x + ux * d;
           const y = t.y + uy * d;
-          const lp = l.radius > 0 ? 1 : lampPool(Math.hypot(x - l.x, y - l.y), l.height);
+          const lp = law(l)(Math.hypot(x - l.x, y - l.y));
           sum += lp * spotReach(l, x, y);
         }
         return sum / 4;
@@ -1031,7 +1012,7 @@ function poolShapes(
       const r = outer(l);
       // The layer starts `margin` px outside the viewport's edge (25.1).
       const m = Math.max(view.margin ?? 0, 0);
-      const stops = profile(l, m, r, (d) => (l.radius > 0 ? 1 : lampPool(d + offset, l.height)));
+      const stops = profile(l, m, r, (d) => law(l)(d + offset));
       const to = { top: "bottom", bottom: "top", left: "right", right: "left" }[side];
       make = (paint) => `linear-gradient(to ${to}, ${stops(paint)})`;
     }
@@ -1057,15 +1038,17 @@ function splitShapes(
   view: LampView,
   pointer: { x: number; y: number } | null,
   frame: FixedFrame | undefined,
+  night = 0,
 ): { page: PoolShape[]; fixed: PoolShape[] } {
-  if (!frame) return { page: poolShapes(lights, view, pointer), fixed: [] };
+  if (!frame) return { page: poolShapes(lights, view, pointer, night), fixed: [] };
   return {
     page: poolShapes(
       lights.filter((l) => !fixedToView(l)),
       view,
       null,
+      night,
     ),
-    fixed: poolShapes(lights.filter(fixedToView), frame.view, frame.pointer),
+    fixed: poolShapes(lights.filter(fixedToView), frame.view, frame.pointer, night),
   };
 }
 
@@ -1416,9 +1399,9 @@ export function tintLayer(
   pointer: { x: number; y: number } | null,
   holes: { cuts: readonly ViewRect[]; keeps: readonly ViewRect[] } = { cuts: [], keeps: [] },
   frame?: FixedFrame,
+  dark = 0,
 ): string {
-  const scale = 1 - Math.min(Math.max(night, 0), 1);
-  if (!(scale > 0)) return "";
+  const n = Math.min(Math.max(night, 0), 1);
   const veils = (shapes: readonly PoolShape[]) => {
     const out: string[] = [];
     for (const p of shapes) {
@@ -1426,14 +1409,21 @@ export function tintLayer(
       const peak = Math.max(r, g, b);
       if (!(peak > 0)) continue;
       const saturation = 1 - Math.min(r, g, b) / peak;
-      if (saturation <= 0.01) continue;
+      // At night a lamp's light is added to a dark page, white or not.
+      const added = NIGHT_ADD * n * Math.min(dark, 1);
+      if (saturation <= 0.01 && !(added > 0)) continue;
       const chroma = [r, g, b].map((c) => round((c / peak) * 255)).join(" ");
-      const k = CSS_TINT_GAIN * p.intensity * saturation * scale;
-      out.unshift(p.make((e) => `rgb(${chroma} / ${a3(Math.min(k * e, CSS_TINT_MAX))})`));
+      const k = CSS_TINT_GAIN * p.intensity * saturation;
+      out.unshift(
+        p.make((e) => {
+          const lit = added * (1 - Math.exp(-NIGHT_GAIN * p.intensity * e));
+          return `rgb(${chroma} / ${a3(Math.min(k * e + lit, CSS_TINT_MAX))})`;
+        }),
+      );
     }
     return out;
   };
-  const shapes = splitShapes(lights, view, pointer, frame);
+  const shapes = splitShapes(lights, view, pointer, frame, n);
   const images = veils(shapes.page);
   const fixed = veils(shapes.fixed);
   // A coloured sun lights the whole page, so its veil is flat: the same β
@@ -1446,7 +1436,8 @@ export function tintLayer(
     const saturation = peak > 0 ? 1 - Math.min(r, g, b) / peak : 0;
     if (saturation <= 0.01) continue;
     const chroma = [r, g, b].map((c) => round((c / peak) * 255)).join(" ");
-    const a = a3(Math.min(CSS_TINT_GAIN * l.intensity * saturation * scale, CSS_TINT_MAX));
+    const a = a3(Math.min(CSS_TINT_GAIN * l.intensity * saturation * (1 - n), CSS_TINT_MAX));
+    if (!(a > 0)) continue;
     images.push(`linear-gradient(rgb(${chroma} / ${a}), rgb(${chroma} / ${a}))`);
   }
   if (!images.length && !fixed.length) return "";
@@ -1643,8 +1634,13 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
             radius: box?.radius ?? 0,
           }))
       : [];
+    // At night the elements that are lights light the room (by day their halo
+    // is enough of it).
+    const lamps = night > 0 ? halos?.lamps() : undefined;
+    if (lamps?.changing) schedule();
+    const all = lamps?.lights.length ? [...lights, ...lamps.lights.map(oneColor)] : lights;
     const tint = tintLayer(
-      lights,
+      all,
       night,
       view,
       null,
@@ -1658,10 +1654,11 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
           )
         : undefined,
       frame,
+      pageDark,
     );
     const place = `position: absolute; left: ${round(area.x - anchor.left)}px; top: ${round(area.y)}px; width: ${round(w)}px; height: ${round(h)}px;`;
     const text = [
-      nightLayer(lights, night, view, null, frame),
+      nightLayer(all, night, view, null, frame),
       poolLayer(lights, night, view, null, pageDark, holes, frame),
       tint,
     ]
@@ -2079,7 +2076,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     import("./css-glow.ts").then(
       (m) => {
         if (!alive) return;
-        halos = m.createCssGlow(root);
+        halos = m.createCssGlow(root, () => night > 0 && schedule());
         if (parts) halos.look(parts);
         write();
       },
