@@ -179,7 +179,7 @@ Things to know (`mask.ts`, `mask-text.ts`):
 
 - The text is drawn with its computed font when the scene first sees the element, and drawn again when the text inside it changes (the scene's `MutationObserver` sees text and child edits), when a web font finishes loading, and on `scene.refresh()`. The old letters stay until the new ones are ready. A change that reshapes the letters without touching the text (a class that changes the font, a width that rewraps it) isn't seen: call `scene.refresh()` after it.
 - Each shape is stored at 128 px across, so small text casts a blur. Use it on large type.
-- A page holds up to 8 shapes in all (`MASK_SLOTS`). That count includes `data-depth-shape="alpha"` icons and images. A shape past the eighth keeps its box shadow, and so does a cross-origin image without CORS.
+- A page holds up to 16 shapes in all (`MASK_SLOTS`). That count includes `data-depth-shape="alpha"` icons and images. A shape past the sixteenth keeps its box shadow, and so does a cross-origin image without CORS.
 - WebGPU only (worker mode included). The CSS fallback casts the box.
 
 For an icon or image, use `data-depth-shape="alpha"` on the `<img>` or inline `<svg>`.

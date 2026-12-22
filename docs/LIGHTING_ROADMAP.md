@@ -2235,6 +2235,17 @@ Plan: whoever designs with the directions should meet the paper there.
 
 - Unit: core 763, MCP 61; lint and types clean. Core and renderer 30.99 KB gzip with WebGPU, 22.46 KB without. No ADR; cut-outs.md updated.
 
+## Phase 92 — What light goes through, and light said in CSS
+
+Plan: the light itself, on whatever a page is made of. A page of odd but common CSS, looked at again, showed two things the light went wrong on: what is half there, and what is only an outline. Then the other half of the scope, "like a new part of CSS": today a stylesheet can hold the numbers, and the markup still has to say everything else.
+
+- [x] **92.1 A faded card is no glass.** As soon as a page had some glass, a card at `opacity: 0.4` anywhere on it got glass's bright ring inside its shadow, and a coloured one a shadow in its colour: the shader took "lets some light by" for glass. Now it knows how much of it is there and how much passes through what is (`blockedBy` in `common.wgsl`), so glass that fades out also loses its ring evenly.
+  - **Test:** `faded.spec.ts` (80 levels apart before, under 5 now).
+- [x] **92.2 `data-depth-shape="frame"`:** an element that is only a border casts the border's shadow. It is cut out of the box as an outline (Phase 85), less what is inside; sides that aren't there are left out along their mitres.
+  - decision: asked for, not guessed. An outlined card without a background is common, and has been lit as a whole box so far; pages would change under their owners.
+  - **Test:** `frame.spec.ts`, both renderers; `mask-outline.test.ts`.
+- [ ] **92.3 Lighting in the stylesheet.** `.card { --depth: 12; --material: gloss }`, with no attributes in the markup, for whoever asks for it (its own import, nothing for pages without).
+
 Handoff (2026-12-22): Phases 29 to 91 are done; nothing is half done. Next: plan Phase 92, on the lighting itself (see "Scope" at the top: no more props such as paper or cut-outs). Notes:
 - What found the most on 2026-12-22 was a page of odd but common CSS (a header flush in a rounded card, a mark over two lines, a mask, every material on one shape), looked at in a screenshot. It takes minutes: a page in `apps/dev` served by `vite`, deleted afterwards.
 - The bench's budget of 1 ms failed once on CI for `n=500 high glow 4` (1.3 ms at the median of 6 frames; 0.1 to 0.35 in every other run). If it comes back, it is real.

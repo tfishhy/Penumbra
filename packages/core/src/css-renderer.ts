@@ -800,6 +800,12 @@ export function fallbackStylesheet(
         `:where(${shape}${LIGHT}) { filter: var(--penumbra-light, brightness(1)) ${drop}; }`,
       );
   }
+  // Only its border (data-depth-shape="frame"): css-outline.ts draws that.
+  rules.push(`:where([data-depth][data-depth-shape="frame"]:not(${LIGHT})) { box-shadow: none; }`);
+  if (shining)
+    rules.push(
+      `:where([data-depth][data-depth-shape="frame"]${LIGHT}) { box-shadow: ${HALO}${NO_SHADOW}; }`,
+    );
   for (const [depth, material] of special) {
     const opacity = 1 - lightThrough(MATERIALS[material]);
     rules.push(
@@ -2030,7 +2036,9 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       }
     }
     cutOut = lit.filter(({ shown, el, z, receiverZ, opacity }) => {
-      if (z <= receiverZ || !opacity || el.dataset.depthShape) return false;
+      const shape = el.dataset.depthShape;
+      if (z <= receiverZ || !opacity || (shape && shape !== "frame")) return false;
+      if (shape) return true;
       const { clipPath, maskImage } = getComputedStyle(shown);
       return `${clipPath}${maskImage}` !== "nonenone";
     });

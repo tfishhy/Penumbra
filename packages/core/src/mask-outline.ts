@@ -9,6 +9,10 @@
 // with the element's own `clip-path`, which works on an SVG path as it does on
 // a box. So every form of it comes out as on the page.
 
+import { parseColor } from "./material.ts";
+
+type Sides = [number, number, number, number];
+
 /** [across, down] of each corner in px, in CSS order, and how it is bent. */
 export interface Corner {
   rx: number;
@@ -82,6 +86,58 @@ export function outlinePath(
   return `M${points.join("L")}Z`;
 }
 
+/**
+ * The edge inside of a border (`widths`: top, right, bottom, left), as a path
+ * going the same way round: with the outer one and the even-odd rule, what is
+ * between them is the border alone. A corner is rounded inside by what is left
+ * of its radii, as CSS has it.
+ */
+export function innerPath(
+  w: number,
+  h: number,
+  corners: readonly Corner[],
+  [t, r, b, l]: readonly [number, number, number, number],
+): string {
+  if (w - l - r <= 0 || h - t - b <= 0) return ""; // all border
+  const across = [l, r, r, l];
+  const down = [t, t, b, b];
+  const inner = corners.map((c, i) => {
+    const rx = Math.max(c.rx - (across[i] as number), 0);
+    const ry = Math.max(c.ry - (down[i] as number), 0);
+    return rx && ry ? { rx, ry, bend: c.bend } : { rx: 0, ry: 0, bend: 1 };
+  });
+  return outlinePath(w - l - r, h - t - b, inner, l, t);
+}
+
+/**
+ * Where the sides of a border that are there (`seen`) are, or "" if all are:
+ * two sides meet along a line from the box's corner through the corner of what
+ * is inside (a mitre), here drawn on to the middle of the box.
+ */
+export function sidesPath(
+  w: number,
+  h: number,
+  [t, r, b, l]: readonly [number, number, number, number],
+  seen: readonly boolean[],
+): string {
+  if (seen.every(Boolean)) return "";
+  const corner = (x: number, y: number, dx: number, dy: number) => {
+    const k = Math.min(dx ? w / 2 / dx : 1e9, dy ? h / 2 / dy : 1e9);
+    return [
+      [x, y],
+      [x + (x ? -1 : 1) * dx * k, y + (y ? -1 : 1) * dy * k],
+    ] as const;
+  };
+  const at = [corner(0, 0, l, t), corner(w, 0, r, t), corner(w, h, r, b), corner(0, h, l, b)];
+  return seen
+    .map((is, i) => {
+      if (!is) return "";
+      const [a, b] = [at[i], at[(i + 1) % 4]] as [(typeof at)[0], (typeof at)[0]];
+      return `M${[a[0], b[0], b[1], a[1]].map((p) => p.map((v) => +v.toFixed(2)).join(" ")).join("L")}Z`;
+    })
+    .join("");
+}
+
 /** Drawn at this many px per CSS px. */
 const SCALE = 2;
 
@@ -136,11 +192,27 @@ export function outlineOf(el: HTMLElement): Outline {
   // corners at its two ends, or with `box-decoration-break: clone` each line's.
   const lines = [...el.getClientRects()].filter((r) => r.width > 0);
   let path = outlinePath(w, h, corners);
+  // Only its border (data-depth-shape="frame"): the box less what is inside.
+  const frame = el.dataset.depthShape === "frame";
+  let sides = "";
+  if (frame) {
+    const names = ["Top", "Right", "Bottom", "Left"] as const;
+    const widths = names.map((n) => px(style[`border${n}Width`], 0)) as Sides;
+    path += innerPath(w, h, corners, widths);
+    sides = sidesPath(
+      w,
+      h,
+      widths,
+      names.map((n) => !!parseColor(style[`border${n}Color`])),
+    );
+  }
   const heading = el.tagName === "FIELDSET" && el.querySelector(":scope > legend");
   const legend = heading
     ? ((heading as HTMLElement).offsetHeight - Number.parseFloat(style.borderTopWidth)) / 2
     : 0;
-  if (lines.length > 1) {
+  if (frame) {
+    // (It is its border, whatever box or lines it has.)
+  } else if (lines.length > 1) {
     const all = el.getBoundingClientRect();
     const k = w / all.width || 1; // (scaled by a transform or a zoom)
     const clone =
@@ -166,11 +238,16 @@ export function outlineOf(el: HTMLElement): Outline {
   // A clip from the page's own SVG comes along.
   const id = /^url\("?.*#([^")]+)/.exec(clip)?.[1];
   const own = id && document.getElementById(id);
+  // (An id for the sides: each SVG is a document of its own or, without
+  // WebGPU, one of several in the page, where alike ones share it.)
+  const mitre = sides && `sides-${sides.replace(/[^\d]+/g, "-")}`;
   const def = own ? new XMLSerializer().serializeToString(own) : "";
   // (The page's own clip by its bare name: in here it is by itself.)
   const css = `clip-path:${own ? `url(#${id})` : clip}${mask && `;mask:${mask}`}`;
   const quoted = css.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-  const drawn = `<path d="${path}" style="${quoted}"/>`;
+  let drawn = `<path d="${path}"${frame ? ' fill-rule="evenodd"' : ""} style="${quoted}"/>`;
+  if (mitre)
+    drawn = `<clipPath id="${mitre}"><path d="${sides}"/></clipPath><g clip-path="url(#${mitre})">${drawn}</g>`;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w * SCALE}" height="${h * SCALE}" viewBox="0 0 ${w} ${h}">${def}${drawn}</svg>`;
   return { svg, path: drawn, round: [] };
 }

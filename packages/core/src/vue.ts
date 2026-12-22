@@ -206,8 +206,8 @@ export interface DepthProps {
   hover?: number;
   /** Depth while pressed (data-depth-press). */
   press?: number;
-  /** Cast the shadow of its shape or letters instead of its box (data-depth-shape). */
-  shape?: "alpha" | "text";
+  /** Cast the shadow of its shape, letters or border instead of its box (data-depth-shape). */
+  shape?: "alpha" | "text" | "frame";
   /** The element is a light, in this colour or bare for its own (data-light). */
   light?: boolean | string;
   /** A light hidden under the element, in this colour or bare for its own (data-backlight). */
@@ -246,7 +246,7 @@ export const Depth = defineComponent({
     press: Number,
     bevel: Number,
     texture: String,
-    shape: String as PropType<"alpha" | "text">,
+    shape: String as PropType<"alpha" | "text" | "frame">,
     light: flag as { type: PropType<boolean | string>; default: undefined },
     backlight: flag as { type: PropType<boolean | string>; default: undefined },
     lightHover: flag as { type: PropType<boolean | string>; default: undefined },

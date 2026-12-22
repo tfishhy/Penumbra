@@ -176,7 +176,14 @@ export function createMaskRegistry(onReady: () => void): MaskRegistry {
           slot = outlineFor(el, outline.svg, box.offsetWidth, box.offsetHeight);
           // The bright rim a box has comes from its formula. A shape gets
           // one from the code for round edges, 1 px wide: about as bright.
-          if (slot !== undefined && !slab.bevel && !slab.sunk && slab.material !== EMISSIVE)
+          // (Not a frame: it is mostly thinner than two such edges, like letters.)
+          if (
+            slot !== undefined &&
+            !slab.bevel &&
+            !slab.sunk &&
+            slab.material !== EMISSIVE &&
+            box.dataset.depthShape !== "frame"
+          )
             slab.bevel = 1;
         } else if (slab.radii) {
           // Small squircles: a box with the round corners that come nearest.

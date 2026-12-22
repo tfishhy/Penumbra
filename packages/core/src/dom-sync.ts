@@ -371,6 +371,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       "data-depth-animated",
       "data-depth-hover",
       "data-depth-press",
+      "data-depth-shape",
       "data-material",
       "data-bevel",
       "data-texture",
@@ -592,7 +593,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       // Its outline, if that is no rounded box: a shape, cut by CSS, or with corners that aren't round (mask-registry.ts sees to it).
       // (And a fieldset: its legend stands half out of it.)
       const odd =
-        /alpha|text|FIELDSET/.test(el.dataset.depthShape + box.tagName) ||
+        /alpha|text|frame|FIELDSET/.test(el.dataset.depthShape + box.tagName) ||
         style.clipPath + style.maskImage !== "nonenone" ||
         style.borderRadius.includes("/") ||
         // (Round, or a browser without it.)

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { bendOf, cornerCurve, outlinePath, roundFor } from "./mask-outline.ts";
+import {
+  bendOf,
+  cornerCurve,
+  innerPath,
+  outlinePath,
+  roundFor,
+  sidesPath,
+} from "./mask-outline.ts";
 
 describe("bendOf", () => {
   it("reads the computed value, and is round without one", () => {
@@ -47,5 +54,42 @@ describe("roundFor", () => {
     expect(roundFor(1)).toBeCloseTo(1, 3);
     expect(roundFor(2)).toBeCloseTo(0.57, 2);
     expect(roundFor(Number.POSITIVE_INFINITY)).toBe(0);
+  });
+});
+
+describe("a frame", () => {
+  const square = { rx: 0, ry: 0, bend: 1 };
+  const box = (r: number) => [0, 1, 2, 3].map(() => ({ rx: r, ry: r, bend: 1 }));
+  /** The numbers of a path, by pairs. */
+  const points = (path: string) =>
+    [...path.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])] as const);
+  it("is hollow by the width of each side", () => {
+    const inside = points(innerPath(100, 60, [square, square, square, square], [2, 4, 6, 8]));
+    expect(Math.min(...inside.map(([x]) => x))).toBe(8);
+    expect(Math.max(...inside.map(([x]) => x))).toBe(96);
+    expect(Math.min(...inside.map(([, y]) => y))).toBe(2);
+    expect(Math.max(...inside.map(([, y]) => y))).toBe(54);
+  });
+  it("is less round inside, by its width", () => {
+    // From (0, 12) to (12, 0) outside; 4 px in, a circle of 8 about the same middle.
+    const inside = points(innerPath(100, 60, box(12), [4, 4, 4, 4]));
+    for (const [x, y] of inside.filter(([x, y]) => x < 12 && y < 12))
+      expect(Math.hypot(x - 12, y - 12)).toBeCloseTo(8, 1);
+  });
+  it("is all border where that is as wide as the box", () => {
+    expect(innerPath(10, 60, box(0), [5, 5, 5, 5])).toBe("");
+  });
+  it("leaves out the sides that aren't there, cut along the mitre", () => {
+    expect(sidesPath(90, 90, [9, 9, 9, 9], [true, true, true, true])).toBe("");
+    const top = points(sidesPath(90, 90, [9, 9, 9, 9], [true, false, false, false]));
+    expect(top).toEqual([
+      [0, 0],
+      [90, 0],
+      [45, 45],
+      [45, 45],
+    ]);
+    // Twice as wide at the side as at the top: twice as flat a line.
+    const flat = points(sidesPath(90, 90, [9, 18, 9, 18], [true, false, false, false]));
+    expect(flat[3]).toEqual([45, 22.5]);
   });
 });

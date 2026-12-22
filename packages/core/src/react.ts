@@ -159,9 +159,10 @@ type DepthOwnProps<T extends ElementType> = {
   press?: number;
   /**
    * What casts its shadow (data-depth-shape): its box (the default), its
-   * alpha ("alpha", for an image or inline SVG) or its letters ("text").
+   * alpha ("alpha", for an image or inline SVG), its letters ("text") or only
+   * its border ("frame").
    */
-  shape?: "box" | "alpha" | "text";
+  shape?: "box" | "alpha" | "text" | "frame";
   /**
    * The element is a light (data-light): true for its own colour (or, on a
    * video, image or canvas, what it shows), or a CSS colour.

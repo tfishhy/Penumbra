@@ -108,8 +108,8 @@ export interface DepthActionOptions {
   hover?: number;
   /** The depth it sinks to while pressed (data-depth-press). */
   press?: number;
-  /** Cast the shadow of its letters ("text") or its image's alpha ("alpha") (data-depth-shape). */
-  shape?: "text" | "alpha";
+  /** Cast the shadow of its letters ("text"), its image's alpha ("alpha") or its border ("frame") (data-depth-shape). */
+  shape?: "text" | "alpha" | "frame";
   /** A real light: true for its own colour, or a colour (data-light). */
   light?: boolean | string;
   /** A light hidden under it: true for its own colour, or a colour (data-backlight). */
