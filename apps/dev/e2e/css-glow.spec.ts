@@ -99,3 +99,30 @@ for (const renderer of ["webgpu", "css"])
     // No square: the box's corner is like the page beside it.
     expect(corner).toBeLessThan(away + 6);
   });
+
+test("so does one in a cascade layer (Tailwind's utilities)", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=sun&theme=light&renderer=css");
+  const shadows = await page.evaluate(() => {
+    const style = document.createElement("style");
+    style.textContent = "@layer utilities { .ring { box-shadow: 0 0 0 4px rgb(1, 2, 3) } }";
+    document.head.append(style);
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      `<i id="own" class="ring" data-depth="8"></i><i id="ours" data-depth="8"></i>`,
+    );
+    return new Promise<string[]>((resolve) =>
+      setTimeout(
+        () =>
+          resolve(
+            ["own", "ours"].map(
+              (id) => getComputedStyle(document.getElementById(id) as Element).boxShadow,
+            ),
+          ),
+        300,
+      ),
+    );
+  });
+  expect(shadows[0]).toBe("rgb(1, 2, 3) 0px 0px 0px 4px");
+  expect(shadows[1]).not.toContain("rgb(1, 2, 3)");
+  expect(shadows[1]).not.toBe("none");
+});

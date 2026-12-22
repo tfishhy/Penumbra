@@ -1456,7 +1456,10 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
 
   const style = document.createElement("style");
   style.dataset.penumbraFallback = "";
-  document.head.append(style);
+  // First in the document, and all in a layer (write): so that is the lowest,
+  // and whatever the page says wins, from a layer of its own too (Tailwind's
+  // utilities are in one, which any rule outside of all layers beats).
+  document.head.prepend(style);
   // Night (nightLayer) and the lamps' pools by day (poolLayer): a sheet of
   // their own, rewritten as the page scrolls.
   let night = 0;
@@ -1592,7 +1595,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   // --penumbra-shadow, which beats the zero-specificity rule.
   const stained = new Set<HTMLElement>();
   const write = () => {
-    const text = fallbackStylesheet(pairs.values(), lights, glow, gloss > 0, !!halos);
+    const text = `@layer penumbra {\n${fallbackStylesheet(pairs.values(), lights, glow, gloss > 0, !!halos)}\n}`;
     if (style.textContent !== text) style.textContent = text;
     const now = new Set<HTMLElement>();
     for (const e of lit) {

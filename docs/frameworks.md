@@ -177,6 +177,26 @@ export class MoodPage extends LitElement {
 }
 ```
 
+## Tailwind
+
+Nothing to set up: the attributes go beside the classes, and Tailwind's colours (`oklch()`) and theme switch are read as they are.
+
+```html
+<button data-depth="6" data-light="var(--color-brand)" data-glare="0.4"
+        class="rounded-lg bg-brand px-5 py-2.5 font-semibold text-white">Get started</button>
+
+<div data-depth="8" class="rounded-2xl bg-white p-6 dark:bg-slate-900">…</div>
+```
+
+```js
+createScene({ theme: "page" }); // light or dark with your `dark` class
+```
+
+- **`shadow-*`**: take it off what has `data-depth`, or there are two shadows, and only one of them follows the light.
+- **`ring-*`** is a `box-shadow` too. With WebGPU it stays. Without, it replaces the engine's shadow, like every shadow of your own: use `border` or `outline` on lit elements to have both.
+- **`transition`** on a lit element's colours or its size is fine. For one that moves for longer than a moment, add `data-depth-animated`.
+- **`z-*`** says what is painted on top, `data-depth` how high it is. A sticky header needs both.
+
 ## The live scene
 
 In every framework, the element's `.scene` is the live `Scene` while it is in the document (null before), for anything the attributes don't cover: `stats()`, `refresh()`, `setGrounded()`. Get the element as the framework gives you one (`viewChild` in Angular, `ref` in Solid, `this.querySelector("penumbra-scene")` in Lit) and call it after the element is connected. Moving the element out of the document destroys its scene; putting it back builds a fresh one.
