@@ -13,6 +13,10 @@ Read the brief fully, then `CLAUDE.md`, then `docs/REBRIEF.md` (what exists), th
 1. **Realism first.** Every effect that exists today must look right, with no artifacts, and hold up in both themes.
 2. **Then range.** Many lights, materials, angles and effects, so a card or a page can be lit in many different ways.
 
+**Scope (owner, 2026-12-22): a tool for light, like a new part of CSS.** People build what they want with it. So the work goes into the lighting itself: how real it looks, what can be said with it, that it is right on any page, how fast it is, and a small, clear API.
+- No more themed objects or props: no sticky notes, paper, tickets or other things to copy, and no new demo pages, directions or recipes about them. What exists stays as it is and is not extended.
+- A new attribute or option has to be a general property of light, surface or shape that fits any design, not one look.
+
 ---
 
 ## Rules for the session
@@ -2231,7 +2235,7 @@ Plan: whoever designs with the directions should meet the paper there.
 
 - Unit: core 763, MCP 61; lint and types clean. Core and renderer 30.99 KB gzip with WebGPU, 22.46 KB without. No ADR; cut-outs.md updated.
 
-Handoff (2026-12-22): Phases 29 to 91 are done; nothing is half done. Next: plan Phase 92. Notes:
+Handoff (2026-12-22): Phases 29 to 91 are done; nothing is half done. Next: plan Phase 92, on the lighting itself (see "Scope" at the top: no more props such as paper or cut-outs). Notes:
 - What found the most on 2026-12-22 was a page of odd but common CSS (a header flush in a rounded card, a mark over two lines, a mask, every material on one shape), looked at in a screenshot. It takes minutes: a page in `apps/dev` served by `vite`, deleted afterwards.
 - The bench's budget of 1 ms failed once on CI for `n=500 high glow 4` (1.3 ms at the median of 6 frames; 0.1 to 0.35 in every other run). If it comes back, it is real.
 - A module that is loaded with `import()` in one place and imported plainly in another brings the bundler's runtime helper into the core (0.1 KB): give what they share a file of its own, as `css-layers.ts`.
@@ -2686,3 +2690,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 91.1 · cut-outs that curl, without WebGPU too.
 - 2026-12-22 · 91.2 · the edge glow of paper shapes fades without a step.
 - 2026-12-22 · 91.3 · cut-outs and curls under CSS zoom, without WebGPU. checkpoint: phase 91.
+- 2026-12-22 · decision (owner): Penumbra is a tool for light, like a new part of CSS. No more sticky notes and other props; the work goes into the lighting.
