@@ -89,3 +89,15 @@ fn materialGlow(direct: vec3f, through: vec3f, look: Look, m: Material, sd: f32,
   }
   return glow;
 }
+
+// Brushing lines: the sheen of a brushed surface varies from one fine
+// groove to the next. One random level per groove (half a CSS px tall,
+// document space so it doesn't crawl while scrolling), smoothed over its
+// neighbours along y, ±strength/5 around 1.
+fn brushLines(p: vec2f, strength: f32) -> f32 {
+  let row = floor(p.y * 2.0);
+  let a = fract(sin(row * 12.9898) * 43758.5453);
+  let b = fract(sin((row + 1.0) * 12.9898) * 43758.5453);
+  let n = mix(a, b, fract(p.y * 2.0)); // 0..1
+  return 1.0 + (n - 0.5) * strength * 0.4;
+}

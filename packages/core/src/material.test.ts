@@ -51,6 +51,7 @@ describe("packMaterials", () => {
     expect(isExtended(MATERIALS.velvet)).toBe(true);
     expect(isExtended(MATERIALS.iridescent)).toBe(true);
     expect(isExtended(MATERIALS.translucent)).toBe(true);
+    expect(isExtended(MATERIALS.brushed)).toBe(true); // its grooves (brushLines)
   });
   it("lets light through glass (transmission) and translucent bodies (translucency)", () => {
     expect(lightThrough(MATERIALS.matte)).toBe(0);
@@ -66,7 +67,6 @@ describe("packMaterials", () => {
       "glass",
       "frosted",
       "emissive",
-      "brushed",
       "plastic",
       "chrome",
     ] as const) {

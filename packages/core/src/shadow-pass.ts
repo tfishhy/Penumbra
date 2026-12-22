@@ -42,6 +42,7 @@ import goboStub from "./shaders/gobo-stub.wgsl?raw";
 import groundedStub from "./shaders/grounded-stub.wgsl?raw";
 import hazeStub from "./shaders/haze-stub.wgsl?raw";
 import knobsStub from "./shaders/knobs-stub.wgsl?raw";
+import maskStub from "./shaders/mask-stub.wgsl?raw";
 import matxStub from "./shaders/matx-stub.wgsl?raw";
 import nightStub from "./shaders/night-stub.wgsl?raw";
 import reflectStub from "./shaders/reflect-stub.wgsl?raw";
@@ -254,14 +255,16 @@ interface Features {
   gobo: boolean;
   /** The page is dark (night > 0): lamp pools and the room's exposure (see nightRoom). */
   night: boolean;
+  /** Some slab casts the shadow of its shape (an icon, letters): see maskCover. */
+  mask: boolean;
   /** The page is glossy: raised elements are reflected on it (see reflected). */
   reflect: boolean;
 }
 
 /**
  * The features that are override constants in the shaders (HAZE, TINT…,
- * their names in capitals), then the two that aren't: `night` and `reflect`
- * swap a stub for their code instead.
+ * their names in capitals), then the ones that aren't: `night`, `reflect` and
+ * `mask` swap a stub for their code instead.
  */
 export const OVERRIDES = [
   "haze",
@@ -376,6 +379,7 @@ export function createShadowPass(
     rim: extra(rimStub, () => import("./shaders/rim.wgsl?raw")),
     night: extra(nightStub, () => import("./shaders/night.wgsl?raw")),
     reflect: extra(reflectStub, () => import("./shaders/reflect.wgsl?raw")),
+    mask: extra(maskStub, () => import("./shaders/mask.wgsl?raw")),
     matx: extra(matxStub, () => import("./shaders/matx.wgsl?raw")),
   };
   const shadeCode = () =>
@@ -476,7 +480,7 @@ export function createShadowPass(
   const variants = new Map<string, Pipelines>();
   let generation = 0;
   const features = Object.fromEntries(
-    [...OVERRIDES, "night", "reflect"].map((f) => [f, false]),
+    [...OVERRIDES, "night", "reflect", "mask"].map((f) => [f, false]),
   ) as unknown as Features;
   const featureKey = () => Object.values(features).join();
   let pipelines: Pipelines | null = null;
@@ -962,6 +966,7 @@ export function createShadowPass(
         knobs: slabs.some(hasSlabKnobs),
         bloom: slabs.some((s) => BLOOMING.has(s.material ?? 0) || s.knobs?.roughness !== undefined),
         frame: slabs.some(needsFrame),
+        mask: slabs.some((x) => x.mask !== undefined),
       });
       // A re-created buffer is empty: everything must be uploaded.
       const range = grew

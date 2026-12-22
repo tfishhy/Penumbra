@@ -25,6 +25,7 @@ const LAZY = [
   "night",
   "reflect",
   "matx",
+  "mask",
 ];
 
 describe("shader code loaded on demand", () => {
@@ -70,6 +71,17 @@ describe("shader code loaded on demand", () => {
       if (used.test(real) && !used.test(coreUses)) expect(stub).toMatch(used);
     }
   });
+});
+
+// The shading passes sample the glow and the haze through this sampler, which
+// the bind group always carries. With no optional code loaded, some function
+// they call must still name it: without that, pages with letter shadows drew
+// nothing (their code loads alone).
+it("the stubs alone keep the lighting sampler in the shading passes", () => {
+  const always = code(shader("shadows"));
+  const reached = always.slice(0, always.indexOf("fn upsampled(")).replace(/^@group.*$/gm, "");
+  const stubs = LAZY.map((n) => code(shader(`${n}-stub`))).join("\n");
+  expect(reached + stubs).toMatch(/\blightingSampler\b/);
 });
 
 // The pipelines' constants are built from OVERRIDES (shadow-pass.ts): WebGPU

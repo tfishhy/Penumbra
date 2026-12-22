@@ -1,6 +1,10 @@
 // Night's shading, loaded once a page sets night > 0: until then
 // night-stub.wgsl stands in, and every use is behind `u.night > 0`.
 
+// Explained with the other night constants in shadows.wgsl.
+const NIGHT_FLOOR = 0.03;
+const NIGHT_ADD = 0.25;
+
 // A lamp's pool on the page: the inverse-square, cosine-weighted light of a
 // point h above it, 1 straight below and falling as (1 + d²/h²)^(-3/2).
 fn nightPool(l: Light, p: vec2f, z: f32, lp: vec2f) -> f32 {
@@ -82,4 +86,46 @@ fn nightVision(k: vec3f, room: vec3f) -> vec3f {
   let page = max(u.pageColor, vec3f(0.02));
   let seen = dot(page * k, luma) * NIGHT_BLUE;
   return mix(k, min(seen / page, vec3f(1.0)), s);
+}
+
+// The light and shade of a point at night, from the lamps' light there.
+fn nightShade(lamps: vec3f, fill: vec3f, kDay: vec3f, rest: vec3f, dark: f32) -> NightShade {
+  // One shadow, not two. At night a light's shadow is already in `lamps`:
+  // each light adds colour × E × vc there, so where it is blocked (vc = 0)
+  // it adds nothing, and the spot keeps only what else reaches it (the
+  // fill, other lamps, the bounce): the room with that one light off,
+  // which is all a real shadow is. Multiplying the day shadows on top
+  // (k_day × room, as before) counted the blocked light twice: a full
+  // shadow of strength s came out (1 − s) × as bright as the room with
+  // no lamp at all, so the floor beside a lamp-lit card was darker than
+  // the corners the lamp never reached (half as bright at s = ½).
+  //
+  // The two models are blended by night n, as the room is: with
+  // room = nightRoom(lamps) = (1 − n) + n·R (R the night room alone),
+  //   k = (1 − n)·k_day + n·R = room − (1 − n)·(1 − k_day),
+  // so the day share keeps its shadows and the night share takes its own,
+  // each once. n = 1 leaves R alone; with no shadow (k_day = 1) this is
+  // exactly the old room. Contact shadows, rims and glass (`rest`) are
+  // surface effects, not a light's share, and still multiply.
+  let room = nightRoom(lamps);
+  // A Fresnel rim is the bright surroundings mirrored at a grazing angle
+  // (by day, the sky or a lit ceiling). In a dark room the only bright
+  // things are the lamps' light: the rim keeps the day's share (1 − n)
+  // and, of the night's, as much as the lamps' light reaching here, on
+  // the same curve as the room, 1 − exp(−E·NIGHT_GAIN), without the sky's
+  // fill or the room's floor (they keep the dark readable; a dim, even
+  // surround mirrored at a grazing angle is darker than the page). As a
+  // constant it outlined glass in a light line ~5× the brightness of the
+  // night page around it, far from any lamp (roadmap 16.3).
+  let mirrored = 1.0 - exp(-(lamps - fill) * NIGHT_GAIN);
+  let rim = 1.0 - u.night + u.night * max(mirrored.r, max(mirrored.g, mirrored.b));
+  let lit = room - (1.0 - u.night) * (1.0 - kDay);
+  let k = nightVision(max(rest, vec3f(u.shadowFloor)) * lit, room);
+  var glow = vec3f(0.0);
+  if (dark > 0.0) {
+    // The sky's fill isn't added: it keeps the dark readable (via k), it
+    // isn't a light falling on the page.
+    glow = (1.0 - exp(-(lamps - fill) * NIGHT_GAIN)) * (NIGHT_ADD * u.night * dark);
+  }
+  return NightShade(k, rim, glow);
 }

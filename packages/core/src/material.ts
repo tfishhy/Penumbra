@@ -372,7 +372,8 @@ export function isExtended(m: Material): boolean {
     (m.edgeGlow ?? 0) > 0 ||
     (m.velvet ?? 0) > 0 ||
     (m.iridescence ?? 0) > 0 ||
-    (m.translucency ?? 0) > 0
+    (m.translucency ?? 0) > 0 ||
+    (m.anisotropy ?? 0) > 0
   );
 }
 

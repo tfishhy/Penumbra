@@ -474,7 +474,6 @@ const GLINT_SHININESS = 40.0;
 // way film (or the eye) takes exposure: linear for dim light, rolling off
 // softly toward 1 for bright light, so an over-driven lamp's pool has no
 // flat-topped disc.
-const NIGHT_FLOOR = 0.03;
 // A lamp at full strength (E = 1) lights the spot under it to 1 − e^−2 ≈ 86 %.
 const NIGHT_GAIN = 2.0;
 // A sky (ambient) light of strength s fills a night room with s × NIGHT_SKY:
@@ -487,7 +486,6 @@ const NIGHT_SKY = 1.2;
 // NIGHT_ADD in full light (the same exposure curve), the way a dark-themed
 // UI shows light falling on it. Faded in as the page's luminance drops from
 // NIGHT_DARK.y to NIGHT_DARK.x, so light pages are unchanged.
-const NIGHT_ADD = 0.25;
 const NIGHT_DARK = vec2f(0.15, 0.5);
 // By day the same holds on a dark page (roadmap 18.1): a lamp's pool, a
 // spotlight's cone or the cursor's circle can't show by darkening a page
@@ -519,6 +517,11 @@ fn warmFade(color: vec3f, warmth: f32, e: f32) -> vec3f {
 
 // The night functions (nightPool, litBounce, nightRoom, nightVision) live in
 // night.wgsl, loaded once a page goes dark (shadow-pass.ts, `extras`).
+struct NightShade {
+  k: vec3f, // what the page keeps
+  mirrored: f32, // how much of a Fresnel rim
+  glow: vec3f, // the lamps' light, on dark pages
+}
 
 // How strongly a sky gradient shades a bevel facing straight down the screen
 // (× the sky's strength, × gradient). geom.y holds gradient × SKY_SHIFT
@@ -715,18 +718,6 @@ fn rollOff(g: vec3f) -> vec3f {
   }
   let over = max(g - KNEE, vec3f(0.0));
   return min(g, vec3f(KNEE)) + (1.0 - KNEE) * (1.0 - exp(-over / (1.0 - KNEE)));
-}
-
-// Brushing lines: the sheen of a brushed surface varies from one fine
-// groove to the next. One random level per groove (half a CSS px tall,
-// document space so it doesn't crawl while scrolling), smoothed over its
-// neighbours along y, ±strength/5 around 1.
-fn brushLines(p: vec2f, strength: f32) -> f32 {
-  let row = floor(p.y * 2.0);
-  let a = fract(sin(row * 12.9898) * 43758.5453);
-  let b = fract(sin((row + 1.0) * 12.9898) * 43758.5453);
-  let n = mix(a, b, fract(p.y * 2.0)); // 0..1
-  return 1.0 + (n - 0.5) * strength * 0.4;
 }
 
 fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
@@ -953,7 +944,7 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       spec = max(spec - pow(h.z, m.a.w), 0.0);
     }
     var sheen = m.a.z;
-    if (m.c.x > 0.0) {
+    if (MATX && m.c.x > 0.0) {
       sheen *= brushLines(p, m.c.x);
     }
     var specTint = tint;
@@ -1022,42 +1013,10 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   let dark = 1.0 - smoothstep(NIGHT_DARK.x, NIGHT_DARK.y, dot(u.pageColor, vec3f(0.2126, 0.7152, 0.0722)));
   // Emitters are light sources: the dark room doesn't dim them.
   if (u.night > 0.0 && !(index >= 0 && m.b.w > 0.0)) {
-    // One shadow, not two. At night a light's shadow is already in `lamps`:
-    // each light adds colour × E × vc there, so where it is blocked (vc = 0)
-    // it adds nothing, and the spot keeps only what else reaches it (the
-    // fill, other lamps, the bounce): the room with that one light off,
-    // which is all a real shadow is. Multiplying the day shadows on top
-    // (k_day × room, as before) counted the blocked light twice: a full
-    // shadow of strength s came out (1 − s) × as bright as the room with
-    // no lamp at all, so the floor beside a lamp-lit card was darker than
-    // the corners the lamp never reached (half as bright at s = ½).
-    //
-    // The two models are blended by night n, as the room is: with
-    // room = nightRoom(lamps) = (1 − n) + n·R (R the night room alone),
-    //   k = (1 − n)·k_day + n·R = room − (1 − n)·(1 − k_day),
-    // so the day share keeps its shadows and the night share takes its own,
-    // each once. n = 1 leaves R alone; with no shadow (k_day = 1) this is
-    // exactly the old room. Contact shadows, rims and glass (`rest`) are
-    // surface effects, not a light's share, and still multiply.
-    let room = nightRoom(lamps);
-    // A Fresnel rim is the bright surroundings mirrored at a grazing angle
-    // (by day, the sky or a lit ceiling). In a dark room the only bright
-    // things are the lamps' light: the rim keeps the day's share (1 − n)
-    // and, of the night's, as much as the lamps' light reaching here, on
-    // the same curve as the room, 1 − exp(−E·NIGHT_GAIN), without the sky's
-    // fill or the room's floor (they keep the dark readable; a dim, even
-    // surround mirrored at a grazing angle is darker than the page). As a
-    // constant it outlined glass in a light line ~5× the brightness of the
-    // night page around it, far from any lamp (roadmap 16.3).
-    let mirrored = 1.0 - exp(-(lamps - fill) * NIGHT_GAIN);
-    fresnel *= 1.0 - u.night + u.night * max(mirrored.r, max(mirrored.g, mirrored.b));
-    let lit = room - (1.0 - u.night) * (1.0 - kDay);
-    k = nightVision(max(rest, vec3f(u.shadowFloor)) * lit, room);
-    if (dark > 0.0) {
-      // The sky's fill isn't added: it keeps the dark readable (via k), it
-      // isn't a light falling on the page.
-      glow += (1.0 - exp(-(lamps - fill) * NIGHT_GAIN)) * (NIGHT_ADD * u.night * dark);
-    }
+    let n = nightShade(lamps, fill, kDay, rest, dark);
+    k = n.k;
+    fresnel *= n.mirrored;
+    glow += n.glow;
   }
   if (dark > 0.0 && u.night < 1.0 && index < 0) {
     // By day on a dark page, the lamps' light where it lands (DAY_ADD), on
@@ -1112,47 +1071,9 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   return veil(c, p, 1.0 + m.c.y, veilCap);
 }
 
-// --- Rims lit by glowing elements (roadmap 8.1) ---------------------------
-//
-// The veil tints everything near a glowing element evenly, but a real light
-// also lights the faces turned toward it more than the rest: a card's edge
-// facing a glowing button catches its colour. The direction the glow comes
-// from is the direction the fluence grows fastest, its gradient, taken by
-// central differences GLOW_RIM_STEP px apart (4 more samples, only within
-// GLOW_RIM_BAND px of an outline, where the fluence is non-zero).
-//
-// Which way the edge faces is the outline's outward normal (the gradient of
-// the slab's signed distance, as for bevels). A glow sits on the page, so
-// its light grazes the top and its rounded edge: the edge catches it as
-// much as it faces it (n̂·ℓ̂ in 2D), fading inward over GLOW_RIM_PX, which
-// stands in for the edge's rounding whatever the material's own bevel. It
-// is as bright as the veil there (β) and in the glow's hue.
-const GLOW_RIM = 1.4;
-const GLOW_RIM_PX = 3.0;
-const GLOW_RIM_BAND = 10.5; // 3.5 × GLOW_RIM_PX: past it the band is < 3 %
-const GLOW_RIM_STEP = 6.0;
-// glowRim is in rim.wgsl, loaded with bounce light (it reads the glow).
-
-// --- Bounce light: a coloured veil ----------------------------------------
-//
-// Coloured light on a white card looks tinted because the card's other
-// channels are relatively darker. The overlay can only blend over the page,
-// and a lighten (screen) can't tint white, but an "over" can: out =
-// page·(1 − β) + colour·β. The colour is the light's own hue (fluence
-// normalised to its brightest channel); its opacity grows with the
-// light's brightness, β = 1 − exp(−gain·luminance): linear for faint glow,
-// saturating smoothly next to the emitter.
-// The veil goes over the shadow/highlight colour c, and two "over"s
-// combine into one premultiplied colour: veil + c·(1 − β).
-fn veil(c: vec4f, p: vec2f, boost: f32, cap: f32) -> vec4f {
-  let f = textureSampleLevel(fluence, lightingSampler, (p - u.view) * u.bounceScale, 0.0).rgb;
-  let peak = max(f.r, max(f.g, f.b));
-  if (peak <= 0.0) {
-    return c;
-  }
-  let beta = min(1.0 - exp(-u.bounceGain * boost * dot(f, vec3f(0.2126, 0.7152, 0.0722))), cap);
-  return vec4f(f / peak * beta, beta) + c * (1.0 - beta);
-}
+// The coloured veil of bounce light (veil) and the rims that catch it (glowRim)
+// are in rim.wgsl, loaded with bounce light.
+const GLOW_RIM_BAND = 10.5; // px from an outline past which a rim is < 3 %
 
 // Pack "multiply the page by k, then screen L on top" into one premultiplied
 // colour, so a single canvas composited with ordinary "over" blending does
