@@ -42,9 +42,13 @@ test("a light glows in its colours, each on its side", async ({ page }) => {
 });
 
 test("a page's own shadow wins", async ({ page }) => {
-  await open(page, 'data-light="#ff3030"', "box-shadow:none");
+  await open(page, 'data-light="#ff3030"', "box-shadow:0 0 0 1px #999");
   await page.waitForTimeout(500);
   expect(Math.abs((await sides(page))[0])).toBeLessThan(10);
+  // `none` is not one: it is how a library draws a card flat.
+  await open(page, 'data-light="#ff3030"', "box-shadow:none");
+  await page.waitForTimeout(500);
+  expect(Math.abs((await sides(page))[0])).toBeGreaterThan(15);
 });
 
 test("the halo comes on with the light's start-up", async ({ page }) => {

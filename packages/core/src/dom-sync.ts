@@ -717,6 +717,8 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     if (e.skipped && !e.box.checkVisibility({ contentVisibilityAuto: true })) return null;
     let r: Box & { width: number; height: number } =
       follow?.place(e.box) ?? e.box.getBoundingClientRect();
+    // Which sides are cut off: left, top, right, bottom.
+    let cut: boolean[] = [];
     if (e.clippers.length > 0) {
       // Cut the box to what its clipping ancestors show. Nothing visible:
       // no slab. Rotated and shaped elements are kept whole when partly
@@ -731,7 +733,10 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       }
       if (right - left < 0.5 || bottom - top < 0.5) return null;
       const whole = e.frame !== null || wantsMask(e.el);
-      if (!whole) r = { left, top, right, bottom, width: right - left, height: bottom - top };
+      if (!whole) {
+        cut = [left > r.left, top > r.top, right < r.right, bottom < r.bottom];
+        r = { left, top, right, bottom, width: right - left, height: bottom - top };
+      }
     }
     // Document space for normal elements (so scrolling changes nothing);
     // viewport space for fixed ones (the shader adds scroll back).
@@ -770,8 +775,9 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     if (frame?.lean) slab.lean = frame.lean;
     if (e.lamp) lamps?.lampOn(slab, e.lamp, e.el, lifts);
     if (e.knobs) slab.knobs = e.knobs;
-    if (e.uneven) {
-      const [tl, tr, br, bl] = e.radii.map(px);
+    if (e.uneven || cut.includes(true)) {
+      // (Where it is cut there is no corner: each is between two sides.)
+      const [tl, tr, br, bl] = e.radii.map((c, i) => (cut[i] || cut[(i + 1) % 4] ? 0 : px(c)));
       slab.radii = [tl ?? 0, tr ?? 0, br ?? 0, bl ?? 0];
     }
     if (masks && wantsMask(e.el)) {

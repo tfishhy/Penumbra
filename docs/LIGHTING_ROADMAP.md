@@ -1834,10 +1834,27 @@ Plan: go on with what most pages have: Bootstrap, Headless UI, Sonner's toasts, 
   - **Test:** `popups.spec.ts`, "a menu kept in the page".
 - [x] **64.4 A table with a sticky head and column, a sidebar that stays, messages under a fixed box to write in:** tried, scrolled inside and out. Right as they are.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 to 63. So is Phase 64. Next: plan Phase 65. Notes:
-- Read CI for the last commit on `main` first. The full browser suite passed on ddb81b7.
-- Not yet read in CI: 9a89102 (62.2, a select's list). Its run was cancelled by a later push; `components.spec.ts` passed locally, 16 of 16. If it fails, start there.
-- Nothing is half done. The core has about 0.1 KB left under its budget, so room comes first if the phase touches it.
+### Checkpoint: Phase 64
+
+- Unit: core 661, MCP 57; lint and types clean. Core and renderer 30.95 KB gzip with WebGPU, 21.69 KB without.
+- No ADR. REBRIEF updated.
+
+## Phase 65 — What a scroll box cuts off
+
+Plan: seen in 64.4. A button half out of a table that scrolls had round corners where it is cut, and its shadow fell on the page outside of the table, where CSS would clip it.
+
+- [x] **65.1 Square where it is cut.** A corner between two sides is none if one of them is cut (`cut` in `dom-sync.ts`).
+  - **Test:** `robust.spec.ts`, "an element cut by a scroll box".
+- [ ] **65.2 Its shadow stays inside.** What is wrong: under the table's lower edge there is a second, darker shadow below each button that is cut. Checked by a pixel test under the edge, with and without the button.
+  - decision: not a clip rectangle for each element (four more floats in every shadow loop), but one number: what is in a box that clips casts nothing on what is lower than that box. The box's height is known when it has a `data-depth`, the usual case.
+  - `params.z` of a slab holds `fixed + 2 × glow cap`, up to 511: the height fits above it in steps of 512. `slabCenter`, `slabGlowCap` and what else reads it have to take it off; `visibility` skips a slab whose number is over the receiver's `z`, and so do the contact shade and the haze.
+  - The core has 0.05 KB left: make room first.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 to 63. So is Phase 64. Next: 65.2. Notes:
+- Read CI for the last commit on `main` first.
+- `popups.ts` marks what opens over the page and lifts bars over what scrolls under them. When a test finds something lit that it didn't mark, start there. Try a change to it on real libraries: a page for each with esbuild, outside of the repository, takes minutes.
+- `playwright test home` runs everything when the checkout is under `/home`: name files as `e2e/home.spec.ts`.
+- Nothing is half done. The core has about 0.05 KB left under its budget, so room comes first if the phase touches it.
 - What cost a lot to find on 2026-12-22: in WGSL `select()` runs both sides, so guard costly code with `if`; `gpu` in `stats()` is the last frame drawn, so change something before each reading; a page's canvas is not finished when its frame is counted (`quiet` and `advance` in `e2e/pixels.ts` wait for the GPU).
 - Try new work on real libraries, not only on test pages: Shoelace and Material showed most of the faults of Phases 54 and 62.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
@@ -2224,3 +2241,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · checkpoint: phase 63.
 - 2026-12-22 · 64.1, 64.2 · Bootstrap's modal keeps the light on; toasts, drawers, carousels and dragging tried.
 - 2026-12-22 · 64.3, 64.4 · a menu kept in the page is measured each time it opens; tables, sidebars and a chat tried.
+- 2026-12-22 · checkpoint: phase 64.
+- 2026-12-22 · 65.1 · what a scroll box cuts off is square there.

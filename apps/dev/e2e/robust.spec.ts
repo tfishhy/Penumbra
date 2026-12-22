@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { box, samplePixels, waitForScene } from "./pixels.ts";
+import { box, drawn, samplePixels, waitForScene } from "./pixels.ts";
 
 // Real-page robustness (roadmap 6.2): content clipped by overflow and
 // scroll boxes, scroll boxes that scroll, fixed and sticky elements, and
@@ -31,6 +31,32 @@ test("clipped content casts no shadow: card C's hidden half and card B below the
   });
   expect(Math.abs(lum(underC) - lum(open))).toBeLessThan(4);
   expect(Math.abs(lum(underB) - lum(open))).toBeLessThan(4);
+});
+
+test("an element cut by a scroll box is square where it is cut", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=sun&theme=light&haze=0");
+  // A button like the card it is on, half out at the bottom: its round
+  // corners were moved up to the cut, with the card's shade in them.
+  await drawn(page, () =>
+    page.evaluate(() => {
+      const stage = document.querySelector<HTMLElement>(".stage");
+      if (!stage) return;
+      stage.className = "stage";
+      stage.innerHTML = `<div data-depth="8" style="position:absolute;left:200px;top:200px;width:400px;height:200px;background:#fff;overflow:hidden">
+        <div id="cut" data-depth="12" style="position:absolute;left:100px;top:120px;width:200px;height:160px;border-radius:60px;background:#fff"></div></div>`;
+      const { penumbra } = window as unknown as { penumbra: { setLights(l: object[]): void } };
+      penumbra.setLights([
+        { type: "directional", angle: 90, elevation: 45, strength: 0.7, softness: 0.05 },
+      ]);
+    }),
+  );
+  const cut = await box(page, "#cut");
+  const card = cut.y + 80;
+  const [corner, face] = await samplePixels(page, [
+    [cut.right - 5, card - 6],
+    [cut.cx, card - 30],
+  ]);
+  expect(Math.abs(lum(corner ?? []) - lum(face ?? []))).toBeLessThan(6);
 });
 
 test("a scroll box's content keeps its shadows when the box scrolls", async ({ page }) => {
