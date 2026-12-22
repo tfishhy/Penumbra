@@ -33,8 +33,15 @@ for (const renderer of ["webgpu", "css"])
       await page.evaluate(() =>
         (window as unknown as { penumbra: { destroy(): void } }).penumbra.destroy(),
       );
-      await page.waitForTimeout(300);
-      expect(most(plain, await samplePixels(page, GRID))).toBeLessThanOrEqual(1);
+      // Which places differ, if any do.
+      const off = async () => {
+        const bare = await samplePixels(page, GRID);
+        return GRID.flatMap((at, i) => {
+          const [a, b] = [plain[i] as Rgb, bare[i] as Rgb];
+          return most([a], [b]) > 1 ? [`${at}: ${a} | ${b}`] : [];
+        });
+      };
+      await expect.poll(off, { timeout: 5000 }).toEqual([]);
       expect(most(plain, lit)).toBeGreaterThan(20); // it was lit before
     });
 

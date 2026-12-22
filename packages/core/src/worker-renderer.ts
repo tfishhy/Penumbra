@@ -4,6 +4,7 @@ import { createOverlayCanvas, observeCanvasSize } from "./overlay.ts";
 import type { Quality } from "./quality.ts";
 import type { FrameStats, Renderer, SceneStats } from "./renderer.ts";
 import type { Slab } from "./slab.ts";
+import { createTopLayer } from "./top-layer.ts";
 import type { FromWorker, ToWorker, WorkerView } from "./worker-protocol.ts";
 
 export interface WorkerRendererOptions {
@@ -127,6 +128,9 @@ export async function createWorkerRenderer(
     ? null
     : createDomSync(options.root, () => invalidate(), true);
 
+  // Over lit dialogs and popovers (not out of a parent of the app's own).
+  const top = sync && !options.parent ? createTopLayer() : null;
+
   // One frame: read layout (the only DOM work), post, done. Whether
   // anything is drawn is up to the worker (it skips unchanged frames).
   const frame = () => {
@@ -140,9 +144,13 @@ export async function createWorkerRenderer(
     }
     sincePost = 0;
     const start = performance.now();
-    const slabs = sync ? sync.read(seen) : pendingSlabs;
+    let slabs = sync ? sync.read(seen) : pendingSlabs;
     pendingSlabs = null;
     const readMs = performance.now() - start;
+    if (slabs && top) {
+      slabs = top.read(slabs);
+      top.raise(top.filtered ? null : canvas);
+    }
     if (slabs) slabCount = slabs.length;
     if (sync?.animating) invalidate();
     const view: WorkerView = { ...size, scrollX: window.scrollX, scrollY: window.scrollY };
@@ -244,6 +252,7 @@ export async function createWorkerRenderer(
       destroyed = true;
       document.removeEventListener("scroll", onScroll, { capture: true });
       stopObserving();
+      top?.destroy();
       sync?.destroy();
       send({ type: "destroy" });
       for (const done of settling.splice(0)) done();

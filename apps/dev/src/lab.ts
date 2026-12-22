@@ -222,6 +222,8 @@ const scene = createScene({
   quality: (params.get("quality") ?? "auto") as Quality,
   // ?renderer=css: the CSS fallback (roadmap 7.2: it follows lamps too).
   renderer: (params.get("renderer") ?? "auto") as "auto" | "webgpu" | "css",
+  // ?worker: the GPU work in a worker.
+  worker: params.has("worker"),
   // ?bounce=0: no bounce light from the orb (for comparisons).
   ...(params.get("bounce") === "0" ? { bounce: false as const } : {}),
   // ?night=0..1 (roadmap 9.2): a room lit only by its lamps.

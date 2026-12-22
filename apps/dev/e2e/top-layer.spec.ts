@@ -13,23 +13,23 @@ const BOX =
   "border:0;padding:0;margin:0;width:300px;height:200px;inset:auto;left:300px;top:200px;background:#fff";
 
 /** A panel (an element of `tag`) with a lit button on it, closed. */
-async function open(page: Page, tag: string, more = "") {
-  await waitForScene(page, "/lab.html?light=sun&theme=light&haze=0");
+async function open(page: Page, tag: string, query = "") {
+  await waitForScene(page, `/lab.html?light=sun&theme=light&haze=0${query}`);
   await page.evaluate(
-    ({ tag, box, lights, more }) => {
+    ({ tag, box, lights }) => {
       document.querySelector("#toolbar")?.remove();
       const stage = document.querySelector<HTMLElement>(".stage");
       if (!stage) return;
       stage.className = "";
       stage.innerHTML = `<div style="height:2000px">
-        <style>#panel::backdrop { background: none; ${more} }</style>
+        <style>#panel::backdrop { background: none }</style>
         <${tag} id="panel" data-depth="30" style="${box}">
           <div id="button" data-depth="14" style="position:absolute;left:100px;top:70px;width:100px;height:50px;background:#fff"></div>
         </${tag}></div>`;
       const { penumbra } = window as unknown as { penumbra: { setLights(l: object[]): void } };
       penumbra.setLights(lights);
     },
-    { tag, box: BOX, lights: SUN, more },
+    { tag, box: BOX, lights: SUN },
   );
 }
 const settle = async (page: Page) => {
@@ -48,26 +48,27 @@ const onPanel = async (page: Page, dx = 0, dy = 0) => {
   return (far ?? 0) - Math.min(left ?? 255, right ?? 255, below ?? 255);
 };
 
-test("a button in a modal dialog has its shadow, scrolled too, and the page after it", async ({
-  page,
-}) => {
-  await open(page, "dialog");
-  await settle(page);
-  const closed = await page.screenshot();
-  await page.evaluate(() => (document.querySelector("#panel") as HTMLDialogElement).showModal());
-  await settle(page);
-  expect(await onPanel(page)).toBeGreaterThan(20);
-  await page.evaluate(() => window.scrollTo(0, 500));
-  await settle(page);
-  expect(await onPanel(page)).toBeGreaterThan(20);
-  await page.evaluate(() => {
-    (document.querySelector("#panel") as HTMLDialogElement).close();
-    window.scrollTo(0, 0);
+for (const query of ["", "&worker=1"])
+  test(`a button in a modal dialog has its shadow, scrolled too, and the page after it${query && ", in a worker"}`, async ({
+    page,
+  }) => {
+    await open(page, "dialog", query);
+    await settle(page);
+    const closed = await page.screenshot();
+    await page.evaluate(() => (document.querySelector("#panel") as HTMLDialogElement).showModal());
+    await settle(page);
+    expect(await onPanel(page)).toBeGreaterThan(20);
+    await page.evaluate(() => window.scrollTo(0, 500));
+    await settle(page);
+    expect(await onPanel(page)).toBeGreaterThan(20);
+    await page.evaluate(() => {
+      (document.querySelector("#panel") as HTMLDialogElement).close();
+      window.scrollTo(0, 0);
+    });
+    await settle(page);
+    expect(await page.locator("[popover]").count()).toBe(0);
+    expect((await page.screenshot()).equals(closed)).toBe(true);
   });
-  await settle(page);
-  expect(await page.locator("[popover]").count()).toBe(0);
-  expect((await page.screenshot()).equals(closed)).toBe(true);
-});
 
 test("so has one in a popover opened above a dialog", async ({ page }) => {
   await open(page, "dialog");
