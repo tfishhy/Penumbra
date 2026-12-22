@@ -18,7 +18,7 @@ it("shortens a function's own names, and leaves fields, globals and entry points
     "const Lift=2.;struct Box{size:vec2f,at:vec2f}",
     "fn area(b:vec2f,c:Box)->f32{let a=c.size.x*b.y;var d=a;for(var e=0u;e<4u;e++){let f=d*Lift;d+=f;}return d;}",
     "@fragment\n",
-    "fn main(@location(0)uv:vec2f)->@location(0)vec4f{let color=area(uv,Box(uv,uv));return vec4f(color);}",
+    "fn main(@location(0)uv:vec2f)->@location(0)vec4f{let a=area(uv,Box(uv,uv));return vec4f(a);}",
     "fn next(a:f32)->f32{return a*1.0e-3+Lift;}",
   ]);
 });

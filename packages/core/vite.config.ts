@@ -93,8 +93,8 @@ export function renameWgsl(source: string, map: Map<string, string>): string {
  * letter, in the order they come: `a`, `b`… mean something else in the next
  * function, so the same few letters serve them all, which gzip likes (0.2 KB).
  * Letters the function uses already are left to it, and so are names after a
- * dot (a field may share its name with a variable) and entry points, whose
- * parameters carry attributes. Takes minified code: a function ends at the
+ * dot (a field may share its name with a variable) and an entry point's
+ * parameters, which carry attributes. Takes minified code: a function ends at the
  * brace that closes it.
  */
 export function shortenLocals(source: string): string {
@@ -111,12 +111,9 @@ export function shortenLocals(source: string): string {
     out += source.slice(from, m.index);
     from = end;
     const params = code.slice(m[0].length, code.indexOf(")", m[0].length));
-    if (code.includes("@")) {
-      out += code;
-      continue;
-    }
     const own = [
-      ...[...params.matchAll(/(\w+):/g)].map((p) => p[1] ?? ""),
+      // (An entry point's parameters carry attributes, and stay.)
+      ...(code.includes("@") ? [] : [...params.matchAll(/(\w+):/g)].map((p) => p[1] ?? "")),
       ...[...code.matchAll(/\b(?:let|const|var) (\w+)/g)].map((v) => v[1] ?? ""),
     ].filter((name) => name.length > 1);
     const used = new Set(code.match(/\w+/g));
