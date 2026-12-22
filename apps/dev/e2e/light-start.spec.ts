@@ -89,3 +89,14 @@ test("reduced motion: on at once", async ({ page }) => {
     0,
   );
 });
+
+test("without WebGPU its face still comes on, and is left alone", async ({ page }) => {
+  await page.goto("/lamps.html?theme=dark&renderer=css&lamp=sign");
+  await page.waitForSelector('#status[data-state="ready"]');
+  const face = () =>
+    page.evaluate(() => {
+      const el = document.querySelector(".sign") as HTMLElement;
+      return [getComputedStyle(el).filter, el.getAnimations().length];
+    });
+  await expect.poll(face, { timeout: 15_000 }).toEqual(["none", 0]);
+});

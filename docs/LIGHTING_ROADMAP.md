@@ -1332,14 +1332,22 @@ Plan: five phases of lights in a row. Before more of them, look for what they br
 
 decision: every fault found gets a test that fails without its fix; a thing that turns out fine gets one line here.
 
-- [ ] **38.1 The same in a worker.** Start-ups, two colours, letters and `along` with `worker: true`.
-  - **Check:** the same picture as on the main thread; start-ups wait for the fade-in there too.
-- [ ] **38.2 On a page that changes.** Elements with these lights added, removed, hidden and moved to another parent while they come on; a scene destroyed meanwhile.
-  - **Check:** no error, no light left behind, no frame drawn once it is quiet.
-- [ ] **38.3 What they cost.** GPU and page time of each, on the bench page, against the same page without.
-  - **Check:** numbers in `docs/performance.md`; anything over a tenth of a frame looked into.
+- [x] **38.1 The same in a worker.** Start-ups, two colours, letters and `along` with `worker: true`.
+  - **Done:** the same picture, within 2 levels. Two faults: `settled()` returned at once with a worker, and the lights of elements came on before there was any light to see (a sign struck 1.2 s too early). The worker now says when its shaders are compiled.
+  - **Test:** `worker-lights.spec.ts`; the last two fail without the fix.
+- [x] **38.2 On a page that changes.** Elements with these lights added, removed, hidden and moved to another parent while they come on; a scene destroyed meanwhile.
+  - **Done:** nothing is left behind. One fault: a page with a light and nothing raised dispatched an empty compute pass every frame, which browsers warn of. And without WebGPU a sign's face still comes on.
+  - **Test:** `light-churn.spec.ts`, `light-start.spec.ts`.
+- [x] **38.3 What they cost.** GPU and page time of each, on the bench page, against the same page without.
+  - **Done:** in [performance.md](performance.md). Two colours cost nothing that can be measured, letters that shine 10 % over letters that cast. A light along a list took 1 ms of page time per scroll step, since it measured its elements each time; a scroll doesn't move them, so now it doesn't: 0.25 to 0.5 ms.
+  - **Test:** `hang.spec.ts` for where it hangs.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 37. Next: Phase 38, first open item. Notes:
+### Checkpoint: Phase 38
+
+- Unit: core 602, MCP 54; lint and types clean. Core and renderer within 31 KB.
+- No ADR. performance.md updated.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 38. Next: plan Phase 39 and start it. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on 5285807; the runs after it failed on one test that counted the wrong file and on a benchmark judged on five frames, both fixed in cbf5907.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `vite preview` refuses a second server for one project: serve another build from a second checkout.
@@ -1666,3 +1674,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 37.1, 37.2 · letters that glow, from their masks' blurred copies, and a neon word to copy.
 - 2026-12-22 · ease.spec · the reduced-motion test waited 1.2 s for a shader that is now fetched when night first falls; it waits for the shader instead.
 - 2026-12-22 · checkpoint: phase 37 · letters that glow. Phase 38 planned: checking the new lights.
+- 2026-12-22 · 38.1 to 38.3 · the new lights checked in a worker, on a changing page and for cost; four faults fixed (worker start-ups and `settled()`, an empty compute pass, needless measuring on scroll).

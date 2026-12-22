@@ -171,20 +171,28 @@ export function createHangers(onMove: (ms: number) => void): Hangers {
     return box.width || box.height ? box : null;
   };
 
+  // Whether something may have moved on the page since the last check; if
+  // not, it was only scrolled, which measures nothing.
+  let stale = false;
   const check = () => {
     frame = 0;
     let moved = false;
     let ms = 0;
+    for (const [el, y] of read) {
+      const box = boxes.get(el);
+      if (box && line(box).y !== y) moved = true;
+    }
+    if (!stale) {
+      if (moved) onMove(0);
+      return;
+    }
+    stale = false;
     for (const [ref, was] of matched) {
       const el = find(ref);
       if (el === was.el) continue;
       was.el = el;
       moved = true;
       ms = Math.max(ms, was.follow);
-    }
-    for (const [el, y] of read) {
-      const box = boxes.get(el);
-      if (box && line(box).y !== y) moved = true;
     }
     const now = new Set(wanted.map(find));
     for (const el of now) {
@@ -207,8 +215,12 @@ export function createHangers(onMove: (ms: number) => void): Hangers {
     if (moved) onMove(ms);
     if ([...boxes.keys()].some(isMoving)) later();
   };
-  const later = () => {
+  const soon = () => {
     frame ||= requestAnimationFrame(check);
+  };
+  const later = () => {
+    stale = true;
+    soon();
   };
 
   // Lights that wait to be seen (`when: "view"`). Once seen for good: a lamp
@@ -260,12 +272,9 @@ export function createHangers(onMove: (ms: number) => void): Hangers {
       document,
       "scroll",
       (e) => {
-        if (
-          e.target === document
-            ? read.size > 0 || [...boxes.values()].some((b) => b.stuck)
-            : near(e.target)
-        )
+        if (e.target === document ? [...boxes.values()].some((b) => b.stuck) : near(e.target))
           later();
+        else if (read.size) soon();
       },
     ],
     ...["transitionrun", "animationstart"].map(

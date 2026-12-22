@@ -44,6 +44,8 @@ Work that does run while the page looks still:
 | Easing (`setLights`/`setNight` with `duration`, `<DepthProvider transition>`) | A draw every frame, for the duration only. |
 | Hover and press lifts | A frame per step while the depth eases (about 0.2 s), then nothing. |
 | Cursor lights and follow-spots | A pointer listener. A redraw per pointer move (and per scroll for follow-spots). |
+| Start-ups (`startUp`, `data-light-start`) | A draw every frame for the second or so they take, then nothing. A light that waits to be seen waits in the browser: no work on scroll. |
+| A light along what is read (`along: "scroll"`) | A redraw per scroll step, and 0.25 to 0.5 ms of page time more than the same light standing still (200 elements). Nothing while the page holds still. |
 | Media lights (`data-light` on `<video>`, `<canvas>`, `<img>`) | Every 250 ms (`MEDIA_SAMPLE_MS`), live media is drawn into an 8 × 8 canvas and averaged. There's a redraw only if the colour moved. A paused video or a loaded image is sampled once. |
 | CSS fallback | No per-frame JS. A rescan on DOM changes. With lamps on, one box read per element on layout changes, and one string per element per cursor frame. The light layers stay put while the page scrolls ([scrolling](scrolling.md)). With a viewport-fixed lamp (cursor, overhead, edge), the elements within its reach get a new shadow each scroll frame. |
 
@@ -59,6 +61,16 @@ Work that does run while the page looks still:
 | A scroll box scrolling | 1.6 ms at 1,200 elements (it forces the browser's layout) | roadmap 6.2 |
 | `worker: true` | Saves about 0.1–0.2 ms per frame. Layout reads stay on the main thread. | [ADR 0007](decisions/0007-opt-in-worker-rendering.md) |
 | Bundle | Core and renderer ≤ 31 KB gzip. A page loads the WebGPU renderer or the CSS fallback, not both (Phase 27). Bounce light, the worker, embossed text, hover and press lifts, presets and several shader parts are separate chunks, fetched only when a page uses them. | README, HOW_IT_WORKS, ADR 0007 |
+
+### Lights of two colours, and letters that shine
+
+GPU time against the same page without, in software (medium, 40 cards, one frame; medians of 10):
+
+| | |
+|---|---|
+| A tube with a `colorEnd` | no difference that can be measured (1411 against 1434 ms) |
+| A word that casts the shadow of its letters, beside one lit as a box | +16 % |
+| Its letters shine as well | +10 % on top of that |
 
 ### GPU: the passes
 
