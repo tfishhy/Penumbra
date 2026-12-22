@@ -534,4 +534,6 @@ A box is lit by a formula: how far a point is from a rounded rectangle. CSS can 
 
 **Squircles are cheaper.** On its diagonal, a corner of radius `r` stays `r · (1 − 2^(−1/n))` from the box's corner, on each axis: 0.293 r for a circle, 0.159 r for a squircle. So a squircle passes where a circle of `0.159 / 0.293 = 0.54` of its radius does, and nowhere do the two differ by more than about 1 % of the radius. Up to 30 px that can't be seen, and the box keeps its fast formula.
 
+**How deep inside.** Some materials glow near their edge, so the shader has to know how far that is. The sharp picture says only "inside". But blurred by σ, a straight edge covers Φ(t/σ) of a point t px inside of it (Φ is the bell curve's running total), and turning that round gives t back: `t ≈ σ · ln(c / (1 − c)) / 1.7`, good to about 3 σ.
+
 **Smooth halos.** A soft shadow is the picture, blurred. Blurred copies exist already, each half the size of the last, and a wide blur reads a very small one. A graphics card fills in between its texels with straight lines, and the eye finds every place where a line bends: the halo looked built of blocks. Weighing 4 × 4 texels by a cubic B-spline has no such bends. The spline blurs by itself (σ = T/√3 for texels T wide, 0.645 T with the texel's own width), so the copy is chosen a little finer: `T = 1.55 σ`.

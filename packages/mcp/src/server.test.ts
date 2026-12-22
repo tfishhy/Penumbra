@@ -27,7 +27,7 @@ describe("penumbra MCP server", () => {
     expect((r.content as { text: string }[])[0]?.text).toContain('role="switch"');
   });
 
-  it("offers its eight tools", async () => {
+  it("offers its nine tools", async () => {
     const client = await connect();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toEqual([
@@ -39,6 +39,7 @@ describe("penumbra MCP server", () => {
       "adjust_scene",
       "copy_lamp",
       "copy_control",
+      "copy_cut",
     ]);
     const props = Object.keys(
       (tools[0]?.inputSchema as { properties?: object } | undefined)?.properties ?? {},

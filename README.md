@@ -92,7 +92,7 @@ Or start from a preset: `studio`, `desk-lamp`, `sunset`, `neon-night`, `overcast
 
 React, Vue and Svelte each have bindings ([frameworks](docs/frameworks.md)). In plain HTML, wrap the page in `<penumbra-scene>`.
 
-To go further, start with the [tutorial](docs/tutorial.md), then the [recipes](docs/recipes.md) for moods like the ones above. [Controls to copy](docs/controls.md) are the parts of a form cut into the page. [Lamps to copy](docs/lamps.md) are small pieces of markup with a light in them, ready to paste. The [API reference](docs/api.md) has a picture of every light, material and effect. [How it works](docs/HOW_IT_WORKS.md) walks through the rendering. If something looks wrong or runs slow, see [troubleshooting](docs/troubleshooting.md) and [performance](docs/performance.md).
+To go further, start with the [tutorial](docs/tutorial.md), then the [recipes](docs/recipes.md) for moods like the ones above. [Controls to copy](docs/controls.md) are the parts of a form cut into the page, and [cut-outs](docs/cut-outs.md) are things cut from card, such as a ticket or a stamp. [Lamps to copy](docs/lamps.md) are small pieces of markup with a light in them, ready to paste. The [API reference](docs/api.md) has a picture of every light, material and effect. [How it works](docs/HOW_IT_WORKS.md) walks through the rendering. If something looks wrong or runs slow, see [troubleshooting](docs/troubleshooting.md) and [performance](docs/performance.md).
 
 ## Development
 

@@ -21,9 +21,12 @@ import {
   applyMoves,
   CONTROL_IDS,
   CONTROLS,
+  CUT_IDS,
+  CUTS,
   composeDirection,
   controlCode,
   critiqueScene,
+  cutCode,
   type DesignOptions,
   DIRECTION_IDS,
   DIRECTIONS,
@@ -457,6 +460,26 @@ export function createServer(): McpServer {
         {
           type: "text",
           text: id ? controlCode(id) : CONTROLS.map((c) => `- ${c.id}: ${c.says}`).join("\n"),
+        },
+      ],
+    }),
+  );
+  server.registerTool(
+    "copy_cut",
+    {
+      title: "A cut-out to copy",
+      description:
+        "A thing cut from card in plain CSS (mask, clip-path), lit with the shadow of its own outline, to " +
+        "paste and restyle. One on a page says what the page is about; ten are a craft fair. Without an " +
+        "id, lists them. " +
+        CUTS.map((c) => `${c.id}: ${c.says}`).join(" "),
+      inputSchema: { id: z.enum(CUT_IDS as [string, ...string[]]).optional() },
+    },
+    async ({ id }) => ({
+      content: [
+        {
+          type: "text",
+          text: id ? cutCode(id) : CUTS.map((c) => `- ${c.id}: ${c.says}`).join("\n"),
         },
       ],
     }),

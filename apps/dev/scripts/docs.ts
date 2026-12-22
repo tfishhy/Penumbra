@@ -28,6 +28,7 @@ const GROUPS: [string, [string, string, string][]][] = [
       ["recipes", "recipes", "Recipes"],
       ["lamps", "lamps", "Lamps to copy"],
       ["controls", "controls", "Controls to copy"],
+      ["cut-outs", "cut-outs", "Cut-outs to copy"],
       ["dark-themes", "dark-themes", "Dark pages"],
       ["phones", "phones", "Phones"],
       ["scrolling", "scrolling", "Scrolling"],

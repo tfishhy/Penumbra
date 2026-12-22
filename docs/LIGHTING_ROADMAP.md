@@ -2131,6 +2131,16 @@ Plan: `clip-path` was ignored (1.7), and browsers have `corner-shape` now. A tag
 - Unit: core 736, MCP 61; lint and types clean. Core and renderer 30.91 KB gzip with WebGPU, 22.27 KB without: `data-depth-shape` is one more way not to be a box, so the core asks once.
 - ADR 0047 (the browser draws outlines). HOW_IT_WORKS ("The outline CSS gives a box"), api.md, troubleshooting.md, REBRIEF and the skill updated.
 
+## Phase 86 — Cut-outs to copy
+
+Plan: the outlines of Phase 85 are most use to someone who doesn't know how a mask makes a stamp. Give them ready-made, as the lamps and the controls are.
+
+- [x] **86.1 Six cut-outs:** a ticket, a stamp, a price tag, a seal, a name plate, a receipt. `npx penumbra-light cut`, the MCP server's `copy_cut`, [docs](cut-outs.md), and live on `/cut-outs.html`.
+  - decision: `mask` and `clip-path` only. `corner-shape` isn't in every browser.
+  - **Test:** `cut-outs.spec.ts`, `design-cuts.test.ts`.
+- [x] **86.2 How deep inside a shape.** The stamp came out pale: a shape knew only that a point was inside, not how far, so `paper` and `acrylic` glowed all over it as they do at an edge, icons and letters too. The depth is worked out from the blurred shape now.
+  - **Test:** `cut-outs.spec.ts`, "a shape of paper glows at its edge".
+
 Handoff (2026-12-22): Phases 29 to 84 are done; nothing is half done. Next: plan Phase 85. Notes:
 - Read CI for the last commit on `main` first. What failed on 2026-12-22 was in the tests and is fixed: fixed waits on a slow machine, and a pointer that Chromium remembers from an earlier test and tells a new page about (the cursor light comes on; see `tutorial-sun.spec.ts`).
 - `popups.ts` marks what opens over the page and lifts bars over what scrolls under them. When a test finds something lit that it didn't mark, start there. Try a change to it on real libraries: a page for each with esbuild, outside of the repository, takes minutes.
@@ -2565,3 +2575,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 85.3 · text over several lines is lit line by line; core 30.90 KB.
 - 2026-12-22 · 85.4 · what fills a rounded clip's corner is as round as it; core 31.00 KB. A read of 500 elements in 25 scroll boxes: 1.85 ms a scrolled frame (1.6 before), a full scan 16 ms as before.
 - 2026-12-22 · 85.5 · masks of gradients cut the light too; core 30.91 KB. checkpoint: phase 85.
+- 2026-12-22 · 86.1, 86.2 · six cut-outs to copy; paper and acrylic shapes glow at their edges only.

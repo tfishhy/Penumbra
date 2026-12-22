@@ -11,6 +11,7 @@ An MCP server for assistants adding depth to a UI with [penumbra-light](../core)
 | `adjust_scene` | Changes scene options with words (bolder, quieter, softer…) and reviews the result, worst first. | — |
 | `copy_lamp` | A finished piece of markup with a light in it (a neon sign, a neon word, a lit mark, a picture light, a reading line, a loading bar, cards that light up), to paste and restyle. | — |
 | `copy_control` | A form's control cut into the page or standing out of it (a field, a switch, a choice of three, a key, a checkbox, a meter, a place to drop files), with no script, to paste and restyle. | — |
+| `copy_cut` | A thing cut from card (a ticket, a postage stamp, a price tag, a seal, a name plate, a receipt), lit with the shadow of its own outline, to paste and restyle. | — |
 | [`scene_options`](#scene_options) | Composes `createScene` options for a mood (time of day, indoors or out, dark page, gloss, lamps). | — |
 
 Not published: run it from this repository.

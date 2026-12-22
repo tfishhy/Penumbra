@@ -50,6 +50,7 @@ export default defineConfig({
         recipes: resolve(import.meta.dirname, "recipes.html"),
         lamps: resolve(import.meta.dirname, "lamps.html"),
         controls: resolve(import.meta.dirname, "controls.html"),
+        cutOuts: resolve(import.meta.dirname, "cut-outs.html"),
         element: resolve(import.meta.dirname, "element.html"),
         svelte: resolve(import.meta.dirname, "svelte.html"),
         tutorial: resolve(import.meta.dirname, "tutorial.html"),

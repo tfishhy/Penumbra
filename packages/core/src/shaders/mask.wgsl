@@ -63,6 +63,8 @@ fn maskCover(slot: i32, local: vec2f, half: vec2f, sigma: f32) -> f32 {
   return mix(fine, maskSmooth(uv, level + 1.0), lod - level);
 }
 
+const DEPTH_BLUR = 6.0; // CSS px
+
 // The signed distance to an alpha-shaped slab's outline at `local`, where its
 // box's is sdCss, for the test of which surface a pixel is on (receiverAt).
 fn maskDistance(s: Slab, local: vec2f, sdCss: f32, pxPerCss: f32) -> f32 {
@@ -80,7 +82,17 @@ fn maskDistance(s: Slab, local: vec2f, sdCss: f32, pxPerCss: f32) -> f32 {
   let texelCss = maskTexel(s.mask, s.rect.zw);
   let width = max(texelCss, 2.0 / pxPerCss);
   let inward = min(0.35 * texelCss, 0.5 / pxPerCss);
-  let shape = (0.5 - maskCover(s.mask, local, s.rect.zw, 0.0)) * width + inward;
+  let alpha = maskCover(s.mask, local, s.rect.zw, 0.0);
+  var shape = (0.5 - alpha) * width + inward;
+  if (alpha > 0.99) {
+    // How deep inside, from the shape blurred by σ: t px in from a straight
+    // edge that covers Φ(t/σ), the bell curve's share up to there. Turned
+    // round, with Φ⁻¹(c) ≈ ln(c / (1 − c)) / 1.7, it is good to about 3 σ, as
+    // far as any edge shows (paper's glow, acrylic's). Without it all of the
+    // shape was as near its edge as a texel, and paper glowed all over.
+    let c = clamp(maskCover(s.mask, local, s.rect.zw, DEPTH_BLUR), 0.5, 0.996);
+    shape = min(shape, -DEPTH_BLUR * log(c / (1.0 - c)) / 1.7);
+  }
   // Outside the element's box the shape is at least as far as the box.
   // The mask alone says half its width however far away it is, which
   // marked every texel of a bevelled card with an icon on it MIXED, and

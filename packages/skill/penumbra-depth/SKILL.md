@@ -35,6 +35,7 @@ Full recipes: `docs/frameworks.md` in the repo.
 | A landing page, a launch, a portfolio, "make it memorable" | **Find the light first**, below, then *Steps*. |
 | A lamp, a neon sign, a glowing button, "something that lights up" | `npx penumbra-light lamp` lists nine finished ones; `lamp sign` prints one. Restyle it to the page and keep its light. One or two on a page. |
 | A form, settings, a switch, "tactile", "skeuomorphic" | `npx penumbra-light control` lists eight: a field, a switch, a slider, a choice, a key, a checkbox, a meter, a drop zone. Restyle them to the page; keep the input underneath and its focus ring. |
+| An event, a sale, an order, a certificate, "paper", "cut out" | `npx penumbra-light cut` lists six: a ticket, a stamp, a price tag, a seal, a name plate, a receipt. One on a page. Keep its shape, change its words and colours. |
 | "Bolder", "calmer", "warmer", "softer", "darker", "too much" | A **move**: [reference/moves.md](reference/moves.md). Change the lights, not the layout. |
 | "Does this look good?", "critique", "review", "polish" | [reference/critique.md](reference/critique.md): score it, rank what to fix, fix the top one. |
 | "Something creative", "surprise me" | [reference/ideas.md](reference/ideas.md): things only real lighting can do. |

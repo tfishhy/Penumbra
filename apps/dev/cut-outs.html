@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cut-outs to copy | Penumbra</title>
+    <meta name="description" content="Six things cut from card in plain CSS, each with a shadow of its own outline: a ticket, a postage stamp, a price tag, a seal, a name plate and a receipt. Copy the markup and CSS." />
+    <link rel="icon" type="image/svg+xml" href="./penumbra.svg" />
+    <link rel="canonical" href="https://tfishhy.github.io/Penumbra/cut-outs.html" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Penumbra" />
+    <meta property="og:title" content="Cut-outs to copy | Penumbra" />
+    <meta property="og:description" content="Six things cut from card in plain CSS, live, with the markup and CSS to copy." />
+    <meta property="og:url" content="https://tfishhy.github.io/Penumbra/cut-outs.html" />
+    <meta property="og:image" content="https://tfishhy.github.io/Penumbra/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300;6..72,400;6..72,500&family=Hanken+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+    />
+    <link rel="stylesheet" href="/src/home.css" />
+    <link rel="stylesheet" href="/src/lamps.css" />
+  </head>
+  <body>
+    <!-- src/design-cuts.ts in penumbra-light is the source of what is here.
+         ?cut=<id> shows one, ?theme=dark or light picks a theme. -->
+    <header class="nav">
+      <a class="brand" href="./" aria-label="Penumbra home"
+        ><span class="mark" aria-hidden="true"></span>Penumbra</a
+      >
+      <nav aria-label="Site">
+        <a href="./">Home</a>
+        <a href="gallery.html">Gallery</a>
+        <a href="directions.html">Directions</a>
+        <a href="docs/install.html">Docs</a>
+      </nav>
+      <a class="nav-gh" href="https://github.com/tfishhy/Penumbra">GitHub ↗</a>
+    </header>
+    <main class="section">
+      <h1>Cut-outs to copy</h1>
+      <p class="sub">Things cut from card with a mask or a clip-path. CSS gives them their shape, and Penumbra the shadow of that shape, holes and teeth included.</p>
+      <div class="lamps-bar">
+        <fieldset class="moods" aria-label="Theme">
+          <button type="button" data-theme-is="light">☀ Light</button>
+          <button type="button" data-theme-is="dark">☾ Dark</button>
+        </fieldset>
+        <output id="status" data-state="starting" class="mono faint">starting</output>
+      </div>
+      <div id="lamps" data-of="cuts"></div>
+    </main>
+    <script type="module" src="/src/lamps.ts"></script>
+  </body>
+</html>

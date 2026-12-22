@@ -1,14 +1,16 @@
 import { createScene } from "penumbra-light";
-import { CONTROLS, controlCode, LAMPS, lampCode } from "penumbra-light/design";
+import { CONTROLS, CUTS, controlCode, cutCode, LAMPS, lampCode } from "penumbra-light/design";
 import "penumbra-light/element";
 
 const params = new URLSearchParams(location.search);
-// controls.html is the same page with the other list.
+// controls.html and cut-outs.html are the same page with other lists.
 const list = document.querySelector("#lamps") as HTMLElement;
 const [kind, pieces, codeOf] =
   list.dataset.of === "controls"
     ? (["control", CONTROLS, controlCode] as const)
-    : (["lamp", LAMPS, lampCode] as const);
+    : list.dataset.of === "cuts"
+      ? (["cut", CUTS, cutCode] as const)
+      : (["lamp", LAMPS, lampCode] as const);
 const only = params.get(kind);
 const root = document.documentElement;
 type Theme = "light" | "dark";
