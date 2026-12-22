@@ -29,6 +29,7 @@ import source from "./shaders/fixed.wgsl?raw";
 import { lightPoint } from "./shadow.ts";
 import type { createShadowPass, ShadowPass } from "./shadow-pass.ts";
 import type { Slab } from "./slab.ts";
+import { createTopLayer } from "./top-layer.ts";
 
 /** The layer's place is rounded to this many px, so that it rarely changes size. */
 const GRID = 64;
@@ -134,6 +135,8 @@ export function addFixedLayer(
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
     });
   };
+  // Not when the app has placed the lighting under its own chrome (zIndex).
+  const top = overlay.canvas.style.zIndex === "2147483647" ? createTopLayer() : null;
   const whole = createPass(device, format, "medium", onChange);
   let slabs: readonly Slab[] = [];
   let lights: readonly Light[] = [];
@@ -149,7 +152,11 @@ export function addFixedLayer(
     device.queue.writeBuffer(ground, 0, new Float32Array([...rgb, 1]));
   setGround([1, 1, 1]);
   const tell = (name: keyof ShadowPass, args: unknown[]) => {
-    if (name === "setSlabs") slabs = args[0] as readonly Slab[];
+    if (name === "setSlabs") {
+      slabs = args[0] as readonly Slab[];
+      if (top) slabs = top.read(slabs);
+      args = [slabs];
+    }
     if (name === "setLights") [lights, pointer] = args as [readonly Light[], Pointer];
     if (name === "setPageColor") setGround(args[0] as number[]);
     if (name === "setBounce") bounce = args[0] !== null;
@@ -199,6 +206,11 @@ export function addFixedLayer(
     (error: unknown) => console.warn("penumbra: the fixed layer failed to compile", error),
   );
 
+  // What goes over lit dialogs and popovers (top-layer.ts): this layer alone
+  // if it is in use, else the page's whole canvas, unless the backdrop blurs
+  // the page.
+  const anchor = page.closest<HTMLElement>("[data-penumbra-overlay-anchor]");
+
   let fixed: Slab[] = [];
   // Whether the page's canvas is without the fixed elements now.
   let on = false;
@@ -222,6 +234,7 @@ export function addFixedLayer(
       !(bounce && slabs.some((s) => s.material === EMISSIVE)) &&
       !lights.some((l) => (l.haze ?? 0) > 0);
     if (!on) canvas.style.display = "none";
+    top?.raise(on ? canvas : top.filtered ? null : anchor);
     return main.setSlabs(on ? slabs.filter((s) => !s.fixed) : slabs);
   };
 
@@ -386,6 +399,7 @@ export function addFixedLayer(
     },
     destroy() {
       destroyed = true;
+      top?.destroy();
       main.destroy();
       whole.destroy();
       canvas.remove();

@@ -53,12 +53,12 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
     said.set(name + ((args[0] as MaskImage | null)?.slot ?? ""), [name, ...args]);
     return (shadows[name] as (...a: unknown[]) => unknown)(...args) as number;
   };
-  let layered = false;
+  let layerCode: Promise<void> | undefined;
   const layer = (slabs: readonly Slab[]) => {
     // (In a parent of the app's own the canvas is fixed already.)
-    if (layered || overlay.canvas.style.position === "fixed" || !slabs.some((s) => s.fixed)) return;
-    layered = true;
-    void import("./fixed-layer.ts").then(
+    if (layerCode || overlay.canvas.style.position === "fixed" || !slabs.some((s) => s.fixed))
+      return;
+    layerCode = import("./fixed-layer.ts").then(
       (m) => {
         if (stopped) return;
         shadows = m.addFixedLayer(overlay, shadows, said.values(), changed, createShadowPass);
@@ -223,6 +223,7 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
       // after a frame has read them. `ready` doesn't wait for that frame:
       // a hidden tab (or a test's held clock) draws none.
       if (afterRead) await firstRead;
+      await layerCode;
       await shadows.settled();
     },
     setLights(lights, pointer) {

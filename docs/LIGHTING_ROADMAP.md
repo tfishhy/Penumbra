@@ -1452,10 +1452,31 @@ decision: no lighting at all in either. On paper it is ink; and someone who has 
 - [x] **44.1 Paper and high contrast.** Everything the engine adds is hidden in both, by one rule in a stylesheet of the scene's own.
   - **Done:** hidden, not taken out, so the lighting is back after printing without a measure. The fallback's shadows and halos go too.
   - **Test:** `plain.spec.ts`: a night page is to the level what it is without a scene, on paper and in forced colours, with WebGPU and without; all four fail without the rule.
-- [ ] **44.2 Where else.** The same look at: a page zoomed to 200 % and 400 %, text enlarged by the browser, a page read right to left.
+- [x] **44.2 Where else.** The same look at: a page zoomed to 200 % and 400 %, text enlarged by the browser, a page read right to left.
   - **Check:** shadows on their elements in each; labels still 4.5:1.
+  - **Done:** larger text was right already. Two faults: `zoom` on `<html>` also zoomed the engine's own canvas, so every shadow landed in the wrong place, and corners kept their unzoomed radius; and a page read right to left, scrolled sideways, had no lighting at all, because such a page overflows to the left and the box the lighting sits in began at 0.
+  - **Test:** `zoom.spec.ts`: a page zoomed by 1.5 is the page written 1.5 times as large, point for point (before: 16.6 % of the points off with `zoom` on `<html>`, 5.1 % on `<body>`); right to left, 700 px to the side, the card has its shadow (before: none).
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 43. Next: Phase 44, first open item. Notes:
+### Checkpoint: Phase 44
+
+- Unit: core 623, MCP 57; lint and types clean.
+- No ADR. api.md and troubleshooting.md updated.
+
+## Phase 45 — Dialogs, and a page at rest
+
+Plan: a modal dialog or a popover is in the browser's top layer, above every `z-index`, so above the lighting. Its shadow fell on the page, but its face and its buttons were as flat as without Penumbra. And a test that hung in CI showed a page that never came to rest.
+
+decision: the lighting follows a dialog into the top layer (as a manual popover: it closes nothing, takes no focus, doesn't answer to Escape), rather than a second scene inside the dialog. Only for dialogs that are lit themselves: on the face of any other, the page's own shadows would show.
+
+- [x] **45.1 Lit dialogs and popovers.** With `data-depth` on the dialog, light and shadows on it and on its buttons.
+  - **Done:** `top-layer.ts`, part of the fixed elements' layer. Where that layer is in use it alone goes on top, else the page's canvas. A dialog is lifted over whatever it covers: with the canvas on top, a card taller than the dialog showed through it. [Image](images/roadmap/45.1-dialog.png).
+  - **Test:** `top-layer.spec.ts`: a button's shadow on a dialog, scrolled too, and on a popover over that dialog (none before); the page after closing is the same picture to the byte; focus, clicks and Escape as ever; taller cards don't show through; an unlit dialog is left alone.
+- [x] **45.2 A page that rests.** Lights that began to come on before WebGPU was ready were driven by a frame loop of the scene's own, which nothing stopped once the renderer had taken over: the page redrew at every frame for good.
+  - **Test:** `idle.spec.ts`: no frame in two seconds once the lights are on (61 before). `light-churn.spec.ts` had timed out on it in CI.
+- [ ] **45.3 At rest everywhere.** Count the frames each page of the site draws while nothing on it moves, with WebGPU and without, and the CPU time of the ones that never rest by design.
+- [ ] **45.4 Dialogs without WebGPU, and in the worker.** Their faces have shadows but no pools of light. See what can follow them there: the fallback's layers blend with the page, which the top layer doesn't allow.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 44. Next: Phase 45, first open item. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on 5285807; the runs after it failed on one test that counted the wrong file and on a benchmark judged on five frames, both fixed in cbf5907.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `vite preview` refuses a second server for one project: serve another build from a second checkout.
@@ -1796,3 +1817,6 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 43.1, 43.2 · `chase`: a light that runs along a tube, and a loading bar to copy. The plain page is about 17 % faster than at the start of Phase 32.
 - 2026-12-22 · 44.1 · no lighting on paper or in forced colours: a night page without WebGPU printed blank.
 - 2026-12-22 · shader sets · counted what a page of seven lamps compiles: two sets, however many parts load. Nothing to do.
+- 2026-12-22 · 44.2 · zoomed pages, and pages read right to left: shadows on their elements.
+- 2026-12-22 · 45.1 · lit dialogs and popovers: the lighting follows them into the top layer.
+- 2026-12-22 · 45.2 · a page with a start-up never came to rest; found by a test that timed out in CI. `quiet` in the tests now waits for frames that ask for new shaders.
