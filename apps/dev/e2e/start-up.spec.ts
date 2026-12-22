@@ -145,10 +145,16 @@ test("a light waits until its element is on screen, and stays on", async ({ page
 });
 
 test("a page's first lights come on once it has faded in", async ({ page }) => {
-  await waitForStillScene(page, "/recipes.html?r=opening-time");
-  await page.evaluate(async () => {
-    await (window as unknown as { penumbra: { settled(): Promise<void> } }).penumbra.settled();
-  });
+  // The clock held from the first, and moved on only until the scene is
+  // ready: on a fast machine the sign was on before a test that let the page
+  // load at its own pace had begun to look.
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now() + 1000);
+  await page.goto("/recipes.html?r=opening-time");
+  await expect(async () => {
+    await page.clock.runFor(32);
+    expect(await page.locator('#status[data-state="ready"]').count()).toBe(1);
+  }).toPass({ timeout: 60_000, intervals: [30] });
   const sign: [number, number][] = [
     [420, 174],
     [300, 174],
