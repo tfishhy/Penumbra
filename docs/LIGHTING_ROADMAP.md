@@ -1356,7 +1356,7 @@ decision: nothing new on the product page, only truer: the lights it has already
 - [x] **39.1 The playground's lights come on.** Choosing the bulb, the candle, the neon sign or the spotlight switches it on; the sign runs between two colours.
   - **Done:** in `record.ts`; the sign's own face runs from pink to blue too. Found on the way, all older than this phase or in the engine: a start-up began again when its light moved to another place in the list (as it does here when the mood changes); an element that fades out and then turns `visibility: hidden`, as menus and toasts do, kept its shadow and its glow; and the record's title was light ink on a cream sleeve at night.
   - **Test:** `start-up.test.ts`; `robust.spec.ts` for the fade out, which fails without the fix; `home.spec.ts`.
-- [x] **39.2 Lamps with their code.** `/lamps.html` shows each lamp beside its markup, with a button to copy it, and is linked from the gallery and the docs.
+- [x] **39.2 Lamps with their code.** `/lamps.html` shows each lamp beside its markup, with a button to copy it, and is linked from the docs.
   - **Done:** in the site's own style, with a switch between a light and a dark theme. Found on the way: a light that waits to be seen asked for its shaders only when it was seen, so it could come on without its glow or second colour at first. It asks at once now.
   - **Test:** `lamps.spec.ts` (what each button copies, a phone's width), `light-start.spec.ts` for the shaders.
 - [x] **39.3 Types for `<penumbra-light>`.** In React's JSX, Vue templates and Svelte, with its attributes.
@@ -1453,6 +1453,8 @@ Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is
 ---
 
 ## Owner checks (needs real hardware or eyes)
+
+- **The published site has a dead link in its menu.** "Directions" (`/directions.html`) is a 404 there, in the menu, the docs and the sitemap: `.github/workflows/pages.yml` publishes only `index`, `gallery`, `play` and `record`. To publish it, and the page of lamps, change the line in "Assemble site" to `index.html|gallery.html|play.html|record.html|directions.html|directions-page.html|lamps.html) ;;`. What is published is the owner's decision, so it was left as it is; the gallery links to the lamps in the docs, which are published.
 
 - After Phase 41: open `/lamps.html` in Firefox, or with `?renderer=css`. Do the sign, the word and the bolt look switched on there too? On the iPhone, does scrolling past them stay smooth?
 - After Phase 37: on `/lamps.html?theme=dark`, does "Open late" look like neon tubes on your screen? And on `?theme=light`, is the glow round the dark letters pleasant or dirty?
@@ -1759,3 +1761,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 40.1, 40.2 · elements that are lights glow without WebGPU too, and come on or answer a hover there.
 - 2026-12-22 · 41.1, 41.2 · marks that glow from their outline, with WebGPU and without; icons no longer cast a square in the fallback. A sixth lamp.
 - 2026-12-22 · 42.1 to 42.3 · previews show lights on; a direction with a glowing headline; briefs read two colours and lights in the markup.
+- 2026-12-22 · the site · found "Directions" missing from the published site (its menu link is a 404); the fix is one line in the Pages workflow, left to the owner (Owner checks).
