@@ -144,7 +144,7 @@ export function createCssOutlines(zIndex = 2147483645) {
       const r = el.getBoundingClientRect();
       if (!(r.width && r.height) || !el.checkVisibility?.({ visibilityProperty: true })) return [];
       const curl = curlOf(e.curl);
-      const { path = "" } = curl[0] ? {} : outlineOf(el);
+      const { path = "" } = outlineOf(el);
       if (!path && !curl[0]) return [];
       const css = getComputedStyle(el);
       const [w, h] = [el.offsetWidth, el.offsetHeight];
@@ -153,12 +153,22 @@ export function createCssOutlines(zIndex = 2147483645) {
         cy: r.top + r.height / 2 + window.scrollY,
       };
       const depth = e.z - e.receiverZ;
-      // (Of a curled sheet, for one px of height: each point has its own.)
-      const layers = cutLayers(curl[0] ? 100 : depth, lights, at).map((l) => ({
-        ...l,
-        alpha: Math.round(l.alpha * e.opacity * 100) / 100,
-        ...(curl[0] && { dx: l.dx / 100, dy: l.dy / 100, sigma: l.sigma / 100 }),
-      }));
+      const shades = (height: number) =>
+        cutLayers(height, lights, at).map((l) => ({
+          ...l,
+          alpha: Math.round(l.alpha * e.opacity * 100) / 100,
+        }));
+      // What CSS cuts, as it lies. And of a curled sheet the shadow for one px
+      // of height: each point of it has a height of its own.
+      const layers = path ? shades(depth) : [];
+      const unit = curl[0]
+        ? shades(100).map((l) => ({
+            ...l,
+            dx: l.dx / 100,
+            dy: l.dy / 100,
+            sigma: l.sigma / 100,
+          }))
+        : [];
       // What of it a scroll box or a card lets be seen, from its own box.
       const cut = [-9999, -9999, -9999, -9999]; // top, right, bottom, left
       let opacity = Number(css.opacity);
@@ -184,6 +194,7 @@ export function createCssOutlines(zIndex = 2147483645) {
         {
           el,
           layers,
+          unit,
           path,
           curl,
           depth,
@@ -205,7 +216,7 @@ export function createCssOutlines(zIndex = 2147483645) {
       document.head.append(style);
       anchor.mount();
     }
-    for (const { el, layers, path, curl, depth, place, w, h, right, bottom } of next) {
+    for (const { el, layers, unit, path, curl, depth, place, w, h, right, bottom } of next) {
       anchor.fit(0, right, bottom);
       let d = drawn.get(el);
       if (!d) {
@@ -217,9 +228,9 @@ export function createCssOutlines(zIndex = 2147483645) {
         drawn.set(el, d);
       }
       const id = `${d.svg.id}-shade`;
-      const html = curl[0]
-        ? curlShadows(id, curl, depth, layers, w, h)
-        : `${shadowFilter(id, layers, w, h)}<g filter="url(#${id})">${path}</g>`;
+      const html =
+        (path && `${shadowFilter(id, layers, w, h)}<g filter="url(#${id})">${path}</g>`) +
+        (curl[0] ? curlShadows(id, curl, depth, unit, w, h) : "");
       if (html !== d.html) d.svg.innerHTML = d.html = html;
       if (place !== d.place) d.svg.style.cssText = d.place = place;
     }

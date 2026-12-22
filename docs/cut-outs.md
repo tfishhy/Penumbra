@@ -11,8 +11,9 @@ createScene({ theme: "auto" });
 
 `npx penumbra-light cut ticket` prints one with everything it needs. One on a page says what the page is about: a ticket for an event, a tag for a sale. Leave the rest of the page rectangles.
 
-Any shape of your own works the same way, with nothing to add but `data-depth` (see [Corners and outlines](api.md#markup)). Three things to know:
+Any shape of your own works the same way, with nothing to add but `data-depth` (see [Corners and outlines](api.md#markup)). Four things to know:
 
+- They may curl as well: `data-curl="16 bottom"` with a small `data-depth` lifts the corners of a ticket or a receipt off the page (see [Markup](api.md#markup)).
 - What sticks out of the box is cut off, a focus ring too. Put a link or a button inside, with its outline drawn inward (`outline-offset: -4px`).
 - Without WebGPU they look the same, but their shadow lies over everything it falls on: don't put them half under something else.
 - Up to 16 different shapes on a page have a shadow of their own. The same shape in the same size counts once.

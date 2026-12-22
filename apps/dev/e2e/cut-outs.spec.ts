@@ -31,6 +31,35 @@ test("a shape of paper glows at its edge and not all over", async ({ page }) => 
   expect(ink[0]).toBeLessThan(55);
 });
 
+for (const query of ["", "&renderer=css"])
+  test(`a ticket curls, and keeps the shade in its notch${query}`, async ({ page }) => {
+    await waitForScene(page, `/cut-outs.html?cut=ticket&theme=light${query}`);
+    await page.locator(".ticket").scrollIntoViewIfNeeded();
+    const points = async (): Promise<number[]> => {
+      const t = await box(page, ".ticket");
+      return (
+        await samplePixels(page, [
+          [t.right - 109, t.bottom - 8], // in the lower notch, just under its arc
+          [t.right - 5, t.bottom + 12], // under the corner that is up
+          [t.x + 60, t.bottom + 12], // under the side that lies
+          [t.x + 60, t.y - 40],
+        ])
+      ).map(lum);
+    };
+    await page.evaluate(() => {
+      const t = document.querySelector<HTMLElement>(".ticket");
+      if (!t) return;
+      t.dataset.depth = "4";
+      t.dataset.curl = "18 bottom right";
+    });
+    await expect(async () => {
+      const [notch = 0, up = 0, lies = 0, open = 0] = await points();
+      expect(notch).toBeLessThan(open - 15);
+      expect(up).toBeLessThan(open - 40);
+      expect(lies).toBeGreaterThan(open - 15);
+    }).toPass({ timeout: 30_000 });
+  });
+
 test("each one's button copies what the command prints, and the page fits a phone", async ({
   page,
   context,
