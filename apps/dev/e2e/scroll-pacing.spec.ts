@@ -66,6 +66,11 @@ for (const [name, query, night] of [
   ["the lab's cursor light, waiting for a pointer", "light=cursor&haze=0", false],
 ] as const) {
   test(`scrolling ${name} without WebGPU restyles nothing`, async ({ page }) => {
+    // No pointer on the page, whatever the browser: Chromium can send a
+    // move of its own after a layout, and the cursor light would follow it.
+    await page.addInitScript(() =>
+      window.addEventListener("pointermove", (e) => e.stopImmediatePropagation(), true),
+    );
     const { on, off } = await measure(page, `/lab.html?${query}&renderer=css`, night, 30);
     const line = `${name} css: ${on.perFrameMs.toFixed(1)} ms/frame (off ${off.perFrameMs.toFixed(1)}), ${on.styles} style recalcs, ${on.layouts} layouts in 30 frames`;
     test.info().annotations.push({ type: "pacing", description: line });

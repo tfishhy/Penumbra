@@ -82,6 +82,9 @@ test("auto measures GPU time and picks the resolution", async ({ page }) => {
 test("auto degrades gracefully: below low it turns bounce off, then haze, then spreads its draws out", async ({
   page,
 }) => {
+  // Five steps down, each decided on 12 measured frames: about 60 frames,
+  // at 2 s and more each on a slow runner.
+  test.setTimeout(480_000);
   await page.setViewportSize({ width: 1280, height: 800 });
   // The lab with a lamp, haze and the glowing orb. "open" is lit haze with
   // nothing in the way; "glow" is the page just right of the orb, where its
@@ -119,7 +122,7 @@ test("auto degrades gracefully: below low it turns bounce off, then haze, then s
     expect(s.level).toBe("low");
     expect(s.effectsOff).toEqual(["bounce", "haze"]);
     expect(s.drawInterval).toBeGreaterThan(1);
-  }).toPass({ timeout: 150_000 });
+  }).toPass({ timeout: 360_000 });
   await page.waitForTimeout(3000); // a few spread-out draws
   const degraded = await samplePixels(page, await points());
   const s = await stats();
