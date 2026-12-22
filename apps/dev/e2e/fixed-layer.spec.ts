@@ -1,5 +1,13 @@
 import { expect, type Page, test } from "@playwright/test";
-import { drawn, quiet, type Rgb, samplePixels, waitForScene } from "./pixels.ts";
+import {
+  advance,
+  drawn,
+  quiet,
+  type Rgb,
+  samplePixels,
+  waitForScene,
+  waitForStillScene,
+} from "./pixels.ts";
 
 // Roadmap 29.2: what is fixed to the screen is drawn on a canvas of its own,
 // fixed too, so its shadow doesn't slide off it between two frames of a scroll.
@@ -128,4 +136,38 @@ test("a fixed bar's shadow stays with it before the page's next frame", async ({
     window.scrollTo(0, 14);
   });
   expect(Math.abs((await edge()) - before)).toBeLessThanOrEqual(1);
+});
+
+// The page went unlit from when the layer's code arrived to the next frame.
+test("the lighting stays on while the layer's code arrives", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let asked = false;
+  await page.route(/fixed-layer-.*\.js/, async (route) => {
+    asked = true;
+    await held;
+    await route.continue();
+  });
+  await waitForStillScene(page, "/lab.html?light=spot&theme=dark&haze=0");
+  expect(asked).toBe(false);
+  await page.evaluate(() => {
+    const card = document.querySelector("[data-depth]") as HTMLElement;
+    card.style.position = "fixed";
+  });
+  await advance(page, 100);
+  await expect.poll(() => asked).toBe(true);
+  const points = grid.filter((_, i) => i % 40 === 0);
+  const before = await samplePixels(page, points);
+  // No frame is drawn from here on: the clock is held.
+  const arrived = page.waitForResponse(/fixed-layer-.*\.js/);
+  release();
+  await (await arrived).finished();
+  await page.waitForTimeout(500);
+  const after = await samplePixels(page, points);
+  const off = after.map((c, i) =>
+    Math.max(...c.map((v, k) => Math.abs(v - (before[i]?.[k] ?? 0)))),
+  );
+  expect(Math.max(...off)).toBeLessThanOrEqual(2);
 });

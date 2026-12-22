@@ -119,13 +119,20 @@ export function addFixedLayer(
   createPass: typeof createShadowPass,
 ): ShadowPass {
   const { device, format } = overlay;
-  // The page's canvas is read back from: it must allow a copy.
-  overlay.context.configure({
-    device,
-    format,
-    alphaMode: "premultiplied",
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
-  });
+  // The page's canvas is read back from: it must allow a copy. Configuring a
+  // canvas blanks it, so only within a frame that then draws it: done when
+  // this code arrived, the page went unlit until its next frame.
+  let copyable = false;
+  const allowCopy = () => {
+    if (copyable) return;
+    copyable = true;
+    overlay.context.configure({
+      device,
+      format,
+      alphaMode: "premultiplied",
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+    });
+  };
   const whole = createPass(device, format, "medium", onChange);
   let slabs: readonly Slab[] = [];
   let lights: readonly Light[] = [];
@@ -355,6 +362,7 @@ export function addFixedLayer(
     encode(...args) {
       if (on && struggling()) split();
       if (!on) return main.encode(...args);
+      allowCopy();
       const partly = main.encode(...args);
       draw(...args);
       return partly;
