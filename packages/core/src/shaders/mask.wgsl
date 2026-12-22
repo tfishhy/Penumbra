@@ -77,7 +77,7 @@ const DEPTH_BLUR = 6.0; // CSS px
 
 // The signed distance to an alpha-shaped slab's outline at `local`, where its
 // box's is sdCss, for the test of which surface a pixel is on (receiverAt).
-// `deep`: how far inside is wanted near the edge, too (it takes more reads).
+// `deep`: how far inside is wanted, not only whether (it takes more reads).
 fn maskDistance(s: Slab, local: vec2f, sdCss: f32, pxPerCss: f32, deep: bool) -> f32 {
   // An alpha-shaped slab (an icon) is a surface only where its shape
   // is. Sharp mask texels (lod 0) blend over about one texel, so
@@ -99,20 +99,20 @@ fn maskDistance(s: Slab, local: vec2f, sdCss: f32, pxPerCss: f32, deep: bool) ->
   let alpha = maskCover(s.mask, local, s.rect.zw, 0.0);
   var shape = (0.5 - alpha) * width + inward;
   if (alpha > 0.99) {
-    // How deep inside. One read of a coarse copy tells whether it is well
-    // inside, by a texel of that or so: where all of its neighbours are.
-    // That much matters to every page: without it all of a shape was as near
-    // its edge as a texel, and the composite shaded all of it once more.
-    let coarse = maskRead(s.mask, local, s.rect.zw, log2(max(DEPTH_BLUR / texelCss, 1.0)));
-    if (coarse > 0.995) {
-      shape = min(shape, -2.0 * DEPTH_BLUR);
-    } else if (deep) {
-      // Nearer, from the shape blurred by σ: t px in from a straight edge that
-      // covers Φ(t/σ), the bell curve's share up to there. Turned round,
-      // with Φ⁻¹(c) ≈ ln(c / (1 − c)) / 1.7, it is good to about 3 σ: for what
-      // shows along an edge (paper's glow, acrylic's).
-      let c = clamp(maskCover(s.mask, local, s.rect.zw, DEPTH_BLUR), 0.5, 0.98);
+    // How deep inside. That it is well inside matters to every page: without
+    // it all of a shape was as near its edge as a texel, and the composite
+    // shaded all of it once more.
+    if (deep) {
+      // For what shows along an edge (paper's glow, acrylic's), from the shape
+      // blurred by σ: t px in from a straight edge that covers Φ(t/σ), the bell
+      // curve's share up to there. Turned round, with Φ⁻¹(c) ≈
+      // ln(c / (1 − c)) / 1.7, it is good to about 3 σ, and smooth.
+      let c = clamp(maskCover(s.mask, local, s.rect.zw, DEPTH_BLUR), 0.5, 0.997);
       shape = min(shape, -DEPTH_BLUR * log(c / (1.0 - c)) / 1.7);
+    } else if (maskRead(s.mask, local, s.rect.zw, log2(max(DEPTH_BLUR / texelCss, 1.0))) > 0.995) {
+      // One read of a coarse copy: by a texel of that, all of its neighbours
+      // are inside.
+      shape = -DEPTH_BLUR;
     }
   }
   // Outside the element's box the shape is at least as far as the box.

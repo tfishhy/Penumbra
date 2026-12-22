@@ -2222,7 +2222,9 @@ Plan: whoever designs with the directions should meet the paper there.
 - [x] **91.1 Both at once.** A ticket with its corners up: with WebGPU a curl and an outline worked together from the start; without, the curl was drawn for the box and the notches had no shade. The outline's shadow, as it lies, is drawn under the curl's.
   - **Test:** `cut-outs.spec.ts`, "a ticket curls", both ways.
 
-Handoff (2026-12-22): Phases 29 to 90 and 91.1 are done; nothing is half done. Next: go on with Phase 91 or plan the next. Notes:
+- [x] **91.2 No frame inside the glow.** The shortcut of 90.3 for "well inside" left a faint step about 8 px in from the edge of `paper` shapes. Where a material wants the depth it is worked out smoothly; the shortcut only says "not near an edge".
+
+Handoff (2026-12-22): Phases 29 to 91 are done; nothing is half done. Next: plan Phase 92. Notes:
 - What found the most on 2026-12-22 was a page of odd but common CSS (a header flush in a rounded card, a mark over two lines, a mask, every material on one shape), looked at in a screenshot. It takes minutes: a page in `apps/dev` served by `vite`, deleted afterwards.
 - The bench's budget of 1 ms failed once on CI for `n=500 high glow 4` (1.3 ms at the median of 6 frames; 0.1 to 0.35 in every other run). If it comes back, it is real.
 - A module that is loaded with `import()` in one place and imported plainly in another brings the bundler's runtime helper into the core (0.1 KB): give what they share a file of its own, as `css-layers.ts`.
@@ -2675,3 +2677,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 90.2 · a fieldset is lit from its border down; core 30.98 KB.
 - 2026-12-22 · 90.3 · curls cost a third of what they did (24 of them: 1427 → 538 ms, software). checkpoint: phase 90.
 - 2026-12-22 · 91.1 · cut-outs that curl, without WebGPU too.
+- 2026-12-22 · 91.2 · the edge glow of paper shapes fades without a step.
