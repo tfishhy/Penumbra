@@ -388,3 +388,47 @@ test("a spotlight without WebGPU falls where it does with it, and the page besid
   expect(wrong).toBeLessThan(gpu.length * 0.05);
   expect(Math.abs(a - b)).toBeLessThan(25);
 });
+
+test("on a dark page a spotlight's cone shows without WebGPU as well", async ({ page }) => {
+  // Roadmap 93.4: the fallback only added light there, and shaded nothing.
+  for (const renderer of ["webgpu", "css"]) {
+    await waitForScene(page, `/lab.html?light=sun&theme=dark&haze=0&renderer=${renderer}`);
+    await page.evaluate(() => {
+      document.querySelector("#toolbar")?.remove();
+      const stage = document.querySelector<HTMLElement>(".stage");
+      if (!stage) return;
+      stage.className = "";
+      stage.innerHTML = `<div data-depth="8" style="position:absolute;left:60px;top:420px;width:900px;height:120px;background:#50545e"></div>`;
+      const { penumbra } = window as unknown as { penumbra: { setLights(l: object[]): void } };
+      penumbra.setLights([
+        { type: "ambient", strength: 0.2 },
+        {
+          type: "spot",
+          x: 520,
+          y: 200,
+          height: 420,
+          target: { x: 520, y: 480 },
+          cone: 18,
+          strength: 0.8,
+        },
+      ]);
+    });
+    // On the card: in the cone, and out of it at both ends.
+    const read = async () =>
+      (
+        await samplePixels(page, [
+          [520, 480],
+          [90, 480],
+          [930, 480],
+        ])
+      ).map(([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b);
+    const edge = async () => {
+      const [aim = 0, left = 0] = await read();
+      return aim - left;
+    };
+    await expect.poll(edge, { timeout: 30_000, message: renderer }).toBeGreaterThan(12);
+    const [aim = 0, left = 0, right = 0] = await read();
+    expect(Math.abs(left - right)).toBeLessThan(6);
+    expect(left).toBeGreaterThan(aim * 0.5); // a shadow keeps what text needs
+  }
+});

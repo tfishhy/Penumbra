@@ -16,6 +16,7 @@ import {
   lampShadow,
   nightLayer,
   poolLayer,
+  shadeLayer,
   stretchedShadow,
   tintCuts,
   tintLayer,
@@ -900,5 +901,16 @@ describe("layers with a fixed part (roadmap 26.1)", () => {
     expect(moved.cuts[0]?.x).toBeCloseTo((plain.cuts[0]?.x ?? 0) + 320);
     expect(moved.cuts[0]?.y).toBeCloseTo((plain.cuts[0]?.y ?? 0) + 320);
     expect(moved.keeps[0]?.x).toBeCloseTo((plain.keeps[0]?.x ?? 0) + 320);
+  });
+});
+
+describe("shadeLayer (roadmap 93.4)", () => {
+  const view = { scrollX: 0, scrollY: 0, width: 1000, height: 800 };
+  it("is only there beside a spotlight or a beam, by day, on a dark page", () => {
+    const lamp = resolveLight({ type: "point", x: 1, y: 1 });
+    expect(shadeLayer([lamp], 0, view, 1)).toBe("");
+    const spot = resolveLight({ type: "spot", x: 1, y: 1 });
+    expect(shadeLayer([spot], 0, view, 0)).toBe("");
+    expect(shadeLayer([spot], 1, view, 1)).toBe("");
   });
 });

@@ -2297,8 +2297,14 @@ Plan: the same page, under each kind of light, with WebGPU and without, side by 
   - Without WebGPU it was dimmed by night and by the shade around lamps. It is cut out of both layers now, and its glow reaches as far as bounce light does.
   - With WebGPU its halo on a dark card was a flat plate with an edge: the veil was cut off where the card's text could take no more of it. It eases to that limit now.
   - **Test:** `glass-dark.spec.ts`, "the halo of a lamp on a dark card" and "what glows stays as bright". Image: `93.3-halo-on-a-card.png` (above before, below after).
+- [x] **93.4 A cone on a dark page.** On a dark page the fallback added the lamps' light and shaded nothing, so a spotlight or a beam had no edge there. The page beside it is in its shade now, no darker than any shadow gets on such a page, and a spotlight's haze shows in it.
+  - **Test:** `fallback-pools.spec.ts`, "on a dark page a spotlight's cone shows"; `css-renderer.test.ts`.
 
-Handoff (2026-12-22): Phases 29 to 91 are done; nothing is half done. Next: plan Phase 92, on the lighting itself (see "Scope" at the top: no more props such as paper or cut-outs). Notes:
+Handoff (2026-12-22, evening): Phases 29 to 92 are done, and 93 up to 93.4; nothing is half done. Next: go on with Phase 93 (what else differs between the two renderers), then its checkpoint. Notes:
+- What found the most this time: one page under every kind of light, with WebGPU and without, next to each other in one picture (`?renderer=css`, or `navigator.gpu` undefined before the scene starts). Text formulas agree where pictures don't. What is left there: a rim's highlight and sheen (only metals have a gradient), light that falls on the sides of cards near a glowing element, and shadows of cards inside of a spotlight's shade.
+- The fallback's lamps share one curve with the shaders (`poolShapes`, by day and by night). A new layer goes in `writeNight`; what needs a picture goes through `beam-image.ts`.
+- Run the browser tests from a second checkout that nothing else builds in. A run whose pages were rebuilt under it says nothing, and once let a fault through to `main` for six minutes. To stop a run, stop its whole process tree: the wrapper alone leaves the browsers running, and later tests time out.
+- Leave WebGPU's descriptors complete: Chrome warns in the page's console of a blend state with one default left out (`published.spec.ts` checks).
 - What found the most on 2026-12-22 was a page of odd but common CSS (a header flush in a rounded card, a mark over two lines, a mask, every material on one shape), looked at in a screenshot. It takes minutes: a page in `apps/dev` served by `vite`, deleted afterwards.
 - The bench's budget of 1 ms failed once on CI for `n=500 high glow 4` (1.3 ms at the median of 6 frames; 0.1 to 0.35 in every other run). If it comes back, it is real.
 - A module that is loaded with `import()` in one place and imported plainly in another brings the bundler's runtime helper into the core (0.1 KB): give what they share a file of its own, as `css-layers.ts`.
@@ -2306,7 +2312,7 @@ Handoff (2026-12-22): Phases 29 to 91 are done; nothing is half done. Next: plan
 - Read CI for the last commit on `main` first. What failed on 2026-12-22 was in the tests and is fixed: fixed waits on a slow machine, and a pointer that Chromium remembers from an earlier test and tells a new page about (the cursor light comes on; see `tutorial-sun.spec.ts`).
 - `popups.ts` marks what opens over the page and lifts bars over what scrolls under them. When a test finds something lit that it didn't mark, start there. Try a change to it on real libraries: a page for each with esbuild, outside of the repository, takes minutes.
 - `playwright test home` runs everything when the checkout is under `/home`: name files as `e2e/home.spec.ts`.
-- The core has 0.01 KB left under its budget. `packers` in `shadow-pass.ts` writes over packed slab data for parts loaded later (`tilt-gpu.ts`, `well-gpu.ts`, `bevel-gpu.ts`, `texture-gpu.ts`); a new per-element number can ride there.
+- The core has 0.01 KB left under its budget (31.00 KB passes, by a few bytes). `packers` in `shadow-pass.ts` writes over packed slab data for parts loaded later (`tilt-gpu.ts`, `well-gpu.ts`, `bevel-gpu.ts`, `texture-gpu.ts`); a new per-element number can ride there.
 - To look at pages from a script, start `vite preview` and wait for its port; a test run that was cut short leaves its server behind (port 4173), which blocks the next.
 - What cost a lot to find on 2026-12-22: in WGSL `select()` runs both sides, so guard costly code with `if`; `gpu` in `stats()` is the last frame drawn, so change something before each reading; a page's canvas is not finished when its frame is counted (`quiet` and `advance` in `e2e/pixels.ts` wait for the GPU).
 - Try new work on real libraries, not only on test pages: Shoelace and Material showed most of the faults of Phases 54 and 62.
@@ -2767,3 +2773,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · checkpoint: phase 92.
 - 2026-12-22 · 93.1, 93.2 · spotlights by day, and lamps and neon tubes that glow, without WebGPU.
 - 2026-12-22 · 93.3 · halos fade all the way on cards with text; without WebGPU what glows stays bright, and glows further.
+- 2026-12-22 · 93.4 · spotlights and beams have an edge on dark pages without WebGPU.

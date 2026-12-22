@@ -1100,11 +1100,11 @@ export function poolLayer(
     // raised elements' boxes (`holes`, viewport px) cut out of it, as the
     // GPU adds none over their tops (their labels keep their contrast).
     const k = CSS_DAY_ADD * scale * Math.min(dark, 1);
-    // A beam's haze is drawn too: on a dark page the air is where it shows.
+    // A beam's and a spotlight's haze is drawn too: on a dark page the air is where it shows.
     const images = (shapes: readonly PoolShape[]) =>
       paintLayers(
         shapes.map((p) => {
-          const air = HAZE_GAIN * (p.beam?.haze ?? 0) * p.intensity * scale;
+          const air = HAZE_GAIN * (p.cut?.light.haze ?? 0) * p.intensity * scale;
           return p.make((e) => {
             const page = k * (1 - Math.exp(-2 * p.i * e));
             return `rgb(${p.rgb} / ${a3(Math.min(page + air * e, 1))})`;
@@ -1152,6 +1152,33 @@ export function poolLayer(
   const split = frame && fixed.length > 0;
   const rule = `:where(html)::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2147483646;${split ? "" : paint}${cut(page, glowing)} }`;
   return split ? rule + fixedPart(child, frame, paint + cut(fixed)) : rule;
+}
+
+/** What a shadow leaves of a black page at least (SHADOW_FLOOR in shadow-pass.ts). */
+const DARK_KEEPS = 0.7;
+
+/**
+ * The shade beside a spotlight or a beam on a dark page, where poolLayer only
+ * adds light: as on a light one, but no darker than any shadow gets there, for
+ * the sake of light text. Night has a dark of its own. Empty without one.
+ */
+export function shadeLayer(
+  lights: readonly Light[],
+  night: number,
+  view: LampView,
+  dark: number,
+): string {
+  const day = 1 - Math.min(Math.max(night, 0), 1);
+  if (!(dark > 0) || !(day > 0)) return "";
+  const cuts = poolShapes(lights, view, null).flatMap((p) => p.cut ?? []);
+  if (!cuts.length) return "";
+  const weigh = (l: Light) =>
+    l.type === "ambient" ? 0 : 1 / (1 - Math.min(Math.max(l.strength, 0), 0.95)) - 1;
+  const all = 1 + lights.reduce((sum, l) => sum + weigh(l), 0);
+  const share = cuts.reduce((sum, c) => sum + weigh(c.light), 0) / all;
+  const a = a3(Math.min(share, 1 - DARK_KEEPS) * day * Math.min(dark, 1));
+  const lit = cuts.map((c) => c.make((e) => `rgb(0 0 0 / ${a3(e)})`));
+  return `[data-penumbra-layer="shade"] { position: fixed; inset: 0; pointer-events: none; z-index: 2147483646; background: rgb(0 0 0 / ${a});${cutPools(lit)} }`;
 }
 
 /** TINT_GAIN and TINT_MAX in shadows.wgsl. */
@@ -1584,6 +1611,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   let night = 0;
   const nightStyle = document.createElement("style");
   nightStyle.dataset.penumbraNight = "";
+  /** The boxes of what glows, document px: read again when the layout changes, not on a scroll. */
+  let brightAt: ViewRect[] | null = null;
   // The layers (roadmap 25.1): elements in a document-sized box (anchor.ts)
   // rather than fixed layers. Their pools and cut-outs are drawn for
   // document positions; a fixed layer stayed put while the browser scrolled
@@ -1601,6 +1630,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     anchor.box.append(el);
     return el;
   };
+  layerEl("shade");
   layerEl("pool");
   const tintLayerEl = layerEl("tint");
   tintLayerEl.dataset.penumbraTint = "";
@@ -1717,16 +1747,18 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     );
     // What glows stays bright (with WebGPU neither the night nor the shade
     // dims it).
-    const bright = [...glowing].slice(0, 24).flatMap((el) => {
+    brightAt ??= [...glowing].slice(0, 24).flatMap((el) => {
       const r = el.getBoundingClientRect();
       const radius = cornerRadius(getComputedStyle(el).borderTopLeftRadius, r.width, r.height);
-      const [x, y] = [r.left + page.scrollX - view.scrollX, r.top + page.scrollY - view.scrollY];
+      const [x, y] = [r.left + page.scrollX, r.top + page.scrollY];
       return r.width && r.height ? [{ x, y, w: r.width, h: r.height, radius }] : [];
     });
+    const bright = brightAt.map((r) => ({ ...r, x: r.x - view.scrollX, y: r.y - view.scrollY }));
     const place = `position: absolute; left: ${round(area.x - anchor.left)}px; top: ${round(area.y)}px; width: ${round(w)}px; height: ${round(h)}px;`;
     const text = [
       nightLayer(all, night, view, null, frame, bright),
       poolLayer(lights, night, view, null, pageDark, holes, frame, bright),
+      shadeLayer(lights, night, view, pageDark),
       tint,
     ]
       .filter(Boolean)
@@ -1992,7 +2024,11 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     relayout();
   };
   const relayout = () => {
-    if (!tracking) return;
+    brightAt = null;
+    if (!tracking) {
+      if (night > 0 && glowing.size) schedule();
+      return;
+    }
     measure();
     schedule();
   };
