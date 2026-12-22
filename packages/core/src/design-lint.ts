@@ -428,23 +428,25 @@ export const RULES: readonly LintRule[] = [
     severity: "warning",
     summary: "data-curl is a number of px, up to 63, and which corners: top, bottom, left, right.",
     check: ({ lit, at }) =>
-      lit.flatMap((el) => {
-        const raw = el.attrs.get("data-curl");
-        if (raw === undefined) return [];
-        const [px = "", ...sides] = raw.trim().toLowerCase().split(/\s+/);
-        const ok =
-          /^\d+(\.\d+)?(px)?$/.test(px) &&
-          Number.parseFloat(px) <= 63 &&
-          sides.every((s) => ["top", "bottom", "left", "right"].includes(s)) &&
-          !(sides.includes("top") && sides.includes("bottom")) &&
-          !(sides.includes("left") && sides.includes("right"));
-        return ok
-          ? []
-          : at(
-              el,
-              `data-curl="${raw}" isn't a height and corners, such as "12", "12 bottom" or "16 bottom right".`,
-            );
-      }),
+      lit.flatMap((el) =>
+        ["data-curl", "data-curl-hover"].flatMap((name) => {
+          const raw = el.attrs.get(name);
+          if (raw === undefined) return [];
+          const [px = "", ...sides] = raw.trim().toLowerCase().split(/\s+/);
+          const ok =
+            /^\d+(\.\d+)?(px)?$/.test(px) &&
+            Number.parseFloat(px) <= 63 &&
+            sides.every((s) => ["top", "bottom", "left", "right"].includes(s)) &&
+            !(sides.includes("top") && sides.includes("bottom")) &&
+            !(sides.includes("left") && sides.includes("right"));
+          return ok
+            ? []
+            : at(
+                el,
+                `${name}="${raw}" isn't a height and corners, such as "12", "12 bottom" or "16 bottom right".`,
+              );
+        }),
+      ),
   },
   {
     id: "texture-name",
