@@ -14,11 +14,17 @@ const FAR: [number, number] = [100, 680]; // the page's bottom-left corner
 
 async function sample(page: import("@playwright/test").Page, path: string) {
   await waitForScene(page, path);
-  // (No pointer move: the cursor stays off.) The lamp comes on when its code
-  // is there, which on a slow machine takes longer than any fixed wait.
+  // The page's cursor light has to be off: it would dim the lamp's pool by
+  // 6 levels. This test moves no pointer, but the browser remembers where an
+  // earlier test left it, and tells a new page: so it is sent away.
   await expect
     .poll(
       async () => {
+        await page.evaluate(() =>
+          document.documentElement.dispatchEvent(
+            new PointerEvent("pointerleave", { pointerType: "mouse" }),
+          ),
+        );
         const [pool, far] = await samplePixels(page, [POOL, FAR]);
         return luma(pool ?? [0, 0, 0]) - luma(far ?? [0, 0, 0]);
       },
