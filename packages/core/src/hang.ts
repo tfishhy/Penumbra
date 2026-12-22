@@ -25,7 +25,16 @@ const EDGE: Record<Side, readonly [number, number]> = {
  * stay paired when lights ease.
  */
 export function placeLight(light: Light, at?: Box | null, target?: Box | null): Light {
-  const { at: _, from, ...l } = light as Light & { at?: unknown; from?: Side };
+  const {
+    at: _,
+    from,
+    follow: _f,
+    ...l
+  } = light as Light & {
+    at?: unknown;
+    from?: Side;
+    follow?: number;
+  };
   if (at === null || target === null) {
     const out = { ...l, strength: 0, intensity: 0, haze: 0, glare: 0 };
     return (target === null && "target" in out ? { ...out, target: undefined } : out) as Light;
@@ -80,12 +89,22 @@ export interface Hangers {
   destroy(): void;
 }
 
-/** `onMove` is called, at most once a frame, when an element has moved. */
-export function createHangers(onMove: () => void): Hangers {
+/** Selectors whose match changes though the markup doesn't. */
+const LIVE = /:(focus|hover|active|checked|target|invalid|valid|placeholder-shown)/;
+
+/**
+ * `onMove` is called, at most once a frame, when an element has moved; with
+ * how long to take, ms, if a light goes to another element (its `follow`).
+ */
+export function createHangers(onMove: (ms: number) => void): Hangers {
   // Where each element was when last measured, and whether it stays on
   // screen while the page scrolls (then a scroll moves it on the page).
   const boxes = new Map<Element, Box & { stuck: boolean }>();
   let wanted: Ref[] = [];
+  // For each: the element it matched last, and how long to take to another.
+  let matched = new Map<Ref, { el: Element | null; follow: number }>();
+  // Where each light was last placed, for one that fades out there.
+  const last: [at: Box | undefined, target: Box | undefined][] = [];
   let frame = 0;
 
   const find = (ref: Ref): Element | null => {
@@ -136,6 +155,14 @@ export function createHangers(onMove: () => void): Hangers {
   const check = () => {
     frame = 0;
     let moved = false;
+    let ms = 0;
+    for (const [ref, was] of matched) {
+      const el = find(ref);
+      if (el === was.el) continue;
+      was.el = el;
+      moved = true;
+      ms = Math.max(ms, was.follow);
+    }
     const now = new Set(wanted.map(find));
     for (const el of now) {
       const was = el && boxes.get(el);
@@ -154,7 +181,7 @@ export function createHangers(onMove: () => void): Hangers {
         resizes.unobserve(el);
         boxes.delete(el);
       }
-    if (moved) onMove();
+    if (moved) onMove(ms);
     if ([...boxes.keys()].some(isMoving)) later();
   };
   const later = () => {
@@ -201,19 +228,61 @@ export function createHangers(onMove: () => void): Hangers {
   for (const [target, type, run] of events)
     target.addEventListener(type, run, { capture: true, passive: true });
   void document.fonts?.ready.then(later);
+  // What is focused, hovered or checked: only while a selector asks.
+  const LIVE_EVENTS = [
+    "focusin",
+    "focusout",
+    "pointerover",
+    "pointerdown",
+    "pointerup",
+    "change",
+    "input",
+    "hashchange",
+  ];
+  let live = false;
+  const watchLive = (on: boolean) => {
+    if (on === live) return;
+    live = on;
+    for (const type of LIVE_EVENTS)
+      window[on ? "addEventListener" : "removeEventListener"](type, later, {
+        capture: true,
+        passive: true,
+      } as AddEventListenerOptions);
+  };
 
   return {
     place(lights) {
-      wanted = lights.flatMap((l) => Object.values(refs(l)).filter((r) => r !== undefined));
-      return lights.map((l) => {
+      const now: typeof matched = new Map();
+      for (const l of lights)
+        for (const ref of Object.values(refs(l))) {
+          if (ref === undefined) continue;
+          const follow = Math.max(
+            (l as { follow?: number }).follow ?? 0,
+            now.get(ref)?.follow ?? 0,
+          );
+          now.set(ref, { el: matched.get(ref)?.el ?? find(ref), follow });
+        }
+      matched = now;
+      wanted = [...now.keys()];
+      watchLive(wanted.some((r) => typeof r === "string" && LIVE.test(r)));
+      return lights.map((l, i) => {
         const { at, target } = refs(l);
-        return at === undefined && target === undefined
-          ? l
-          : placeLight(l, boxOf(at), boxOf(target));
+        if (at === undefined && target === undefined) return l;
+        const a = boxOf(at);
+        const t = boxOf(target);
+        const placed = placeLight(l, a, t);
+        if (a !== null && t !== null) last[i] = [a, t];
+        else if ((l as { follow?: number }).follow && last[i]) {
+          // Fading out: where it was, not back to the page's corner.
+          const [x, y] = last[i] as (typeof last)[number];
+          return { ...placeLight(l, x, y), strength: 0, intensity: 0, haze: 0, glare: 0 };
+        }
+        return placed;
       });
     },
     destroy() {
       cancelAnimationFrame(frame);
+      watchLive(false);
       resizes.disconnect();
       mutations.disconnect();
       for (const [target, type, run] of events)

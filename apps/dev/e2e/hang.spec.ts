@@ -198,3 +198,68 @@ test("without WebGPU: a beam hung under an element follows it", async ({ page })
   });
   await expect(expected(660)).toPass();
 });
+
+// Roadmap 33.2: a selector whose match changes with no change of markup.
+const BUTTONS = [120, 460, 800]
+  .map(
+    (x, i) =>
+      `<button id="b${i}" style="position:absolute;left:${x}px;top:${[420, 520, 380][i]}px;width:60px;height:40px;opacity:0"></button>`,
+  )
+  .join("");
+/** A lamp on whatever has the focus, and the bright core that shows where it is. */
+const FOCUS = { ...LAMP, at: ":focus" };
+const core = (page: Page, near: [number, number]) => middle(page, near, 200);
+
+test("a light follows the keyboard's focus, and goes out without one", async ({ page }) => {
+  await open(page, BUTTONS);
+  await drawn(page, () =>
+    page.evaluate((light) => {
+      const { penumbra } = window as unknown as { penumbra: { setLights(l: object[]): void } };
+      penumbra.setLights([light]);
+      (document.querySelector("#b0") as HTMLElement).focus();
+    }, FOCUS),
+  );
+  for (const [i, x, y] of [
+    [0, 150, 440],
+    [1, 490, 540],
+    [2, 830, 400],
+  ] as const) {
+    if (i > 0) await drawn(page, () => page.keyboard.press("Tab"));
+    const m = await core(page, [x, y]);
+    expect(m, `lit around button ${i}`).not.toBeNull();
+    expect(Math.abs((m?.[0] ?? 0) - x)).toBeLessThan(1);
+    expect(Math.abs((m?.[1] ?? 0) - y)).toBeLessThan(1);
+  }
+  await drawn(page, () =>
+    page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()),
+  );
+  expect(await core(page, [830, 400])).toBeNull();
+});
+
+test("with `follow` it swings to the next; under reduced motion it jumps", async ({ page }) => {
+  const run = async () => {
+    await open(page, BUTTONS);
+    await drawn(page, () =>
+      page.evaluate(
+        (light) => {
+          const { penumbra } = window as unknown as { penumbra: { setLights(l: object[]): void } };
+          penumbra.setLights([light]);
+          (document.querySelector("#b0") as HTMLElement).focus();
+        },
+        { ...FOCUS, follow: 4000 },
+      ),
+    );
+    await page.waitForTimeout(4500);
+    await page.keyboard.press("Tab");
+    await page.waitForTimeout(1500);
+    return page.evaluate(
+      () => (document.querySelector("#b1") as HTMLElement) === document.activeElement,
+    );
+  };
+  expect(await run()).toBe(true);
+  expect(await core(page, [490, 540])).toBeNull(); // still on its way
+  await expect.poll(() => core(page, [490, 540]), { timeout: 30_000 }).not.toBeNull();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await run();
+  expect(await core(page, [490, 540])).not.toBeNull();
+});

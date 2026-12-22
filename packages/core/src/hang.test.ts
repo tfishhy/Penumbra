@@ -14,6 +14,7 @@ describe("lights that belong to elements", () => {
     // Plain lights from here on: nothing a worker couldn't be sent.
     expect(l).not.toHaveProperty("at");
     expect(l).not.toHaveProperty("from");
+    expect(place({ type: "point", at: "#a", follow: 200 }, box)).not.toHaveProperty("follow");
     expect(place({ type: "tube", at: "#a", x1: -30, x2: 30 }, box)).toMatchObject({
       x1: 100,
       y1: 210,

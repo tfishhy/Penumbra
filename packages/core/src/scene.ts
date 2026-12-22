@@ -582,7 +582,10 @@ export function createScene(options: SceneOptions = {}): Scene {
       hanging = true;
       void import("./hang.ts").then((m) => {
         if (destroyed) return;
-        hangers = m.createHangers(() => applyLights(true));
+        hangers = m.createHangers((ms) => {
+          if (ms) fadeFrom({ duration: ms });
+          applyLights(true);
+        });
         applyLights(true);
       });
     }

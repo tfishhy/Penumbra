@@ -197,6 +197,8 @@ scene.setLights([
 scene.setLights([/* … */ { type: "spot", x: 600, y: 0, target: "#step-2" }], { duration: 600 });
 ```
 
+The selector may be one whose match changes by itself: `at: ":focus-visible"` puts a lamp on whatever the keyboard is on, `target: "li:hover"` points a spotlight at the row under the pointer, `at: "input:checked + label"` marks the choice. `follow: 300` lets the light take that many ms to go there, and fade out where it was when nothing matches (at once under `prefers-reduced-motion`, and without WebGPU). It is a light, not a focus ring: keep the page's own `:focus-visible` style.
+
 Elements are measured when something could have moved them, never while the page holds still. Two things aren't seen: a change of `top` or `left` made in a stylesheet by script, and an element drawn elsewhere by a shader or a canvas; call `setLights` again after those.
 
 **Beam shapes:** a `beam` takes a `shape`, with all the same settings:

@@ -216,6 +216,13 @@ interface HungLight extends PositionedLight {
   at?: string | Element;
   /** With `at`: measured from the middle of this edge of it instead. */
   from?: Side;
+  /**
+   * How long, ms, the light takes to go to another element when `at` or
+   * `target` comes to match one (default 0: at once). For selectors whose
+   * match changes: `target: ":focus-visible"`, `at: "[aria-current]"`. When
+   * nothing matches it fades out where it was. At once under reduced motion.
+   */
+  follow?: number;
 }
 
 export interface PointLight extends HungLight {
