@@ -239,14 +239,31 @@ fn lookOf(i: u32) -> Look {
   return vec4f(fract(k.rgb * 0.5) * 2.0, k.w);
 }
 
-// The colour filter of glass slab i: its colour's hue, scaled so the
-// brightest channel is 1. Only the hue tints the light that passes through;
-// how much passes is the material's transmission. So grey or black glass
-// (a dark "glass" button) stays neutral, and red glass passes all of the
-// red and less of the rest.
-fn glassFilter(i: u32) -> vec3f {
-  let c = lookOf(i).rgb;
-  return c / max(max(c.r, max(c.g, c.b)), 1e-3);
+// The colour of the light that comes through slab i, and in w how much (T).
+// The colour is the hue of its own, scaled so the brightest channel is 1:
+// only the hue tints what passes through. So grey or black glass (a dark
+// "glass" button) stays neutral, and red glass passes all of the red and less
+// of the rest. T is the material's transmission or translucency
+// (lightThrough in src/material.ts), or its data-transmission: the last knob
+// in look.w, 1 + 62 T in steps of 16 * 64^2.
+fn glassFilter(i: u32) -> vec4f {
+  let c = lookOf(i);
+  let m = materials[u32(c.w) % MAX_MATERIALS];
+  let own = (floor(c.w / 65536.0) - 1.0) / 62.0; // (below 0: not set)
+  let through = max(select(own, m.b.y, own < 0.0), m.c.z);
+  return vec4f(c.rgb / max(max(c.r, max(c.g, c.b)), 1e-3), through);
+}
+
+// How much of each colour slab i keeps back, for its packed opacity a.
+//
+// Faded to o (CSS opacity), a pane is there on o of the page and not on the
+// rest: a = o (1 - T), and it keeps back o (1 - T filter). The packed a has
+// both in one, so o = a / (1 - T). For an opaque card T is 0 and that is just
+// a: half faded, it lets half the light by, but it is no coloured glass. (Where
+// T is 1, a is 0: nothing kept back.)
+fn blockedBy(i: u32, a: f32) -> vec3f {
+  let f = glassFilter(i);
+  return a * (1.0 - f.w * f.rgb) / max(1.0 - f.w, 0.01);
 }
 
 // look.w is the material slot: the table index plus 16 × any per-element

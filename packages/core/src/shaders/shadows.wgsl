@@ -276,8 +276,8 @@ fn visibility(p: vec2f, z: f32, tile: u32, l: Light, lp: vec2f, owner: i32) -> v
       }
       cover = abs(hole - cover);
       let opacity = s.params.w;
-      if (TINT && opacity < 1.0 && opacity > 0.0) {
-        filtered *= 1.0 - cover * (1.0 - (1.0 - opacity) * glassFilter(index));
+      if (TINT && opacity < 1.0) {
+        filtered *= 1.0 - cover * blockedBy(index, opacity);
       } else {
         v *= 1.0 - opacity * cover;
       }

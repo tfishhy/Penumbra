@@ -773,11 +773,11 @@ export function spotCone(light: SpotLight): {
   const t = aimOf(light);
   const h = Math.max(light.height, 1);
   const d = [t.x - light.x, t.y - light.y, -h];
-  const len = Math.hypot(d[0] ?? 0, d[1] ?? 0, h);
+  const len = Math.hypot(d[0] as number, d[1] as number, h);
   const cone = (Math.min(Math.max(light.cone, 1), 89) * Math.PI) / 180;
   const feather = Math.min(Math.max(light.feather, 0), 1);
   return {
-    axis: [(d[0] ?? 0) / len, (d[1] ?? 0) / len, -h / len],
+    axis: [(d[0] as number) / len, (d[1] as number) / len, -h / len],
     cosOuter: Math.cos(cone),
     // A tiny feather even at 0, so the pool's edge is anti-aliased.
     cosInner: Math.cos(cone * Math.max(1 - feather, 0) * 0.999),
@@ -821,8 +821,9 @@ export function aimAtCursor(lights: Light[], at: { x: number; y: number } | null
 export function spotReach(light: SpotLight, x: number, y: number, z = 0): number {
   const { axis, cosOuter, cosInner } = spotCone(light);
   const d = [x - light.x, y - light.y, z - Math.max(light.height, 1)];
-  const len = Math.hypot(d[0] ?? 0, d[1] ?? 0, d[2] ?? 0) || 1;
-  const c = ((d[0] ?? 0) * axis[0] + (d[1] ?? 0) * axis[1] + (d[2] ?? 0) * axis[2]) / len;
+  const len = Math.hypot(d[0] as number, d[1] as number, d[2] as number) || 1;
+  const c =
+    ((d[0] as number) * axis[0] + (d[1] as number) * axis[1] + (d[2] as number) * axis[2]) / len;
   const t = Math.min(Math.max((c - cosOuter) / (cosInner - cosOuter), 0), 1);
   return t * t * (3 - 2 * t);
 }
@@ -854,8 +855,9 @@ export function skyShadow(lights: readonly Light[]): string | null {
   for (const l of lights) {
     if (l.type !== "ambient" || l.strength <= 0) continue;
     const c = parseColor(l.color) ?? [1, 1, 1];
-    const peak = Math.max(c[0] ?? 0, c[1] ?? 0, c[2] ?? 0, 1e-4);
-    for (let i = 0; i < 3; i++) sum[i] = (sum[i] ?? 0) + ((c[i] ?? 0) / peak) * l.strength;
+    const peak = Math.max(c[0] as number, c[1] as number, c[2] as number, 1e-4);
+    for (let i = 0; i < 3; i++)
+      sum[i] = (sum[i] as number) + ((c[i] as number) / peak) * l.strength;
     total += l.strength;
   }
   if (total <= 0) return null;
@@ -1076,11 +1078,11 @@ export function packLights(
     if (light.type !== "directional" && light.type !== "ambient") {
       const glare = Math.round(Math.min(Math.max(light.glare ?? 0, 0), 1) * 1000);
       const warmth = Math.round(Math.min(Math.max(light.warmth ?? 0, 0), 1) * 1000);
-      out[o + 3] = (out[o + 3] ?? 0) + 2 * (glare + 1001 * warmth);
+      out[o + 3] = (out[o + 3] as number) + 2 * (glare + 1001 * warmth);
     }
     out.set([...(parseColor(light.color) ?? [1, 1, 1]), Math.max(light.intensity, 0)], o + 8);
     out[o + 12] = Math.min(Math.max(light.haze ?? 0, 0), 1);
-    packExtras?.(light, out[o + 6] ?? 0, !!element, shapes, n * LIGHT_SHAPE_FLOATS);
+    packExtras?.(light, out[o + 6] as number, !!element, shapes, n * LIGHT_SHAPE_FLOATS);
     out.set(parseColor(light.shadowColor) ?? [0, 0, 0], o + 13);
     n++;
   }

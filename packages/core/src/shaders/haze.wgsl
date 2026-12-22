@@ -35,8 +35,8 @@ fn occlusionAt(q: vec2f, z: f32, soft: f32) -> vec3f {
     }
     let opacity = max(s.params.w, 0.0); // (below 0: a hole, well.wgsl)
     var block = vec3f(opacity);
-    if (TINT && opacity < 1.0 && opacity > 0.0) {
-      block = 1.0 - (1.0 - opacity) * glassFilter(index);
+    if (TINT && opacity < 1.0) {
+      block = blockedBy(index, opacity);
     }
     clear *= 1.0 - block * (inside * saturate(rise / SHAFT_HEIGHT));
   }

@@ -31,7 +31,10 @@ fn causticAt(p: vec2f, z: f32, tile: u32, l: Light, lp: vec2f) -> vec3f {
     let ring = roundedBoxShadow(local, outer, max(r - CAUSTIC_INSET, 0.0), sigma) -
       roundedBoxShadow(local, inner, max(r - CAUSTIC_INSET - CAUSTIC_WIDTH, 0.0), sigma);
     if (ring > 0.0) {
-      sum += glassFilter(index) * (ring * (1.0 - opacity) * CAUSTIC_GAIN);
+      // As much as passes through it, of what there is of it: o T, with
+      // o = opacity / (1 - T) (blockedBy). None through a card, faded or not.
+      let f = glassFilter(index);
+      sum += f.rgb * (ring * f.w * opacity / (1.0 - f.w) * CAUSTIC_GAIN);
     }
   }
   return sum;

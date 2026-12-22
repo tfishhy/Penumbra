@@ -1131,7 +1131,8 @@ export function createShadowPass(
       const bin = binPipeline;
       // With nothing raised there are no shadows, but a lamp still lights
       // the page, haze still shows, and a night is still dark.
-      const bare = slabCount === 0 && !lightsPage && !floorTexture && !((uniformF32[16] ?? 0) > 0);
+      const bare =
+        slabCount === 0 && !lightsPage && !floorTexture && !((uniformF32[16] as number) > 0);
       if (!set || !box || !bin || bare || (lightCount === 0 && !bounceActive())) {
         fullScreenPass([canvas]); // nothing to light (yet)
         return false;
@@ -1281,8 +1282,8 @@ export function createShadowPass(
         const o = i * LIGHT_FLOATS;
         // Positioned lights (params.x ≈ 1) flag viewport px in geom.w's
         // lowest bit (lightViewport in common.wgsl).
-        const positioned = Math.round(lightData[o + 4] ?? 0) === LIGHT_KIND.positioned;
-        if (positioned && (lightData[o + 3] ?? 0) % 2 >= 1) return true;
+        const positioned = Math.round(lightData[o + 4] as number) === LIGHT_KIND.positioned;
+        if (positioned && (lightData[o + 3] as number) % 2 >= 1) return true;
       }
       return false;
     },
