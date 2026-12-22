@@ -317,3 +317,48 @@ test("a component that gets its shadow root later still, as some libraries' do",
   expect(side).toBeGreaterThan(SHOWN);
   expect(corner).toBeLessThan(6);
 });
+
+for (const renderer of ["webgpu", "css"])
+  test(`a dialog's panel that fades in, over what dims the page (${renderer})`, async ({
+    page,
+  }) => {
+    await waitForScene(page, `/lab.html?light=sun&theme=light&haze=0&renderer=${renderer}`);
+    await page.evaluate(() => {
+      // As Shoelace's and Material's: nothing is drawn while it is shut, the
+      // panel begins at opacity 0, and its colour is a ::before's.
+      customElements.define(
+        "x-sheet",
+        class extends HTMLElement {
+          connectedCallback() {
+            this.attachShadow({ mode: "open" }).innerHTML = `<style>
+              :host { display: contents } .all { position: fixed; inset: 0; visibility: hidden }
+              .all.open { visibility: visible } .dim { position: absolute; inset: 0; background: #0001 }
+              .panel { position: absolute; left: 100px; top: 200px; width: 160px; height: 120px }
+              .panel::before { content: ""; position: absolute; inset: 0; background: #fff }</style>
+              <div class="all"><div class="dim" style="background:#ddd;opacity:.2"></div><div class="panel"></div></div>`;
+          }
+          show() {
+            const inner = this.shadowRoot;
+            inner?.querySelector(".all")?.classList.add("open");
+            inner
+              ?.querySelector(".panel")
+              ?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500 });
+          }
+        },
+      );
+    });
+    await put(page, '<x-sheet data-depth="14"></x-sheet>');
+    await page.waitForTimeout(400);
+    await quiet(page);
+    await page.evaluate(() =>
+      (document.querySelector("x-sheet") as unknown as { show(): void }).show(),
+    );
+    await page.waitForTimeout(1200);
+    await quiet(page);
+    const [side, off] = await shade(page, [
+      [266, 260],
+      [420, 260],
+    ]);
+    expect(side).toBeGreaterThan(SHOWN);
+    expect(Math.abs(off ?? 99)).toBeLessThan(6);
+  });

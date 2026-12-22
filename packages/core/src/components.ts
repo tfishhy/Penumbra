@@ -48,11 +48,16 @@ export function boxOf(el: HTMLElement): HTMLElement {
       if (!(part instanceof HTMLElement) || part instanceof HTMLSlotElement) continue;
       if (++seen > MAX_PARTS) return;
       const style = getComputedStyle(part);
-      if (style.display === "none" || style.visibility === "hidden" || +style.opacity < 0.02)
-        continue;
-      if (drawsBox(style)) {
+      if (style.display === "none" || style.visibility === "hidden") continue;
+      // (A dialog's panel fades in: not to be seen yet, but it will be.)
+      if (+style.opacity < 0.02 && !part.getAnimations().length) continue;
+      // (Some paint it with a ::before that fills them.)
+      const before = () => getComputedStyle(part, "::before");
+      if (drawsBox(style) || (before().content !== "none" && drawsBox(before()))) {
         const { width, height } = part.getBoundingClientRect();
-        if (width * height > size + 1) {
+        // As large as the screen: what dims the page behind a dialog.
+        const whole = width >= innerWidth && height >= innerHeight;
+        if (!whole && width * height > size + 1) {
           box = part;
           size = width * height;
         }
@@ -103,6 +108,8 @@ export function createComponents(
   // over a page of 300 components took 10 ms, at every change of a style.
   const lists = new Map<string, HTMLElement[]>();
   const structure = new MutationObserver(() => lists.clear());
+  /** What each component was last drawn as. */
+  const drawn = new WeakMap<Element, Element>();
   /** Components without a shadow root: some get theirs later, and nothing says so. */
   let bare: Element[] = [];
   structure.observe(root, STRUCTURE);
@@ -186,6 +193,11 @@ export function createComponents(
     },
     up,
     within(outer, el) {
+      // What changes in its shadow root may change the box it is drawn as.
+      for (let a: Node | undefined = outer; a; ) {
+        a = (a.getRootNode() as Partial<ShadowRoot>).host;
+        if (a === el) return true;
+      }
       if (outer.getRootNode() === document) {
         // Out of its shadow roots one by one: a parent at a time took longer
         // than reading the page.
@@ -197,8 +209,16 @@ export function createComponents(
       for (let a: Element | null = el; a; a = up(a)) if (a === outer) return true;
       return false;
     },
-    matters: (node) => holding.has(node) || hasComponents(node),
-    boxOf,
+    matters(node) {
+      if (holding.has(node) || hasComponents(node)) return true;
+      const { host } = node.getRootNode() as Partial<ShadowRoot>;
+      return !!host && holding.has(host) && node.contains(drawn.get(host) ?? null);
+    },
+    boxOf(el) {
+      const box = boxOf(el);
+      drawn.set(el, box);
+      return box;
+    },
     forget: () => lists.clear(),
     destroy() {
       stopped = true;

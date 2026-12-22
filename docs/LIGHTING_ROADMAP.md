@@ -1742,7 +1742,7 @@ Plan: 56 lit a leaning face to its corners and left its shadow a level card's. B
 - [x] **59.1 Longer on the high side.** Which point of the card shades this one, how high is it, and where does its shadow fall then: asked three times, for each error is under a third of the last.
   - **Done:** `leanShadow` in `tilt.wgsl`. Closed to the page on the side that is down. What lies on the card leans with it, and casts its shadow along it.
   - **Test:** `tilt.spec.ts`, "the high side of a leaning card".
-- [x] **59.2 A gate for changes to one element.** 57.3 found by chance that a style change cost all the others. The benchmark turns a card now, and fails when reading the page after it takes over 6 ms (2.3 for 500 elements, software rendering).
+- [x] **59.2 A gate for changes to one element.** 57.3 found by chance that a style change cost all the others. The benchmark turns a card now, and fails when reading the page after it takes over 20 ms (2.3 for 500 elements here, 11 on CI's machines, whose code is cold and cores busy): it catches a page gone over many times, not a slow millisecond.
   - The same on a page of 300 web components: 13 ms, for the whole tree was gone over at every change. What was found is kept until something is put in, taken out or marked: 3 ms.
   - A component whose code came late could keep the shape it had without it (seen in CI), and one that gets its shadow root later still was never looked into.
   - **Test:** `components.spec.ts`, "components whose code comes later", "a component that gets its shadow root later still".
@@ -1788,7 +1788,12 @@ Plan: 60.3 found one effect that a page went on paying for once it had used it. 
 - Unit: core 659, MCP 57; lint and types clean. Core and renderer 30.87 KB gzip with WebGPU, 21.5 KB without.
 - No ADR.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So is Phase 61. Next: plan Phase 62. Notes:
+## Phase 62 — Design systems' dialogs
+
+- [x] **62.1 A dialog that fades in.** Shoelace's and Material's dialogs, tried open: no shadow of their own, and the button on them cast its shadow as if they weren't there. Their panel is at opacity 0 when they open, and was passed over for good; what dims the page behind Material's is larger than its panel, and that is painted by a `::before`.
+  - **Test:** `components.spec.ts`, "a dialog's panel that fades in". Tried on the two libraries themselves, with WebGPU and without: cards, buttons, chips, fields, a menu, both dialogs.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phase 61 and 62.1. Next: what else a design system draws that is missing (tabs, tooltips, drawers), or plan Phase 63. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on b4e20e6.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `vite preview` refuses a second server for one project: serve another build from a second checkout.
@@ -2165,3 +2170,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 60.4 · a recipe: a menu with a back.
 - 2026-12-22 · 61.1 · an effect that is off again costs nothing.
 - 2026-12-22 · 61.2, 61.3 · less to go over; the new cards in the README and the skill.
+- 2026-12-22 · 62.1 · design systems' dialogs have their shadow.
