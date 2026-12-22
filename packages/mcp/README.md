@@ -102,6 +102,7 @@ It returns one line per finding: severity, rule id, line, element and advice. Th
 | `chase-many` | info | More than one `data-light-chase`. |
 | `bevel-value` | warning | `data-bevel` isn't a number from 1 to 63, or its element has no `data-depth`. |
 | `texture-name` | warning | `data-texture` isn't one the engine has. |
+| `text-on-texture` | info | A paragraph on a textured surface. |
 | `too-many-levels` | info | More than `maxLevels` distinct heights; depth reads as hierarchy. |
 | `interactive-no-hover` | info | A raised button or link without hover and press heights (a suggestion). |
 

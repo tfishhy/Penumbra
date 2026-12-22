@@ -116,6 +116,18 @@ export function critiqueScene(options: DesignOptions): SceneFinding[] {
             : "Use a smaller lamp (size), or hang the pattern closer (distance).",
       });
 
+  if (options.floor?.texture) {
+    // The relief is lit by how a slope leans to a light: along it, or not at all.
+    const low = directed.some((l) => l.type !== "directional" || l.elevation <= 60);
+    if (!low)
+      out.push({
+        rule: "flat-texture",
+        priority: 2,
+        message: `Nothing lights the ${options.floor.texture} from the side, so its grain can't be seen.`,
+        fix: "Add a sun at 30° to 45°, or a lamp beside what matters.",
+      });
+  }
+
   const atmosphere = lights.filter((l) => (l.haze ?? 0) > 0);
   if (atmosphere.length && options.theme === "light" && night < 0.3)
     out.push({

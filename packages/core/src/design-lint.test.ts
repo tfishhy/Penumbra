@@ -157,6 +157,14 @@ describe("lint_depth rules", () => {
     expect(ids(`<div data-depth="8" data-texture="huge linen"></div>`)).toEqual(["texture-name"]);
   });
 
+  it("finds a paragraph on a textured surface, and lets it lie on a smooth one", () => {
+    const long = "Sewn by hand and bound in calf, on paper made for it. ".repeat(3);
+    const on = (inner: string) => `<div data-depth="8" data-texture="leather">${inner}</div>`;
+    expect(ids(on(`<p>${long}</p>`))).toEqual(["text-on-texture"]);
+    expect(ids(on("<p>Field notes</p>"))).toEqual([]);
+    expect(ids(on(`<div data-depth="2"><p>${long}</p></div>`))).toEqual([]);
+  });
+
   it("suggests hover and press for raised buttons and links", () => {
     const f = lintHtml(`<a href="/" data-depth="4">Go</a><input type="submit" data-depth="4">`);
     expect(f.map((x) => x.rule)).toEqual(["interactive-no-hover", "interactive-no-hover"]);

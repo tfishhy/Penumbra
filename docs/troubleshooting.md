@@ -184,6 +184,17 @@ Things to know (`mask.ts`, `mask-text.ts`):
 
 For an icon or image, use `data-depth-shape="alpha"` on the `<img>` or inline `<svg>`.
 
+## A texture, a hole or a round edge doesn't show
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `data-texture` shows nothing | It is a relief, and nothing lights it from the side: only a sky (`ambient`), or a sun near the zenith | A sun at 30° to 45°, or a lamp beside it |
+| No texture, only without WebGPU | The element has a gradient or a picture as its background; the grain would take its place there | Give it a plain `background-color` |
+| A fine texture is gone on some screens | Its threads are smaller than the dots the light is worked out for, so it fades out. At `"low"`, or on a screen with one pixel to a px, that comes sooner | `coarse`, or no `fine` |
+| `data-depth="-6"` looks like a dark patch | The floor has the colour of what is around it, or none, and is small: the walls shade all of it | A colour a little darker than the face, and less depth: 3 to 5 px for a field |
+| A knob in a hole casts no shadow outside of it | It is lower than the rim. Its depth counts from the floor | More than the hole is deep: `9` in a hole of `-6` |
+| `data-bevel` does nothing | No `data-depth` on the element, or only a sky | Give it one, and a light with a direction |
+
 ## Server rendering and hydration (React, Next.js)
 
 `penumbra-light/react` is marked `"use client"`. The scene is created in an effect (`react.ts`), so server rendering outputs plain markup with `data-depth` attributes. Those match on the client, so they cause no hydration mismatch.

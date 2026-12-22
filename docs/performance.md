@@ -63,6 +63,18 @@ Work that does run while the page looks still:
 | `worker: true` | Saves about 0.1–0.2 ms per frame. Layout reads stay on the main thread. | [ADR 0007](decisions/0007-opt-in-worker-rendering.md) |
 | Bundle | Core and renderer ≤ 31 KB gzip. A page loads the WebGPU renderer or the CSS fallback, not both (Phase 27). Bounce light, the worker, embossed text, hover and press lifts, presets and several shader parts are separate chunks, fetched only when a page uses them. | README, HOW_IT_WORKS, ADR 0007 |
 
+### Holes, round edges and textures
+
+GPU time against the same page without, in software (medium, 100 elements, scrolling; two runs of each, by turns):
+
+| | |
+|---|---:|
+| A quarter of the elements cut in (`data-depth` below 0) | +7 to 14 % |
+| A round edge on every card (`data-bevel`) | 0 to +11 % |
+| Leather on every card (`data-texture`) | 0 to +18 % |
+
+Each comes with its own part of the shader, fetched with the page's first (0.5 to 0.9 KB). A page without them draws the same pixels, at the same cost, as before there were any. Without WebGPU a texture is drawn once on the page's own thread, 10 to 47 ms, and again in 2 to 11 ms when the light at the element has turned by 15°; holes and round edges are more `box-shadow`s in the same list.
+
 ### Lights of two colours, and letters that shine
 
 GPU time against the same page without, in software (medium, 40 cards, one frame; medians of 10):

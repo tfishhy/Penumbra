@@ -224,6 +224,20 @@ describe("moves", () => {
 });
 
 describe("critiqueScene", () => {
+  it("asks for light from the side when the page has a texture", () => {
+    const scene = (elevation: number) => ({
+      theme: "light" as const,
+      floor: { texture: "linen" },
+      lights: [
+        { type: "directional" as const, elevation, strength: 0.4 },
+        { type: "ambient" as const, strength: 0.3 },
+      ],
+    });
+    expect(rules(scene(80))).toEqual(["flat-texture"]);
+    expect(rules(scene(35))).toEqual([]);
+    expect(rules({ ...scene(80), floor: { gloss: 0.4 } })).toEqual([]);
+  });
+
   it("ranks what people can't use first", () => {
     const f = critiqueScene({
       theme: "dark",

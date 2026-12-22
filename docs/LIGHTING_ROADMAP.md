@@ -2022,7 +2022,15 @@ Plan: the notebook of 70.4 lay on a cloth that had to be an element as large as 
 - Unit: core 719, MCP 58; lint and types clean. Core and renderer 30.90 KB gzip with WebGPU, 22.12 KB without.
 - No ADR. api.md, frameworks.md, recipes.md and the skill updated.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 to 63. So is Phase 64. So is Phase 65. So are Phases 66 to 71. So are Phases 72 to 75. Next: plan Phase 76. Notes:
+## Phase 76 — When the new shapes don't work
+
+Plan: they fail in ways of their own (a texture with no light along it, a hole that is all shadow). Say so where people look: the checker, the critique, troubleshooting, performance.
+
+- [x] **76.1 Two rules.** `text-on-texture` (a paragraph on a grain) in the checker, `flat-texture` (nothing lights the page's grain from the side) in the critique.
+  - **Test:** `design-lint.test.ts`, `design.test.ts`.
+- [x] **76.2 Troubleshooting and performance:** six symptoms with their causes, and what each shape costs.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 to 63. So is Phase 64. So is Phase 65. So are Phases 66 to 71. So are Phases 72 to 76. Next: plan Phase 77. Notes:
 - Read CI for the last commit on `main` first: the full browser suite has not finished on anything since ac89acd (65.2, a change in the shadow loop). What failed in CI before it is fixed (65.5).
 - `popups.ts` marks what opens over the page and lifts bars over what scrolls under them. When a test finds something lit that it didn't mark, start there. Try a change to it on real libraries: a page for each with esbuild, outside of the repository, takes minutes.
 - `playwright test home` runs everything when the checkout is under `/home`: name files as `e2e/home.spec.ts`.
@@ -2439,3 +2447,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 73.1 · textures without WebGPU. checkpoint: phases 72 and 73.
 - 2026-12-22 · 74.1 to 74.3 · the new shapes on component libraries, in a worker, on a scroll; pages without them are the same pixel by pixel.
 - 2026-12-22 · 75.1 · the page itself takes a texture. checkpoint: phases 74 and 75.
+- 2026-12-22 · 76.1, 76.2 · what goes wrong with holes, edges and textures, in the checker and the docs.

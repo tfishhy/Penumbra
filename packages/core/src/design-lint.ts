@@ -445,6 +445,25 @@ export const RULES: readonly LintRule[] = [
       }),
   },
   {
+    id: "text-on-texture",
+    severity: "info",
+    summary: "Long text on a textured surface: the grain runs through its letters.",
+    check: ({ lit, doc, at }) =>
+      doc.elements.flatMap((el) => {
+        if (!/^(p|li|td|blockquote)$/.test(el.tag) || el.text.length < 90) return [];
+        // The surface it is on: the nearest lit element round it.
+        const on = [...lit].reverse().find((l) => l === el || within(el, l));
+        return on?.attrs.has("data-texture")
+          ? [
+              at(
+                el,
+                `is ${el.text.length} letters long, on ${on.attrs.get("data-texture")}. Put it on a smooth element on top of that, or keep it to a line.`,
+              ),
+            ]
+          : [];
+      }),
+  },
+  {
     id: "too-many-levels",
     severity: "info",
     summary:
