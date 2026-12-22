@@ -16,6 +16,7 @@
  * each element for its `light`. So neither knows the other's code.
  */
 import type { Light, LightInput } from "./light.ts";
+import { inStyle } from "./material.ts";
 
 /** `glareSize` as an attribute: `glare-size`. */
 type Dashed<S extends string> = S extends `${infer First}${infer Rest}`
@@ -78,6 +79,20 @@ const tell = () => {
   });
 };
 
+/** A colour of the page's: it changes with the page's theme. */
+const OWN_COLOUR = /var\(--|currentcolor/i;
+let themes: MutationObserver | null = null;
+/** Reads the lights again when a class or an attribute of the page's changes. */
+const watchTheme = () => {
+  if (themes) return;
+  // (Not for inline styles: the engine writes some there itself.)
+  themes = new MutationObserver((all) => {
+    if (all.some((r) => r.attributeName !== "style")) tell();
+  });
+  for (const el of [document.documentElement, document.body])
+    themes.observe(el, { attributes: true });
+};
+
 const Base: typeof HTMLElement =
   typeof HTMLElement === "undefined" ? (class {} as typeof HTMLElement) : HTMLElement;
 
@@ -86,7 +101,13 @@ export class PenumbraLightElement extends Base {
 
   /** The light it is, or null while it is `off`. */
   get light(): LightInput | null {
-    return lightFrom(this.attributes, this.parentElement);
+    let attributes = [...this.attributes] as { name: string; value: string }[];
+    if (attributes.some((a) => OWN_COLOUR.test(a.value))) {
+      const style = getComputedStyle(this);
+      attributes = attributes.map(({ name, value }) => ({ name, value: inStyle(value, style) }));
+      watchTheme();
+    }
+    return lightFrom(attributes, this.parentElement);
   }
 
   connectedCallback(): void {

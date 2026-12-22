@@ -1,7 +1,14 @@
 import { zoomOf } from "./anchor.ts";
 import { glowCap } from "./contrast.ts";
 import { type MaskImage, type MaskRegistry, wantsMask } from "./mask.ts";
-import { colorsIn, type MaterialKnobs, materialId, parseColor, parseUnit } from "./material.ts";
+import {
+  colorsIn,
+  inStyle,
+  type MaterialKnobs,
+  materialId,
+  parseColor,
+  parseUnit,
+} from "./material.ts";
 import type { MediaWatcher } from "./media-light.ts";
 import type { Slab } from "./slab.ts";
 
@@ -535,7 +542,8 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         material: materialId(el.dataset.material),
         // An emitter's colour is the light it gives off: data-emission if
         // set, else its background, like any other element's albedo.
-        albedo: parseColor(el.dataset.emission) ?? parseColor(style.backgroundColor) ?? [1, 1, 1],
+        albedo: parseColor(inStyle(el.dataset.emission ?? "", style)) ??
+          parseColor(style.backgroundColor) ?? [1, 1, 1],
         // Any text on it: its own colour, which unlit children (a heading,
         // a paragraph) inherit unless they set their own.
         ink: hasText(el) ? parseColor(style.color) : null,
@@ -561,7 +569,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       const value = light ?? backlight ?? lightHover;
       if (value !== undefined) {
         entry.lightMoves = (light === undefined && !behind) || lightStart !== undefined;
-        const [first, second] = colorsIn(value);
+        const [first, second] = colorsIn(inStyle(value, style));
         entry.light = parseColor(first) ?? entry.albedo;
         entry.lightEnd = parseColor(second);
         entry.lightBehind = behind;

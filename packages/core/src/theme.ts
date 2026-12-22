@@ -27,8 +27,12 @@ export const PLAIN = "print, (forced-colors: active)";
 
 /** A resolved theme. */
 export type Theme = "light" | "dark";
-/** "auto" follows the reader's `prefers-color-scheme` and reacts to changes. */
-export type ThemeOption = Theme | "auto";
+/**
+ * "auto" follows the reader's `prefers-color-scheme`, "page" what the page
+ * shows (dark if its background is, whatever switches it); both react to
+ * changes.
+ */
+export type ThemeOption = Theme | "auto" | "page";
 
 /** The default lights per theme, as overrides of DEFAULT_LIGHT and DEFAULT_AMBIENT_LIGHT. */
 export const THEME_LIGHTS: Record<
@@ -115,7 +119,7 @@ export function adaptLights(
 
 /** The theme a ThemeOption stands for, given the reader's preferences. */
 export function resolveTheme(option: ThemeOption, prefs: Pick<Preferences, "dark">): Theme {
-  return option === "auto" ? (prefs.dark ? "dark" : "light") : option;
+  return option === "auto" || option === "page" ? (prefs.dark ? "dark" : "light") : option;
 }
 
 const QUERIES = {

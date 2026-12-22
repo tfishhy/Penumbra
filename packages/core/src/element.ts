@@ -12,7 +12,7 @@
  * changing one updates the live scene, the way prop changes reach
  * React's <DepthProvider>:
  *
- *   theme       "light" | "dark" | "auto"            → setTheme
+ *   theme       "light" | "dark" | "auto" | "page"   → setTheme
  *   quality     "low" | "medium" | "high" | "auto"   → setQuality
  *   night       0..1 (present but empty: 1)          → setNight (eased)
  *   preset      a preset name (presets.ts)           → setPreset (eased)
@@ -50,7 +50,7 @@ import type { ThemeOption } from "./theme.ts";
 /** The tag `define()` (and the import) registers. */
 export const TAG = "penumbra-scene";
 
-const THEMES: readonly string[] = ["light", "dark", "auto"] satisfies ThemeOption[];
+const THEMES: readonly string[] = ["light", "dark", "auto", "page"] satisfies ThemeOption[];
 const QUALITIES: readonly string[] = ["low", "medium", "high", "auto"] satisfies Quality[];
 
 const theme = (v: string | null) => (v !== null && THEMES.includes(v) ? (v as ThemeOption) : null);

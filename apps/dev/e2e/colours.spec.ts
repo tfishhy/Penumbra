@@ -86,3 +86,41 @@ for (const [query, over] of [
     const switched = await go("later");
     expect(most(there, switched)).toBeLessThanOrEqual(2);
   });
+
+for (const query of ["", "&renderer=css"])
+  test(`a light in a colour of the page's follows its theme ${query}`, async ({ page }) => {
+    const lit = async (dark: boolean, color: string, end: string, change = false) => {
+      await waitForScene(page, `/lab.html?light=sun&theme=dark${query}`);
+      await page.evaluate(
+        ({ color, end, dark }) => {
+          document.querySelector("#toolbar")?.remove();
+          document.documentElement.classList.toggle("dark", dark);
+          const style = document.createElement("style");
+          style.textContent = `:root { --brand: #ff3080; --soft: color-mix(in srgb, var(--brand), #fff 30%) }
+            :root.dark { --brand: #3080ff }`;
+          document.head.append(style);
+          const stage = document.querySelector<HTMLElement>(".stage");
+          if (!stage) return;
+          stage.className = "";
+          stage.innerHTML = `<b data-depth="10" data-light="${color} ${end}" data-glare="0.6" style="position:absolute;left:100px;top:200px;width:160px;height:60px;background:#222"></b>
+            <div style="position:absolute;left:600px;top:200px;width:100px;height:40px"><penumbra-light color="${color}" glare="0.6" intensity="1"></penumbra-light></div>`;
+        },
+        { color, end, dark },
+      );
+      await page.waitForTimeout(300);
+      await quiet(page);
+      if (change) {
+        await page.evaluate(() => document.documentElement.classList.add("dark"));
+        await page.waitForTimeout(300);
+        await quiet(page);
+      }
+      return samplePixels(page, GRID);
+    };
+    const own = "var(--brand)";
+    const soft = "color-mix(in srgb, var(--brand), #fff 30%)";
+    const pink = await lit(false, "#ff3080", "rgb(255, 110, 166)");
+    const blue = await lit(true, "#3080ff", "rgb(110, 166, 255)");
+    expect(most(pink, blue)).toBeGreaterThan(20);
+    expect(most(pink, await lit(false, own, soft))).toBeLessThanOrEqual(2);
+    expect(most(blue, await lit(false, own, soft, true))).toBeLessThanOrEqual(2);
+  });

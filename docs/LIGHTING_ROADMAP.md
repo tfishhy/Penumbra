@@ -1499,8 +1499,10 @@ Plan: the engine was tried on its own pages, whose colours are hex, whose theme 
 - [x] **46.3 The published build in a browser.** Two colours in a light, and `chase`, had never worked in it: they were put into the shaders by replacing a piece of text, which the build's shorter names had changed.
   - **Done:** a stand-in function, as for every other part that loads later. The names are shorter again (0.17 KB). Four pages before and after: no pixel differs; GPU p50 462 and 444 ms, against 481 and 473 (software, n=100, medium).
   - **Test:** `published.spec.ts`: two colours, and every part that loads later, from `packages/core/dist`, without a warning.
-- [ ] **46.4 `var()` in a light's colour.** `data-light="var(--brand)"`, and `color="var(--brand)"` on `<penumbra-light>`: a light in the page's own colour, that follows its theme.
-- [ ] **46.5 The theme the page is in.** `theme: "auto"` follows the system; a page with a switch of its own needs the lights to follow what it shows.
+- [x] **46.4 `var()` in a light's colour.** `data-light="var(--brand)"`, and `color="var(--brand)"` on `<penumbra-light>`: a light in the page's own colour, that follows its theme. `currentColor` too.
+  - **Test:** `colours.spec.ts`: a sign and a lamp in a variable are what they are in its colour, and after a class on `<html>` in the other one, with WebGPU and without.
+- [x] **46.5 The theme the page is in.** `theme: "page"`, beside `"auto"`, which follows the system: dark while the page's background is, whatever switches it.
+  - **Test:** `page-theme.spec.ts`: a class with a transition; the system's theme on a page that follows it; a page that stays light in a dark system.
 - [ ] **46.6 A Tailwind page, start to finish.** Its utilities (`shadow-lg`, `ring`, `backdrop-blur`, `dark:`) beside the engine's shadows: what doubles up, and what the guide should say.
 
 Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 45. Next: Phase 46, first open item. Notes:
@@ -1850,3 +1852,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 45.5 · room in the core: 30.99 to 30.70 KB.
 - 2026-12-22 · 45.3, 45.4 · pages at rest counted; dialogs in the worker.
 - 2026-12-22 · 46.1 to 46.3 · colours in any notation, themes in a class, and lights of two colours in the published build, where they had never worked.
+- 2026-12-22 · 46.4, 46.5 · lights in the page's own variables, and `theme: "page"`.

@@ -423,7 +423,16 @@ export function packMaterials(): Float32Array<ArrayBuffer> {
 
 /** One colour or two in an attribute (`data-light`), each a word with or without brackets. */
 export const colorsIn = (value: string): string[] =>
-  (value.match(/[^\s(]+(\([^)]*\))?/g) ?? []).slice(0, 2);
+  (value.match(/[^\s(]+(\((\([^)]*\)|[^()])*\))?/g) ?? []).slice(0, 2);
+
+/** An attribute with the page's own `var(--…)` and `currentColor` filled in from `style`. */
+export const inStyle = (value: string, style: CSSStyleDeclaration): string =>
+  value
+    .replace(
+      /var\(\s*(--[\w-]+)\s*,?([^()]*)\)/g,
+      (_, name, other) => style.getPropertyValue(name) || other,
+    )
+    .replace(/currentcolor/gi, style.color);
 
 // Colours in any other notation, as the browser itself reads them: one pixel
 // painted in each. (A page's computed styles say oklch() where its stylesheet

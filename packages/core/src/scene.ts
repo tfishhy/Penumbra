@@ -292,7 +292,21 @@ export function createScene(options: SceneOptions = {}): Scene {
   let bounce = bounceSettings(options.bounce);
 
   const prefs = watchPreferences(() => applyLights());
-  const currentTheme = () => resolveTheme(themeOption, prefs.current);
+  // What the page shows (`theme: "page"`, page-theme.ts); the system's until
+  // its code is here.
+  let page: import("./page-theme.ts").PageTheme | true | undefined;
+  const currentTheme = () => {
+    if (themeOption === "page" && !page && typeof document !== "undefined") {
+      page = true;
+      load(import("./page-theme.ts"), (m) => {
+        page = m.watchPage(() => themeOption === "page" && applyLights());
+        applyLights();
+      });
+    }
+    return themeOption === "page" && page && page !== true
+      ? page.current
+      : resolveTheme(themeOption, prefs.current);
+  };
   // Lights placed in the markup (<penumbra-light>, light-element.ts): read
   // when one says that something about them changed.
   let markup: Light[] = [];
@@ -825,6 +839,7 @@ export function createScene(options: SceneOptions = {}): Scene {
       if (typeof document !== "undefined")
         document.removeEventListener("penumbra-lights", onMarkup);
       prefs.stop();
+      if (page && page !== true) page.stop();
       renderer?.destroy();
       renderer = null;
       gpu = null;
