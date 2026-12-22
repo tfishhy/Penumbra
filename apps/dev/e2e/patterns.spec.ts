@@ -54,3 +54,42 @@ test("patterns: moving leaves move, and hold still under reduced motion", async 
   expect(moving).toBeGreaterThan(4);
   expect(still).toBeLessThan(1);
 });
+
+test("a pattern shows under the sun as it comes, and a spotlight in the markup is aimed at a place", async ({
+  page,
+}) => {
+  // Roadmap 92.8: hung 300 px up under a sun as wide as the default one, every
+  // pattern was blurred into an even grey. And target="600 400" put the light
+  // out: it was looked for as a selector.
+  await waitForScene(page, "/element.html?quality=medium");
+  const place = (light: string) =>
+    page.evaluate((light) => {
+      const scene = document.querySelector("penumbra-scene");
+      for (const old of document.querySelectorAll("penumbra-light")) old.remove();
+      scene?.insertAdjacentHTML(
+        "beforeend",
+        `<penumbra-light type="ambient" strength="0.2"></penumbra-light>${light}`,
+      );
+    }, light);
+  const luma = ([r = 0, g = 0, b = 0]: number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  await place(
+    '<penumbra-light type="directional" strength="0.5" pattern="blinds"></penumbra-light>',
+  );
+  const stripes = async () => {
+    const column = Array.from({ length: 90 }, (_, i): [number, number] => [1240, 420 + i]);
+    const l = (await samplePixels(page, column)).map(luma);
+    return Math.max(...l) - Math.min(...l);
+  };
+  await expect.poll(stripes, { timeout: 30_000 }).toBeGreaterThan(30);
+  await place(
+    '<penumbra-light type="spot" x="900" y="100" target="1100 560" cone="14" strength="0.8"></penumbra-light>',
+  );
+  const inside = async () => {
+    const [aim = [], beside = []] = await samplePixels(page, [
+      [1100, 560],
+      [700, 560],
+    ]);
+    return luma(aim) - luma(beside);
+  };
+  await expect.poll(inside, { timeout: 30_000 }).toBeGreaterThan(40);
+});

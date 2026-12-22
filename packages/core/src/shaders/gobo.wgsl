@@ -38,18 +38,22 @@ fn goboAt(l: Light, index: u32, p: vec2f, z: f32, lp: vec2f) -> f32 {
     return 1.0;
   }
   let gap = max(g.z - z, 0.0);
+  // One that hangs low, as it does under a wide sun, may be lower than a card
+  // is high. It is no sharper there than this, or the stripes on the card and
+  // those on the page beside it look like two lights'.
+  let far = max(gap, 0.6 * g.z);
   var q: vec2f;
   var fw: f32;
   if (lightKind(l) == KIND_DIRECTIONAL) {
     q = p - l.geom.xy * gap;
-    fw = l.params.z * gap;
+    fw = l.params.z * far;
   } else {
     let h = max(l.geom.z - z, 1.0);
     if (l.geom.z <= g.z) {
       return 1.0; // the sheet hangs above the lamp: it can't shade the page
     }
     q = p + (lp - p) * (gap / h);
-    fw = max(l.params.z, 1.0) * gap / h;
+    fw = max(l.params.z, 1.0) * far / h;
   }
   // Into cells, turned by the pattern's angle.
   let turn = fract(g.x) * 6.2831853;

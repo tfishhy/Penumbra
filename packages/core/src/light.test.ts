@@ -48,7 +48,7 @@ import {
   tubeShape,
 } from "./long-lights.ts";
 import { parseColor } from "./material.ts";
-import { packExtras, packPattern } from "./pack-extras.ts";
+import { packExtras, packPattern, patternDistance } from "./pack-extras.ts";
 import { lightPoint, pointShadow } from "./shadow.ts";
 
 const light = (angle: number, elevation: number) => ({ ...DEFAULT_LIGHT, angle, elevation });
@@ -603,6 +603,19 @@ describe("patterns (gobos)", () => {
     expect(distance).toBe(300);
     expect(phase).toBe(0);
     expect(packPattern({ shape: "window", angle: -90 })[0] - 1).toBeCloseTo(0.75);
+  });
+  it("hang near enough to be seen, unless it is said how far", () => {
+    const far = (light: object, pattern: object = { shape: "blinds" }) =>
+      patternDistance(
+        resolveLight({ ...light, pattern } as LightInput) as Exclude<Light, { type: "ambient" }>,
+      );
+    // Blurred by softness × distance: a fifth of a slat of 28 px.
+    expect(far({ type: "directional" }) * 0.6).toBeCloseTo(5.6);
+    expect(far({ type: "directional", softness: 0.01 })).toBe(300);
+    // By size × distance / (height − distance) under a lamp.
+    const d = far({ type: "point", height: 400, size: 160 });
+    expect((160 * d) / (400 - d)).toBeCloseTo(5.6);
+    expect(far({ type: "directional" }, { shape: "blinds", distance: 120 })).toBe(120);
   });
   it("go in the light's shape slot, and only for lights that cast", () => {
     const sun = resolveLight({ type: "directional", pattern: { shape: "leaves", size: 50 } });

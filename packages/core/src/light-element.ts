@@ -44,6 +44,11 @@ export type PenumbraLightAttributes = {
 } & {
   /** Its pattern's name. */
   pattern?: "window" | "blinds" | "leaves" | "water" | undefined;
+  /** The rest of its pattern's fields (LightPattern). */
+  "pattern-size"?: number | `${number}` | undefined;
+  "pattern-distance"?: number | `${number}` | undefined;
+  "pattern-angle"?: number | `${number}` | undefined;
+  "pattern-motion"?: number | `${number}` | undefined;
   /** Out. (In JSX, `off={undefined}` for on.) */
   off?: true | "" | undefined;
   /** A selector for the control that switches or dims it, or several (`#on, #dimmer`). */
@@ -51,6 +56,8 @@ export type PenumbraLightAttributes = {
 };
 
 const NUMBER = /^\s*[-+]?(\d+\.?\d*|\.\d+)\s*$/;
+/** "520 330" or "520, 330". */
+const POINT = /^\s*(-?[\d.]+)(?:\s*,\s*|\s+)(-?[\d.]+)\s*$/;
 /** Lights with no place on the page: nothing to hang. */
 const EVERYWHERE = /^(directional|ambient|cursor|overhead|edge)$/;
 
@@ -60,13 +67,21 @@ export function lightFrom(
   parent: Element | null,
 ): LightInput | null {
   const light: Record<string, unknown> = {};
+  const pattern: Record<string, unknown> = {};
   for (const { name, value } of attributes) {
     if (name === "off") return null;
     if (/^(id|class|style|slot|hidden|switch|data-.*|aria-.*|on.*)$/.test(name)) continue;
     const field = name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
-    light[field] =
-      field === "pattern" ? { shape: value } : NUMBER.test(value) ? Number(value) : value;
+    const said = NUMBER.test(value) ? Number(value) : value;
+    const [, part] = /^pattern(.*)$/.exec(field) ?? [];
+    // pattern="blinds", and pattern-size and the rest of its fields.
+    if (part !== undefined) pattern[part.toLowerCase() || "shape"] = said;
+    else light[field] = said;
   }
+  if (pattern.shape) light.pattern = pattern;
+  // A spotlight's target may be a place on the page: "520 330".
+  const [, x, y] = POINT.exec(String(light.target)) ?? [];
+  if (x) light.target = { x: Number(x), y: Number(y) };
   light.type ??= "point";
   if (parent && light.at === undefined && !EVERYWHERE.test(String(light.type)))
     if (!/^(BODY|PENUMBRA-SCENE)$/.test(parent.tagName)) light.at = parent;

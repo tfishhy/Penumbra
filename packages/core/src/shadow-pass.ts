@@ -328,6 +328,9 @@ const saturation = (l: Light) => {
   return peak > 0 ? 1 - Math.min(...c) / peak : 0;
 };
 
+/** Says what didn't load or compile: a page goes on without it. */
+const warn = (what: string) => (error: unknown) => console.warn(`penumbra: ${what} failed`, error);
+
 export function createShadowPass(
   device: GPUDevice,
   format: GPUTextureFormat,
@@ -440,12 +443,9 @@ export function createShadowPass(
   // Code that only some pages need. Offline, or with the file missing, the
   // page goes without what it does.
   const part = <T>(what: string, code: Promise<T>, then: (module: T) => void) => {
-    track(code).then(
-      (m) => {
-        if (!destroyed) then(m);
-      },
-      (error: unknown) => console.warn(`penumbra: ${what} failed to load`, error),
-    );
+    track(code).then((m) => {
+      if (!destroyed) then(m);
+    }, warn(what));
   };
 
   // Each slab's influence box, once per frame (bin.wgsl, box_main), then
@@ -458,15 +458,12 @@ export function createShadowPass(
       layout: "auto",
       compute: { module: binModule, entryPoint },
     });
-  track(Promise.all([compute("box_main"), compute("bin_main")])).then(
-    ([box, bin]) => {
-      boxPipeline = box;
-      binPipeline = bin;
-      bindGroups = null;
-      onChange?.();
-    },
-    (error: unknown) => console.warn("penumbra: the bin pipelines failed to compile", error),
-  );
+  track(Promise.all([compute("box_main"), compute("bin_main")])).then(([box, bin]) => {
+    boxPipeline = box;
+    binPipeline = bin;
+    bindGroups = null;
+    onChange?.();
+  }, warn("binning"));
 
   // Premultiplied "over": out = src + dst × (1 − srcAlpha). Composites the
   // shadows over whatever the canvas was cleared to (transparent, or the
@@ -539,7 +536,7 @@ export function createShadowPass(
       },
       (error: unknown) => {
         busy = false;
-        console.warn("penumbra: a shading pipeline failed to compile", error);
+        warn("shading")(error);
       },
     );
   };

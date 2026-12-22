@@ -35,6 +35,21 @@ describe("<penumbra-light>'s attributes", () => {
     });
   });
 
+  it("say all of a pattern, and aim at an element or at a place", () => {
+    const read = (o: Record<string, string>) => lightFrom(attributes(o), null);
+    expect(read({ pattern: "window", "pattern-size": "210", "pattern-angle": "-8" })).toEqual({
+      type: "point",
+      pattern: { shape: "window", size: 210, angle: -8 },
+    });
+    expect(read({ "pattern-size": "210" })).toEqual({ type: "point" }); // of nothing
+    expect(read({ type: "spot", target: "520 330.5" })).toMatchObject({
+      target: { x: 520, y: 330.5 },
+    });
+    expect(read({ type: "spot", target: "-20, 40" })).toMatchObject({ target: { x: -20, y: 40 } });
+    for (const target of ["#hero", "cursor", ".a .b"])
+      expect(read({ type: "spot", target })).toMatchObject({ target });
+  });
+
   it("hang it from its parent, unless they or its type say otherwise", () => {
     expect(lightFrom([], lamp)).toEqual({ type: "point", at: lamp });
     expect(lightFrom(attributes({ at: "#x" }), lamp)).toEqual({ type: "point", at: "#x" });

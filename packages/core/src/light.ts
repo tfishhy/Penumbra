@@ -151,7 +151,7 @@ export interface LightPattern {
   shape: "window" | "blinds" | "leaves" | "water";
   /** One cell, in px on the pattern's sheet: a pane, a slat, a leaf gap, a ripple. Default: window 160, blinds 28, leaves 70, water 90. */
   size?: number;
-  /** How far above the page the pattern hangs, px (default 300). Farther: larger offset, softer edges. */
+  /** How far above the page the pattern hangs, px (default 300, or nearer where this light would blur it away). Farther: larger offset, softer edges. */
   distance?: number;
   /** Turns the pattern, degrees (default 0). */
   angle?: number;

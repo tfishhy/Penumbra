@@ -2269,6 +2269,11 @@ Plan: the light itself, on whatever a page is made of. A page of odd but common 
   - *A lamp's colour went at night,* where it should show most, and nothing was added to a dark page.
   - *A glowing element cast a shadow* without WebGPU. With it, it was dimmed by day in its own bright halo: a brown disc.
   - **Test:** `fallback.spec.ts`, "a night is as dark as with it" and "what glows casts no shadow"; `css-renderer.test.ts`. Image: `92.7-night-without-webgpu.png` (left with WebGPU, right without).
+- [x] **92.8 Patterns that show, spotlights aimed in the markup.** One page under seven kinds of light, all placed with `<penumbra-light>`:
+  - *`pattern="blinds"` only made the page greyer.* Hung 300 px up, under a sun as wide as the default one, it was blurred past seeing. Unless it is said how far, it hangs where a fifth of a cell is blurred, and no card catches it much sharper than the page does.
+  - *`target="520 330"` put a spotlight out:* it was looked for as a selector. It is a place on the page now, as `x` and `y` are.
+  - `pattern-size`, `pattern-distance`, `pattern-angle`, `pattern-motion`: the rest of a pattern in the markup.
+  - **Test:** `patterns.spec.ts`, "a pattern shows under the sun as it comes"; `light.test.ts`, `light-element.test.ts`.
 
 Handoff (2026-12-22): Phases 29 to 91 are done; nothing is half done. Next: plan Phase 92, on the lighting itself (see "Scope" at the top: no more props such as paper or cut-outs). Notes:
 - What found the most on 2026-12-22 was a page of odd but common CSS (a header flush in a rounded card, a mark over two lines, a mask, every material on one shape), looked at in a screenshot. It takes minutes: a page in `apps/dev` served by `vite`, deleted afterwards.
@@ -2734,3 +2739,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 92.5 · the checker reads lighting in stylesheets.
 - 2026-12-22 · 92.6 · slanted boxes (`skew`) are lit in their own shape.
 - 2026-12-22 · 92.7 · night without WebGPU as with it: the room, the pools, their colour, and elements that are lamps.
+- 2026-12-22 · 92.8 · patterns are visible under a default sun, and `<penumbra-light>` takes all of a pattern and a place to aim at.
