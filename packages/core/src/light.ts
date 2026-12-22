@@ -75,10 +75,21 @@ interface LightBase {
   /**
    * Glare, 0..1 (default 0): the light itself glows where it hangs, a soft
    * halo brightest at its core, as a lamp or bulb does in a photo or to the
-   * eye. Positioned lights only (point, cursor, spot, area, tube). See
+   * eye: nearly white at the core, deeper in colour further out. Positioned lights only (point, cursor, spot, area, tube). See
    * `glareAt` in shaders/shadows.wgsl.
    */
   glare?: number;
+  /**
+   * How far the glare's halo spreads, CSS px: at this distance it is down to
+   * a third (with the default falloff). Default: 40 plus five times its
+   * core, whose radius is half the light's `size` (at least 6 px).
+   */
+  glareSize?: number;
+  /**
+   * How fast the halo fades past that, 0.5..8 (default 3): it falls with
+   * this power of the distance. 1 lingers across the page, 6 stays close.
+   */
+  glareFalloff?: number;
   /**
    * Warmth, 0..1 (default 0): as this light fades with distance, its colour
    * goes deeper amber, as dim incandescent light does (and as a photo of a
@@ -691,7 +702,7 @@ export function warmFade(
  *   extra   x = haze (0..1), yzw = shadow colour (0..1 RGB; black if unset).
  *
  * Positioned lights' shapes go in a second array (`lightShapes` in
- * common.wgsl), LIGHT_SHAPE_FLOATS per light, three vec4s:
+ * common.wgsl), LIGHT_SHAPE_FLOATS per light, four vec4s:
  *   bar     xy = direction × half length, z = half width (all 0 for a
  *           point light; see lightPoint), w = a spotlight's cos(inner), or
  *           for an element light −(its slab index + 1).
@@ -701,9 +712,11 @@ export function warmFade(
  *           spot.z is above 0 (a spotlight's isn't: it points down), and
  *           its params.w stays 0, since it has its own way of fading.
  *   gobo    the light's pattern (packPattern); all 0 for none.
+ *   glow    x = its glare's core radius, y = its halo's size, z = half the
+ *           power it falls off with; all 0 without glare.
  */
 export const LIGHT_FLOATS = 16;
-export const LIGHT_SHAPE_FLOATS = 12;
+export const LIGHT_SHAPE_FLOATS = 16;
 
 /** Light kinds on the GPU (params.x). Must match KIND_* in common.wgsl. */
 export const LIGHT_KIND = { directional: 0, positioned: 1, ambient: 2 } as const;
@@ -838,8 +851,18 @@ export function elementLight(s: Slab): AreaLight {
     // Hidden, a backlight shows only as its halo, so it is brighter.
     intensity: s.lightBehind ? BACKLIGHT_INTENSITY : 1.2,
     color: `#${hex(r)}${hex(g)}${hex(b)}`,
-    ...(s.lightGlare ? { glare: s.lightGlare } : {}),
+    ...glareOf(s.lightGlare),
     ...(s.lightWarmth ? { warmth: s.lightWarmth } : {}),
+  };
+}
+
+/** An element light's glare: its strength, or that with its halo's size and falloff. */
+function glareOf(glare: Slab["lightGlare"]): Partial<AreaLight> {
+  const [strength, size, falloff] = typeof glare === "object" ? glare : [glare];
+  return {
+    ...(strength && { glare: strength }),
+    ...(size && { glareSize: size }),
+    ...(falloff && { glareFalloff: falloff }),
   };
 }
 
@@ -1144,6 +1167,15 @@ export function packLights(
       const glare = Math.round(Math.min(Math.max(light.glare ?? 0, 0), 1) * 1000);
       const warmth = Math.round(Math.min(Math.max(light.warmth ?? 0, 0), 1) * 1000);
       out[o + 3] = (out[o + 3] ?? 0) + 2 * (glare + 1001 * warmth);
+      if (glare) {
+        // An element glows from its outline, so its core is a thin rim.
+        const core = element ? 8 : Math.max((out[o + 6] ?? 0) / 2, 6);
+        const falloff = Math.min(Math.max(light.glareFalloff ?? 3, 0.5), 8);
+        shapes.set(
+          [core, Math.max(light.glareSize ?? 40 + 5 * core, 1), falloff / 2],
+          n * LIGHT_SHAPE_FLOATS + 12,
+        );
+      }
     }
     out.set([...(parseColor(light.color) ?? [1, 1, 1]), Math.max(light.intensity, 0)], o + 8);
     out[o + 12] = Math.min(Math.max(light.haze ?? 0, 0), 1);

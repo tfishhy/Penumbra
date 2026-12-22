@@ -68,8 +68,11 @@ export interface Slab {
    * itself is left unlit by it (see elementLight in light.ts).
    */
   lightBehind?: boolean;
-  /** An element light's glare and warmth (`data-glare`, `data-warmth`; see LightBase). */
-  lightGlare?: number;
+  /**
+   * An element light's glare and warmth (`data-glare`, `data-warmth`; see
+   * LightBase). The glare alone, or with its halo's size and falloff.
+   */
+  lightGlare?: number | readonly number[];
   lightWarmth?: number;
   /**
    * Per-element material knobs (data-roughness, data-metalness,

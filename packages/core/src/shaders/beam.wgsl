@@ -29,11 +29,11 @@ const BEAM_RING = 3u;
 const BEAM_RECT = 4u;
 
 // Point i of the outlines, stored after the lights' own records: two to a
-// vec4, six to a record.
+// vec4, eight to a record.
 fn outlinePoint(i: u32) -> vec2f {
-  let slot = lightShapes[MAX_LIGHTS + i / 6u];
-  let k = i % 6u;
-  let pair = select(select(slot.gobo, slot.spot, k < 4u), slot.bar, k < 2u);
+  let slot = lightShapes[MAX_LIGHTS + i / 8u];
+  let k = i % 8u;
+  let pair = select(select(slot.glow, slot.gobo, k < 6u), select(slot.spot, slot.bar, k < 2u), k < 4u);
   return select(pair.xy, pair.zw, k % 2u == 1u);
 }
 

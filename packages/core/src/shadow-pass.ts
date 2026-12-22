@@ -209,7 +209,7 @@ const BOUNCE_GAIN = 3;
 /** The light array: always MAX_LIGHTS entries (a fixed-size uniform array). */
 const LIGHTS_BYTES = MAX_LIGHTS * LIGHT_FLOATS * 4;
 /** The lights' shapes, then beams' outlines (OUTLINE_SLOTS in common.wgsl). */
-const SHAPES_FLOATS = (MAX_LIGHTS + 22) * LIGHT_SHAPE_FLOATS;
+const SHAPES_FLOATS = (MAX_LIGHTS + 16) * LIGHT_SHAPE_FLOATS;
 const SLAB_BYTES = SLAB_FLOATS * 4;
 
 /** Low-res lighting: premultiplied colour, plus the surface height (or −1 = mixed). */

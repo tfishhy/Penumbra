@@ -345,7 +345,7 @@ describe("spot lights", () => {
     expect(shapes[6]).toBeCloseTo(-1);
     expect(shapes[7]).toBeCloseTo(Math.cos(Math.PI / 6));
     expect(shapes[3]).toBeGreaterThan(shapes[7] ?? 1); // cos(inner) > cos(outer)
-    expect(LIGHT_SHAPE_FLOATS).toBe(12); // bar, spot, gobo;
+    expect(LIGHT_SHAPE_FLOATS).toBe(16); // bar, spot, gobo, glow;
   });
 });
 

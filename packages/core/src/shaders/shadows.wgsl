@@ -302,21 +302,18 @@ override BLOOM: bool = false;
 // A lamp in a photo (or to the eye) isn't a point: light scattered in the
 // lens and the eye spreads it into a halo, which is most of what says "a
 // light is on here". The spread is the eye's or lens's point-spread
-// function, which has two parts:
-//  - a bright core about the size of the source: a Gaussian of radius c
-//    (half the lamp's size, at least GLARE_CORE px);
-//  - a long, faint skirt from scattering, falling off with distance as an
-//    inverse power: GLARE_SKIRT / (1 + (r / (GLARE_REACH·c))²)^{3/2}.
-// It's drawn where the light hangs (its footprint; along a tube or panel,
+// function: a bright core about the size of the source, and a long, faint
+// halo from scattering (glareAt has the maths). It's drawn where the light hangs (its footprint; along a tube or panel,
 // its nearest point, so a tube glows along its length), in its colour and
 // intensity, × the light's glare. Only pages with a glaring light compile
 // this (GLARE).
 override GLARE: bool = false;
-const GLARE_CORE = 6.0;
-const GLARE_SKIRT = 0.35;
-const GLARE_REACH = 4.0;
 
 // glareAt is in glare.wgsl, loaded the first time a light has glare.
+struct Glare {
+  core: vec3f,
+  halo: vec3f,
+}
 // The code (bloomAt) is in bloom.wgsl, loaded the first time a page has a
 // blooming material under a lamp; bloom-stub.wgsl stands in until then.
 
@@ -802,6 +799,12 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     if (lamp) {
       pool = reach * select(dayPool(l, p, z, lp), 1.0, l.params.w > 0.0 || isBeam(li));
     }
+    if (GLARE && lightKind(l) == KIND_POSITIONED && !below) {
+      // Before the light's own reach: the halo has its own end.
+      let g = glareAt(l, li, p, lp, index);
+      glow += g.halo; // broad: held back over text on raised tops, as a sheen is
+      glint += g.core;
+    }
     if (reach <= 0.0) {
       // Out of this light's range: no shadow, no highlight, but by day its
       // pool's light is missing here.
@@ -812,16 +815,6 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
         poolPeak = max(poolPeak, i);
       }
       continue;
-    }
-    if (GLARE && lightKind(l) == KIND_POSITIONED) {
-      let g = glareAt(l, p, lp);
-      if (g > 0.0) {
-        // Its skirt warms too (e: the share of the core's brightness).
-        let e = g / max(lightGlare(l) * (1.0 + GLARE_SKIRT), 1e-4);
-        // At most the intensity of a full light: a lamp over-driven to widen
-        // its pool (intensity > 1) doesn't grow a fog ball.
-        glint += warmFade(l.color.rgb, lightWarmth(l), e) * (min(l.color.w, 1.0) * g);
-      }
     }
     var vc = visibility(p, z, tile, l, lp, lightOwner(li));
     if (BLOOM && lightKind(l) == KIND_POSITIONED) {

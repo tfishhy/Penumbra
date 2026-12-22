@@ -111,7 +111,8 @@ interface Entry {
    */
   media: Media | null;
   /** data-glare / data-warmth on a light (0..1), else 0. */
-  lightGlare: number;
+  /** data-glare: strength, then the halo's size and falloff if given. */
+  lightGlare: number[];
   lightWarmth: number;
   /** data-roughness / data-metalness / data-transmission, if any is set. */
   knobs: MaterialKnobs | undefined;
@@ -518,7 +519,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         light: null,
         lightBehind: false,
         media: null,
-        lightGlare: 0,
+        lightGlare: [],
         lightWarmth: 0,
         knobs: knobsOf(el),
         chain: [],
@@ -536,7 +537,8 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
           // Its own colour until the first sample (media-light.ts).
           entry.media = el;
         }
-        entry.lightGlare = unitOf(el.dataset.glare);
+        const [glare, ...halo] = el.dataset.glare?.trim().split(/\s+/) ?? [];
+        entry.lightGlare = [unitOf(glare), ...halo.map(Number)];
         entry.lightWarmth = unitOf(el.dataset.warmth);
       }
     }
@@ -666,7 +668,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     if (e.light) {
       slab.light = e.light;
       if (e.lightBehind) slab.lightBehind = true;
-      if (e.lightGlare > 0) slab.lightGlare = e.lightGlare;
+      if (e.lightGlare[0]) slab.lightGlare = e.lightGlare;
       if (e.lightWarmth > 0) slab.lightWarmth = e.lightWarmth;
     }
     if (e.knobs) slab.knobs = e.knobs;

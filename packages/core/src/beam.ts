@@ -18,8 +18,8 @@ const kindOf = (l: BeamLight): number =>
 
 /** The most points one outline keeps, and all outlines of a page together. */
 export const OUTLINE_POINTS = 64;
-/** Records after the lights' own that hold outlines, six points each. OUTLINE_SLOTS in common.wgsl. */
-export const OUTLINE_SLOTS = 22;
+/** Records after the lights' own that hold outlines, eight points each. OUTLINE_SLOTS in common.wgsl. */
+export const OUTLINE_SLOTS = 16;
 
 // The last outlines worked out: a light is packed again on every change.
 const outlines = new Map<string, Outline | null>();
@@ -93,19 +93,6 @@ const smoothstep = (lo: number, hi: number, v: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** Point (x, y) in a beam's own frame: `a` px along it from the opening, `b` across. */
-function inBeam(light: BeamLight, x: number, y: number) {
-  const s = beamShape(light);
-  const dx = x - light.x;
-  const dy = y - light.y;
-  return {
-    ...s,
-    a: (dy * s.along[0] - dx * s.along[1]) / s.half,
-    // Seen with the light going down the page, b runs to the right.
-    b: -(dx * s.along[0] + dy * s.along[1]) / s.half,
-  };
-}
-
 /**
  * Where a beam's light comes from for the point (x, y). From an opening:
  * the same share of its width as the point is across the beam. For the
@@ -113,9 +100,12 @@ function inBeam(light: BeamLight, x: number, y: number) {
  * lightPoint() in common.wgsl.
  */
 export function beamPoint(light: BeamLight, x: number, y: number): [number, number] {
-  const { kind, along, tan, half, a, b } = inBeam(light, x, y);
+  const { kind, along, tan, half } = beamShape(light);
   if (kind >= BEAM_KIND.ring) return [light.x, light.y];
-  const t = Math.min(Math.max(-b / (half + Math.max(a, 0) * tan), -1), 1);
+  const [dx, dy] = [x - light.x, y - light.y];
+  const a = (dy * along[0] - dx * along[1]) / half;
+  const b = (dx * along[0] + dy * along[1]) / half;
+  const t = Math.min(Math.max(b / (half + Math.max(a, 0) * tan), -1), 1);
   return [light.x + along[0] * t, light.y + along[1] * t];
 }
 
@@ -135,32 +125,53 @@ export function sdPolygon(points: Outline["points"], x: number, y: number): numb
 }
 
 /**
- * How much of a beam's light lands at (x, y), 0..1: its fading with
- * distance times whether the point is inside its shape. `px` is the size of
- * a lighting pixel, CSS px. CPU reference for beamReach() in beam.wgsl.
+ * How much of a beam's light lands at a point, 0..1: its fading with
+ * distance times whether the point is inside its shape. A function of the
+ * point from the light, in the beam's own frame (`a` px along it, `b` px to
+ * the right of it, seen with the light going down the page). `px` is the
+ * size of a lighting pixel, CSS px. CPU reference for beamReach() in
+ * beam.wgsl.
  */
-export function beamReach(light: BeamLight, x: number, y: number, px = 1): number {
-  const s = inBeam(light, x, y);
-  const { kind, tan, reach, feather, half, length, detail, a, b } = s;
+export function beamField(light: BeamLight, px = 1): (a: number, b: number) => number {
+  const s = beamShape(light);
+  const { kind, tan, reach, feather, half, length, detail } = s;
+  const points = s.outline?.points ?? [];
+  const cos = 1 / Math.sqrt(1 + tan * tan);
   const centred = kind >= BEAM_KIND.ring;
-  if (!centred && a <= -px) return 0;
-  const f = px + BEAM_SOFT * feather * (centred ? half : Math.max(a, 0));
-  let inside: number;
-  if (kind === BEAM_KIND.wedge) {
-    const edge = half + Math.max(a, 0) * tan;
-    const cos = 1 / Math.sqrt(1 + tan * tan);
-    inside = smoothstep(-f, f, (edge - b) * cos) * smoothstep(-f, f, (edge + b) * cos);
-  } else {
-    const across = b / Math.max(1 + (a * tan) / half, 0.05);
-    let sd: number;
-    if (kind === BEAM_KIND.half) sd = Math.hypot(across, (a * half) / length) - half;
-    else if (kind === BEAM_KIND.ring)
-      sd = Math.abs(Math.hypot(across, (2 * a * half) / length) - half + detail / 2) - detail / 2;
-    else if (kind === BEAM_KIND.rect) sd = sdRoundedBox(across, a, half, length / 2, detail);
-    else sd = sdPolygon(s.outline?.points ?? [], across, a);
-    inside = smoothstep(-f, f, -sd);
-  }
-  const [qx, qy] = beamPoint(light, x, y);
-  const far = reach > 0 ? Math.max(1 - Math.hypot(x - qx, y - qy) / reach, 0) : 1;
-  return inside * far * far * (centred ? 1 : smoothstep(-px, px, a));
+  return (a, b) => {
+    if (!centred && a <= -px) return 0;
+    const ahead = Math.max(a, 0);
+    const f = px + BEAM_SOFT * feather * (centred ? half : ahead);
+    const edge = half + ahead * tan;
+    let inside: number;
+    if (kind === BEAM_KIND.wedge) {
+      inside = smoothstep(-f, f, (edge - b) * cos) * smoothstep(-f, f, (edge + b) * cos);
+    } else {
+      const across = b / Math.max(1 + (a * tan) / half, 0.05);
+      let sd: number;
+      if (kind === BEAM_KIND.half) sd = Math.hypot(across, (a * half) / length) - half;
+      else if (kind === BEAM_KIND.ring)
+        sd = Math.abs(Math.hypot(across, (2 * a * half) / length) - half + detail / 2) - detail / 2;
+      else {
+        sd = sdRoundedBox(across, a, half, length / 2, kind === BEAM_KIND.rect ? detail : 0);
+        if (kind === BEAM_KIND.custom && sd < f) sd = sdPolygon(points, across, a);
+      }
+      inside = smoothstep(-f, f, -sd);
+    }
+    if (inside === 0) return 0;
+    // How far it has come: from its middle, or along its ray.
+    const from = centred ? 0 : Math.min(Math.max(b / edge, -1), 1) * half;
+    const far = reach > 0 ? Math.max(1 - Math.hypot(a, b - from) / reach, 0) : 1;
+    return inside * far * far * (centred ? 1 : smoothstep(-px, px, a));
+  };
+}
+
+/** beamField at a point of the document. */
+export function beamReach(light: BeamLight, x: number, y: number, px = 1): number {
+  const t = (light.angle * Math.PI) / 180;
+  const [dx, dy] = [x - light.x, y - light.y];
+  return beamField(light, px)(
+    dx * Math.sin(t) - dy * Math.cos(t),
+    -dx * Math.cos(t) - dy * Math.sin(t),
+  );
 }

@@ -34,6 +34,8 @@ const SETTINGS: [Setting, string, number, number, number, string[]?][] = [
   ["temperature", "Colour, kelvin", 1800, 10000, 100],
   ["haze", "Seen in the air", 0, 1, 0.01],
   ["glare", "Glow at the opening", 0, 1, 0.01],
+  ["glareSize", "How wide it glows", 10, 400, 5],
+  ["glareFalloff", "How fast it fades", 0.5, 8, 0.1],
   ["height", "Height above the page", 20, 800, 10],
   ["size", "Soft shadows", 0, 100, 1],
 ];
@@ -45,6 +47,8 @@ const UNSET: Partial<Record<Setting, (l: Partial<BeamLight>) => number>> = {
   temperature: () => 6500,
   haze: () => 0,
   glare: () => 0,
+  glareSize: (l) => 40 + 5 * Math.max((l.size ?? 0) / 2, 6),
+  glareFalloff: () => 3,
 };
 
 /** The code for a light, as someone would write it. */

@@ -8,7 +8,7 @@
 const TILE_SIZE = 16u;
 const MAX_PER_TILE = 64u;
 const MAX_LIGHTS = 8u;
-const OUTLINE_SLOTS = 22u; // src/beam.ts
+const OUTLINE_SLOTS = 16u; // src/beam.ts
 const MAX_SHADOW_SCALE = 8.0;
 // Light kinds (Light.params.x); must match LIGHT_KIND in src/light.ts.
 const KIND_DIRECTIONAL = 0u;
@@ -140,7 +140,7 @@ const MAX_MATERIALS = 16u;
 // half-angle); all 0 for other lights. A beam has spot.z > 0 (a spotlight's
 // is negative: it points down); its layout is packBeam's in src/beam.ts.
 // See packLights() in src/light.ts. After the lights' own records come the
-// points of beams' outlines, six to a record.
+// points of beams' outlines, eight to a record.
 struct LightShape {
   bar: vec4f,
   spot: vec4f,
@@ -148,6 +148,9 @@ struct LightShape {
   // (GOBO_*) + the pattern's turn as a fraction, y = cell size, z = how far
   // above the page it hangs (px), w = its motion phase. All 0: none.
   gobo: vec4f,
+  // Glare: x = its core's radius, y = its halo's size, z = half the power it
+  // falls off with. All 0: none.
+  glow: vec4f,
 }
 @group(0) @binding(12) var<uniform> lightShapes: array<LightShape, MAX_LIGHTS + OUTLINE_SLOTS>;
 @group(0) @binding(7) var<uniform> materials: array<Material, MAX_MATERIALS>;

@@ -39,14 +39,19 @@ let lampMoved = false;
 let lamp = { x: innerWidth * 0.36, y: innerHeight * 0.42 };
 
 // ?glare=0..1 (roadmap 9.3): every lamp glows where it hangs.
-const glare = Number(params.get("glare") ?? 0);
+// ?glare=0.8,120,2 also gives the halo's size and falloff.
+const [glare = 0, glareSize, glareFalloff] = (params.get("glare") ?? "0").split(",").map(Number);
 // ?dust=0..1 (roadmap 10.3): motes in every hazy beam.
 const dust = Number(params.get("dust") ?? 0);
 // The beam as the panel has it, once it has been used.
 let beam: LightInput | null = null;
 function lights(): LightInput[] {
   const rig = modeLights();
-  return rig.map((l) => ({ ...l, ...(glare > 0 && { glare }), ...(dust > 0 && { dust }) }));
+  return rig.map((l) => ({
+    ...l,
+    ...(glare > 0 && { glare, ...(glareSize && { glareSize, glareFalloff }) }),
+    ...(dust > 0 && { dust }),
+  }));
 }
 function modeLights(): LightInput[] {
   const sky: LightInput = { type: "ambient", strength: theme === "dark" ? 0.35 : 0.25 };
@@ -257,6 +262,7 @@ const chips = [
 function showElementLight() {
   const on = mode === "element" || mode === "backlight";
   orb?.toggleAttribute("data-light", mode === "element");
+  if (glare > 0) orb?.setAttribute("data-glare", (params.get("glare") ?? "").replaceAll(",", " "));
   if (mode === "backlight") {
     orb?.setAttribute("data-backlight", "#ff3ea5");
     orb?.removeAttribute("data-material");
