@@ -2053,11 +2053,23 @@ Plan: a design system keeps its heights in the stylesheet and changes them with 
 - [x] **78.2 `data-bevel="var(--round)"`, `data-texture="var(--grain)"`,** as `data-depth` takes them, in both renderers.
   - **Test:** `tokens.spec.ts`, "a round edge and a texture from the stylesheet".
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 to 63. So is Phase 64. So is Phase 65. So are Phases 66 to 71. So are Phases 72 to 78. Next: plan Phase 79. Notes:
-- Read CI for the last commit on `main` first: the full browser suite has not finished on anything since ac89acd (65.2, a change in the shadow loop). What failed in CI before it is fixed (65.5).
+### Checkpoint: Phase 78
+
+- More room in the core: the variables of the shaders' entry points are shortened as well. 30.94 to 30.86 KB. Seven pages without the new shapes are the same as before Phase 67, pixel by pixel.
+
+## Phase 79 — The new shapes and the reader's settings
+
+- [x] **79.1 More contrast, and forced colours.** `prefers-contrast: more` halved the light side of a texture, an edge or a leaning card and left the dark side as it was: shade now goes with the light's intensity, in full from 0.8. Without WebGPU a texture is gone in forced colours and on paper.
+  - decision: from 0.8, a sun's own default, so that nothing changes at the usual settings; a faint moon or fill leaves less shade than before.
+  - **Test:** `texture.spec.ts`, "a reader's settings".
+- [x] **79.2 The two tables of what each renderer does** (api.md, compatibility.md) have the new shapes.
+
+Handoff (2026-12-22): Phases 29 to 79 are done; nothing is half done. Next: plan Phase 80. Open ideas: letters cut in without WebGPU; `annotate_depth` cutting fields in; a slider among the controls to copy. Notes:
+- Read CI for the last commit on `main` first. What failed on 2026-12-22 was in the tests and is fixed: fixed waits on a slow machine, and a pointer that Chromium remembers from an earlier test and tells a new page about (the cursor light comes on; see `tutorial-sun.spec.ts`).
 - `popups.ts` marks what opens over the page and lifts bars over what scrolls under them. When a test finds something lit that it didn't mark, start there. Try a change to it on real libraries: a page for each with esbuild, outside of the repository, takes minutes.
 - `playwright test home` runs everything when the checkout is under `/home`: name files as `e2e/home.spec.ts`.
-- Nothing is half done. The core has 0.06 KB left under its budget, so room comes first if the phase touches it.
+- The core has 0.12 KB left under its budget. `packers` in `shadow-pass.ts` writes over packed slab data for parts loaded later (`tilt-gpu.ts`, `well-gpu.ts`, `bevel-gpu.ts`, `texture-gpu.ts`); a new per-element number can ride there.
+- To look at pages from a script, start `vite preview` and wait for its port; a test run that was cut short leaves its server behind (port 4173), which blocks the next.
 - What cost a lot to find on 2026-12-22: in WGSL `select()` runs both sides, so guard costly code with `if`; `gpu` in `stats()` is the last frame drawn, so change something before each reading; a page's canvas is not finished when its frame is counted (`quiet` and `advance` in `e2e/pixels.ts` wait for the GPU).
 - Try new work on real libraries, not only on test pages: Shoelace and Material showed most of the faults of Phases 54 and 62.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
@@ -2473,3 +2485,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 76.1, 76.2 · what goes wrong with holes, edges and textures, in the checker and the docs.
 - 2026-12-22 · 77.1 · letters and icons with round edges of their own. checkpoint: phases 76 and 77.
 - 2026-12-22 · 78.1, 78.2 · a changed depth is eased to; edges and textures from the stylesheet.
+- 2026-12-22 · 79.1, 79.2 · textures and edges follow the reader's contrast and forced colours. checkpoint: phases 78 and 79.

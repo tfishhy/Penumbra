@@ -943,12 +943,14 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       through += throughGlow(c, look, m, ldir); // translucent (matx.wgsl)
     }
     let diffuse = dot(surf.normal, ldir) - ldir.z;
+    // (Its shade is in full from an intensity of 0.8, a sun's: a faint light
+    // leaves faint shade, and `prefers-contrast: more` halves it.)
     var turned = 0.0;
     if (leans) {
       turned = leanLight(lean, ldir);
     }
     glow += c * tint * (m.a.x * max(diffuse, 0.0) + max(turned, 0.0));
-    rimK *= 1.0 - reach * v * (RIM_SHADE * m.a.x * max(-diffuse, 0.0) + max(-turned, 0.0));
+    rimK *= 1.0 - reach * v * (RIM_SHADE * m.a.x * max(-diffuse, 0.0) + max(-turned, 0.0) * min(1.25 * l.color.w, 1.0));
     var h = normalize(ldir + vec3f(0.0, 0.0, 1.0));
     if (m.c.x > 0.0) {
       // Brushed (anisotropic): the surface's micro-grooves run along x, so

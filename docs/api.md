@@ -313,6 +313,9 @@ Glass and frosted elements with a coloured background cast coloured shadows (sta
 | A lamp's pool by day | ✓ the page away from each positioned light (or in its shadow) dims by up to 7 % | ✓ the same dim, from one fixed grey layer (`html::before`, no pointer events) with each light's pool cut out of it: circles for lamps, spots and the cursor, ellipses for panels and tubes, gradients from the bars; shadows don't cut the pool; repainted as the page scrolls. On a dark page the same layer adds the lights' colour instead (`mix-blend-mode: screen`, up to 8 %), with the raised elements on the page cut out (each in its own rounded shape, from its `border-radius`) |
 | Rim highlights, sheen, glass edges | ✓ | — |
 | Glass's pale shadows | ✓ | ✓ |
+| Cut in (`data-depth` below 0) | ✓ boxes, letters and icons | ✓ boxes, by an inset shadow; what stands in one casts its shadow over the rim too |
+| Round edges (`data-bevel`) | ✓ boxes, letters and icons, with the material's highlight | ✓ boxes, by two inset shadows |
+| Textures (`data-texture`, `floor: { texture }`) | ✓ lit at every point | ✓ a tile behind the content, lit for one direction at each element; not over a background image |
 | Bounce light | ✓ tints neighbours, glow shadows | a coloured glow around the emitter only |
 | Elements that are lights (`data-light`, `data-backlight`, `data-light-hover`) | ✓ | their own halo, in one colour or two, as wide as `data-glare` says, from the letters for a word and the outline for an icon; it comes on with `data-light-start`. They don't light their neighbours |
 | Main-thread cost | ~0.3 ms per changed frame, 0 when idle | 0 per frame; a rescan on DOM changes; with lamps, one box read per element on layout changes, and a string per element per cursor frame |

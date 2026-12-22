@@ -145,3 +145,23 @@ for (const query of ["", "&renderer=css"])
     await floor();
     await expect.poll(row, { timeout: 30_000 }).toBeLessThan(1);
   });
+
+test("a reader's settings: half the grain for more contrast, none in forced colours", async ({
+  page,
+}) => {
+  await put(page, ["leather"]);
+  await setLights(page, 90, 35);
+  const full = spread(await levels(page, 0));
+  await page.emulateMedia({ contrast: "more" });
+  await page.waitForTimeout(300);
+  await quiet(page);
+  const calm = spread(await levels(page, 0));
+  expect(calm).toBeLessThan(full * 0.65);
+  expect(calm).toBeGreaterThan(full * 0.3);
+  await page.emulateMedia({ contrast: null });
+  await waitForScene(page, "/notebook.html?renderer=css");
+  const cover = page.locator(".cover");
+  await expect(cover).toHaveAttribute("data-penumbra-grain", /\d/, { timeout: 30_000 });
+  await page.emulateMedia({ forcedColors: "active" });
+  expect(await cover.evaluate((el) => getComputedStyle(el).backgroundImage)).toBe("none");
+});

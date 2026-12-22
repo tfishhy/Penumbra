@@ -174,7 +174,8 @@ function tile(code: number, light: readonly number[]): string {
     for (let i = 0; i < dots * dots; i++) {
       const more = leanLight([slopes[2 * i] ?? 0, slopes[2 * i + 1] ?? 0], to);
       const level = more > 0 ? 255 : 0;
-      const share = Math.min(Math.abs(more) * (more > 0 ? gain : 1), 1);
+      // (The shade as in shadows.wgsl: in full from an intensity of 0.8.)
+      const share = Math.min(Math.abs(more) * (more > 0 ? gain : Math.min(1.25 * gain, 1)), 1);
       image.data.set([level, level, level, Math.round(255 * share)], 4 * i);
     }
     ctx.putImageData(image, 0, 0);
@@ -234,7 +235,8 @@ export function createCssTextures() {
           return `[${MARK}="${id}"] { background-image: ${url}) !important; background-size: ${rest.split("/ ")[1]} !important; background-repeat: repeat !important; }`;
         })
         .join("\n");
-      const wrote = text && `@layer penumbra {\n@media not print {\n${text}\n}\n}`;
+      const wrote =
+        text && `@layer penumbra {\n@media screen and (forced-colors: none) {\n${text}\n}\n}`;
       if (style.textContent !== wrote) style.textContent = wrote;
       if (!style.isConnected) document.head.append(style);
     },
