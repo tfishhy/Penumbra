@@ -476,7 +476,9 @@ export function createScene(options: SceneOptions = {}): Scene {
         stepping = null;
         renderer.beforeFrame(null);
       }
-      return;
+      // A loop of its own from before there was a renderer ends here: left
+      // running, it redrew the page at every frame for good.
+      on = false;
     }
     if (on && !animationFrame && typeof requestAnimationFrame === "function") {
       animationFrame = requestAnimationFrame(animate);
