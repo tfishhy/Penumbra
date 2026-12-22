@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A leather notebook | Penumbra</title>
+    <meta name="description" content="A notebook's leather cover with its title pressed in, on a linen cloth, under one lamp." />
+    <link rel="icon" type="image/svg+xml" href="./penumbra.svg" />
+    <!-- Roadmap 70: no image on this page. The leather, the cloth and the
+         ribbed pen are colours with a data-texture; the lamp does the rest. -->
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: #39463f; color: #f0e8da; font: 16px/1.5 Georgia, serif; }
+      .cloth { min-height: 100vh; padding: 56px 32px; background: #39463f; display: grid; place-items: center; }
+      .desk { display: grid; grid-template-columns: 380px 300px; gap: 72px; align-items: center; }
+      .cover { position: relative; height: 500px; padding: 44px 40px; border-radius: 8px 22px 22px 8px; background: #7b3f22; }
+      h1 { margin: 0; width: max-content; font-size: 68px; line-height: 1; letter-spacing: 0.02em; color: #4d2411; }
+      .label { position: absolute; left: 40px; right: 74px; bottom: 44px; padding: 14px 18px; border-radius: 3px;
+        background: #efe6d2; color: #33291d; font-size: 15px; }
+      .label strong { display: block; font-size: 18px; }
+      .strap { position: absolute; top: 0; bottom: 0; right: 30px; width: 14px; background: #2a1a12; }
+      .side h2 { margin: 0 0 18px; font-size: 26px; font-weight: 400; }
+      .side ol { list-style: none; margin: 0 0 34px; padding: 0; display: grid; gap: 14px; }
+      .side a { display: flex; justify-content: space-between; padding: 14px 18px; border-radius: 4px; background: #efe6d2;
+        color: #33291d; text-decoration: none; }
+      .side a:focus-visible { outline: 2px solid #ffcf8f; outline-offset: 4px; }
+      .pen { display: flex; height: 22px; }
+      .pen i { background: #b08a4a; }
+      .pen .cap { width: 110px; border-radius: 11px 0 0 11px; }
+      .pen .grip { width: 90px; background: #26221e; }
+      .pen .body { width: 90px; border-radius: 0 11px 11px 0; }
+      @media (max-width: 860px) {
+        .desk { grid-template-columns: minmax(0, 340px); gap: 40px; }
+        .cover { height: 430px; padding: 34px 30px; }
+        .label { left: 30px; }
+        h1 { font-size: 56px; }
+      }
+    </style>
+  </head>
+  <body>
+    <penumbra-scene theme="dark" night="0.35">
+      <penumbra-light type="ambient" strength="0.3"></penumbra-light>
+      <main class="cloth" data-depth="1" data-texture="linen">
+        <div class="desk">
+          <article class="cover" data-depth="20" data-bevel="8" data-material="plastic" data-texture="leather">
+            <penumbra-light from="top" x="250" y="-10" temperature="2900" height="230" size="26" radius="1100"
+              strength="0.55"></penumbra-light>
+            <h1 data-depth="-4" data-depth-shape="text">North</h1>
+            <p class="label" data-depth="2" data-material="paper"><strong>Field notes</strong>Lofoten, March to May</p>
+            <span class="strap" data-depth="4" data-bevel="6" data-texture="fine ribbed"></span>
+          </article>
+          <section class="side" aria-labelledby="pages">
+            <h2 id="pages">Pages</h2>
+            <ol>
+              <li><a href="#1" data-depth="6" data-depth-hover="14" data-material="paper"><span>The first boat out</span><span>4</span></a></li>
+              <li><a href="#2" data-depth="6" data-depth-hover="14" data-material="paper"><span>Racks of drying cod</span><span>17</span></a></li>
+              <li><a href="#3" data-depth="6" data-depth-hover="14" data-material="paper"><span>Eleven kinds of grey</span><span>32</span></a></li>
+            </ol>
+            <div class="pen" aria-hidden="true">
+              <i class="cap" data-depth="16" data-bevel="11" data-material="metal"></i><i class="grip" data-depth="15" data-bevel="11" data-texture="ribbed"></i><i class="body" data-depth="16" data-bevel="11" data-material="metal"></i>
+            </div>
+          </section>
+        </div>
+      </main>
+    </penumbra-scene>
+    <output id="status" style="position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; overflow: hidden"></output>
+    <script>
+      // ?renderer=css shows it as a browser without WebGPU does.
+      if (new URLSearchParams(location.search).get("renderer") === "css")
+        Object.defineProperty(navigator, "gpu", { value: undefined });
+    </script>
+    <script type="module">
+      import "penumbra-light/element";
+
+      // For the tests: the scene, and when it is ready.
+      window.penumbra = document.querySelector("penumbra-scene").scene;
+      await window.penumbra.ready;
+      document.querySelector("#status").dataset.state = "ready";
+    </script>
+  </body>
+</html>

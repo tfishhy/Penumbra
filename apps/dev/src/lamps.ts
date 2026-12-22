@@ -1,9 +1,15 @@
 import { createScene } from "penumbra-light";
-import { LAMPS, lampCode } from "penumbra-light/design";
+import { CONTROLS, controlCode, LAMPS, lampCode } from "penumbra-light/design";
 import "penumbra-light/element";
 
 const params = new URLSearchParams(location.search);
-const only = params.get("lamp");
+// controls.html is the same page with the other list.
+const list = document.querySelector("#lamps") as HTMLElement;
+const [kind, pieces, codeOf] =
+  list.dataset.of === "controls"
+    ? (["control", CONTROLS, controlCode] as const)
+    : (["lamp", LAMPS, lampCode] as const);
+const only = params.get(kind);
 const root = document.documentElement;
 type Theme = "light" | "dark";
 const asked = params.get("theme");
@@ -14,19 +20,18 @@ let theme: Theme =
       ? "dark"
       : "light";
 
-const list = document.querySelector("#lamps") as HTMLElement;
 const style = document.createElement("style");
-for (const lamp of LAMPS) {
+for (const lamp of pieces) {
   if (only && lamp.id !== only) continue;
   const section = document.createElement("section");
   section.id = lamp.id;
-  section.className = "lamp";
+  section.className = `lamp ${kind}`;
   section.innerHTML = `<div class="lamp-text"><h2></h2><p></p></div>
-    <div class="lamp-stage">${lamp.html}</div>
+    <div class="lamp-stage">${kind === "control" ? `<div class="control-card" data-depth="10">${lamp.html}</div>` : lamp.html}</div>
     <div class="lamp-code"><span class="mono">HTML and CSS</span><button type="button">Copy</button><pre tabindex="0"><code></code></pre></div>`;
   (section.querySelector(".lamp-text h2") as HTMLElement).textContent = lamp.title;
   (section.querySelector(".lamp-text p") as HTMLElement).textContent = lamp.says;
-  const code = lampCode(lamp.id);
+  const code = codeOf(lamp.id);
   (section.querySelector("code") as HTMLElement).textContent = `${lamp.html}\n\n${lamp.css}`;
   const pre = section.querySelector("pre") as HTMLElement;
   pre.setAttribute("role", "region");
@@ -34,7 +39,7 @@ for (const lamp of LAMPS) {
   const copy = section.querySelector(".lamp-code button") as HTMLButtonElement;
   copy.setAttribute("aria-label", `Copy the code of: ${lamp.title}`);
   copy.addEventListener("click", async () => {
-    // With what the page needs, as `npx penumbra-light lamp` prints it.
+    // With what the page needs, as `npx penumbra-light lamp` (or `control`) prints it.
     const done = await navigator.clipboard.writeText(code).then(
       () => true,
       () => false,

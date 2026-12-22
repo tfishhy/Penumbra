@@ -6,8 +6,10 @@ import {
   MAX_LIGHTS,
   RULES,
   readableMarkup,
+  TEXTURE_NAMES,
 } from "./design-lint.ts";
 import { MAX_LIGHTS as ENGINE_MAX_LIGHTS, type LightInput, resolveLight } from "./light.ts";
+import { TEXTURES } from "./texture-gpu.ts";
 
 const ids = (html: string, opts?: Parameters<typeof lintHtml>[1]) =>
   lintHtml(html, opts).map((f) => f.rule);
@@ -146,6 +148,13 @@ describe("lint_depth rules", () => {
     expect(ids(`<div data-depth="8" data-bevel="round"></div>`)).toEqual(["bevel-value"]);
     expect(ids(`<div data-depth="8" data-bevel="90"></div>`)).toEqual(["bevel-value"]);
     expect(ids(`<div data-bevel="12"></div>`)).toEqual(["bevel-value"]);
+  });
+
+  it("checks a texture's name", () => {
+    expect([...TEXTURE_NAMES]).toEqual([...TEXTURES]);
+    expect(ids(`<div data-depth="8" data-texture="fine leather"></div>`)).toEqual([]);
+    expect(ids(`<div data-depth="8" data-texture="wood"></div>`)).toEqual(["texture-name"]);
+    expect(ids(`<div data-depth="8" data-texture="huge linen"></div>`)).toEqual(["texture-name"]);
   });
 
   it("suggests hover and press for raised buttons and links", () => {

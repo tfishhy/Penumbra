@@ -503,3 +503,17 @@ A card that is tilted is lit by how far it leans: `n · ℓ − ℓ.z`, what its
 **How far it leans.** For each axis apart: 0 until `b` px from the side, then growing to 1 at the side. For a circle of radius `b` that is `(x, y) / b`, which is exactly how the surface of a ball leans. For a box it is a pillow. The direction to the nearest side would seem the natural choice, but it jumps from one side to the next at the diagonals, and draws a crease from each corner like the lid of an envelope. Where a corner is rounder than the edge there is no such jump, and there the direction to the outline is used.
 
 **No line where it starts.** The eye is quick to find a place where a slope begins at once, even with no step in brightness (a Mach band). So where a flat top is left, the growth is squared: it starts from nothing.
+
+## A grain is a slope (Phase 70)
+
+Leather isn't a pattern of light and dark. It is a pattern of slopes, which light turns into light and dark, another way for every light. So a texture here gives no colour, only how the surface leans at each point, and goes the way of a tilted card and a round edge: `n · ℓ − ℓ.z`.
+
+**Where the slopes come from.** Each texture is a formula of the position, in px of the element, so it needs no image and moves with its element.
+
+- *Leather* and *hammered metal*: a point in each square of a grid, shaken out of line. A place leans by where it is from the nearest point: away from it on a dome (leather), towards it in a dent (metal).
+- *Linen*: on every other square of a checkerboard the upright thread is on top, on the rest the level one; each is round across.
+- *Plaster*: a height that is random at the corners of a grid and smooth in between. Its slope is worked out by differentiating the formula, not by sampling it twice.
+
+**Seams.** "The nearest point" changes at once where two are as near, and that hard line comes out jagged when light is worked out for every other pixel. Instead all nine points around are averaged with weights `e^(−k·d²)`: the nearest wins nearly everywhere, and hands over softly.
+
+**Too fine to draw.** A thread of 3 px can't be drawn with a texel every 2 px; it would turn into a coarser pattern that isn't there, and crawl. The relief flattens as a thread nears a texel and a half.

@@ -83,6 +83,15 @@ const DEFAULTS: Required<LintOptions> = {
 };
 
 const num = (v: string | undefined) => (v === undefined ? Number.NaN : Number(v.trim()));
+/** As TEXTURES in texture-gpu.ts, which would bring its shader along. */
+export const TEXTURE_NAMES: readonly string[] = [
+  "linen",
+  "leather",
+  "hammered",
+  "ribbed",
+  "plaster",
+];
+
 const inLadder = (z: number) => Number.isFinite(z) && z >= -DEEPEST && z <= DEPTH_RANGE.max;
 
 /** A design system's fields: sl-input, md-outlined-text-field, ion-textarea. */
@@ -145,6 +154,9 @@ const hasStyledBackground = (source: string, el: HtmlElement) =>
     .split(/\s+/)
     .filter((c) => /^[\w-]+$/.test(c))
     .some((c) => new RegExp(`\\.${c}(?![\\w-])[^{}]*\\{[^}]*\\bbackground`).test(source));
+
+/** Whether there is text in it, its own or its children's. */
+const hasWords = (el: HtmlElement): boolean => el.text !== "" || el.children.some(hasWords);
 
 export const RULES: readonly LintRule[] = [
   {
@@ -331,8 +343,8 @@ export const RULES: readonly LintRule[] = [
           (el) =>
             TEXT_TAGS.has(el.tag) &&
             Math.abs(depth(el)) > 0 &&
-            // A knob, a bulb, an avatar: a shape that happens to be a span.
-            (el.text !== "" || el.children.length > 0) &&
+            // A knob, a bulb, a switch's track: a shape that happens to be a span.
+            hasWords(el) &&
             // A label round its control is a row with a face, not a word.
             !(el.tag === "label" && el.children.some((c) => FIELD_TAGS.has(c.tag))) &&
             !el.attrs.has("data-depth-shape") &&
@@ -414,6 +426,27 @@ export const RULES: readonly LintRule[] = [
         return el.attrs.has("data-depth") || isComponent(doc.source, el)
           ? []
           : [at(el, "has a data-bevel but no data-depth, so nothing lights its edge.")];
+      }),
+  },
+  {
+    id: "texture-name",
+    severity: "warning",
+    summary:
+      "data-texture is one of linen, leather, hammered, ribbed, plaster, with fine or coarse.",
+    check: ({ lit, at }) =>
+      lit.flatMap((el) => {
+        const raw = el.attrs.get("data-texture");
+        if (raw === undefined) return [];
+        const words = raw.trim().split(/\s+/);
+        const known = words.filter((w) => TEXTURE_NAMES.includes(w)).length === 1;
+        return known && words.every((w) => TEXTURE_NAMES.includes(w) || /^(fine|coarse)$/.test(w))
+          ? []
+          : [
+              at(
+                el,
+                `data-texture="${raw}" isn't one of ${TEXTURE_NAMES.join(", ")} (with fine or coarse).`,
+              ),
+            ];
       }),
   },
   {

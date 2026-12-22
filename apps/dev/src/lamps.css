@@ -104,3 +104,12 @@ html.night {
     display: none;
   }
 }
+
+/* controls.html: they lie on a card, a little lighter than their floors. */
+.control-card {
+  max-width: 420px;
+  padding: 34px 32px;
+  border-radius: 22px;
+  background: light-dark(#f6f3ed, #26272f);
+  color: light-dark(#23201b, #ececf2);
+}

@@ -19,7 +19,10 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import {
   applyMoves,
+  CONTROL_IDS,
+  CONTROLS,
   composeDirection,
+  controlCode,
   critiqueScene,
   type DesignOptions,
   DIRECTION_IDS,
@@ -428,6 +431,25 @@ export function createServer(): McpServer {
         {
           type: "text",
           text: id ? lampCode(id) : LAMPS.map((l) => `- ${l.id}: ${l.says}`).join("\n"),
+        },
+      ],
+    }),
+  );
+  server.registerTool(
+    "copy_control",
+    {
+      title: "A control to copy",
+      description:
+        "A form's control cut into the page or standing out of it, in HTML and CSS with the browser's own " +
+        "input and no script, to restyle to the page. Without an id, lists them. " +
+        CONTROLS.map((c) => `${c.id}: ${c.says}`).join(" "),
+      inputSchema: { id: z.enum(CONTROL_IDS as [string, ...string[]]).optional() },
+    },
+    async ({ id }) => ({
+      content: [
+        {
+          type: "text",
+          text: id ? controlCode(id) : CONTROLS.map((c) => `- ${c.id}: ${c.says}`).join("\n"),
         },
       ],
     }),

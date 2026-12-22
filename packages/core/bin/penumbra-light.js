@@ -7,6 +7,7 @@
 //   move        change a scene with words ("bolder", "softer")
 //   critique    review a scene's lights
 //   lamp        list the lamps to copy, or print one
+//   control     the same for a form's controls, cut into the page
 //
 // `skill` teaches AI coding agents (Claude Code, Codex, Cursor, Copilot,
 // Gemini CLI and others that read SKILL.md) how to light a UI with Penumbra.
@@ -49,7 +50,9 @@ const USAGE = `Usage: npx penumbra-light <command>
                             Exits 2 when there is a P0 or P1.
   lamp [id]                 List small pieces of markup with a light in them (a
                             neon sign, a picture light...). With an id, print
-                            it with its CSS and what the page needs.`;
+                            it with its CSS and what the page needs.
+  control [id]              The same for a form's controls, cut into the page
+                            and standing out of it (a field, a switch, a key...).`;
 
 const args = process.argv.slice(2);
 const flags = {};
@@ -89,6 +92,7 @@ else if (command === "directions") await directions(rest[0]);
 else if (command === "move") await move(rest);
 else if (command === "critique") await critique();
 else if (command === "lamp") await lamp(rest[0]);
+else if (command === "control") await control(rest[0]);
 else {
   console.log(USAGE);
   process.exit(1);
@@ -307,10 +311,20 @@ async function readOptions(name) {
 
 async function lamp(id) {
   const { LAMPS, lampCode } = await design();
-  if (!id) for (const l of LAMPS) console.log(`${l.id}\n    ${l.says}\n`);
+  piece(LAMPS, lampCode, id);
+}
+
+async function control(id) {
+  const { CONTROLS, controlCode } = await design();
+  piece(CONTROLS, controlCode, id);
+}
+
+/** Lists pieces to copy, or prints one. */
+function piece(all, codeOf, id) {
+  if (!id) for (const l of all) console.log(`${l.id}\n    ${l.says}\n`);
   else
     try {
-      console.log(lampCode(id));
+      console.log(codeOf(id));
     } catch (error) {
       fail(error.message);
     }

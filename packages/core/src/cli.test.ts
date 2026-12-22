@@ -56,6 +56,12 @@ describe("penumbra-light check, directions and move", () => {
     expect(JSON.parse(exec(["check", "src", "--json"]).stdout)).toHaveLength(1);
   });
 
+  it("lists the controls, and prints one", () => {
+    dir = mkdtempSync(join(tmpdir(), "penumbra-cli-"));
+    expect(exec(["control"]).stdout).toContain("switch");
+    expect(exec(["control", "key"]).stdout).toContain('data-depth-press="-2"');
+    expect(exec(["control", "knob"]).stderr).toMatch(/field, switch/);
+  });
   it("lists the lamps, and prints one", () => {
     dir = mkdtempSync(join(tmpdir(), "penumbra-cli-"));
     expect(exec(["lamp"]).stdout).toContain("picture-light");

@@ -34,6 +34,7 @@ Full recipes: `docs/frameworks.md` in the repo.
 | "Add depth", an app screen, a dashboard, a settings page | **Quiet work.** Follow *Steps* below with no `lights`: the theme's sun and sky. Most of the job is restraint. |
 | A landing page, a launch, a portfolio, "make it memorable" | **Find the light first**, below, then *Steps*. |
 | A lamp, a neon sign, a glowing button, "something that lights up" | `npx penumbra-light lamp` lists nine finished ones; `lamp sign` prints one. Restyle it to the page and keep its light. One or two on a page. |
+| A form, settings, a switch, "tactile", "skeuomorphic" | `npx penumbra-light control` lists seven: a field, a switch, a choice, a key, a checkbox, a meter, a drop zone. Restyle them to the page; keep the input underneath and its focus ring. |
 | "Bolder", "calmer", "warmer", "softer", "darker", "too much" | A **move**: [reference/moves.md](reference/moves.md). Change the lights, not the layout. |
 | "Does this look good?", "critique", "review", "polish" | [reference/critique.md](reference/critique.md): score it, rank what to fix, fix the top one. |
 | "Something creative", "surprise me" | [reference/ideas.md](reference/ideas.md): things only real lighting can do. |
@@ -128,6 +129,8 @@ Glass and frosted panels with a tint: the engine keeps text contrast as the CSS 
 Fine control, each 0..1: `data-roughness`, `data-metalness`, `data-transmission`.
 
 The edge: `data-bevel="8"` rounds it over that many px. A key or a chunky button takes 6 to 12; a knob, half its width (then it is a ball); a cut-in tray or slot becomes a bowl. For things you press or hold, not for cards of text: the label has to stay on the flat part. One kind of round edge on a page.
+
+The grain: `data-texture="linen"`, `leather`, `hammered`, `ribbed` or `plaster`, with `fine` or `coarse`. It is relief, not a picture: light from the side shows it, light from above doesn't, so give it a low sun (30° to 40°) or a lamp beside it. One texture on a page, on the thing the page is about or the ground everything lies on, and with a reason: a notebook is leather, a menu is linen. Short labels on it, no paragraphs. Without WebGPU the surface is smooth.
 
 ## Lights
 

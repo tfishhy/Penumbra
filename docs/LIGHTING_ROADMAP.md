@@ -1933,14 +1933,55 @@ Plan: Phases 67 and 68 were made on tidy cards. Put both where real pages would,
 - [x] **69.1 What glows in a hole.** A lit dial or a status slot was dimmed by its own walls, and gave its surroundings no light: bounce light took the card around it for what is seen there.
   - **Test:** `cut-in.spec.ts`, "what glows in a hole".
 - [x] **69.2 Tried and right as they are:** a field in a fixed bar, a scroll box cut in with rows in it, holes and keys on a card that leans, that is turned, that is glass; a hole in a hole; a raised element across a rim; at night, under haze, on a glossy floor, with grounded shadows; without WebGPU.
-- [ ] **69.3 Room in the core.**
-- [ ] **69.4 What holes and round edges cost:** a page full of them, measured, and made cheaper if it is much.
+- [x] **69.3 Room in the core.** 31.03 to 30.74 KB. The build gave every name in the shaders a short one of its own, one table for all. Now a function's parameters and variables are `a`, `b`, `c`, the same few letters in each (`shortenLocals` in `packages/core/vite.config.ts`).
+  - **Test:** `wgsl-names.test.ts`; every shader part's own browser tests.
+- [x] **69.4 What holes and round edges cost.** A page of 100 with its badges cut in took half as long again as one with none (718 and 861 ms; 459 and 571), and one with round edges a third (663 and 706). A hole had a copy of the shadow's code to itself; it goes through the same code as a slab now, as its own opening. A round edge brought all of what a leaning card needs; it has a file of its own now. After, by turns: holes 598, 621 and 662 to 556, 584 and 579 (+7 to 14 %), edges 580 and 512 to 579 and 460 (0 to 11 %).
+  - The bench takes `--shape=holes,bevel`.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 to 63. So is Phase 64. So is Phase 65. So are Phases 66 to 68. Next: plan Phase 69. Notes:
+### Checkpoint: Phase 69
+
+- Core and renderer 30.74 KB gzip with WebGPU, 22.01 KB without.
+- No ADR; 0046 says how a hole is drawn, and that it costs what a slab does is true now.
+
+## Phase 70 — Surfaces with a grain
+
+Plan: a material says how a surface shines, and all of them are as smooth as glass. Give them a relief the light can find: a weave, pebbles, dents. It is the lean of Phases 56 and 68 once more, now at every point of the surface.
+
+- decision: formulas, not images: nothing to download, no size at which they repeat, and no colour of their own.
+- decision: an attribute beside `data-material`, since leather can be dull or shiny and metal smooth or hammered.
+
+- [x] **70.1 Five textures:** linen, leather, hammered, ribbed, plaster; `fine` and `coarse`. [Image](images/roadmap/70.1-textures.png).
+  - **Bench:** n=100 medium with leather on every card 552 and 544 ms, without 579 and 460.
+  - **Test:** `texture.spec.ts` (seen from the side and not from above; ribs turn with the light); `texture-gpu.test.ts`.
+- [x] **70.2 The checker, the skill, the references.** `texture-name`; when a texture has a reason, and what light it needs.
+- [x] **70.3 Text on a texture, and what stands on one.** `penumbra-light check` on the pages of 67, 70 and 71: 39 lines of text, all readable with the light on. Holes, letters cut in, paper and round edges on leather and linen: right as they are.
+- [x] **70.4 A page made of it.** A leather notebook on a linen cloth ([recipe](recipes.md#a-leather-notebook), [image](images/recipes/notebook.png)), live in the gallery and in the README.
+  - decision: what is read is on smooth paper; the leather has a title of one word.
+
+### Checkpoint: Phase 70
+
+- Unit: core 678, MCP 57; lint and types clean. Core and renderer 30.85 KB gzip with WebGPU, 22.01 KB without.
+- No ADR. HOW_IT_WORKS ("A grain is a slope"), api.md, recipes.md and the skill updated.
+
+## Phase 71 — Controls to copy
+
+Plan: holes and round edges are most use in a form, and a form's controls take care to build well: the input has to stay, and so does its focus. Give them ready-made, as the lamps are.
+
+- decision: HTML and CSS around the browser's own inputs, with no script and no component. They fit any framework, and work without Penumbra.
+- decision: no slider and no knob to turn. A range input's thumb is a part of the browser's that can't have a height, and a knob needs a script.
+
+- [x] **71.1 Seven controls:** a field, a switch, a choice of three, a key, a checkbox, a meter, a place to drop files. `npx penumbra-light control`, the MCP server's `copy_control`, [docs](controls.md), and live on `/controls.html`.
+  - **Test:** `controls.spec.ts` (lit in both themes, by keyboard, copied as printed, on a phone); `design-controls.test.ts`.
+
+### Checkpoint: Phase 71
+
+- Unit: core 702, MCP 58. The core is as it was.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 to 63. So is Phase 64. So is Phase 65. So are Phases 66 to 71. Next: plan Phase 72. Notes:
 - Read CI for the last commit on `main` first: the full browser suite has not finished on anything since ac89acd (65.2, a change in the shadow loop). What failed in CI before it is fixed (65.5).
 - `popups.ts` marks what opens over the page and lifts bars over what scrolls under them. When a test finds something lit that it didn't mark, start there. Try a change to it on real libraries: a page for each with esbuild, outside of the repository, takes minutes.
 - `playwright test home` runs everything when the checkout is under `/home`: name files as `e2e/home.spec.ts`.
-- Nothing is half done. The core has 0.03 KB left under its budget, so room comes first if the phase touches it.
+- Nothing is half done. The core has 0.15 KB left under its budget.
 - What cost a lot to find on 2026-12-22: in WGSL `select()` runs both sides, so guard costly code with `if`; `gpu` in `stats()` is the last frame drawn, so change something before each reading; a page's canvas is not finished when its frame is counted (`quiet` and `advance` in `e2e/pixels.ts` wait for the GPU).
 - Try new work on real libraries, not only on test pages: Shoelace and Material showed most of the faults of Phases 54 and 62.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
@@ -1970,6 +2011,8 @@ Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is
 ---
 
 ## Owner checks (needs real hardware or eyes)
+
+- After Phase 71: open `/notebook.html` and `/controls.html` on the PC and the iPhone. Does the leather look like leather on your screen, and does it hold still while you scroll? What does `penumbra.stats().gpu` say there? `/controls.html` isn't in the published site's list of pages (see the note on `pages.yml` below); its docs page is.
 
 - After Phase 67: open `/desk.html` on the PC and the iPhone. Do the dial, the switches and the grille look cut into the radio? Press a key and hold it: does it go down below the face? Turn the daylight off and the dial's light on. And `/letters.html` with `data-depth="-7"` on the heading: carved, or printed?
 
@@ -2342,3 +2385,8 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 67.1 to 67.3 · what is cut into the page: a depth below 0, without WebGPU too, and letters.
 - 2026-12-22 · 67.4, 67.5 · the checker and the skill know what is cut in; a radio in the gallery. checkpoint: phase 67.
 - 2026-12-22 · 68.1 to 68.3 · round edges: keycaps, knobs, bowls, without WebGPU too. checkpoint: phase 68.
+- 2026-12-22 · 69.1, 69.2 · holes and edges tried on awkward pages; what glows in a hole lights its surroundings.
+- 2026-12-22 · 69.3, 69.4 · room in the core; holes cost about 10 % and not 50, round edges 5 and not 35. checkpoint: phase 69.
+- 2026-12-22 · 70.1, 70.2 · textures: linen, leather, hammered metal, ribs, plaster, in relief.
+- 2026-12-22 · 70.3, 70.4 · a leather notebook with no image on the page. checkpoint: phase 70.
+- 2026-12-22 · 71.1 · seven controls to copy. checkpoint: phase 71.

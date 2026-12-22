@@ -1,6 +1,6 @@
 # @penumbra/mcp
 
-An MCP server for assistants adding depth to a UI with [penumbra-light](../core) (for example with the [penumbra-depth skill](../skill)). Six tools:
+An MCP server for assistants adding depth to a UI with [penumbra-light](../core) (for example with the [penumbra-depth skill](../skill)). Eight tools:
 
 | Tool | | Browser |
 |---|---|---|
@@ -10,6 +10,7 @@ An MCP server for assistants adding depth to a UI with [penumbra-light](../core)
 | `lighting_direction` | Thirteen ways to light a page, each with a source of light, composed around the hero element. Start here for a page that should be memorable. | — |
 | `adjust_scene` | Changes scene options with words (bolder, quieter, softer…) and reviews the result, worst first. | — |
 | `copy_lamp` | A finished piece of markup with a light in it (a neon sign, a neon word, a lit mark, a picture light, a reading line, a loading bar, cards that light up), to paste and restyle. | — |
+| `copy_control` | A form's control cut into the page or standing out of it (a field, a switch, a choice of three, a key, a checkbox, a meter, a place to drop files), with no script, to paste and restyle. | — |
 | [`scene_options`](#scene_options) | Composes `createScene` options for a mood (time of day, indoors or out, dark page, gloss, lamps). | — |
 
 Not published: run it from this repository.
@@ -100,6 +101,7 @@ It returns one line per finding: severity, rule id, line, element and advice. Th
 | `switch-target` | info | A light's `switch` (or `data-light-switch`, `night-switch`) names an id that isn't in the markup. |
 | `chase-many` | info | More than one `data-light-chase`. |
 | `bevel-value` | warning | `data-bevel` isn't a number from 1 to 63, or its element has no `data-depth`. |
+| `texture-name` | warning | `data-texture` isn't one the engine has. |
 | `too-many-levels` | info | More than `maxLevels` distinct heights; depth reads as hierarchy. |
 | `interactive-no-hover` | info | A raised button or link without hover and press heights (a suggestion). |
 

@@ -221,6 +221,11 @@ export const LAMP_IDS: readonly string[] = LAMPS.map((l) => l.id);
 export function lampCode(id: string): string {
   const lamp = LAMPS.find((l) => l.id === id);
   if (!lamp) throw new Error(`No lamp "${id}". Lamps: ${LAMP_IDS.join(", ")}.`);
+  return pieceCode(lamp);
+}
+
+/** The same for any such piece (design-controls.ts has the others). */
+export function pieceCode(lamp: Lamp): string {
   const element = lamp.html.includes("<penumbra-light");
   return `<!-- ${lamp.title}. ${lamp.says} -->
 ${lamp.html}

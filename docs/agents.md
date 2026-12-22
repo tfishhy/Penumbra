@@ -49,6 +49,7 @@ npx penumbra-light directions                       # the thirteen directions
 npx penumbra-light directions blinds > scene.json   # one, as scene options and markup
 npx penumbra-light move bolder warmer < scene.json  # change it with words
 npx penumbra-light lamp sign                        # a small piece of markup with a light in it
+npx penumbra-light control switch                   # a form's control, cut into the page
 npx penumbra-light critique < scene.json            # review its lights
 ```
 

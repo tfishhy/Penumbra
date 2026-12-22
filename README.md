@@ -53,9 +53,9 @@ On the left, the sun comes in low through a window and you can see the frame on 
 |---|---|
 | ![Record sleeves under one lamp: those turned to it are bright, one turned away is dark, and each has the shadow of its tilt](docs/images/readme-records.webp) | ![Three restaurant tables as cards: two with a lit lamp over them, and one that is held and dark](docs/images/readme-tables.webp) |
 
-| Fields, switches and trays cut into the surface | Letters carved into a card |
+| Fields, switches and trays cut into the surface | Leather, linen and paper, with no image on the page |
 |---|---|
-| ![A radio's front with its dial, keys, switches and grille sunk into it, each shaded by its own walls, and the dial lit at night](docs/images/readme-radio.webp) | ![A heading cut into a card: every letter has the shadow of its own edge](docs/images/readme-carved.webp) |
+| ![A radio's front with its dial, keys, switches and grille sunk into it, each shaded by its own walls, and the dial lit at night](docs/images/readme-radio.webp) | ![A leather notebook on a linen cloth under a lamp, its title pressed into the cover, with paper cards and a brass pen beside it](docs/images/readme-notebook.webp) |
 
 ```html
 <penumbra-scene theme="page" time="6:30 21:30" night="0.6">…</penumbra-scene>
@@ -64,7 +64,7 @@ On the left, the sun comes in low through a window and you can see the frame on 
 <penumbra-light temperature="2600" start-up="bulb" switch="#lamp"></penumbra-light>
 ```
 
-The first two pages have no script of their own; in the others CSS turns the cards, and a button works the lamp beside it. A `data-depth` below 0 cuts an element in. Shadows also follow whatever you animate, and elements that fade in bring their shadow along. They are in the [recipes](docs/recipes.md).
+The first two pages have no script of their own; in the others CSS turns the cards, and a button works the lamp beside it. A `data-depth` below 0 cuts an element in, `data-bevel` rounds its edge and `data-texture` gives it a grain. Shadows also follow whatever you animate, and elements that fade in bring their shadow along. They are in the [recipes](docs/recipes.md).
 
 ## Why
 
@@ -92,7 +92,7 @@ Or start from a preset: `studio`, `desk-lamp`, `sunset`, `neon-night`, `overcast
 
 React, Vue and Svelte each have bindings ([frameworks](docs/frameworks.md)). In plain HTML, wrap the page in `<penumbra-scene>`.
 
-To go further, start with the [tutorial](docs/tutorial.md), then the [recipes](docs/recipes.md) for moods like the ones above. [Lamps to copy](docs/lamps.md) are small pieces of markup with a light in them, ready to paste. The [API reference](docs/api.md) has a picture of every light, material and effect. [How it works](docs/HOW_IT_WORKS.md) walks through the rendering. If something looks wrong or runs slow, see [troubleshooting](docs/troubleshooting.md) and [performance](docs/performance.md).
+To go further, start with the [tutorial](docs/tutorial.md), then the [recipes](docs/recipes.md) for moods like the ones above. [Controls to copy](docs/controls.md) are the parts of a form cut into the page. [Lamps to copy](docs/lamps.md) are small pieces of markup with a light in them, ready to paste. The [API reference](docs/api.md) has a picture of every light, material and effect. [How it works](docs/HOW_IT_WORKS.md) walks through the rendering. If something looks wrong or runs slow, see [troubleshooting](docs/troubleshooting.md) and [performance](docs/performance.md).
 
 ## Development
 

@@ -1,6 +1,6 @@
 # Recipes
 
-Penumbra has no mood presets to pick from: it has tools (lights, materials, heights, gloss, night) that you compose into the mood your page needs. Here are seventeen, built from those tools, ten of them on the same small page. Run them at `apps/dev/recipes.html?r=<name>` (`pnpm --filter @penumbra/dev dev`); `?r=off` shows the page unlit.
+Penumbra has no mood presets to pick from: it has tools (lights, materials, heights, gloss, night) that you compose into the mood your page needs. Here are eighteen, built from those tools, ten of them on the same small page. Run them at `apps/dev/recipes.html?r=<name>` (`pnpm --filter @penumbra/dev dev`); `?r=off` shows the page unlit.
 
 Positions are in CSS px of the page; adjust them to where your lights should hang. The page's heading is text-shaped throughout (`data-depth-shape="text"`), so it casts and mirrors its letters rather than a box.
 
@@ -376,6 +376,25 @@ A radio: the dial, the tray of keys, the switches and the grille are holes in it
 What is in a hole counts from its floor: a key at 13 in a tray at −8 stands 5 px above the face, and at 4, pressed, it is 4 px below. `data-bevel` rounds the keys, and makes the 28 px knobs balls. Give each floor a colour a little darker than the face; the shade does the rest. Shallow is enough: 3 to 5 px for a field, 6 for a switch, 9 for something as large as the dial. The controls are the browser's own, so the keyboard works; keep a visible `:focus-visible` outline on what holds them. The whole page is `apps/dev/desk.html`.
 
 ![The radio by day, and at night with its dial lit](images/recipes/radio.png)
+
+## A leather notebook
+
+A cover, a cloth, a strap and a pen, and not one image: each is a colour with a `data-texture`, and one lamp shows the grain. The title is pressed into the leather.
+
+```html
+<main class="cloth" data-depth="1" data-texture="linen">
+  <article class="cover" data-depth="20" data-bevel="8" data-material="plastic" data-texture="leather">
+    <penumbra-light from="top" x="250" y="-10" temperature="2900" height="230" size="26" radius="1100"></penumbra-light>
+    <h1 data-depth="-4" data-depth-shape="text">North</h1>
+    <p class="label" data-depth="2" data-material="paper">Field notes</p>
+    <span class="strap" data-depth="4" data-bevel="6" data-texture="fine ribbed"></span>
+  </article>
+</main>
+```
+
+The page itself isn't lit as a surface, so the cloth is an element as large as the page, 1 px up. The lamp is low and to one side: a grain needs light that comes along it. Put what is to be read on something smooth, as the paper is here. The title is a darker brown than the leather, so that it reads without WebGPU too, where nothing has a grain. The whole page is `apps/dev/notebook.html`.
+
+![A leather notebook on a linen cloth, with paper cards and a brass pen](images/recipes/notebook.png)
 
 ## A dialog that dims the room
 

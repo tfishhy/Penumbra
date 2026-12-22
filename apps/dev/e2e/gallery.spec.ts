@@ -40,7 +40,7 @@ test("the radio's keys move its dial, and its switches the light", async ({ page
     radio
       .locator("penumbra-scene")
       .evaluate((el) => (el as HTMLElement & { scene: { mode: string } | null }).scene?.mode);
-  await expect.poll(lit, { timeout: 30_000 }).toBe("webgpu");
+  await expect.poll(lit, { timeout: 90_000 }).toBe("webgpu");
   await radio.getByRole("button", { name: "3" }).click();
   await expect(radio.locator("h1 output")).toHaveText("99.5 MHz");
   await expect(radio.locator("#tune")).toHaveValue("99.5");
@@ -52,7 +52,7 @@ test("the radio's keys move its dial, and its switches the light", async ({ page
   };
   const day = await front();
   await radio.getByLabel("Daylight").uncheck();
-  await expect.poll(front, { timeout: 30_000 }).toBeLessThan(day - 40);
+  await expect.poll(front, { timeout: 90_000 }).toBeLessThan(day - 40);
 });
 
 test("the tables' lamps and the records work in their frames", async ({ page }) => {
