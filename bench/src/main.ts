@@ -14,7 +14,7 @@ import { droppedFrames, estimateRefreshMs, round, type Summary, summarize } from
  * `effects=1` cycles the cards through the Phase 3–4 materials, coloured
  * glass (caustics) and chrome (bloom) among them, under a lamp, a spot and
  * a neon tube), then:
- *   1. warm-up: 1 s, so start-up work doesn't pollute the numbers;
+ *   1. warm-up: 1 s, then until nothing is drawn, so start-up work doesn't pollute the numbers;
  *   2. idle: 1 s with nothing changing (expect 0 engine frames);
  *   3. ticker: 1 s of a clock element changing its text 10×/s, as dashboards
  *      do. Each tick forces a layout read, but nothing lit moves, so the
@@ -188,6 +188,17 @@ function roundSummary(s: Summary): Summary {
 async function run(scene: Scene, engineFrames: FrameStats[]): Promise<Result> {
   status.textContent = "Warming up…";
   await sleep(1000);
+  // Start-up is over once the shaders have compiled and no frame has come for
+  // half a second: on a slow GPU a frame takes that long, and one still on
+  // its way was counted as drawn while idle. At most 10 s, so a scene that
+  // never rests is measured, and fails, all the same.
+  await scene.settled();
+  const patience = performance.now() + 10_000;
+  for (let last = -1; last !== scene.stats().frames && performance.now() < patience; ) {
+    last = scene.stats().frames;
+    await scene.gpu?.device.queue.onSubmittedWorkDone();
+    await sleep(500);
+  }
 
   // Write the status first and let the frame it causes (any DOM mutation
   // marks the scene dirty) go by, so the idle window measures only idleness.

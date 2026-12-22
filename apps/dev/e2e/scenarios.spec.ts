@@ -38,6 +38,9 @@ const range = (px: Px) => {
 };
 
 const sample = async (page: import("@playwright/test").Page, query: string): Promise<Px> => {
+  // Water ripples and leaves sway: held still, their pattern is the same on
+  // every run (moving, a few spots can all be as bright for a moment).
+  if (/^s=(pool|leaves)/.test(query)) await page.emulateMedia({ reducedMotion: "reduce" });
   await waitForScene(page, `/scenarios.html?${query}`);
   if (query.startsWith("s=flashlight") || query.startsWith("s=stage")) {
     await page.mouse.move(0.3 * W, 0.92 * H);
@@ -86,7 +89,6 @@ const CUES: Record<string, [string, (on: Px, off: Px) => void]> = {
   blinds: ["slats of light", (on) => expect(range(on)).toBeGreaterThan(50)],
   leaves: ["dappled light", (on) => expect(range(on)).toBeGreaterThan(50)],
   pool: [
-    // The water moves, so the range at these spots varies (about 29–42).
     "light off water",
     (on) => expect(range(on)).toBeGreaterThan(15),
   ],
