@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { formatFindings, LIGHT_TYPES, lintHtml, MAX_LIGHTS, RULES } from "./design-lint.ts";
+import {
+  formatFindings,
+  LIGHT_TYPES,
+  lintHtml,
+  MAX_LIGHTS,
+  RULES,
+  readableMarkup,
+} from "./design-lint.ts";
 import { MAX_LIGHTS as ENGINE_MAX_LIGHTS, type LightInput, resolveLight } from "./light.ts";
 
 const ids = (html: string, opts?: Parameters<typeof lintHtml>[1]) =>
@@ -132,5 +139,29 @@ describe("lint_depth rules", () => {
     expect(formatFindings(lintHtml(html))).toMatch(
       /\[info\] interactive-no-hover line 2 <button>:/,
     );
+  });
+
+  it("finds what an ordinary page brings along: shadow classes, dialogs", () => {
+    expect(ids(`<div data-depth="8" class="p-6 dark:shadow-xl"></div>`)).toEqual(["class-shadow"]);
+    expect(ids(`<div data-depth="8" className="shadow"></div>`)).toEqual(["class-shadow"]);
+    for (const fine of ["shadow-none", "shadow-black/20", "drop-shadow-lg", "text-shadow-sm"])
+      expect(ids(`<div data-depth="8" class="${fine}"></div>`)).toEqual([]);
+    expect(ids(`<div class="shadow-lg"></div>`)).toEqual([]); // not lit
+    expect(ids(`<dialog><div data-depth="4">Save</div></dialog>`)).toEqual(["unlit-dialog"]);
+    expect(ids(`<dialog data-depth="24"><div data-depth="4">Save</div></dialog>`)).toEqual([]);
+    expect(ids(`<dialog>Nothing lit</dialog>`)).toEqual([]);
+  });
+
+  it("looks for a light's switch, and for more than one that runs", () => {
+    const sign = (by: string) =>
+      `<b data-depth="6" style="background:red" data-light="red" data-light-switch="${by}">Open</b>`;
+    expect(ids(`<input type="checkbox" id="open">${sign("#open")}`)).toEqual([]);
+    expect(ids(sign("#open, #dim"))).toEqual(["switch-target"]);
+    const lap = `<div data-depth="8" data-light="red" data-light-chase="5"></div>`;
+    expect(ids(lap)).toEqual([]);
+    expect(ids(lap + lap)).toEqual(["chase-many"]);
+    // As React, Vue and Svelte write them.
+    const jsx = `<Depth z={8} light="red" lightChase={5}></Depth>`;
+    expect(ids(readableMarkup(jsx + jsx))).toEqual(["chase-many"]);
   });
 });

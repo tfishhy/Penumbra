@@ -94,6 +94,10 @@ It returns one line per finding: severity, rule id, line, element and advice. Th
 | `text-box-shadow` | warning | Text with a depth casts a rectangle; use `data-depth-shape="text"`, `data-depth-text`, or no depth. Skipped when its inline style gives it a background (a chip). |
 | `field-depth` | info | A raised input, select or textarea; fields sit in the surface. |
 | `inline-box-shadow` | warning | An inline `box-shadow` on a lit element doubles its shadow. |
+| `class-shadow` | warning | A shadow class (Tailwind's `shadow-lg`) on a lit element: two shadows, one of which ignores the light. |
+| `unlit-dialog` | warning | A `<dialog>` or popover with lit elements on it and no `data-depth` of its own: they stay unlit. |
+| `switch-target` | info | A light's `switch` (or `data-light-switch`, `night-switch`) names an id that isn't in the markup. |
+| `chase-many` | info | More than one `data-light-chase`. |
 | `too-many-levels` | info | More than `maxLevels` distinct heights; depth reads as hierarchy. |
 | `interactive-no-hover` | info | A raised button or link without hover and press heights (a suggestion). |
 

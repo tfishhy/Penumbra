@@ -480,7 +480,91 @@ export const RULES: readonly LintRule[] = [
           : [];
       }),
   },
+  {
+    id: "class-shadow",
+    severity: "warning",
+    summary:
+      "A shadow class (Tailwind's shadow-lg) on a lit element: two shadows, and one of them ignores the light.",
+    check: ({ lit, depth, at }) =>
+      lit.flatMap((el) => {
+        const own = classesOf(el).find((c) => SHADOW_CLASS.test(c));
+        return own && depth(el) > 0
+          ? [
+              at(
+                el,
+                `the class ${own} draws a shadow beside the one its data-depth casts, and without WebGPU instead of it. Take it off.`,
+              ),
+            ]
+          : [];
+      }),
+  },
+  {
+    id: "unlit-dialog",
+    severity: "warning",
+    summary:
+      "A dialog or popover is above the lighting unless it has a data-depth itself: what is on it stays unlit.",
+    check: ({ doc, lit, at }) =>
+      doc.elements
+        .filter(
+          (el) =>
+            (el.tag === "dialog" || el.attrs.has("popover")) &&
+            !el.attrs.has("data-depth") &&
+            lit.some((l) => within(l, el)),
+        )
+        .map((el) =>
+          at(
+            el,
+            "has lit elements on it but no data-depth of its own, so they stay unlit. Give it one (24–32 for a dialog, 16 for a popover).",
+          ),
+        ),
+  },
+  {
+    id: "switch-target",
+    severity: "info",
+    summary:
+      "A light on a switch names a control on the page; one that isn't there leaves the light on.",
+    check: ({ doc, at }) => {
+      const ids = new Set(doc.elements.flatMap((el) => el.attrs.get("id") ?? []));
+      return doc.elements.flatMap((el) => {
+        const by =
+          el.attrs.get("data-light-switch") ??
+          (el.tag === "penumbra-light" ? el.attrs.get("switch") : undefined) ??
+          (el.tag === "penumbra-scene" ? el.attrs.get("night-switch") : undefined);
+        const missing = (by?.match(/#[\w-]+/g) ?? []).filter((id) => !ids.has(id.slice(1)));
+        return missing.length > 0
+          ? [
+              at(
+                el,
+                `is switched by ${missing.join(" and ")}, which isn't in this markup; the light stays on until it is there.`,
+              ),
+            ]
+          : [];
+      });
+    },
+  },
+  {
+    id: "chase-many",
+    severity: "info",
+    summary: "A light running round an element says that this is the one; two say nothing.",
+    check: ({ doc, at }) =>
+      doc.elements
+        .filter((el) => el.attrs.has("data-light-chase"))
+        .slice(1)
+        .map((el) =>
+          at(el, "is the second with data-light-chase. Keep it for the one that matters most."),
+        ),
+  },
 ];
+
+/** Its classes, as HTML and as JSX write them. */
+const classesOf = (el: HtmlElement) =>
+  (el.attrs.get("class") ?? el.attrs.get("classname") ?? "").split(/\s+/);
+/** shadow, shadow-lg, dark:shadow-xl…; not a shadow's colour, nor shadow-none. */
+const SHADOW_CLASS = /^([\w-]+:)*shadow(-(2xs|xs|sm|md|lg|xl|2xl|inner))?$/;
+const within = (el: HtmlElement, box: HtmlElement) => {
+  for (let p = el.parent; p; p = p.parent) if (p === box) return true;
+  return false;
+};
 
 /** A finding about the whole page. */
 function page(message: string): Omit<Finding, "rule" | "severity"> {
@@ -511,6 +595,10 @@ export function readableMarkup(source: string): string {
         .replace(/(\s)z=/, "$1data-depth=")
         .replace(/(\s)(material|emission|light|backlight|hover|press)=/g, (_, sp, name) =>
           name === "hover" || name === "press" ? `${sp}data-depth-${name}=` : `${sp}data-${name}=`,
+        )
+        .replace(
+          /(\s)light(Hover|Start|Switch|Chase)=/g,
+          (_, sp, name: string) => `${sp}data-light-${name.toLowerCase()}=`,
         ),
     );
 }
