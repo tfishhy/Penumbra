@@ -43,6 +43,21 @@ Same HTML, same CSS. The only difference is one `createScene` call with a lamp h
 
 On the left, the sun comes in low through a window and you can see the frame on the page. On the right, one spotlight picks out the plan you want people to choose, and the other two fall back into the dark.
 
+## Light that changes with the page
+
+| A day that passes as you scroll | A lamp, a sign and the room, each on a checkbox |
+|---|---|
+| ![One page at four points of its scroll: pink morning light with long shadows, forenoon, low orange evening sun, and night with one lamp lit](docs/images/readme-day.webp) | ![A bar's page with its switches: lamp and sign lit in the dark, the room's light on, the lamp alone, the sign alone](docs/images/readme-switches.webp) |
+
+```html
+<penumbra-scene theme="page" time="6:30 21:30" night="0.6">…</penumbra-scene>
+
+<input type="checkbox" id="lamp" checked>
+<penumbra-light temperature="2600" start-up="bulb" switch="#lamp"></penumbra-light>
+```
+
+Neither page has a script of its own. Shadows also follow whatever you animate, and elements that fade in bring their shadow along. Both are in the [recipes](docs/recipes.md).
+
 ## Why
 
 Most depth on the web is a `box-shadow`. The same grey blur sits under every card, offset down and to the right, whatever else is on the page. Nothing casts it, so nothing about it ever changes.

@@ -1624,7 +1624,8 @@ decision: an option of the scene (`time`), not a light: it moves the page's own 
   - **Done:** `day.ts`, loaded with the first. `sunAt()` goes from sun to moon at once; here each fades out before the other appears. [Recipe](recipes.md#a-day-that-passes), [image](images/recipes/a-day.png).
   - **Test:** `day.spec.ts`: shadows to the right, down and to the left as the page is read, the theme with them, back again, and at rest after, with WebGPU and without; reduced motion; the visitor's clock. `day.test.ts`: no jump in 24 hours.
 - [x] **52.2 Animations tied to the scroll.** They run all the time (`animation-timeline`), so Phase 51 would never have let such a page rest. They are read again when it scrolls, and so is the page's own colour if that is what they change.
-- [ ] **52.3 An hour for the assistants.** `scene_options` takes a time already; the directions and the brief could say `time` where a direction is a day.
+- [x] **52.3 An hour for the assistants.**
+  - decision: the skill says when to use `time`; no direction for it. The directions are shown and composed on one screen of a page, where a day that passes with the scroll stands still.
 
 Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 51. Next: Phase 52, first open item. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on a86fbe2.
