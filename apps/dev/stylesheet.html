@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Penumbra · lighting in the stylesheet</title>
+    <link rel="icon" type="image/svg+xml" href="./penumbra.svg" />
+    <!-- penumbra-light/css (e2e: stylesheet.spec.ts). There is no attribute
+         about the lighting in the markup: all of it is in the rules below. -->
+    <style>
+      :root { color-scheme: light; --raise: 12; --lit-transition: 400ms; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: #dcd8d0; color: #26231f; font: 16px/1.5 ui-sans-serif, system-ui, sans-serif; }
+      main { max-width: 900px; margin: 0 auto; padding: 56px 32px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 48px; }
+      h2, p { margin: 0; }
+      h2 { font-size: 18px; }
+
+      .card { height: 150px; padding: 22px; border-radius: 16px; background: #fff; --lit-depth: var(--raise); }
+      .card.on { --lit-depth: 40; }
+      .lift:hover { --lit-depth: calc(var(--raise) * 2 + 16); }
+      .ease { transition: --lit-depth 600ms linear; }
+      .ease.on { --lit-depth: 40; }
+      .leather { background: #8a5a3c; color: #fff; --lit-material: gloss; --lit-texture: leather; }
+      .line { background: none; border: 8px solid #3a6ea5; --lit-shape: frame; }
+      .field { background: #cfcac1; --lit-depth: -8; }
+      .sign { --lit-depth: 8; --lit-light: #ff8a1f; background: #ffd9a8; }
+      .dark .card { background: #2a2c33; }
+      .dark { background: #17181c; color: #eee; }
+      @media (max-width: 700px) {
+        :root { --raise: 2; }
+        main { grid-template-columns: 1fr; }
+      }
+      @media (prefers-color-scheme: dark) {
+        :root { --lit-theme: dark; --lit-night: 1; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <article class="card" id="card"><h2>A card</h2><p>Its height is in the stylesheet.</p></article>
+      <article class="card lift" id="lift"><h2>Rises</h2><p>With :hover.</p></article>
+      <article class="card ease" id="ease"><h2>A transition</h2><p>Of the height itself.</p></article>
+      <article class="card leather" id="leather"><h2>Leather</h2></article>
+      <article class="card line" id="line"><h2>An outline</h2></article>
+      <article class="card field" id="field"><h2>Cut in</h2></article>
+      <article class="card" id="own" data-depth="3"><h2>Its own</h2><p>The markup wins.</p></article>
+      <article class="card sign" id="sign"><h2>A light</h2></article>
+    </main>
+    <output id="status" style="position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; overflow: hidden"></output>
+    <script type="module" src="/src/stylesheet.ts"></script>
+  </body>
+</html>

@@ -231,6 +231,8 @@ Heights can be variables, beside your colours and radii: one place to change the
 
 What is on a card is that much higher than the card. The lights' colours take variables as well (`data-light`, `data-emission`, `<penumbra-light color>`).
 
+If you would rather have no attributes at all, the whole of it can be in the rules (`.card { --lit-depth: var(--raise-card) }`): see [Lighting in the stylesheet](api.md#lighting-in-the-stylesheet-penumbra-lightcss).
+
 ## Tailwind
 
 Nothing to set up: the attributes go beside the classes, and Tailwind's colours (`oklch()`) and theme switch are read as they are.
@@ -247,6 +249,7 @@ createScene({ theme: "page" }); // light or dark with your `dark` class
 ```
 
 - **Heights as tokens**: `@theme { --raise-card: 8; --raise-button: 4; }` and `data-depth="var(--raise-card)"`: one place to change them, and a smaller screen can have its own.
+- **Without attributes**: with `penumbra-light/css`, a component class (`@utility card { --lit-depth: 8; }`) or an arbitrary property with its variants does it: `[--lit-depth:8] hover:[--lit-depth:14] md:[--lit-depth:12]`.
 - **`shadow-*`**: take it off what has `data-depth`, or there are two shadows, and only one of them follows the light.
 - **`ring-*`** is a `box-shadow` too. With WebGPU it stays. Without, it replaces the engine's shadow, like every shadow of your own: use `border` or `outline` on lit elements to have both.
 - **`transition`**, `animate-*` and libraries that fade or slide things in need nothing: shadows and lights follow.

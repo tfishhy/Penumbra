@@ -14,6 +14,8 @@ createScene({ theme: "auto" }); // lights every [data-depth] element under <body
 
 React (`penumbra-light/react`): `<DepthProvider theme="auto">` around the app, and `<Depth z={8} material="plastic">` instead of the attributes (other attributes such as `data-depth-hover` pass straight through). Vue (`penumbra-light/vue`) and Svelte (`penumbra-light/svelte`) have bindings of their own (`docs/api.md`).
 
+**A project that keeps its styling in stylesheets or Tailwind:** the attributes can be CSS properties instead, `.card { --lit-depth: 8; --lit-material: gloss }`, with `:hover` and media queries, through `lightFromCss(scene)` from `penumbra-light/css` or `<penumbra-scene css>`. Same names, `data-depth-hover` is `--lit-hover`. Use one way in a project, not both.
+
 **Any other framework (Angular, Solid, Lit) or plain HTML:** wrap the lit part in the custom element `<penumbra-scene>` (`import "penumbra-light/element"`), which owns one scene for the `[data-depth]` elements inside it. Its options are **attributes** (`theme`, `quality`, `night`, `preset`, `gloss`, `transition`); `lights` is a **property** (an array, which attributes can't carry). Some frameworks bind custom elements as properties by default, and a `night` property does nothing, so say which:
 
 | | attribute (`night`, `preset`…) | property (`lights`) |

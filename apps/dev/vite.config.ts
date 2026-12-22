@@ -51,6 +51,7 @@ export default defineConfig({
         lamps: resolve(import.meta.dirname, "lamps.html"),
         controls: resolve(import.meta.dirname, "controls.html"),
         element: resolve(import.meta.dirname, "element.html"),
+        stylesheet: resolve(import.meta.dirname, "stylesheet.html"),
         svelte: resolve(import.meta.dirname, "svelte.html"),
         tutorial: resolve(import.meta.dirname, "tutorial.html"),
         tour: resolve(import.meta.dirname, "tour.html"),

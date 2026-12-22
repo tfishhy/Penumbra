@@ -6,7 +6,7 @@ import type { PenumbraSceneElement } from "penumbra-light/element";
 // change to them.
 const el = document.querySelector<PenumbraSceneElement>("#scene");
 const params = new URLSearchParams(location.search);
-for (const name of ["theme", "quality", "night", "preset", "gloss", "transition"]) {
+for (const name of ["theme", "quality", "night", "preset", "gloss", "transition", "css"]) {
   const value = params.get(name);
   if (value !== null) el?.setAttribute(name, value);
 }

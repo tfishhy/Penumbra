@@ -22,6 +22,8 @@
  *               On, it is day; off, `night` (default 1). A slider: between
  *   preset      a preset name (presets.ts)           → setPreset (eased)
  *   gloss       0..1, the page's gloss               → setFloor({ gloss })
+ *   css         present: lit by the `--lit-` properties in the page's
+ *               stylesheets too (css.ts, loaded then)
  *   transition  ms: ease `night`, `preset` and `lights` changes (default 0)
  *
  * and the `lights` property (an array; attributes only carry strings) is
@@ -45,6 +47,7 @@
  * affects layout). It is a separate entry: none of this is in the core
  * bundle.
  */
+import type { CssLighting } from "./css.ts";
 import type { LightInput } from "./light.ts";
 import { PenumbraLightElement } from "./light-element.ts";
 import { PRESET_NAMES, type PresetName } from "./presets.ts";
@@ -87,11 +90,30 @@ export class PenumbraSceneElement extends Base {
     "gloss",
     "texture",
     "transition",
+    "css",
   ];
 
   #scene: Scene | null = null;
   #lights: readonly LightInput[] | null = null;
   #unwire: (() => void) | null = null;
+
+  #css: CssLighting | null = null;
+
+  /** With `css`: the stylesheets' own say, for as long as this scene lives. */
+  #styled() {
+    this.#css?.destroy();
+    this.#css = null;
+    const scene = this.#scene;
+    const wanted = () => this.getAttribute("css") !== null;
+    if (!scene || !wanted()) return;
+    import("./css.ts").then(
+      (m) => {
+        // (Gone, or another scene, or loaded twice meanwhile.)
+        if (this.#scene === scene && wanted() && !this.#css) this.#css = m.lightFromCss(scene);
+      },
+      (error: unknown) => console.warn("penumbra: lighting from CSS failed to load", error),
+    );
+  }
 
   /** The live scene while connected, else null. */
   get scene(): Scene | null {
@@ -176,11 +198,13 @@ export class PenumbraSceneElement extends Base {
     // first state is never eased, as with <DepthProvider>.
     this.#scene?.destroy();
     this.#scene = createScene(this.#options());
+    this.#styled();
   }
 
   disconnectedCallback(): void {
     this.#scene?.destroy();
     this.#scene = null;
+    this.#styled();
     this.#unwire?.();
     this.#unwire = null;
   }
@@ -231,6 +255,9 @@ export class PenumbraSceneElement extends Base {
         if (g !== null) scene.setFloor(this.#floor(g));
         break;
       }
+      case "css":
+        this.#styled();
+        break;
       // "transition" is read when a change arrives: changing it eases nothing.
     }
   }

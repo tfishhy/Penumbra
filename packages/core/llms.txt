@@ -405,6 +405,7 @@ No framework needed: importing the module defines `<penumbra-scene>`, which owns
 | `gloss` | The page's gloss, 0 to 1 (`setFloor({ gloss })`). Removed: 0. |
 | `texture` | The page's own grain (`setFloor({ texture })`): `linen`, `fine plaster`… Removed: none. |
 | `transition` | Ease `night`, `preset` and `lights` changes over this many ms. Default 0. Changing it alone changes nothing. |
+| `css` | Read the lighting from the page's stylesheets as well (see "Lighting in the stylesheet" below). |
 | `.lights` | An array of lights (`setLights`, eased over `transition`). Set before or after connection. |
 | `.scene` | The live `Scene` while connected, else `null`: everything else (`stats()`, `refresh()`, `setGrounded()`…). |
 | `define(tag?)` | Registers the element (default `"penumbra-scene"`) unless the name is taken. Importing calls it; safe to call again. |
@@ -429,6 +430,50 @@ The scene is created with `root` set to the element when it is connected, and de
 In Angular, Solid and Lit, bind the options as attributes and `lights` as a property; each framework's syntax for that is in [`frameworks.md`](https://github.com/tfishhy/Penumbra/blob/main/docs/frameworks.md).
 
 TypeScript checks its attributes in React's JSX and in Vue templates once `penumbra-light/react` or `penumbra-light/vue` is imported; the type is `PenumbraLightAttributes`. (Svelte takes any attribute on a custom element.)
+
+### Lighting in the stylesheet: `penumbra-light/css`
+
+Everything about an element's light can be in your CSS instead of its markup:
+
+```css
+.card            { --lit-depth: 12; --lit-material: gloss }
+.card:hover      { --lit-depth: 20 }
+.card > .field   { --lit-depth: -6 }
+.sign            { --lit-depth: 8; --lit-light: var(--brand); --lit-glare: 0.5 }
+@media (max-width: 640px) { .card { --lit-depth: 6 } }
+@media (prefers-color-scheme: dark) {
+  :root { --lit-theme: dark; --lit-night: 0.8 }
+}
+```
+
+```js
+import { createScene } from "penumbra-light";
+import { lightFromCss } from "penumbra-light/css";
+
+const css = lightFromCss(createScene());
+// css.refresh(), css.destroy()
+```
+
+or, with no script of your own, `<penumbra-scene css>`. The values are worked out by the browser: the cascade, `@layer`, media and container queries, nesting, `var()` and `calc()` all count. They are written on the elements as the attributes above, so both renderers and the worker have them, and the browser's inspector shows what a rule did.
+
+| On an element | is |
+|---|---|
+| `--lit-depth`, `--lit-hover`, `--lit-press` | `data-depth`, `data-depth-hover`, `data-depth-press` |
+| `--lit-shape`, `--lit-text` | `data-depth-shape`, `data-depth-text` |
+| `--lit-material`, `--lit-emission`, `--lit-roughness`, `--lit-metalness`, `--lit-transmission`, `--lit-bevel`, `--lit-texture` | the `data-` attribute of the same name |
+| `--lit-light`, `--lit-light-hover`, `--lit-light-start`, `--lit-light-switch`, `--lit-light-chase`, `--lit-backlight`, `--lit-glare`, `--lit-warmth` | the same |
+
+`auto` is the bare attribute (`--lit-light: auto`: in the element's own colour), and `none` is none.
+
+On `:root`, given a scene: `--lit-night`, `--lit-time`, `--lit-preset`, `--lit-theme`, `--lit-gloss` and `--lit-texture` (the page's own grain), as the scene's options of those names, eased over `--lit-transition` (`400ms`).
+
+- An attribute in the markup wins over the stylesheet, as `style` does.
+- The properties are not inherited: a card's height isn't that of what is in it. (Heights add up along nested lit elements, as ever.)
+- A height that changes with `:hover`, `:focus-visible`, `:active` or `:checked` is eased to, as `data-depth-hover` is. For a pace of your own: `transition: --lit-depth 300ms`.
+- Rules added with `insertRule` are found at the next change of the page, or with `refresh()`. Stylesheets from another origin without CORS can't be read, and shadow roots aren't looked into.
+- It adds 3 KB gzip to pages that use it. With 1,000 lit elements a hover, a class or a new element costs under 0.5 ms, and nothing runs in between.
+
+In React, Vue and Svelte, call it with the provider's scene: `useEffect(() => { const css = lightFromCss(scene); return () => css.destroy(); }, [scene])`, with `scene` from `useScene()`.
 
 ### Svelte: `penumbra-light/svelte`
 

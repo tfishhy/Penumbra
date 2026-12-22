@@ -179,6 +179,7 @@ export default defineConfig({
         vue: "src/vue.ts",
         svelte: "src/svelte.ts",
         element: "src/element.ts",
+        css: "src/css.ts",
       },
       formats: ["es"],
     },

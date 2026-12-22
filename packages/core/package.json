@@ -47,6 +47,7 @@
     "./react": "./src/react.ts",
     "./vue": "./src/vue.ts",
     "./element": "./src/element.ts",
+    "./css": "./src/css.ts",
     "./svelte": "./src/svelte.ts",
     "./design": "./src/design.ts"
   },
@@ -77,6 +78,10 @@
       "./element": {
         "types": "./dist/element.d.ts",
         "import": "./dist/element.js"
+      },
+      "./css": {
+        "types": "./dist/css.d.ts",
+        "import": "./dist/css.js"
       },
       "./svelte": {
         "types": "./dist/svelte.d.ts",

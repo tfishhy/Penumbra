@@ -2244,7 +2244,11 @@ Plan: the light itself, on whatever a page is made of. A page of odd but common 
 - [x] **92.2 `data-depth-shape="frame"`:** an element that is only a border casts the border's shadow. It is cut out of the box as an outline (Phase 85), less what is inside; sides that aren't there are left out along their mitres.
   - decision: asked for, not guessed. An outlined card without a background is common, and has been lit as a whole box so far; pages would change under their owners.
   - **Test:** `frame.spec.ts`, both renderers; `mask-outline.test.ts`.
-- [ ] **92.3 Lighting in the stylesheet.** `.card { --depth: 12; --material: gloss }`, with no attributes in the markup, for whoever asks for it (its own import, nothing for pages without).
+- [x] **92.3 Lighting in the stylesheet.** `.card { --lit-depth: 12; --lit-material: gloss }`, with no attributes in the markup, for whoever asks for it: `penumbra-light/css` or `<penumbra-scene css>` (ADR 0048). With `:hover`, media queries, `calc()`, transitions, and the scene's own on `:root`.
+  - decision: Phase 57 said no to a property the *engine* looks for, and that holds. This is a layer that writes the attributes, and costs nothing where it isn't loaded.
+  - decision: `--lit-` in front. `--depth` and `--light` are names pages have.
+  - Done: with 1,000 cards and 4,000 other rules, 23 ms at the start and 0.1 to 0.4 ms for a hover, a class or a new element (4.5 and 2.7 ms before it asked only what can have changed).
+  - **Test:** `stylesheet.spec.ts`, `css.test.ts`. Page: `/stylesheet.html`.
 
 Handoff (2026-12-22): Phases 29 to 91 are done; nothing is half done. Next: plan Phase 92, on the lighting itself (see "Scope" at the top: no more props such as paper or cut-outs). Notes:
 - What found the most on 2026-12-22 was a page of odd but common CSS (a header flush in a rounded card, a mark over two lines, a mask, every material on one shape), looked at in a screenshot. It takes minutes: a page in `apps/dev` served by `vite`, deleted afterwards.
@@ -2703,3 +2707,6 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 91.3 · cut-outs and curls under CSS zoom, without WebGPU. checkpoint: phase 91.
 - 2026-12-22 · decision (owner): Penumbra is a tool for light, like a new part of CSS. No more sticky notes and other props; the work goes into the lighting.
 - 2026-12-22 · decision (owner): the pinboard, the `noticeboard` direction, the notes recipe, the six cut-outs to copy and `data-curl` are removed. Kept: light by an element's CSS outline, in both renderers, and the fixes that came with it.
+- 2026-12-22 · 92.1 · a faded card casts a card's shadow with glass on the page too. (Its first push left pages with haze unlit for six minutes: a test near the change that is cut short by a rebuild says nothing, run it again before pushing.)
+- 2026-12-22 · 92.2 · `data-depth-shape="frame"`: a border's shadow.
+- 2026-12-22 · 92.3 · lighting in the stylesheet, `penumbra-light/css`.
