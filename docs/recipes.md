@@ -1,6 +1,6 @@
 # Recipes
 
-Penumbra has no mood presets to pick from: it has tools (lights, materials, heights, gloss, night) that you compose into the mood your page needs. Here are twelve, built from those tools, ten of them on the same small page. Run them at `apps/dev/recipes.html?r=<name>` (`pnpm --filter @penumbra/dev dev`); `?r=off` shows the page unlit.
+Penumbra has no mood presets to pick from: it has tools (lights, materials, heights, gloss, night) that you compose into the mood your page needs. Here are sixteen, built from those tools, ten of them on the same small page. Run them at `apps/dev/recipes.html?r=<name>` (`pnpm --filter @penumbra/dev dev`); `?r=off` shows the page unlit.
 
 Positions are in CSS px of the page; adjust them to where your lights should hang. The page's heading is text-shaped throughout (`data-depth-shape="text"`), so it casts and mirrors its letters rather than a box.
 
@@ -351,6 +351,37 @@ A menu card that turns over under a lamp: food on one side, wines on the other. 
 Set `inert` on the face that is away, so that a screen reader doesn't read it and the keyboard doesn't stop on it, and move the focus along. The whole page is `apps/dev/flip.html`.
 
 ![A menu with a back: the food, on its way over, and the wines](images/recipes/menu-card.png)
+
+## A dialog that dims the room
+
+No grey over the page: a dialog opens, the day goes down, and a lamp comes up over the question. Closed, it is day again.
+
+```html
+<dialog id="ask" data-depth="28" aria-labelledby="which">…</dialog>
+```
+
+```css
+dialog::backdrop { background: none; } /* the light does it */
+```
+
+```js
+const evening = [
+  { type: "point", at: "#ask", y: -70, height: 170, size: 26, radius: 430,
+    temperature: 3000, intensity: 1.35 },
+  { type: "ambient", strength: 0.16 },
+];
+const light = (lights, night) => {
+  scene.setLights(lights, { duration: 500 });
+  scene.setNight(night, { duration: 500 });
+};
+
+button.onclick = () => { ask.showModal(); light(evening, 0.95); };
+ask.addEventListener("close", () => light(day, 0)); // a button, or Escape
+```
+
+`showModal()` moves the focus, answers to Escape and keeps what is behind out of reach. With a component library's dialog, turn its own dimming off (`hideBackdrop` in Material UI) and give the lamp `at: "[role=dialog]"`. Keep the sky at 0.16 or so: the page behind should still be read. The whole page is `apps/dev/dialog.html`.
+
+![A page of tables by day; the same page dimmed, with a lamp over the question](images/recipes/dialog-room.png)
 
 ## Making your own
 

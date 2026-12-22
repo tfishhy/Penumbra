@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A dialog that dims the room | Penumbra</title>
+    <meta name="description" content="Opening a dialog dims the page and brings a lamp up over the question." />
+    <link rel="icon" type="image/svg+xml" href="./penumbra.svg" />
+    <!-- Roadmap 66.3: no grey over the page. The dialog is the browser's own
+         (focus, Escape and what is behind it are its work). -->
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; background: #e6e0d4; color: #26221c; font: 17px/1.5 system-ui, sans-serif; }
+      main { max-width: 860px; margin: 0 auto; padding: 56px 24px; }
+      h1 { margin: 0 0 28px; font: 600 40px/1.1 Georgia, serif; }
+      ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 26px; margin: 0; padding: 0; list-style: none; }
+      li { padding: 20px 22px 22px; border-radius: 12px; background: #fffdf8; }
+      h2 { margin: 0; font: 600 21px/1.3 Georgia, serif; }
+      p { margin: 4px 0 16px; }
+      button { padding: 9px 16px; border: 0; border-radius: 8px; background: #26221c; color: #fffdf8; font: 600 16px/1.4 system-ui, sans-serif; cursor: pointer; }
+      button.plain { background: none; color: inherit; }
+      button:focus-visible { outline: 3px solid #b8541f; outline-offset: 3px; }
+      dialog { width: min(400px, calc(100vw - 32px)); padding: 26px 28px 24px; border: 0; border-radius: 14px; background: #fffdf8; color: inherit; }
+      dialog::backdrop { background: none; }
+      dialog h2 { font-size: 26px; }
+      dialog form { display: flex; justify-content: flex-end; gap: 8px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Tables tonight</h1>
+      <ul>
+        <li data-depth="8"><h2>The window</h2><p>For two, from seven</p><button type="button" data-depth="4">Book</button></li>
+        <li data-depth="8"><h2>The stove</h2><p>For four, from eight</p><button type="button" data-depth="4">Book</button></li>
+        <li data-depth="8"><h2>The long table</h2><p>For ten, from nine</p><button type="button" data-depth="4">Book</button></li>
+        <li data-depth="8"><h2>The corner</h2><p>For two, from nine</p><button type="button" data-depth="4">Book</button></li>
+        <li data-depth="8"><h2>The bar</h2><p>For one, any time</p><button type="button" data-depth="4">Book</button></li>
+        <li data-depth="8"><h2>The garden</h2><p>For six, if it is dry</p><button type="button" data-depth="4">Book</button></li>
+      </ul>
+    </main>
+    <dialog id="ask" data-depth="28" aria-labelledby="which">
+      <h2 id="which">Book a table?</h2>
+      <p>We hold it for a quarter of an hour.</p>
+      <form method="dialog">
+        <button class="plain" type="submit" value="no">Not now</button>
+        <button type="submit" value="yes" data-depth="4">Book it</button>
+      </form>
+    </dialog>
+    <output id="status" style="position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; overflow: hidden"></output>
+    <script type="module" src="/src/dialog.ts"></script>
+  </body>
+</html>

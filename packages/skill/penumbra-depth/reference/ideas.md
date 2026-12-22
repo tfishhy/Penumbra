@@ -14,7 +14,7 @@ A `box-shadow` can make a card look raised. These need a light. Use **one** per 
 
 **Light as attention**
 - A lamp that stands on whatever the keyboard is on: `{ type: "point", at: ":focus-visible", follow: 250 }`, with no code. Keep the focus ring too.
-- Opening a dialog dims the room instead of a grey backdrop: `scene.setNight(0.6, { duration: 400 })`, with one lamp over the dialog, and back again on close.
+- Opening a dialog dims the room instead of a grey backdrop: `scene.setNight(0.6, { duration: 400 })`, with one lamp over the dialog (`at: "[role=dialog]"` or its id), and back again on close. A whole page: "A dialog that dims the room" in the recipes.
 - A checkout where the lamp stands over the current step and moves to the next.
 - A beam from the edge of the screen that falls on what is new, and swings to the next thing: `setLights` with a `duration` turns it.
 - A ring of light (`beam`, `shape: "ring"`) around the control a first-time visitor needs, gone once it is used.
