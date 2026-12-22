@@ -123,6 +123,16 @@ describe("moves", () => {
   const key = (o: DesignOptions) => resolveLight(o.lights?.[0] ?? {});
   const sky = (o: DesignOptions) => resolveLight(o.lights?.at(-1) ?? {}).strength;
 
+  it("softer and crisper reach a beam's own edges", () => {
+    const door = composeDirection("door-ajar", frame)?.options as DesignOptions;
+    const feather = (o: DesignOptions) => {
+      const l = key(o);
+      return l.type === "beam" ? l.feather : Number.NaN;
+    };
+    expect(feather(applyMoves(door, ["softer"]))).toBeGreaterThan(1.4 * feather(door));
+    expect(feather(applyMoves(door, ["crisper"]))).toBeLessThan(0.7 * feather(door));
+  });
+
   it("bolder lowers and strengthens the key; quieter does the reverse", () => {
     const sun: DesignOptions = { lights: [{ type: "directional" }, { type: "ambient" }] };
     const bold = key(applyMoves(sun, ["bolder"]));

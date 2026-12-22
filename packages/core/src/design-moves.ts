@@ -103,7 +103,11 @@ const soften = (l: Light, k: number) => {
     const softness = l.softness * by;
     return { softness: blur > 0 ? r3(softness) : r2(clamp(softness, 0.08, 1.4)) };
   }
-  return l.size > 0 ? { size: Math.round(clamp(l.size * by, 6, 400)) } : {};
+  return {
+    ...(l.size > 0 && { size: Math.round(clamp(l.size * by, 6, 400)) }),
+    // A beam's own edges are what shows of it.
+    ...(l.type === "beam" && { feather: r2(clamp(l.feather * by, 0.05, 1)) }),
+  };
 };
 
 /** Lengthen (k < 1) or shorten a light's shadows: a lower or higher source. */

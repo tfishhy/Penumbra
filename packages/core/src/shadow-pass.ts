@@ -368,7 +368,7 @@ export function createShadowPass(
     beam: extra(beamStub, () =>
       import("./beam-gpu.ts").then((m) => {
         packBeam = m.packBeam;
-        uploadLights();
+        if (!destroyed) uploadLights();
         return m;
       }),
     ),
