@@ -773,6 +773,15 @@ iframe.record {
   padding: 4cqw;
   border-radius: 2px;
   overflow: hidden;
+  --x: 0; /* where the mouse is on it, −1 to 1 (record.ts) */
+  --y: 0;
+  transform: perspective(900px) rotateX(calc(var(--y) * -9deg)) rotateY(calc(var(--x) * 9deg));
+  transition: transform 0.25s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sleeve {
+    transform: none;
+  }
 }
 .sleeve h3 {
   color: inherit; /* printed: not the page's ink, light at night */
