@@ -14,6 +14,7 @@ import type { PageMessage, PageReply } from "./directions-page.ts";
 // scene. The same functions an agent calls (penumbra-light/design), so what
 // is seen here is what `npx penumbra-light directions` prints.
 //   ?d=<direction>&moves=bolder,softer   share a look
+//   ?accent=2f6bff                       in a colour of your own
 //   ?renderer=css                        without WebGPU
 
 interface Look {
@@ -176,6 +177,13 @@ const first = DIRECTIONS[0] as Direction;
 let current = DIRECTIONS.find((d) => d.id === params.get("d")) ?? first;
 let moves = (params.get("moves") ?? "").split(",").filter((m) => MOVE_IDS.includes(m));
 let scene: Scene | null = null;
+// A colour of one's own, or none.
+const given = /^[\da-f]{6}$/i.test(params.get("accent") ?? "") ? `#${params.get("accent")}` : null;
+const useAccent = $<HTMLInputElement>("use-accent");
+const accentInput = $<HTMLInputElement>("accent");
+useAccent.checked = given !== null;
+if (given) accentInput.value = given;
+const accent = () => (useAccent.checked ? { accent: accentInput.value } : {});
 
 const hero = $("hero");
 const setAttributes = (el: Element, attrs: Record<string, string> = {}) => {
@@ -185,14 +193,25 @@ const setAttributes = (el: Element, attrs: Record<string, string> = {}) => {
 };
 
 /** The direction around the hero as it is laid out now, then the moves. */
-function options(): DesignOptions {
+function compose() {
   const r = hero.getBoundingClientRect();
-  const composed = composeDirection(current.id, {
+  return composeDirection(current.id, {
     width: document.documentElement.clientWidth,
     height: innerHeight,
     hero: { x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height },
+    ...accent(),
   });
-  return applyMoves(composed?.options ?? {}, moves);
+}
+const options = (): DesignOptions => applyMoves(compose()?.options ?? {}, moves);
+/** The elements' attributes: a colour in them takes the accent too. */
+function dress() {
+  const elements = compose()?.direction.elements ?? {};
+  setAttributes(hero, elements.hero);
+  setAttributes($("cta"), elements.button);
+  // A button that glows is in the colour of its glow.
+  const [, , , , , cta] = (LOOKS[current.id] as Look).colors;
+  document.documentElement.style.setProperty("--cta", elements.button?.["data-emission"] ?? cta);
+  for (const el of document.querySelectorAll(".card")) setAttributes(el, elements.card);
 }
 
 function describe(o: DesignOptions) {
@@ -204,6 +223,8 @@ function describe(o: DesignOptions) {
   q.set("d", current.id);
   if (moves.length) q.set("moves", moves.join(","));
   else q.delete("moves");
+  if (useAccent.checked) q.set("accent", accentInput.value.slice(1));
+  else q.delete("accent");
   history.replaceState(null, "", `?${q}`);
 }
 
@@ -217,6 +238,7 @@ const send = (html?: string) => {
     {
       direction: current.id,
       moves,
+      ...accent(),
       ...(html === undefined ? {} : { html }),
       ...(css ? { renderer: "css" as const } : {}),
     } satisfies PageMessage,
@@ -266,10 +288,8 @@ function show(direction: Direction) {
   $("body").textContent = look.body;
   $("cta").textContent = look.cta;
   $("motive").textContent = direction.motive;
-  setAttributes(hero, direction.elements.hero);
-  setAttributes($("cta"), direction.elements.button);
+  dress();
   document.querySelectorAll(".card").forEach((el, i) => {
-    setAttributes(el, direction.elements.card);
     const [h, p] = look.cards[i] ?? ["", ""];
     (el.querySelector("h3") as HTMLElement).textContent = h;
     (el.querySelector("p") as HTMLElement).textContent = p;
@@ -310,6 +330,7 @@ function show(direction: Direction) {
 /** Lights and night ease to where the moves put them. */
 function relight() {
   if (own !== null) return send();
+  dress();
   const o = options();
   describe(o);
   const ease = { duration: 500 };
@@ -354,6 +375,11 @@ for (const m of MOVES) {
   });
   $("moves").append(b);
 }
+useAccent.addEventListener("input", relight);
+accentInput.addEventListener("input", () => {
+  useAccent.checked = true; // choosing a colour is asking for it
+  relight();
+});
 $("reset").addEventListener("click", () => {
   moves = [];
   relight();

@@ -63,6 +63,29 @@ describe("penumbra-light check, directions and move", () => {
     expect(exec(["check", "nowhere"]).status).toBe(1);
   });
 
+  it("holds a page to the brief in LIGHTING.md, scripts too", () => {
+    dir = mkdtempSync(join(tmpdir(), "penumbra-cli-"));
+    mkdirSync(join(dir, "src"));
+    const { brief } = JSON.parse(exec(["directions", "picture-light"]).stdout);
+    writeFileSync(join(dir, "LIGHTING.md"), `# Lighting\n\nOne lamp.\n\n${brief}\n`);
+    writeFileSync(join(dir, "src", "page.html"), '<div data-depth="6">A card</div>');
+    writeFileSync(
+      join(dir, "src", "scene.ts"),
+      'import { createScene } from "penumbra-light";\ncreateScene({ lights: [{ type: "beam", temperature: 3000 }] });\n',
+    );
+    const clean = exec(["check", "src"]);
+    expect(clean.stdout).toContain("2 file(s) checked against LIGHTING.md, nothing to fix.");
+    writeFileSync(join(dir, "src", "page.html"), '<div data-depth="14">A card</div>');
+    writeFileSync(
+      join(dir, "src", "scene.ts"),
+      'import { createScene } from "penumbra-light";\ncreateScene({ lights: [{ type: "point" }] });\n',
+    );
+    const r = exec(["check", "src"]);
+    expect(r.status).toBe(2);
+    expect(r.stdout).toContain("page.html:1  warning  brief-height");
+    expect(r.stdout).toContain("scene.ts:2  warning  brief-light");
+  });
+
   it("composes a direction around the hero, and a move changes it", () => {
     dir = mkdtempSync(join(tmpdir(), "penumbra-cli-"));
     const d = exec([
@@ -90,6 +113,10 @@ describe("penumbra-light check, directions and move", () => {
     expect(dark.stdout).toContain("P0  unreadable-dark");
     expect(exec(["directions"]).stdout).toContain("morning-window");
     expect(exec(["directions", "disco"]).status).toBe(1);
+    const violet = JSON.parse(exec(["directions", "wet-street", "--accent", "#8e4ec6"]).stdout);
+    expect(violet.options.lights[0].color).not.toBe("#ff6a3d");
+    expect(violet.findings).toEqual([]); // purple, but asked for
+    expect(exec(["directions", "wet-street", "--accent", "violet"]).status).toBe(1);
     expect(exec(["move", "pop"], "{}").stderr).toContain("bolder");
   });
 });

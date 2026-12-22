@@ -6,6 +6,7 @@
  * Node, in the `penumbra-light` CLI and in the MCP server. A page that only
  * lights itself never loads it.
  */
+export { type Brief, checkBrief, parseBrief, writeBrief } from "./design-brief.ts";
 export { critiqueScene, type SceneFinding } from "./design-critique.ts";
 export {
   composeDirection,

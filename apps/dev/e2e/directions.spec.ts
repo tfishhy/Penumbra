@@ -91,3 +91,33 @@ test("a pasted page is lit, and nothing in it runs", async ({ page }) => {
   await expect(page.locator("#hero")).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+// Roadmap 30.2: a direction in a colour of one's own.
+test("your own colour goes to the sign, and a window stays daylight", async ({ page }) => {
+  const errors = errorsOf(page);
+  const colors = () =>
+    page.evaluate(() =>
+      (window as unknown as { penumbra: { lights: { color: string }[] } }).penumbra.lights.map(
+        (l) => l.color,
+      ),
+    );
+  await waitForScene(page, "/directions.html?d=wet-street&accent=1f3fff&renderer=css");
+  const blue = (c = "") => Number.parseInt(c.slice(5), 16) - Number.parseInt(c.slice(1, 3), 16);
+  expect(blue((await colors())[0])).toBeGreaterThan(60);
+  // The button that glows with the sign takes it too.
+  expect(blue((await page.locator("#cta").getAttribute("data-emission")) ?? "")).toBeGreaterThan(
+    60,
+  );
+  // Switched off, the sign is orange again, and the link says so.
+  await page.getByLabel("In your colour").uncheck();
+  await expect.poll(async () => blue((await colors())[0])).toBeLessThan(-60);
+  expect(page.url()).not.toContain("accent");
+  // Choosing a colour switches it on. The sun through a window keeps its own.
+  await page.getByRole("radio", { name: "Morning window" }).click();
+  const [sun, sky] = await colors();
+  await page.getByLabel("Your colour", { exact: true }).fill("#1f3fff");
+  await expect.poll(async () => (await colors())[1]).not.toBe(sky);
+  expect((await colors())[0]).toBe(sun);
+  expect(page.url()).toContain("accent=1f3fff");
+  expect(errors).toEqual([]);
+});

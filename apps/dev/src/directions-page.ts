@@ -12,6 +12,7 @@ export interface PageMessage {
   html?: string;
   direction: string;
   moves: string[];
+  accent?: string;
   renderer?: "css";
 }
 export interface PageReply {
@@ -54,7 +55,7 @@ const isDark = () => {
 
 addEventListener("message", async (e: MessageEvent<PageMessage>) => {
   if (e.origin !== location.origin || e.source !== parent) return;
-  const { html, direction, moves, renderer } = e.data;
+  const { html, direction, moves, accent, renderer } = e.data;
   if (html !== undefined) {
     show(html);
     // Its stylesheets and pictures decide where its hero is.
@@ -74,6 +75,7 @@ addEventListener("message", async (e: MessageEvent<PageMessage>) => {
     width: document.documentElement.clientWidth,
     height: innerHeight,
     ...(hero ? { hero } : {}),
+    ...(accent ? { accent } : {}),
   });
   const options = {
     ...applyMoves(composed?.options ?? {}, moves),

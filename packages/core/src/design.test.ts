@@ -9,8 +9,9 @@ import {
   MOVES,
   readableMarkup,
 } from "./design.ts";
+import { inHue } from "./design-accent.ts";
 import { MAX_LIGHTS, resolveLight } from "./light.ts";
-import { MATERIAL_NAMES } from "./material.ts";
+import { MATERIAL_NAMES, parseColor } from "./material.ts";
 
 const frame = { width: 1280, height: 800, hero: { x: 340, y: 220, width: 600, height: 320 } };
 const rules = (o: DesignOptions) => critiqueScene(o).map((f) => f.rule);
@@ -52,6 +53,64 @@ describe("directions", () => {
     // A small hero gets a tighter beam.
     if (left?.type !== "spot" || right?.type !== "spot") throw new Error("not spots");
     expect(right.cone ?? 0).toBeLessThan(left.cone ?? 0);
+  });
+
+  describe("in a colour of one's own", () => {
+    const ACCENTS = ["#e5484d", "#ffb224", "#30a46c", "#0ea5b7", "#1f3fff", "#8e4ec6"];
+    const hue = (c: string) => {
+      const [r, g, b] = parseColor(c) ?? [0, 0, 0];
+      const [hi, lo] = [Math.max(r, g, b), Math.min(r, g, b)];
+      const h =
+        hi === r
+          ? ((g - b) / (hi - lo) + 6) % 6
+          : hi === g
+            ? (b - r) / (hi - lo) + 2
+            : (r - g) / (hi - lo) + 4;
+      return h * 60;
+    };
+    const apart = (a: string, b: string) => Math.abs(((hue(a) - hue(b) + 540) % 360) - 180);
+    it.each(DIRECTIONS.map((d) => d.id))("%s takes six colours and holds up", (id) => {
+      const plain = composeDirection(id, frame);
+      for (const accent of ACCENTS) {
+        const c = composeDirection(id, { ...frame, accent });
+        if (!c || !plain) throw new Error("not composed");
+        // (Purple is flagged as a cliché, unless it is the page's own colour.)
+        expect(
+          rules(c.options).filter((r) => r !== "purple-glow"),
+          accent,
+        ).toEqual([]);
+        const chosen = c.direction.chosen ?? [];
+        c.options.lights?.forEach((l, i) => {
+          const was = plain.options.lights?.[i];
+          // The colour is all that changes, and where it does it is the accent's.
+          expect({ ...l, color: 0 }).toEqual({ ...was, color: 0 });
+          if (l.color !== was?.color) expect(apart(l.color ?? "", accent)).toBeLessThan(4);
+          if (chosen.includes(i)) expect(l.color).not.toBe(was?.color);
+          else if (l.type !== "ambient") expect(l.color).toBe(was?.color); // daylight, a flame
+        });
+      }
+    });
+
+    it("keeps a light as bright as it was, whatever the colour", () => {
+      const lum = (c: string) => {
+        const [r, g, b] = (parseColor(c) ?? [0, 0, 0]).map((v) =>
+          v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4,
+        ) as [number, number, number];
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      for (const accent of ACCENTS)
+        expect(lum(inHue("#ff6a3d", accent))).toBeGreaterThan(lum("#ff6a3d") - 0.01);
+    });
+
+    it("the sign's glow on the button takes it too, and a grey changes nothing", () => {
+      const button = composeDirection("wet-street", { ...frame, accent: "#1f3fff" })?.direction
+        .elements.button?.["data-emission"];
+      expect(apart(button ?? "", "#1f3fff")).toBeLessThan(4);
+      for (const accent of ["#888888", "#fff", "nonsense"])
+        expect(composeDirection("wet-street", { ...frame, accent })?.options).toEqual(
+          composeDirection("wet-street", frame)?.options,
+        );
+    });
   });
 
   it("returns null for a name there isn't", () => {

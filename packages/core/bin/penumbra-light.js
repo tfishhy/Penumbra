@@ -29,7 +29,9 @@ const USAGE = `Usage: npx penumbra-light <command>
                             root; --global installs it for every project.
   check <path...> [--json]  Find weak or lazy lighting in .html, .jsx, .tsx,
                             .vue, .svelte and .astro files. Exits 2 when there
-                            is an error or a warning.
+                            is an error or a warning. With a \`\`\`penumbra block
+                            in ./LIGHTING.md, also what leaves that brief: a
+                            height, a material, a light or a colour it hasn't.
   check <url>               Open a page that runs Penumbra and find text its
                             lighting makes hard to read. Needs Playwright in
                             the project (npm i -D playwright); it uses its
@@ -37,7 +39,8 @@ const USAGE = `Usage: npx penumbra-light <command>
                             --page 390x844 sets the window (1280x800).
   directions [id]           List the lighting directions. With an id, print its
                             scene options and markup as JSON; place it with
-                            --page 1280x800 --hero x,y,width,height
+                            --page 1280x800 --hero x,y,width,height, and
+                            --accent "#2f6bff" lights it in your colour
   move <word...>            Read scene options (JSON) on stdin and print them
                             changed: bolder, quieter, warmer, softer...
   critique                  Read scene options (JSON) on stdin and say what is
@@ -49,7 +52,7 @@ const flags = {};
 const words = [];
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
-  if (a === "--page" || a === "--hero") flags[a.slice(2)] = args[++i] ?? "";
+  if (a === "--page" || a === "--hero" || a === "--accent") flags[a.slice(2)] = args[++i] ?? "";
   else if (a.startsWith("-")) flags[a.replace(/^-+/, "")] = true;
   else words.push(a);
 }
@@ -110,8 +113,13 @@ function installSkill() {
 async function check(paths) {
   if (!paths.length) fail("check needs a file or folder, such as src/, or a page's URL");
   if (/^https?:\/\//i.test(paths[0])) return checkPage(paths[0]);
-  const { lintHtml, readableMarkup } = await design();
-  const KINDS = new Set([".html", ".htm", ".jsx", ".tsx", ".vue", ".svelte", ".astro"]);
+  const { checkBrief, lintHtml, parseBrief, readableMarkup } = await design();
+  const MARKUP = new Set([".html", ".htm", ".jsx", ".tsx", ".vue", ".svelte", ".astro"]);
+  // The project's brief, if it keeps one: scenes are often made in plain
+  // scripts, so with a brief those are read too.
+  const file = ["LIGHTING.md", "lighting.md"].find((f) => existsSync(f));
+  const brief = file ? parseBrief(readFileSync(file, "utf8")) : null;
+  const KINDS = new Set([...MARKUP, ...(brief ? [".js", ".mjs", ".ts", ".mts"] : [])]);
   const files = [];
   const walk = (p) => {
     if (statSync(p).isDirectory()) {
@@ -124,9 +132,13 @@ async function check(paths) {
     if (!existsSync(p)) fail(`${p} doesn't exist.`);
     walk(p);
   }
-  const found = files.flatMap((file) =>
-    lintHtml(readableMarkup(readFileSync(file, "utf8"))).map((f) => ({ file, ...f })),
-  );
+  const found = files.flatMap((file) => {
+    const source = readableMarkup(readFileSync(file, "utf8"));
+    return [
+      ...(MARKUP.has(extname(file)) ? lintHtml(source) : []),
+      ...(brief ? checkBrief(source, brief) : []),
+    ].map((f) => ({ file, ...f }));
+  });
   if (flags.json) console.log(JSON.stringify(found, null, 2));
   else {
     for (const f of found)
@@ -134,7 +146,7 @@ async function check(paths) {
         `${f.file}${f.line ? `:${f.line}` : ""}  ${f.severity}  ${f.rule}\n    ${f.element}: ${f.message}`,
       );
     console.log(
-      `${files.length} file(s) checked, ${found.length ? `${found.length} finding(s).` : "nothing to fix."}`,
+      `${files.length} file(s) checked${brief ? ` against ${file}` : ""}, ${found.length ? `${found.length} finding(s).` : "nothing to fix."}`,
     );
   }
   if (found.some((f) => f.severity !== "info")) process.exitCode = 2;
@@ -218,7 +230,7 @@ async function checkPage(url) {
 }
 
 async function directions(id) {
-  const { composeDirection, critiqueScene, DIRECTIONS } = await design();
+  const { composeDirection, critiqueScene, DIRECTIONS, writeBrief } = await design();
   if (!id) {
     for (const d of DIRECTIONS)
       console.log(`${d.id} (${d.page} page)\n    ${d.motive}\n    For: ${d.suits}\n`);
@@ -230,13 +242,32 @@ async function directions(id) {
     const [x, y, w, h] = numbers(flags.hero, 4, "hero");
     frame.hero = { x, y, width: w, height: h };
   }
+  if (flags.accent !== undefined) {
+    if (!/^#([\da-f]{3}|[\da-f]{6})$/i.test(flags.accent))
+      fail("--accent needs a colour like #2f6bff.");
+    frame.accent = flags.accent;
+  }
   const composed = composeDirection(id, frame);
   if (!composed)
     fail(`no direction "${id}". There are: ${DIRECTIONS.map((d) => d.id).join(", ")}.`);
   const { motive, elements, avoid } = composed.direction;
-  const findings = critiqueScene(composed.options);
+  // Purple is flagged as a cliché; one that was asked for isn't.
+  const findings = critiqueScene(composed.options).filter(
+    (f) => !(flags.accent && f.rule === "purple-glow"),
+  );
   console.log(
-    JSON.stringify({ motive, avoid, elements, options: composed.options, findings }, null, 2),
+    JSON.stringify(
+      {
+        motive,
+        avoid,
+        elements,
+        options: composed.options,
+        findings,
+        brief: writeBrief(composed.options, elements),
+      },
+      null,
+      2,
+    ),
   );
 }
 

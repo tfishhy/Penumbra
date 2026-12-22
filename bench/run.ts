@@ -182,7 +182,7 @@ async function main() {
       await page.waitForSelector("body[data-bench-done]", {
         state: "attached",
         // The effects scenes draw a frame a second or slower in software.
-        timeout: (duration + 20 + n / 100 + (effects ? 60 : 0)) * 1000,
+        timeout: (duration + 28 + n / 100 + (effects ? 60 : 0)) * 1000,
       });
     } catch {
       const status = await page.textContent("#status");

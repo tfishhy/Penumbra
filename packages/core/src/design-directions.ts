@@ -9,6 +9,7 @@
  *
  * Plain data and arithmetic: no DOM and no GPU, so it runs in Node too.
  */
+import { withAccent } from "./design-accent.ts";
 import type { LightInput } from "./light.ts";
 import type { SceneOptions } from "./scene.ts";
 
@@ -31,6 +32,13 @@ export interface DesignFrame {
   height: number;
   /** The one element the page is about. Default: a block in the upper middle. */
   hero?: DesignRect;
+  /**
+   * A colour of your own, "#rrggbb" or rgb(). Light whose colour is a choice
+   * takes its hue (a street sign, a spotlight's gel, the halo behind the
+   * hero), as bright as it was; elsewhere it only tints the fill, since a
+   * window stays daylight.
+   */
+  accent?: string;
 }
 
 export interface Direction {
@@ -46,6 +54,11 @@ export interface Direction {
   elements: Record<string, Record<string, string>>;
   /** What would spoil it. */
   avoid: string;
+  /**
+   * The lights (by index) whose colour is somebody's choice, a sign's or a
+   * stage lamp's: these take DesignFrame.accent.
+   */
+  chosen?: readonly number[];
   compose(frame: DesignFrame): DesignOptions;
 }
 
@@ -173,6 +186,7 @@ export const DIRECTIONS: readonly Direction[] = [
       card: { "data-depth": "6" },
       button: { "data-depth": "5", "data-depth-hover": "12", "data-depth-press": "1" },
     },
+    chosen: [0],
     avoid: "Lighting the supporting cast. Everything outside the pool should be content to wait.",
     compose: (f) => {
       const { h, cx, cy } = measure(f);
@@ -309,6 +323,7 @@ export const DIRECTIONS: readonly Direction[] = [
       card: { "data-depth": "6" },
       button: { "data-depth": "4", "data-depth-hover": "9" },
     },
+    chosen: [0],
     avoid: "A second backlight. There is one sun, and one thing in front of it.",
     compose: (f) => {
       const { h, cx, cy } = measure(f);
@@ -347,6 +362,7 @@ export const DIRECTIONS: readonly Direction[] = [
       card: { "data-depth": "10", "data-material": "plastic" },
       button: { "data-depth": "5", "data-material": "emissive", "data-emission": "#ff6a3d" },
     },
+    chosen: [0],
     avoid: "Magenta with cyan. Take the sign's colour from the brand and let the sky be the other.",
     compose: (f) => {
       const { h } = measure(f);
@@ -499,5 +515,7 @@ export function composeDirection(
   frame: DesignFrame,
 ): { direction: Direction; options: DesignOptions } | null {
   const direction = DIRECTIONS.find((d) => d.id === id);
-  return direction ? { direction, options: direction.compose(frame) } : null;
+  if (!direction) return null;
+  const options = direction.compose(frame);
+  return frame.accent ? withAccent(direction, options, frame.accent) : { direction, options };
 }

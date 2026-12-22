@@ -315,3 +315,25 @@ main {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.accent {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.accent label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.accent input[type="color"] {
+  width: 2.5rem;
+  height: 1.6rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}

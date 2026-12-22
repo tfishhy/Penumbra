@@ -119,11 +119,17 @@ describe("renderPreview", () => {
   // Every dark direction keeps a page's text readable, away from its light
   // too: when first written, the eclipse took a card's label from 9.9:1 to
   // 1.8:1 and the spotlight left the cards outside it at 2.1:1.
-  it
-    .runIf(existsSync(join(distDir(), "index.js")))
-    .each(DIRECTIONS.filter((d) => d.page === "dark").map((d) => d.id))(
-    "%s leaves no text in the dark",
-    async (id) => {
+  it.runIf(existsSync(join(distDir(), "index.js"))).each(
+    // Also in a colour of one's own (30.2), the hardest there is: deep blue
+    // gives the least light of any, and a sign or a spotlight in teal lit
+    // the surface under white text to 3.8:1 before it was dimmed.
+    DIRECTIONS.filter((d) => d.page === "dark").flatMap((d) => [
+      [d.id, "its own colours"],
+      [d.id, d.chosen ? "#0ea5b7" : "#1f3fff"],
+    ]),
+  )(
+    "%s in %s leaves no text in the dark",
+    async (id, accent) => {
       const attrs = (role: string) =>
         Object.entries(DIRECTIONS.find((d) => d.id === id)?.elements[role] ?? {})
           .map(([k, v]) => `${k}="${v}"`)
@@ -139,6 +145,7 @@ describe("renderPreview", () => {
         height: 480,
         software: true,
         direction: id,
+        ...(accent?.startsWith("#") ? { accent } : {}),
       });
       expect(r.mode).toBe("webgpu");
       expect(r.dim).toEqual([]);

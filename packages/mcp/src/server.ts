@@ -26,6 +26,7 @@ import {
   DIRECTIONS,
   MOVE_IDS,
   MOVES,
+  writeBrief,
 } from "../../core/src/design.ts";
 import { formatFindings, lintHtml, RULES } from "../../core/src/design-lint.ts";
 import { annotateHtml, summarize } from "./annotate-html.ts";
@@ -72,6 +73,15 @@ const failure = (tool: string, error: unknown) => ({
   content: [{ type: "text" as const, text: `${tool} failed: ${String(error)}` }],
 });
 
+const ACCENT = z
+  .string()
+  .regex(/^#([\da-f]{3}|[\da-f]{6})$/i)
+  .optional()
+  .describe(
+    "A colour of the page's own (#rrggbb) for the direction: a sign, a stage lamp or a halo takes " +
+      "it; daylight and flames stay as they are and it only tints the fill.",
+  );
+
 export function createServer(): McpServer {
   const server = new McpServer(
     { name: "penumbra", version: "0.0.0" },
@@ -105,6 +115,7 @@ export function createServer(): McpServer {
             "Light the page with this direction (see lighting_direction), aimed at its hero: " +
               "[data-hero], #hero or .hero, else the most prominent raised element.",
           ),
+        accent: ACCENT,
         moves: z
           .array(z.enum(MOVE_IDS as [string, ...string[]]))
           .optional()
@@ -332,16 +343,22 @@ export function createServer(): McpServer {
           })
           .optional()
           .describe("The hero element's box in document px; the light is aimed at it."),
+        accent: ACCENT,
       },
     },
-    async ({ id, width = 1280, height = 800, hero }) => {
+    async ({ id, width = 1280, height = 800, hero, accent }) => {
       if (!id) {
         const list = DIRECTIONS.map(
           (d) => `- ${d.id} (${d.page} page): ${d.motive} For: ${d.suits}`,
         );
         return { content: [{ type: "text", text: list.join("\n") }] };
       }
-      const composed = composeDirection(id, { width, height, ...(hero ? { hero } : {}) });
+      const composed = composeDirection(id, {
+        width,
+        height,
+        ...(hero ? { hero } : {}),
+        ...(accent ? { accent } : {}),
+      });
       if (!composed) return failure("lighting_direction", `no direction "${id}"`);
       const { motive, avoid, elements } = composed.direction;
       return {
@@ -349,7 +366,7 @@ export function createServer(): McpServer {
           { type: "text", text: JSON.stringify(composed.options, null, 2) },
           {
             type: "text",
-            text: `Motive: ${motive}\nAvoid: ${avoid}\nElements: ${JSON.stringify(elements)}`,
+            text: `Motive: ${motive}\nAvoid: ${avoid}\nElements: ${JSON.stringify(elements)}\nFor LIGHTING.md (npx penumbra-light check holds the page to it):\n${writeBrief(composed.options, elements)}`,
           },
         ],
       };

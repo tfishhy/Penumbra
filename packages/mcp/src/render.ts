@@ -24,6 +24,8 @@ export interface PreviewInput {
   options?: Record<string, unknown>;
   /** A lighting direction (penumbra-light/design), aimed at the page's hero; `options` win over it. */
   direction?: string;
+  /** A colour of the page's own for the direction (DesignFrame.accent). */
+  accent?: string;
   /** Moves applied to the scene, in order: "bolder", "softer"… */
   moves?: string[];
   /**
@@ -164,7 +166,7 @@ async function light(
 
 /** The scene to preview: the direction around the hero, the caller's options, then the moves. */
 export function sceneFor(
-  input: Pick<PreviewInput, "direction" | "moves" | "options" | "width" | "height">,
+  input: Pick<PreviewInput, "direction" | "accent" | "moves" | "options" | "width" | "height">,
   hero: Box | null,
 ): Record<string, unknown> {
   let options: Record<string, unknown> = {};
@@ -173,6 +175,7 @@ export function sceneFor(
       width: input.width ?? 1280,
       height: input.height ?? 800,
       ...(hero ? { hero } : {}),
+      ...(input.accent ? { accent: input.accent } : {}),
     });
     if (!composed) throw new Error(`No direction "${input.direction}".`);
     options = { ...composed.options };

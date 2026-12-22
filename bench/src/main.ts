@@ -20,10 +20,15 @@ import { droppedFrames, estimateRefreshMs, round, type Summary, summarize } from
  *      do. Each tick forces a layout read, but nothing lit moves, so the
  *      engine should draw nothing;
  *   4. scroll: `duration` s of continuous scrolling, one step per frame,
- *      bouncing at the ends, recording every frame.
+ *      bouncing at the ends, recording every frame; longer on a host so slow
+ *      that it draws under MIN_FRAMES in that time (at most MORE_SECONDS
+ *      more): the median of three or four frames is luck.
  * Results appear as a table and as JSON (also on window.__bench, and
  * body[data-bench-done] is set for the Playwright harness).
  */
+
+const MIN_FRAMES = 12;
+const MORE_SECONDS = 8;
 
 const params = new URLSearchParams(location.search);
 const n = Math.max(1, Number(params.get("n") ?? 100));
@@ -248,7 +253,7 @@ async function run(scene: Scene, engineFrames: FrameStats[]): Promise<Result> {
       gpu.push(g);
       lastGpu = g;
     }
-    if (now >= end) break;
+    if (now >= end && (frameMs.length >= MIN_FRAMES || now >= end + MORE_SECONDS * 1000)) break;
   }
 
   const refreshMs = estimateRefreshMs(frameMs);

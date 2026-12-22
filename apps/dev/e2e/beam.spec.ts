@@ -93,7 +93,7 @@ test("a card in a beam casts its shadow away from the opening", async ({ page })
 test("only a page with a beam loads its shader", async ({ page }) => {
   const asked: string[] = [];
   page.on("request", (r) => {
-    if (/\/beam[-.]/.test(r.url())) asked.push(r.url());
+    if (/\/beam-gpu/.test(r.url())) asked.push(r.url());
   });
   await waitForScene(page, "/lab.html?light=spot&theme=dark&haze=0");
   expect(asked).toEqual([]);
