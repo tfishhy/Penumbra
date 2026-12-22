@@ -120,6 +120,14 @@ interface LightBase {
   /** The pulse's period, seconds (default 2). */
   pulsePeriod?: number;
   /**
+   * How it comes on, when it is added or was out: `"fade"` in, warm up like
+   * the filament of a `"bulb"`, or strike like a `"neon"` sign. About a
+   * second. At once under prefers-reduced-motion and without WebGPU.
+   */
+  startUp?: "fade" | "bulb" | "neon";
+  /** With `startUp`: how long to wait first, ms (default 0). */
+  delay?: number;
+  /**
    * A pattern the light casts through (a gobo): window panes, blinds,
    * leaves or water. Not for sky (ambient) lights. WebGPU only. See
    * LightPattern.
@@ -223,6 +231,11 @@ interface HungLight extends PositionedLight {
    * nothing matches it fades out where it was. At once under reduced motion.
    */
   follow?: number;
+  /**
+   * `"view"`: the light is out until the element it belongs to is on screen,
+   * then comes on, with its `startUp` if it has one, and stays on.
+   */
+  when?: "view";
 }
 
 export interface PointLight extends HungLight {

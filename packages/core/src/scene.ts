@@ -241,14 +241,11 @@ export function preload(): void {
  * page's `[data-depth]` elements (or explicit slabs in manual mode); without
  * it, the CSS fallback writes box-shadows (see css-renderer.ts).
  */
-/** How long the cursor light takes to fade in or out (ms). */
-const CURSOR_FADE_MS = 300;
 /**
  * Animation alone is sent at most this often (roadmap 22.3): 30 fps less a
  * margin for frame-time jitter, so every 2nd frame at 60 Hz, every 4th at 120.
  */
 const MOTION_MS = 1000 / 30 - 4;
-const TOUCH_EVENTS = ["touchstart", "touchmove", "touchend", "touchcancel"] as const;
 
 export function createScene(options: SceneOptions = {}): Scene {
   const root = options.root ?? document.body;
@@ -333,126 +330,50 @@ export function createScene(options: SceneOptions = {}): Scene {
     }));
   };
 
-  // Cursor lights follow the pointer, in viewport px. Until the pointer has
-  // moved over the page (or after it leaves), they're switched off.
-  let pointer: { x: number; y: number } | null = null;
-  // Follow-spots (a spotlight whose target is "cursor") aim at the pointer
-  // in document px, so they keep their aim when the pointer leaves, and
-  // re-aim on scroll (the point under a still pointer moves).
-  let aim: { x: number; y: number } | null = null;
-  // The cursor fades in when the pointer arrives and out when it leaves
-  // (CURSOR_FADE_MS): by day it dims the page outside its pool (16.1-16.2),
-  // and the whole page shouldn't jump each time the pointer crosses its
-  // edge. `presence` scales the cursor's strength and intensity; after a
-  // fade out the pointer is dropped and the cursor is off, as before.
-  let presence = 0;
-  let presenceFade: { from: number; to: number; t0: number } | null = null;
-  const fadeCursor = (to: number) => {
-    if (presenceFade?.to === to || (!presenceFade && presence === to)) return;
-    if (prefs.current.reducedMotion || mode === "css" || typeof performance === "undefined") {
-      presence = to;
-      presenceFade = null;
-      if (to === 0) pointer = null;
-      return;
-    }
-    presenceFade = { from: presence, to, t0: performance.now() };
+  // Code that only some pages need loads with the first light that needs
+  // it; settled() and `ready` wait for it.
+  let loading: Promise<unknown> | undefined;
+  const load = <T>(code: Promise<T>, then: (module: T) => void) => {
+    loading = Promise.all([
+      loading,
+      code.then(
+        (m) => {
+          if (!destroyed) then(m);
+        },
+        (error: unknown) => console.warn("penumbra: part of the lighting failed to load", error),
+      ),
+    ]);
   };
-  // At night a page lit only by the pointer would stay black until the
-  // pointer arrives, and on a touch screen it never hovers. So until it
-  // does, the cursor rests at the viewport's centre, as strong as the night
-  // is dark (by day, nothing: 16.2's behaviour), and a follow-spot aims
-  // there (roadmap 18.2).
-  const resting = () => pointer === null && night > 0 && typeof window !== "undefined";
-  // The centre of what is on screen: the visual viewport, in the layout
-  // viewport's px (where pointer events and lights live). On a phone page
-  // wider than the screen, mobile browsers widen the layout viewport
-  // (innerWidth 760 on a 390 px screen), so its centre is off screen
-  // (roadmap 20.1); the visual viewport also follows a pinch-zoom.
-  const restPoint = () => {
-    const v = window.visualViewport;
-    return v
-      ? { x: v.offsetLeft + v.width / 2, y: v.offsetTop + v.height / 2 }
-      : { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+
+  // Lights that follow the pointer (cursor.ts): out until their code is
+  // here. It is told of the first move it missed, if there was one.
+  let cursor: import("./cursor.ts").Cursor | undefined;
+  let cursorLoading = false;
+  const isCursor = (l: Light) => l.type === "cursor" || followsCursor(l);
+  const loadCursor = () => {
+    if (cursorLoading || typeof window === "undefined") return;
+    cursorLoading = true;
+    let missed: PointerEvent | undefined;
+    const onMove = (e: PointerEvent) => {
+      missed = e;
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    load(import("./cursor.ts"), (m) => {
+      window.removeEventListener("pointermove", onMove);
+      cursor = m.createCursor({
+        night: () => night,
+        still: () => prefs.current.reducedMotion || mode === "css",
+        changed: () => applyLights(true),
+      });
+      if (missed) cursor.follow(missed);
+      else applyLights(true);
+    });
   };
-  const sentPointer = () => pointer ?? (resting() ? restPoint() : null);
-  const withPresence = (lights: Light[]) => {
-    const p = resting() ? Math.min(night, 1) : presence;
-    return p >= 1
-      ? lights
-      : lights.map((l) =>
-          l.type === "cursor" ? { ...l, strength: l.strength * p, intensity: l.intensity * p } : l,
-        );
-  };
-  const reAim = () => {
-    if (pointer) aim = { x: pointer.x + window.scrollX, y: pointer.y + window.scrollY };
-  };
-  // The pointer (or a finger, below) is at (x, y): the cursor follows it.
-  const follow = ({ clientX: x, clientY: y }: { clientX: number; clientY: number }) => {
-    glide = null;
-    pointer = { x, y };
-    fadeCursor(1);
-    reAim();
-    applyLights(true);
-  };
-  const onScroll = () => {
-    reAim();
-    applyLights(true);
-  };
-  // When the pointer leaves or a finger lifts: by day the cursor fades out
-  // where it was; at night it glides back to the resting point over
-  // CURSOR_FADE_MS, easing to the resting strength, so the light doesn't go
-  // out under the finger and pop back on in the middle (roadmap 21.1). A
-  // follow-spot keeps its aim either way.
-  let glide: { from: { x: number; y: number }; t0: number } | null = null;
-  const lift = () => {
-    if (pointer && night > 0 && !prefs.current.reducedMotion && mode !== "css") {
-      glide = { from: pointer, t0: performance.now() };
-      fadeCursor(Math.min(night, 1));
-    } else fadeCursor(0);
-    applyLights(true);
-  };
-  const onPointerLeave = (e: PointerEvent) => {
-    // A finger's pointer leaves on every lift, and the browser cancels it
-    // when a drag becomes a scroll: touch events below follow the finger.
-    if (e.pointerType !== "touch") lift();
-  };
-  // A finger: touch events keep coming while the page scrolls under it
-  // (pointer events stop at the first pan), so the light stays under it.
-  const onTouch = (e: TouchEvent) => {
-    const t = e.touches[0];
-    if (t) follow(t);
-    else lift();
-  };
-  // A pan or pinch moves what is on screen, and the resting cursor with it.
-  const onViewport = () => {
-    if (resting()) applyLights(true);
-  };
-  let tracking = false;
-  const trackPointer = (on: boolean) => {
-    if (on === tracking) return;
-    tracking = on;
-    const html = document.documentElement;
-    if (on) {
-      window.addEventListener("pointermove", follow, { passive: true });
-      html.addEventListener("pointerleave", onPointerLeave);
-      for (const t of TOUCH_EVENTS) window.addEventListener(t, onTouch, { passive: true });
-      window.visualViewport?.addEventListener("scroll", onViewport, { passive: true });
-      window.visualViewport?.addEventListener("resize", onViewport, { passive: true });
-    } else {
-      window.removeEventListener("pointermove", follow);
-      html.removeEventListener("pointerleave", onPointerLeave);
-      for (const t of TOUCH_EVENTS) window.removeEventListener(t, onTouch);
-      window.visualViewport?.removeEventListener("scroll", onViewport);
-      window.visualViewport?.removeEventListener("resize", onViewport);
-    }
-  };
-  let following = false;
-  const trackScroll = (on: boolean) => {
-    if (on === following) return;
-    following = on;
-    if (on) window.addEventListener("scroll", onScroll, { passive: true });
-    else window.removeEventListener("scroll", onScroll);
-  };
+  const send = (lights: Light[]) =>
+    renderer?.setLights(
+      cursor ? cursor.present(lights) : lights.filter((l) => !isCursor(l)),
+      cursor?.at() ?? null,
+    );
 
   // Flickering and pulsing lights: while any is on (and WebGPU draws), a
   // frame loop re-sends them as they are at that moment (animateLight).
@@ -468,7 +389,13 @@ export function createScene(options: SceneOptions = {}): Scene {
   let fade: { from: Light[]; t0: number; ms: number } | null = null;
   let nightFade: { from: number; t0: number; ms: number } | null = null;
   let ease: typeof import("./ease.ts") | undefined;
-  const easing = () => (fade || nightFade || presenceFade || glide) && mode !== "css" && !destroyed;
+  // Lights coming on (start-up.ts, loaded with the first that has a
+  // `startUp`): whether any still is, and since when they may be seen.
+  let starts: import("./start-up.ts").StartUps | undefined;
+  let starting = false;
+  let seenFrom = 0;
+  const easing = () =>
+    (fade || nightFade || cursor?.fading || (starting && seenFrom)) && mode !== "css" && !destroyed;
   const share = (f: { t0: number; ms: number }, now: number) =>
     ease ? ease.smooth((now - f.t0) / f.ms) : 0;
   // One step of the frame loop: eases and animated lights as they are at
@@ -483,7 +410,7 @@ export function createScene(options: SceneOptions = {}): Scene {
     // glide under way) is sent at most every MOTION_MS: motes and flames
     // read as continuous at 30 fps, and a 120 Hz screen would otherwise
     // draw them 120 times a second. Fades and glides go every frame.
-    const changing = !!(nightFade || presenceFade || glide || fade);
+    const changing = !!easing();
     if (!changing && now - motionAt < MOTION_MS && shown.some(isAnimated)) return;
     motionAt = now;
     if (nightFade) {
@@ -492,29 +419,7 @@ export function createScene(options: SceneOptions = {}): Scene {
       renderer?.setNight(nightSent);
       if (t >= 1) nightFade = null;
     }
-    if (presenceFade) {
-      const f = presenceFade;
-      const t = Math.min((now - f.t0) / CURSOR_FADE_MS, 1);
-      presence = f.from + (f.to - f.from) * t * t * (3 - 2 * t);
-      if (t >= 1) {
-        presenceFade = null;
-        if (f.to === 0) pointer = null;
-      }
-    }
-    if (glide) {
-      const t = Math.min((now - glide.t0) / CURSOR_FADE_MS, 1);
-      const k = t * t * (3 - 2 * t);
-      const to = restPoint();
-      const { from } = glide;
-      pointer = { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k };
-      // A follow-spot isn't re-aimed: it keeps its aim where the pointer
-      // left, as an operator holds the spot where the performer exited
-      // (roadmap 10.2). Only the cursor light goes back to rest.
-      if (t >= 1) {
-        glide = null;
-        pointer = null; // resting from here, at the same point and strength
-      }
-    }
+    cursor?.step(now);
     let base = shown;
     if (fade) {
       const t = share(fade, now);
@@ -522,12 +427,14 @@ export function createScene(options: SceneOptions = {}): Scene {
       if (t >= 1) fade = null;
     }
     sent = base;
-    renderer?.setLights(
-      // Animated lights as they are now (animate-light.ts, loaded the
-      // first time one is shown; held still for the frame or two before).
-      withPresence(base).map((l) => (motion ? motion.animateLight(l, now / 1000) : l)),
-      sentPointer(),
-    );
+    if (starting) {
+      // (Out until it is known how they come on.)
+      base = starts?.at(base, now, seenFrom) ?? base.filter((l) => !l.startUp);
+      starting = starts?.busy ?? true;
+    }
+    // Animated lights as they are now (animate-light.ts, loaded the
+    // first time one is shown; held still for the frame or two before).
+    send(motion ? base.map((l) => motion?.animateLight(l, now / 1000) ?? l) : base);
     if (!easing() && !shown.some(isAnimated)) runAnimation(false);
   };
   const animate = (now: number) => {
@@ -536,7 +443,10 @@ export function createScene(options: SceneOptions = {}): Scene {
   };
   const startEase = (ms: number | undefined) => {
     if (!(ms && ms > 0) || prefs.current.reducedMotion || mode === "css") return false;
-    if (!ease) void import("./ease.ts").then((m) => (ease = m));
+    if (!ease)
+      load(import("./ease.ts"), (m) => {
+        ease = m;
+      });
     return true;
   };
   // setLights/setPreset with a duration: ease from the lights now shown.
@@ -548,7 +458,9 @@ export function createScene(options: SceneOptions = {}): Scene {
   let motion: typeof import("./animate-light.ts") | undefined;
   const runAnimation = (on: boolean) => {
     if (on && !motion && shown.some(isAnimated))
-      void import("./animate-light.ts").then((m) => (motion = m));
+      load(import("./animate-light.ts"), (m) => {
+        motion = m;
+      });
     // In the renderer's own frames where it offers them (the main thread's
     // WebGPU), else a frame loop of its own (the worker).
     if (stepping !== renderer) {
@@ -578,13 +490,10 @@ export function createScene(options: SceneOptions = {}): Scene {
   let emboss: ReturnType<typeof import("./emboss-dom.ts").createEmboss> | null = null;
   let embossLoading = false;
 
-  // fromPointer: a cursor move, which doesn't re-check the page for
-  // embossed text (light, theme and preference changes do).
   // Lights that belong to elements (hang.ts), loaded with the first one;
   // until then they are out.
   let hangers: import("./hang.ts").Hangers | null = null;
   let hanging = false;
-  let loading: Promise<void> | undefined;
   const hang = (lights: Light[]): Light[] => {
     if (!lights.some(isHung) || typeof document === "undefined") {
       hangers?.destroy();
@@ -594,8 +503,7 @@ export function createScene(options: SceneOptions = {}): Scene {
     }
     if (!hanging) {
       hanging = true;
-      loading = import("./hang.ts").then((m) => {
-        if (destroyed) return;
+      load(import("./hang.ts"), (m) => {
         hangers = m.createHangers((ms) => {
           if (ms) fadeFrom({ duration: ms });
           applyLights(true);
@@ -606,17 +514,16 @@ export function createScene(options: SceneOptions = {}): Scene {
     return hangers ? hangers.place(lights) : lights.filter((l) => !isHung(l));
   };
 
+  // fromPointer: a cursor move, which doesn't re-check the page for
+  // embossed text (light, theme and preference changes do).
   function applyLights(fromPointer = false) {
     const adapted = adaptLights(configuredLights(), prefs.current);
-    const spots = adapted.some(followsCursor);
-    const rest = resting() ? restPoint() : null;
-    const lights = aimAtCursor(
-      hang(adapted),
-      aim ?? (rest && { x: rest.x + window.scrollX, y: rest.y + window.scrollY }),
-    );
+    const following = adapted.some(isCursor);
+    if (following) loadCursor();
+    const lights = aimAtCursor(hang(adapted), cursor?.aim() ?? null);
     if (emboss) {
       if (!fromPointer) emboss.rescan();
-      emboss.update(lights, pointer, currentTheme() === "dark");
+      emboss.update(lights, cursor?.pointer ?? null, currentTheme() === "dark");
     } else if (
       !fromPointer &&
       !embossLoading &&
@@ -624,21 +531,24 @@ export function createScene(options: SceneOptions = {}): Scene {
       document.querySelector("[data-depth-text]")
     ) {
       embossLoading = true;
-      void import("./emboss-dom.ts").then((m) => {
-        if (destroyed) return;
+      load(import("./emboss-dom.ts"), (m) => {
         emboss = m.createEmboss({ embossShadows, keyShadowDirection }, document);
         applyLights();
       });
     }
     shown = lights;
+    starting = !prefs.current.reducedMotion && lights.some((l) => l.startUp);
+    if (starting && !starts)
+      load(import("./start-up.ts"), (m) => {
+        starts ??= m.createStartUps();
+      });
     // Both renderers follow a cursor light (the fallback with box-shadows);
     // only WebGPU animates.
-    trackPointer(spots || lights.some((l) => l.type === "cursor"));
-    trackScroll(spots);
+    cursor?.track(following, adapted.some(followsCursor));
     runAnimation(!destroyed && mode !== "css" && (lights.some(isAnimated) || !!easing()));
     if (easing()) return; // the frame loop sends them, eased
     sent = lights;
-    renderer?.setLights(withPresence(lights), sentPointer());
+    send(lights);
   }
   if (typeof document !== "undefined") {
     readMarkup();
@@ -711,7 +621,10 @@ export function createScene(options: SceneOptions = {}): Scene {
     // Ready means the GPU's pipelines for what was set (adopt applied it
     // all) have compiled, off the page's thread. Not for the page's
     // elements: that needs a frame, and a hidden tab draws none.
+    await loading;
     await renderer?.settled?.(false);
+    seenFrom = performance.now() + (fader ? fade : 0);
+    if (starting) applyLights(true);
     if (fader && next && !destroyed) {
       // Marked while it runs, so a page (or a test) can wait for it.
       next.surface?.setAttribute("data-penumbra-fading", "");
@@ -761,9 +674,8 @@ export function createScene(options: SceneOptions = {}): Scene {
     // (the pointer already moving, a setNight with a duration): finish it,
     // or the cursor's would never end and its light stay off for good.
     if (mode === "css") {
-      if (presenceFade) presence = presenceFade.to;
-      if (glide || (presenceFade && !presence)) pointer = null;
-      fade = nightFade = presenceFade = glide = null;
+      cursor?.finish();
+      fade = nightFade = null;
     }
     // Everything configured so far (slabs were passed at creation).
     renderer?.setQuality(quality);
@@ -893,8 +805,7 @@ export function createScene(options: SceneOptions = {}): Scene {
     destroy() {
       if (destroyed) return;
       destroyed = true;
-      trackPointer(false);
-      trackScroll(false);
+      cursor?.track(false, false);
       runAnimation(false);
       emboss?.destroy();
       hangers?.destroy();

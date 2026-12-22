@@ -1,0 +1,113 @@
+// How a light comes on (`startUp`): loaded by the scene with the first light
+// that has one. It dims and colours lights over their first second, then
+// leaves them alone.
+import type { Light } from "./light.ts";
+import { parseColor } from "./material.ts";
+
+export type StartUp = "fade" | "bulb" | "neon";
+
+const smooth = (x: number) => {
+  const t = Math.min(Math.max(x, 0), 1);
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * A neon sign's gas needs a few tries to stay lit: [ms, brightness], straight
+ * lines between. Two strikes, then it holds, dim at first, since the gas
+ * brightens as it warms. That makes two flashes in its first half second:
+ * more than three in a second can cause seizures (WCAG 2.3.1), so no more
+ * may be added.
+ */
+const NEON: readonly (readonly [number, number])[] = [
+  [0, 0],
+  [30, 0.6],
+  [90, 0.5],
+  [120, 0.04],
+  [260, 0.04],
+  [290, 0.85],
+  [360, 0.7],
+  [400, 0.12],
+  [520, 0.12],
+  [560, 0.7],
+  [1000, 1],
+];
+/** How long each takes, ms. */
+export const START_MS: Record<StartUp, number> = { fade: 800, bulb: 900, neon: 1000 };
+
+/**
+ * How bright a light is (0..1) `ms` after it was switched on.
+ *
+ * bulb: the filament heats toward its working temperature T as 1 − e^(−t/τ),
+ * and what it gives off that can be seen goes up with about the third power
+ * of that here (the eye's own curve taken off the T^7 or so it really is):
+ * nothing for a moment, then quickly up, then slowly to full.
+ */
+export function startLevel(kind: StartUp, ms: number): number {
+  if (ms <= 0) return 0;
+  if (ms >= START_MS[kind]) return 1;
+  if (kind === "fade") return smooth(ms / START_MS.fade);
+  if (kind === "bulb") {
+    const heat = (t: number) => (1 - Math.exp(-t / 170)) ** 3;
+    return heat(ms) / heat(START_MS.bulb);
+  }
+  const i = NEON.findIndex(([t]) => t > ms);
+  const [t0, k0] = NEON[i - 1] as readonly [number, number];
+  const [t1, k1] = NEON[i] as readonly [number, number];
+  return k0 + ((k1 - k0) * (ms - t0)) / (t1 - t0);
+}
+
+/** A filament that has only begun to glow. */
+const EMBER = [1, 0.36, 0.08] as const;
+/** What the haze keeps while the light is out: at 0 its shader would be swapped out and back. */
+const HAZE_LEFT = 0.01;
+
+/** `light` at a brightness of k: `startLevel`, for its start-up. */
+export function startingLight(light: Light, k: number): Light {
+  const out = { ...light, strength: light.strength * k, intensity: light.intensity * k };
+  if (light.haze) out.haze = light.haze * Math.max(k, HAZE_LEFT);
+  if (light.startUp === "bulb") {
+    const c = parseColor(light.color) ?? [1, 1, 1];
+    out.color = `rgb(${c.map((v, i) => Math.round(255 * (v + ((EMBER[i] ?? v) - v) * (1 - k)))).join(" ")})`;
+  }
+  return out;
+}
+
+export interface StartUps {
+  /** The lights as they are at `now` (ms); none starts before `from`. */
+  at(lights: readonly Light[], now: number, from: number): Light[];
+  /** Whether any was still coming on, the last time. */
+  readonly busy: boolean;
+}
+
+/**
+ * Follows which lights are on. A light comes on when it is new in its place
+ * in the list, was out, or had no such start-up before: so sending the same
+ * lights again, moved or in another colour, starts nothing over.
+ */
+export function createStartUps(): StartUps {
+  let known: ({ kind: string; born: number } | null)[] = [];
+  let busy = false;
+  return {
+    get busy() {
+      return busy;
+    },
+    at(lights, now, from) {
+      busy = false;
+      const was = known;
+      known = lights.map((l, i) => {
+        if (!(l.strength > 0 || l.intensity > 0)) return null;
+        const kind = `${l.type} ${l.startUp}`;
+        const k = was[i];
+        return k?.kind === kind ? k : { kind, born: Math.max(now, from) };
+      });
+      return lights.map((l, i) => {
+        const on = known[i];
+        if (!l.startUp || !on) return l;
+        const k = startLevel(l.startUp, now - on.born - (l.delay ?? 0));
+        if (k >= 1) return l;
+        busy = true;
+        return startingLight(l, k);
+      });
+    },
+  };
+}

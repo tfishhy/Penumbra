@@ -229,6 +229,17 @@ Every setting can change while the page runs: call `setLights` again, with a `du
 
 **Flicker and pulse:** every light also takes `flicker` (0..1: a candle's irregular waver of brightness and shadow, a few times a second; a flickering point or spot light's position also trembles by up to 3 px, so its shadows dance) and `pulse` (0..1: a slow breathing down by that share and back, once per `pulsePeriod` seconds, default 2, like a neon sign). While any light animates, the scene re-sends it up to 30 times a second (WebGPU only); otherwise nothing runs. Under `prefers-reduced-motion` they hold still at full brightness.
 
+**Coming on:** every light takes `startUp`: how it comes on when it is added, or was out. `"fade"` eases in (0.8 s), `"bulb"` warms up as a filament does, from ember red (0.9 s), and `"neon"` strikes twice before it holds (1 s). `delay` (ms) makes it wait first, so several come on one after another. Sending the same lights again, moved or in another colour, starts nothing over. On page load they wait for the lighting's own fade-in. No start-up flashes more than three times in a second, the limit in WCAG 2.3.1; keep it so when you give several neon lights delays close together. At once under `prefers-reduced-motion` and without WebGPU.
+
+```ts
+scene.setLights([
+  { type: "tube", at: "#sign", x1: -120, x2: 120, y1: 0, y2: 0, startUp: "neon", glare: 0.6 },
+  { type: "point", at: "#lamp", startUp: "bulb", delay: 700 },
+]);
+```
+
+**Waiting to be seen:** `when: "view"` on a light that belongs to an element (`at`, or `target`) leaves it out until that element is on screen, well inside the edge, then brings it on, with its `startUp` if it has one. It stays on after that. The light still counts toward the eight.
+
 **Time of day:** `sunAt(time)` returns the sun's `angle`, `elevation`, `color`, `strength`, `intensity` and `softness` for a time: hours since midnight (`17.5`), `"HH:MM"` or a `Date` (local time). Use it as `scene.setLight(sunAt("18:30"))` or `{ type: "directional", ...sunAt(9) }`. The sun rises at 6:00 on the left of the screen (shadows fall right), is highest (65°) and white at noon (shadows fall down), and sets at 18:00 on the right (shadows fall left). Low suns are warm (dawn a little pinker, dusk more orange) with longer, softer, fainter shadows. At night a faint, cool moon stands in. A simple model of a day, not an astronomical one.
 
 Any light also takes `temperature` in kelvin instead of a `color`, as lighting people give it: 1800 a candle, 2700 a household bulb, 4000 a cool-white tube, 5500 midday sun, 6500 overcast daylight (white), 10000 blue sky (it wins over a `color` given too; see `kelvinColor`).

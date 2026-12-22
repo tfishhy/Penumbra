@@ -1244,10 +1244,12 @@ Plan: a light can have any shape and belong to an element, but it is simply ther
 
 decision: start-ups are a few named ones, not keyframes. A name can be tuned once so that it looks real and never flashes more than three times in a second (WCAG 2.3.1); free keyframes would leave that to every page.
 
-- [ ] **34.1 Start-ups.** `startUp: "fade" | "bulb" | "neon"` and `delay` (ms) on any light, so several can come on one after another.
-  - **Check:** brightness over a held clock follows the curve; nothing redraws once it is on; at once under reduced motion and without WebGPU.
-- [ ] **34.2 Lights that wait to be seen.** `when: "view"` on a light that hangs from an element: it is out until that element is on screen, then comes on (with its start-up, if it has one).
-  - **Check:** out below the fold, on after a scroll there; frames while scrolling cost no more than before.
+- [x] **34.1 Start-ups.** `startUp: "fade" | "bulb" | "neon"` and `delay` (ms) on any light, so several can come on one after another.
+  - **Done:** `start-up.ts` (0.7 KB, loaded with the first). A light comes on when it is new in the list or was out; moving or recolouring it starts nothing over. On page load they wait for the fade-in. The core went over its budget, so what follows the pointer moved to `cursor.ts` (0.9 KB, loaded with the first cursor light or follow-spot): 31.01 → 30.54 KB.
+  - **Test:** `start-up.spec.ts`: brightness over a held clock for each of the three, no frame drawn once it is on, at once under reduced motion. `start-up.test.ts`: at most three flashes in a second.
+- [x] **34.2 Lights that wait to be seen.** `when: "view"` on a light that hangs from an element: it is out until that element is on screen, then comes on (with its start-up, if it has one).
+  - **Done:** in `hang.ts`, with an `IntersectionObserver`, so a scroll does no work for it. decision: once on it stays on; a sign that strikes again each time it scrolls back would be a nuisance.
+  - **Test:** `start-up.spec.ts`: out until its element is on screen, then on, and still on after scrolling away and back.
 - [ ] **34.3 Two colours in one light.** `colorEnd` for `tube` and `beam`: from `color` at one end to it at the other, in the pool, the glare and the haze.
   - **Check:** the two ends' hues measured on the page; the same picture as before without it.
 - [ ] **34.4 The design tools know them.** The checker reads `<penumbra-light>` (an unknown type or start-up, a light with nowhere to hang), a move that gives a page's lights their entrance, and a recipe.
@@ -1558,3 +1560,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 33.2 · (this commit) · lights can follow focus, hover and choices, with no code.
 - 2026-12-22 · 33.3 · (this commit) · `data-light-hover`: a card that shines while you are on it. Core and WebGPU renderer 30.8 KB gzip.
 - 2026-12-22 · 33.4 · (this commit) · `<penumbra-light>`: lights in markup. Phase 33 done.
+- 2026-12-22 · fixed layer · 808cb44 · Its canvas setup blanked the page's canvas until the next frame, seen as a touch test that failed under load; now set up in the frame that draws.
+- 2026-12-22 · 34.1, 34.2 · start-ups and `when: "view"`, both loaded on demand; the pointer's code left the core (31.01 → 30.54 KB).

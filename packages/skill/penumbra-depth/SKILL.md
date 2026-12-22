@@ -115,6 +115,7 @@ Start with **no `lights`**: the theme's sun (upper left) and sky fit almost ever
 - Light that comes from somewhere on the page (a door, a lamp's shade, a slot): `beam`, from an opening, spreading along the page. `shape` cuts it to a ray, a half circle, a ring, a rectangle, or `outline` to an SVG path. On a dark page give it `haze: 0.2` to be seen.
 - A light that belongs to something on the page: `at: "#lamp"` (with `from: "bottom"` for an edge) instead of page coordinates, and `target: "#hero"` on a `spot` or `beam`. Prefer these to `x` and `y`: they survive a reflow and a phone.
 - The same in markup, in any framework: `<penumbra-light type="beam" from="bottom" spread="60">` inside the element it hangs from (`import "penumbra-light/element"`). Attributes are the light's fields, with dashes.
+- An entrance: `startUp: "bulb"` for a lamp, `"neon"` for a sign, `"fade"` for the rest, with `delay` to stagger two or three. Further down the page add `when: "view"`, so it happens when someone gets there. Once per light; not on a screen people open all day.
 - A stage or spotlight moment: `spot` with `target: "cursor"`.
 - A dim, moody screen: `night: 0.7` with lamps placed where the light should be.
 - A lamp or sign that should look switched on: `glare: 0.6` (white at its core, its colour around it); on an element, `data-light data-glare="0.6 80 3"`. Keep text out of the core.
