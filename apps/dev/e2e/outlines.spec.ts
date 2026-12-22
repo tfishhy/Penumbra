@@ -92,3 +92,27 @@ test("text over two lines is two pieces, not the box round both", async ({ page 
   expect(below).toBeLessThan(150);
   expect(beside).toBeGreaterThan(205);
 });
+
+test("what fills a rounded card's corner is as round as the card", async ({ page }) => {
+  await waitForScene(page, "/outlines.html");
+  await drawn(page, () =>
+    page.evaluate(() => {
+      const main = document.querySelector("main");
+      if (!main) return;
+      main.style.display = "block";
+      main.innerHTML = `
+        <div id="card" data-depth="14" style="width:240px;height:200px;border-radius:40px;background:#fff;overflow:hidden">
+          <div data-depth="2" style="height:90px;background:#6a8caf"></div></div>
+        <div id="small" data-depth="14" style="width:240px;height:200px;margin-top:60px;border-radius:8px;background:#fff;overflow:hidden">
+          <div data-depth="12" style="width:80px;height:80px;border-radius:50%;background:#6a8caf"></div></div>`;
+    }),
+  );
+  const card = await box(page, "#card");
+  const small = await box(page, "#small");
+  const [corner, face] = await at(page, [
+    [card.right - 5, card.y + 5], // outside the card's round corner: its shade
+    [small.x + 74, small.y + 74], // outside the disc, in its shadow on the card
+  ]);
+  expect(corner).toBeLessThan(195); // the open page is 212
+  expect(face).toBeLessThan(225); // the card is white
+});

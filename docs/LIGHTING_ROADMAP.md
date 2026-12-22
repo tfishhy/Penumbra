@@ -2119,6 +2119,10 @@ Plan: `clip-path` was ignored (1.7), and browsers have `corner-shape` now. A tag
   - The shape code finishes the slab by itself now, so the corners' maths left the core: 30.99 to 30.90 KB. (Folding the materials' table into a helper saved nothing, gzipped, and was dropped.)
   - **Test:** `outlines.spec.ts`, "text over two lines is two pieces".
 
+- [x] **85.4 Corners cut by a rounded card.** A header image with a depth of its own, flush with the top of a card with `overflow: hidden`, was lit as a square there: outside of the card's round corners the page was as bright as the image, and the card's shadow broke off. A corner that lies in a rounded one of what cuts it is as round as that now, and less the further it has scrolled off it.
+  - decision: only for `overflow`. A `clip-path` on an ancestor is still not looked at (troubleshooting.md says so).
+  - **Test:** `outlines.spec.ts`, "what fills a rounded card's corner".
+
 Handoff (2026-12-22): Phases 29 to 84 are done; nothing is half done. Next: plan Phase 85. Notes:
 - Read CI for the last commit on `main` first. What failed on 2026-12-22 was in the tests and is fixed: fixed waits on a slow machine, and a pointer that Chromium remembers from an earlier test and tells a new page about (the cursor light comes on; see `tutorial-sun.spec.ts`).
 - `popups.ts` marks what opens over the page and lifts bars over what scrolls under them. When a test finds something lit that it didn't mark, start there. Try a change to it on real libraries: a page for each with esbuild, outside of the repository, takes minutes.
@@ -2549,3 +2553,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 84.2 · the switch and the choice work in right-to-left pages.
 - 2026-12-22 · 85.1, 85.2 · ad90162 · elements are lit by the outline CSS cuts; the wide shadows of shapes are smooth. Bench n=100 medium 480.7 ms (software).
 - 2026-12-22 · 85.3 · text over several lines is lit line by line; core 30.90 KB.
+- 2026-12-22 · 85.4 · what fills a rounded clip's corner is as round as it; core 31.00 KB. A read of 500 elements in 25 scroll boxes: 1.85 ms a scrolled frame (1.6 before), a full scan 16 ms as before.
