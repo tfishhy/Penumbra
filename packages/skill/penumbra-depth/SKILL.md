@@ -37,6 +37,7 @@ Full recipes: `docs/frameworks.md` in the repo.
 | "Bolder", "calmer", "warmer", "softer", "darker", "too much" | A **move**: [reference/moves.md](reference/moves.md). Change the lights, not the layout. |
 | "Does this look good?", "critique", "review", "polish" | [reference/critique.md](reference/critique.md): score it, rank what to fix, fix the top one. |
 | "Something creative", "surprise me" | [reference/ideas.md](reference/ideas.md): things only real lighting can do. |
+| The project uses Material UI, Radix, shadcn, Ant Design, Mantine, Bootstrap… | [reference/libraries.md](reference/libraries.md): what to mark, whose shadow to take off, what needs nothing. |
 
 ## Find the light first
 

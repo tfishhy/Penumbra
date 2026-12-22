@@ -1863,7 +1863,17 @@ Plan: seen in 64.4. A button half out of a table that scrolls had round corners 
 - Unit: core 663, MCP 57; lint and types clean. Core and renderer 30.92 KB gzip with WebGPU, 21.70 KB without.
 - No ADR. Tried and right as it is: a page read from right to left that scrolls sideways (a screenshot of one by the browser's own tool is shifted, with the engine and without).
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 to 63. So is Phase 64. So is Phase 65. Next: plan Phase 66. Notes:
+## Phase 66 — Light for a library's page
+
+Plan: the engine is right with component libraries now (Phases 63 to 65). What to do with them comes next: most assistants write pages with one.
+
+- decision: a reference in the skill rather than a package for each library: there is nothing to run, only what to mark and what to take off.
+
+- [x] **66.1 A reference for the assistants.** `reference/libraries.md` in the skill: what to mark in seven libraries, whose own shadow to take off and how, what needs nothing, and how to keep the page from looking like the library. Tried on the libraries themselves, but for shadcn/ui and Ionic.
+- [ ] **66.2 The checker reads the project.** It could see from `package.json` which library is used, and name the right way to take a shadow off.
+- [ ] **66.3 A page of a library in the gallery,** under a light of its own, to show it. Without a new dependency: Bootstrap's markup needs only its stylesheet.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 to 63. So is Phase 64. So is Phase 65. Next: 66.2. Notes:
 - Read CI for the last commit on `main` first.
 - `popups.ts` marks what opens over the page and lifts bars over what scrolls under them. When a test finds something lit that it didn't mark, start there. Try a change to it on real libraries: a page for each with esbuild, outside of the repository, takes minutes.
 - `playwright test home` runs everything when the checkout is under `/home`: name files as `e2e/home.spec.ts`.
@@ -2260,3 +2270,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 65.3 · room in the core.
 - 2026-12-22 · 65.4 · a menu put back is measured again. checkpoint: phase 65.
 - 2026-12-22 · 65.5 · a bar is raised only over what can pass under it.
+- 2026-12-22 · 66.1 · a reference for component libraries in the skill.

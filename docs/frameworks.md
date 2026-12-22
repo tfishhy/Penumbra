@@ -183,6 +183,8 @@ Menus, selects, date pickers, dialogs, drawers and toasts need nothing. Librarie
 - **The library's own shadow** stays under the light, a second one. Take it off if it shows: `elevation={0}`, `shadow="none"`, or `box-shadow: none`.
 - **To leave one alone,** put `data-unlit` on it, or on something it is in.
 
+What to write for each library, and how to take its own shadow off, is in [a table for the assistants](https://github.com/tfishhy/Penumbra/blob/main/packages/skill/penumbra-depth/reference/libraries.md), and good for people too.
+
 ## Web components and design systems
 
 Shoelace, Web Awesome, Material Web, Ionic, or components of your own: mark the element, as any other.
