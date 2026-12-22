@@ -9,7 +9,8 @@
  * repeats without a seam since its random numbers do (`wrap`).
  */
 import type { Light } from "./light.ts";
-import { shadowStep } from "./light.ts";
+import { falloff, shadowStep, spotReach } from "./light.ts";
+import { type Material, parseColor } from "./material.ts";
 import { METAL_FACE, TEXTURES, textureCode } from "./texture-names.ts";
 
 type Pair = readonly [number, number];
@@ -95,10 +96,84 @@ export function leanLight([x, y]: Pair, [lx, ly, lz]: readonly number[]): number
   return LEAN * (x * (lx ?? 0) + y * (ly ?? 0) + up * (lz ?? 0) - (lz ?? 0));
 }
 
+/** A surface a lamp shows in: its material, and the colour a metal reflects in. */
+export interface Shine {
+  of: Pick<Material, "sheen" | "shininess" | "anisotropy">;
+  colour?: string;
+}
+
+/** Where across a sheen its brightness is given, as shares of its radius. */
+const SHEEN_STOPS = [0, 0.15, 0.3, 0.45, 0.6, 0.8, 1];
+/** Less of one than this isn't seen, and isn't drawn. */
+const SHEEN_LEAST = 0.02;
+/** Nor more: the words on the surface stay readable. */
+const SHEEN_MOST = 0.3;
+
+/**
+ * The soft bright patch each lamp leaves on a glossy surface (roadmap 94.1), as
+ * gradients behind its content, in the px of its box.
+ *
+ * As in shadows.wgsl (Blinn–Phong): seen from straight above, a level surface
+ * d px to the side of a lamp h px over it reflects it by n·h, the height of the
+ * vector half-way between the lamp and the eye, which is √((1 + h/√(d² + h²)) / 2).
+ * To the power of the shininess, times the sheen. So it is brightest right under
+ * the lamp, and one next to a card brightens the card's near side.
+ */
+export function sheenOf(
+  { of, colour }: Shine,
+  box: NonNullable<Textured["box"]>,
+  z: number,
+  lights: readonly Light[],
+): string[] {
+  const { cx, cy, halfW = 0, halfH = 0 } = box;
+  // Brushed metal's grooves run along x and spread the light that way.
+  const wide = 1 / (1 - Math.min(of.anisotropy ?? 0, 0.8));
+  return lights.flatMap((l) => {
+    // (Not the cursor's: every card would be styled anew at every move.)
+    if (l.type !== "point" && l.type !== "spot" && l.type !== "area") return [];
+    const h = l.height - z;
+    if (h <= 0) return [];
+    const peak = of.sheen * l.intensity * (l.type === "spot" ? spotReach(l, cx, cy, z) : 1);
+    const at = (d: number) =>
+      Math.min(
+        peak * ((1 + h / Math.hypot(d, h)) / 2) ** (of.shininess / 2) * falloff(d, l.radius),
+        SHEEN_MOST,
+      );
+    const near = Math.hypot(
+      Math.max(Math.abs(l.x - cx) - halfW, 0) / wide,
+      Math.max(Math.abs(l.y - cy) - halfH, 0),
+    );
+    if (at(near) < SHEEN_LEAST) return [];
+    // As far as there is any of it, found by halves.
+    let [lo, hi] = [0, 20 * h];
+    for (let i = 0; i < 16; i++) {
+      const mid = (lo + hi) / 2;
+      if (at(mid) > SHEEN_LEAST / 10) lo = mid;
+      else hi = mid;
+    }
+    // Metal gives the light back in its own colour.
+    const own = colour ? parseColor(colour) : null;
+    const rgb = (parseColor(l.color) ?? [1, 1, 1]).map((v, i) =>
+      Math.round(255 * v * (own ? (1 + (own[i] ?? 1)) / 2 : 1)),
+    );
+    const stops = SHEEN_STOPS.map((t) => {
+      const a = Math.round(at(t * hi) * 500) / 500;
+      return `rgb(${rgb.join(" ")} / ${a}) ${100 * t}%`;
+    });
+    const px = (v: number) => `${Math.round(v)}px`;
+    const place = `${px(l.x - cx + halfW)} ${px(l.y - cy + halfH)}`;
+    return [`radial-gradient(${px(hi * wide)} ${px(hi)} at ${place}, ${stops.join(", ")})`];
+  });
+}
+
 interface Textured {
   el: HTMLElement;
   box: { cx: number; cy: number; halfW?: number; halfH?: number } | null;
   texture: string;
+  /** Its material, if a lamp shows in it (sheenOf). */
+  shine?: Shine | null;
+  /** How high it is. */
+  z?: number;
 }
 
 /** The unit vector to the light that shows most on an element, and how bright it is; null: only sky. */
@@ -238,16 +313,19 @@ export function createCssTextures() {
       const page: Textured[] = floor
         ? (grounds.length ? grounds : [document.body]).map((el) => ({ el, box, texture: floor }))
         : [];
-      for (const { el, box, texture } of [...page, ...all]) {
+      for (const { el, box, texture, shine, z = 0 } of [...page, ...all]) {
         const code = textureCode(texture);
         const metal = texture === METAL_FACE;
-        if (!(code || metal) || own.has(el)) continue;
+        if (!(code || metal || shine) || own.has(el)) continue;
         if (!marked.has(el) && getComputedStyle(el).backgroundImage !== "none") {
           own.add(el);
           continue;
         }
         const light = lightOn(lights, box);
-        const image = light && (metal ? metalFace(light, box ?? {}) : tile(code, light));
+        const face = light && (metal ? metalFace(light, box ?? {}) : code ? tile(code, light) : "");
+        const sheen = shine && box ? sheenOf(shine, box, z, lights) : [];
+        // The sheens on top. (`|` between: a gradient has commas of its own.)
+        const image = [...sheen, ...(face ? [face] : [])].join("|");
         if (!image) continue;
         if (!rules.has(image)) rules.set(image, rules.size);
         const id = String(rules.get(image));
@@ -260,9 +338,10 @@ export function createCssTextures() {
       // of the page's that names a colour alone and so clears the image.
       const text = [...rules]
         .map(([image, id]) => {
-          const [url, rest] = image.split(/(?<=\)) (?=0 0 \/)/);
-          // (A metal's covers it once: all that isn't said is the default.)
-          const size = rest ? rest.split("/ ")[1] : "auto";
+          const layers = image.split("|").map((layer) => layer.split(/(?<=\)) (?=0 0 \/)/));
+          const url = layers.map(([picture]) => picture).join(", ");
+          // (A sheen and a metal's face cover it once: "auto", the default.)
+          const size = layers.map(([, rest]) => (rest ? rest.split("/ ")[1] : "auto")).join(", ");
           return `[${MARK}="${id}"] { background-image: ${url} !important; background-size: ${size} !important; background-repeat: repeat !important; }`;
         })
         .join("\n");

@@ -80,7 +80,7 @@ test("without WebGPU a texture is behind the text, lit from where the light is",
   await waitForScene(page, "/notebook.html?renderer=css");
   const cover = page.locator(".cover");
   await expect(cover).toHaveAttribute("data-penumbra-grain", /\d/, { timeout: 30_000 });
-  const image = () => cover.evaluate((el) => getComputedStyle(el).backgroundImage.slice(0, 22));
+  const image = () => cover.evaluate((el) => getComputedStyle(el).backgroundImage);
   expect(await image()).toContain("data:image/png");
   // On the leather it varies; on the paper that lies on it, it doesn't.
   const b = await page.evaluate(() => {
@@ -164,4 +164,41 @@ test("a reader's settings: half the grain for more contrast, none in forced colo
   await expect(cover).toHaveAttribute("data-penumbra-grain", /\d/, { timeout: 30_000 });
   await page.emulateMedia({ forcedColors: "active" });
   expect(await cover.evaluate((el) => getComputedStyle(el).backgroundImage)).toBe("none");
+});
+
+test("without WebGPU a lamp leaves a soft bright patch on a glossy card (roadmap 94.1)", async ({
+  page,
+}) => {
+  await waitForScene(page, "/fixture.html?renderer=css");
+  await page.evaluate(() => {
+    for (const [id, material] of [
+      ["shiny", "plastic"],
+      ["dull", "matte"],
+    ]) {
+      const el = document.createElement("div");
+      el.id = id as string;
+      el.dataset.depth = "12";
+      el.dataset.material = material;
+      const top = id === "shiny" ? 40 : 240;
+      el.style.cssText = `position:fixed;left:40px;top:${top}px;width:400px;height:160px;background:#31507c`;
+      document.body.append(el);
+    }
+    const scene = (window as unknown as { penumbra: { setLights(l: unknown[]): void } }).penumbra;
+    scene.setLights([
+      { type: "ambient", strength: 0.3 },
+      { type: "point", x: 400, y: 220, height: 120, radius: 600, strength: 0.8 },
+    ]);
+  });
+  await expect(page.locator("#shiny")).toHaveAttribute("data-penumbra-grain", /\d/);
+  await expect(page.locator("#dull")).not.toHaveAttribute("data-penumbra-grain");
+  await page.waitForTimeout(300);
+  // Each at the near and the far end of the card.
+  const [near = [0], far = [0], dullNear = [0], dullFar = [0]] = await samplePixels(page, [
+    [380, 180],
+    [80, 80],
+    [380, 260],
+    [80, 360],
+  ]);
+  const gain = (a: ArrayLike<number>, b: ArrayLike<number>) => (a[0] ?? 0) - (b[0] ?? 0);
+  expect(gain(near, far)).toBeGreaterThan(gain(dullNear, dullFar) + 12);
 });

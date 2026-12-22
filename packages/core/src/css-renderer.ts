@@ -1,8 +1,8 @@
 import { createDocumentAnchor } from "./anchor.ts";
+import type { Shine } from "./css-texture.ts";
 import { hasComponents } from "./has-components.ts";
 import {
   type AreaLight,
-  aimOf,
   type BeamLight,
   type CursorLight,
   type DirectionalLight,
@@ -1881,6 +1881,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     bevel: number;
     /** Its grain (data-texture). */
     texture: string;
+    /** Its gloss, if lamps show in it (roadmap 94.1). */
+    shine: Shine | null;
     /** Glass's colour (for its tinted shadow), else null. */
     albedo: Rgb | null;
     box: LampBox | null;
@@ -1935,7 +1937,10 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     paintCuts();
     paintOutlines();
     if (textures) textures.paint(lit, lights, floorTexture);
-    else if (!texturesLoading && (floorTexture || lit.some((e) => e.texture))) {
+    else if (
+      !texturesLoading &&
+      (floorTexture || lit.some((e) => e.texture || (e.shine && lampsOn)))
+    ) {
       texturesLoading = true;
       import("./css-texture.ts").then(
         (m) => {
@@ -2136,6 +2141,13 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
         bevel,
         // (A metal without one bows a little, and is drawn with them.)
         texture: style(el.dataset.texture) || ((known?.metal ?? 0) > 0.5 ? METAL_FACE : ""),
+        shine: known?.sheen
+          ? {
+              of: known,
+              // (A style read, as for glass.)
+              ...(known.metal > 0.5 && { colour: getComputedStyle(shown).backgroundColor }),
+            }
+          : null,
         albedo,
         box: null,
         shadow: old?.shadow ?? "",

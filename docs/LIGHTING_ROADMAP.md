@@ -2313,15 +2313,18 @@ Plan: the same page, under each kind of light, with WebGPU and without, side by 
 
 Plan: gloss, metal and chrome are where a lamp shows most, and where the two renderers still differ most. Then the shapes the engine still takes for boxes.
 
-- [ ] **94.1 A lamp's sheen on gloss and metal, without WebGPU.** With it, a glossy card near a lamp has a soft bright patch on the lamp's side. A radial gradient behind the content, where the lamp is seen in the card, by the material's `sheen` and `shininess`; like the metals' face it can live in `css-texture.ts`. Not for the cursor: it would restyle every card at every move.
-- [ ] **94.2 A bar's and a panel's reflection.** On chrome and gloss a softbox or a window is a point's highlight today; it should be as long as the light is.
+- [x] **94.1 A lamp's sheen on gloss and metal, without WebGPU.** With it, a glossy card near a lamp has a soft bright patch on the lamp's side.
+  - Done: `sheenOf` in `css-texture.ts`: a radial gradient behind the content, centred under the lamp, as strong as the shader's highlight at seven distances. On brushed metal it is an ellipse along the grooves. Loaded when a page has both a lamp and something with a sheen; never for the cursor's light. A card with a background picture keeps that.
+  - Test: `css-texture.test.ts` (against the shader's formula) and `texture.spec.ts` (a plastic card gains more towards the lamp than a matte one). Twelve materials side by side with WebGPU: the patches match.
+  - Cost: about 0.07 ms of script and style per glossy card in each frame a lamp moves, nothing at rest. In software, painting a hundred gradients takes most of a frame of 100 ms, as the metals' faces did before.
+- [ ] **94.2 A long light's sheen, without WebGPU.** The shaders already reflect the nearest point of a tube, a bar or a panel, so their highlight is as long as the light. 94.1 leaves tubes and edge bars out and takes a panel for a point.
 - [ ] **94.3 One block over several columns** is lit as one box, gaps included (92.6). Needs some room in the core first.
 - [ ] **94.4 The same page once more,** with text in every size on every material under every light: what is hard to read, and where the text limit still shows.
 
 decision: polish on materials before new kinds of light. There are eleven kinds, and all of them now work in both renderers.
 
-Handoff (2026-12-22, evening): Phases 29 to 93 are done; nothing is half done. Next: Phase 94, from 94.1. Notes:
-- What found the most this time: one page under every kind of light, with WebGPU and without, next to each other in one picture (`?renderer=css`, or `navigator.gpu` undefined before the scene starts). Text formulas agree where pictures don't. What is left there: a rim's highlight and sheen (only metals have a gradient), light that falls on the sides of cards near a glowing element, and shadows of cards inside of a spotlight's shade.
+Handoff (2026-12-22, evening): Phases 29 to 93 are done, and 94.1; nothing is half done. Next: 94.2. Notes:
+- What found the most this time: one page under every kind of light, with WebGPU and without, next to each other in one picture (`?renderer=css`, or `navigator.gpu` undefined before the scene starts). Text formulas agree where pictures don't. What is left there: a rim's highlight, light that falls on the sides of cards near a glowing element, and shadows of cards inside of a spotlight's shade.
 - The fallback's lamps share one curve with the shaders (`poolShapes`, by day and by night). A new layer goes in `writeNight`; what needs a picture goes through `beam-image.ts`.
 - Run the browser tests from a second checkout that nothing else builds in. A run whose pages were rebuilt under it says nothing, and once let a fault through to `main` for six minutes. To stop a run, stop its whole process tree: the wrapper alone leaves the browsers running, and later tests time out.
 - Leave WebGPU's descriptors complete: Chrome warns in the page's console of a blend state with one default left out (`published.spec.ts` checks).
@@ -2798,3 +2801,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 93.4 · spotlights and beams have an edge on dark pages without WebGPU.
 - 2026-12-22 · 93.5 · glowing words and icons light the page round them at night, not in a rectangle.
 - 2026-12-22 · checkpoint: phase 93. decision: Phase 94 is about materials, not new lights.
+- 2026-12-22 · 94.1 · glossy cards catch a lamp's light without WebGPU. decision: 94.2 is about the fallback alone, as the shaders do it already.

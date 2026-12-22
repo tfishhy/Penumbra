@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { grain, leanLight, lightOn, metalFace } from "./css-texture.ts";
+import { grain, leanLight, lightOn, metalFace, sheenOf } from "./css-texture.ts";
 import { resolveLight } from "./light.ts";
+import { MATERIALS } from "./material.ts";
 import { TEXTURES } from "./texture-names.ts";
 
 describe("textures without WebGPU", () => {
@@ -58,5 +59,55 @@ describe("a metal's face", () => {
     expect(light).toBeGreaterThan(0.05);
     expect(dark).toBeGreaterThan(0.04);
     expect(Math.max(...alphas(metalFace([0, 0, 1, 1], {})))).toBe(0);
+  });
+});
+
+describe("a lamp's sheen without WebGPU (roadmap 94.1)", () => {
+  const box = { cx: 300, cy: 200, halfW: 100, halfH: 50 };
+  const lamp = (over = {}) =>
+    resolveLight({ type: "point", x: 420, y: 200, height: 160, strength: 0.8, ...over } as never);
+  const plastic = { of: MATERIALS.plastic };
+  const alphas = (image = "") => [...image.matchAll(/\/ ([\d.]+)\)/g)].map((m) => Number(m[1]));
+
+  it("lies under the lamp and fades from there", () => {
+    const [image = ""] = sheenOf(plastic, box, 16, [lamp({ radius: 900 })]);
+    expect(image).toContain("at 220px 50px"); // in the box's own px
+    const a = alphas(image);
+    expect(a[0]).toBeGreaterThan(0.05);
+    expect(a).toEqual([...a].sort((x, y) => y - x));
+    expect(a.at(-1)).toBeLessThan(0.005);
+  });
+
+  it("is as strong as the shader's: (n·h)^shininess of its sheen", () => {
+    const light = lamp({ radius: 0 });
+    const [image = ""] = sheenOf(plastic, box, 16, [light]);
+    const reach = Number(/gradient\((\d+)px/.exec(image)?.[1]);
+    const [x, z] = [0.3 * reach, 160 - 16]; // the third stop
+    const l = Math.hypot(x, z);
+    const h = (z / l + 1) / Math.hypot(x / l, z / l + 1);
+    const { sheen, shininess } = MATERIALS.plastic;
+    const intensity = (light as { intensity: number }).intensity;
+    expect(alphas(image)[2]).toBeCloseTo(sheen * intensity * h ** shininess, 2);
+  });
+
+  it("is not drawn for a dull surface, a lamp far off or below, a sun or the cursor", () => {
+    const none = (light: Parameters<typeof lamp>[0], z = 16) =>
+      expect(sheenOf(plastic, box, z, [lamp(light)])).toEqual([]);
+    none({ x: 5000, radius: 600 });
+    none({}, 200);
+    none({ type: "cursor" });
+    none({ type: "directional", angle: 90, elevation: 40 });
+    expect(sheenOf({ of: { ...MATERIALS.plastic, sheen: 0 } }, box, 16, [lamp()])).toEqual([]);
+  });
+
+  it("is spread along brushed metal, and in the metal's colour", () => {
+    const [image = ""] = sheenOf({ of: MATERIALS.brushed, colour: "rgb(200 100 0)" }, box, 16, [
+      lamp({ color: "#fff" }),
+    ]);
+    const [, w, h] = /gradient\((\d+)px (\d+)px/.exec(image) ?? [];
+    expect(Number(w)).toBeGreaterThan(Number(h) * 1.5);
+    const [, r, g, b] = /rgb\((\d+) (\d+) (\d+)/.exec(image) ?? [];
+    expect(Number(r)).toBeGreaterThan(Number(g));
+    expect(Number(g)).toBeGreaterThan(Number(b));
   });
 });
