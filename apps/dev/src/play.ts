@@ -1,4 +1,4 @@
-import { createScene, type LightInput, sunAt } from "penumbra-light";
+import { createScene, type LightInput } from "penumbra-light";
 
 // A playground for the home page's materials section: drag the line to
 // compare, and slide through the day to move the sun.
@@ -50,7 +50,10 @@ lamp.addEventListener("click", () => {
   else bulb.removeAttribute("data-material");
 });
 
-const ambient: LightInput = { type: "ambient", strength: 0.35 };
+const lights: LightInput[] = [{ type: "directional" }, { type: "ambient", strength: 0.35 }];
+// Time of day.
+const time = $<HTMLInputElement>("#time");
+const clock = $("#clock");
 type Renderer = "auto" | "webgpu" | "css" | "off";
 let renderer: Renderer = "auto";
 let scene: ReturnType<typeof createScene> | null = null;
@@ -61,7 +64,17 @@ function start(next: Renderer) {
   unlit.remove();
   renderer = next;
   handle.hidden = labels.hidden = next === "off";
-  scene = next === "off" ? null : createScene({ renderer: next, zIndex: 2_000_000_000 });
+  scene =
+    next === "off"
+      ? null
+      : createScene({
+          renderer: next,
+          zIndex: 2_000_000_000,
+          lights,
+          // The slider's hour; as dark as this once the sun is down.
+          time: Number(time.value),
+          night: 0.85,
+        });
   const active = scene;
   void active?.ready.then((mode) => {
     if (active !== scene) return;
@@ -70,11 +83,6 @@ function start(next: Renderer) {
   });
 }
 
-// Time of day. sunAt() swaps the sun for the moon at 18:00, so fade one into
-// the other through dusk (17:30 to 19:30) instead of jumping.
-const time = $<HTMLInputElement>("#time");
-const clock = $("#clock");
-const moon = sunAt(0);
 const setTime = () => {
   const t = Number(time.value);
   const h = Math.floor(t);
@@ -82,27 +90,7 @@ const setTime = () => {
   const label = `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
   clock.textContent = label;
   time.setAttribute("aria-valuetext", label);
-  const dark = Math.min(1, Math.max(0, (t - 17.5) / 2));
-  const sun = sunAt(Math.min(t, 17.99));
-  const lights: LightInput[] = [ambient];
-  if (dark < 1) {
-    lights.push({
-      type: "directional",
-      ...sun,
-      intensity: (sun.intensity ?? 1) * (1 - dark),
-      strength: (sun.strength ?? 0.3) * (1 - dark),
-    });
-  }
-  if (dark > 0) {
-    lights.push({
-      type: "directional",
-      ...moon,
-      intensity: (moon.intensity ?? 0.3) * dark,
-      strength: (moon.strength ?? 0.2) * dark,
-    });
-  }
-  scene?.setLights(lights);
-  scene?.setNight(0.85 * dark);
+  scene?.setTime(t);
 };
 time.addEventListener("input", setTime);
 // On the home page the slider lives outside the frame and sends the time here.

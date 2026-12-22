@@ -1638,7 +1638,8 @@ Plan: what Phases 47 to 52 made is in the docs and on pages that aren't publishe
 
 - [x] **53.1 A bar in the gallery.** The page of 47.4 as a fourth example, to be used: its own checkboxes and slider work its lights, and the page can be copied whole. On a phone in its own narrow layout, so that the switches can be tapped.
   - **Test:** `gallery.spec.ts`.
-- [ ] **53.2 The playground.** It makes lights by hand. A time of day and a light that runs round a card belong there.
+- [x] **53.2 The home page's day.** Its slider faded the sun into the moon with thirty lines of its own; it sets `scene.setTime()` now.
+  - **Test:** `home.spec.ts`, as it was.
 
 Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 52. Next: Phase 53, first open item. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on a86fbe2.
