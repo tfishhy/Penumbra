@@ -1279,10 +1279,30 @@ decision: element lights take the same words as attributes (`data-start-up`, a s
   - **Done:** in `/lab.html?light=beam&panel=1`. Making "Play it again" showed that a light taken away and put back later didn't come on again; it does now.
   - **Test:** `beam.spec.ts`: the colour lands and the code names it; `start-up.spec.ts`: put back, a light comes on again; sent again, it doesn't.
 - [x] **35.4 A light that follows the reading.** A light whose place or strength goes with the scroll through a section.
-  - **Done:** `along: "scroll"` on a light with an `at`, in `hang.ts`: it stays level with the middle of the screen, as far as the element goes. decision: a place, not a strength: the eye is at that line, so the light has a reason to be there.
+  - **Done:** `along: "scroll"` on a light with an `at`, in `hang.ts`: it stays level with the middle of the screen, as far as the element goes. decision: a place, not a strength: the eye is at that line, so the light has a reason to be there. [Image](images/roadmap/35.4-along.png).
   - **Test:** `hang.spec.ts`: within 1 px at three scrolls, and no frame while the page holds still.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 34. Next: Phase 35, first open item. Notes:
+### Checkpoint: Phase 35
+
+- Unit: core 586; lint and types clean. Core and renderer 30.78 KB gzip with WebGPU (budget 31).
+- No ADR. api.md, llms.txt, the skill's ideas and HOW_IT_WORKS updated; owner check added.
+
+## Phase 36 — Moving light that costs only where it falls
+
+Plan: lights now flicker, strike, warm up and follow the reading, and each of their frames shades the whole screen again, though a candle with a reach of 300 px changes a tenth of it. The canvas keeps its picture between frames of the same place, and a frame can already be cut to the rows near the screen (`partial` in `shadow-pass.ts`). So cut it to where the light that changes falls (36.1), then see what a scroll with such a light costs (36.2). The core has 0.2 KB left: this has to load with the first animated light, or be paid for (36.3).
+
+decision: exact or not at all. A pixel outside the cut must be one that could not have changed; where that can't be known cheaply (haze, bounce light, a light without a reach), the frame is drawn whole, as now.
+
+- [ ] **36.1 Shade only where the light changes.** For a frame in which only lights changed, the box around the reach of those that did, before and after.
+  - **Check:** the same picture as a whole frame, to the pixel, through a flicker and a move; GPU time against a whole frame, for a candle on a full page.
+- [ ] **36.2 A scroll with a light along.** What `along: "scroll"` and a follow-spot cost per frame of a scroll, and what of it is needed.
+  - **Check:** the bench on a scrolling page, before and after.
+- [ ] **36.3 Room in the core.** Back to 30.5 KB or less.
+  - **Check:** `size`; the lazy tests.
+- [ ] **36.4 Lamps people can start from.** Three or four small, finished pieces of markup (a sign, a desk lamp, a reading line, a lit card) in the docs and for the design tools to hand out.
+  - **Check:** each rendered in both themes and looked at; the checker finds nothing in them.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 35. Next: Phase 36, first open item. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on 5285807; the runs after it failed on one test that counted the wrong file and on a benchmark judged on five frames, both fixed in cbf5907.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `vite preview` refuses a second server for one project: serve another build from a second checkout.
@@ -1312,6 +1332,7 @@ Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is
 
 ## Owner checks (needs real hardware or eyes)
 
+- After Phase 35: put `<penumbra-light from="left" along="scroll" size="16" glare="0.5">` in a long list and scroll on the PC and the iPhone. Does the lamp keep to the middle of the screen without shaking? And a button with `data-light="#ff4fa0 #4f8bff" data-light-start="neon view"`: does its face strike with its light?
 - After Phase 34: open `/recipes.html?r=opening-time` and reload it a few times. Does the neon strike like a real sign, or like a fault? Does the bulb warm up at the right pace? Is the way from pink to blue clean on your screen?
 - After Phase 33: on the iPhone, a card with `data-light-hover` and one with `data-depth-press`: press and let go. Does the light come and go with the finger, and does nothing stay on?
 - After Phase 32: on a page with a fixed header (the lab: `position: fixed` on a card in the inspector will do), scroll fast with a wheel, a trackpad and on the iPhone. Does the header's shadow hold still now, and is there any flicker at its lower edge? On the PC, what does `penumbra.stats().gpu` say with and without it?
@@ -1598,3 +1619,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 35.2 · two colours from one element, `area` lights too; the mix follows the distance to each end.
 - 2026-12-22 · 35.3 · the lab's beam panel has a second colour and a start-up; a light put back comes on again.
 - 2026-12-22 · 35.4 · `along: "scroll"`: a light that runs down an element as it is read.
+- 2026-12-22 · checkpoint: phase 35 · elements that light up: start-ups, two colours, the lab, a light along the reading. Phase 36 planned.

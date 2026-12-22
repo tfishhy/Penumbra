@@ -255,7 +255,7 @@ scene.setLights([
 
 ```html
 <ol class="timeline">
-  <penumbra-light from="left" along="scroll" glare="0.5" color="#ffb46b" radius="320"></penumbra-light>
+  <penumbra-light from="left" along="scroll" size="16" glare="0.5" color="#ffb46b" radius="320"></penumbra-light>
 </ol>
 ```
 
