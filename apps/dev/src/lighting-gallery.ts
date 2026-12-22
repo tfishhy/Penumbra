@@ -1,6 +1,8 @@
 import { createScene, type LightInput, type SceneOptions } from "penumbra-light";
-// The page of roadmap 47.4, shown here as it is.
-import roomPage from "../switches.html?raw";
+// Pages with something to use on them, shown here as they are.
+import tablesPage from "../component.html?raw";
+import barPage from "../switches.html?raw";
+import recordsPage from "../tilt.html?raw";
 import { alpineHTML } from "./gallery-alpine";
 import { soundHTML } from "./gallery-sound";
 
@@ -297,28 +299,33 @@ function mountGallery(host: HTMLElement) {
   }
 }
 
-/** The bar: a page with switches of its own, so its frame is one to use. */
-const ROOM = matchMedia("(max-width: 640px)").matches
-  ? { width: 440, height: 790 } // its layout for a phone, with switches to tap
-  : { width: 1000, height: 480 };
+/** Whole pages, whose frames are ones to use: their size here, and on a phone (their own layout for one). */
+const ROOMS = {
+  bar: { source: barPage, wide: [1000, 480], phone: [440, 790] },
+  tables: { source: tablesPage, wide: [1000, 480], phone: [440, 1010] },
+  records: { source: recordsPage, wide: [1060, 530], phone: [560, 830] },
+} as const;
 
-function mountRoom(fig: HTMLElement) {
-  const page = new DOMParser().parseFromString(roomPage, "text/html");
+function mountRoom(fig: HTMLElement, { source, wide, phone }: (typeof ROOMS)[keyof typeof ROOMS]) {
+  const [width, height] = matchMedia("(max-width: 640px)").matches ? phone : wide;
+  const page = new DOMParser().parseFromString(source, "text/html");
+  // Its own script, if it has one (the module only starts Penumbra).
+  const script = page.querySelector("script:not([type])")?.outerHTML ?? "";
   const css = page.querySelector("style")?.textContent ?? "";
   const scene = page.querySelector("penumbra-scene");
   const viewport = fig.querySelector<HTMLElement>(".lg-viewport");
   const frame = fig.querySelector("iframe");
   const controls = fig.querySelector<HTMLElement>(".controls");
   if (!scene || !viewport || !frame || !controls) return;
-  frame.width = String(ROOM.width);
-  frame.height = String(ROOM.height);
-  viewport.style.aspectRatio = `${ROOM.width}/${ROOM.height}`;
+  frame.width = String(width);
+  frame.height = String(height);
+  viewport.style.aspectRatio = `${width}/${height}`;
   controls.innerHTML = `<div class="actions"><button type="button" class="snippet">Copy the page</button></div>
     <output aria-live="polite"></output>`;
   const result = controls.querySelector("output");
   controls.querySelector(".snippet")?.addEventListener("click", async () => {
     // From the first column, as it is in the file.
-    const markup = scene.outerHTML.replace(/\n {4}/g, "\n");
+    const markup = `${scene.outerHTML}${script && `\n    ${script}`}`.replace(/\n {4}/g, "\n");
     const code = `<style>${css.replace(/\n {4}/g, "\n")}</style>\n${markup}\n<script type="module">\n  import "penumbra-light/element";\n</script>\n`;
     try {
       await navigator.clipboard.writeText(code);
@@ -331,14 +338,14 @@ function mountRoom(fig: HTMLElement) {
   const io = new IntersectionObserver(
     ([e]) => {
       if (!e?.isIntersecting) return;
-      frame.srcdoc = `<!doctype html><html lang="en"><head><meta charset="utf-8"/><style>${css}</style></head><body data-lg-room>${scene.outerHTML}<script type="module" src=${boot}></script></body></html>`;
+      frame.srcdoc = `<!doctype html><html lang="en"><head><meta charset="utf-8"/><style>${css}</style></head><body data-lg-room>${scene.outerHTML}${script}<script type="module" src=${boot}></script></body></html>`;
       io.disconnect();
     },
     { rootMargin: "120px" },
   );
   io.observe(fig);
   new ResizeObserver(([entry]) => {
-    if (entry) frame.style.transform = `scale(${entry.contentRect.width / ROOM.width})`;
+    if (entry) frame.style.transform = `scale(${entry.contentRect.width / width})`;
   }).observe(viewport);
 }
 
@@ -348,6 +355,8 @@ else if (document.body.dataset.lgRoom !== undefined) void import("penumbra-light
 else {
   const host = document.querySelector<HTMLElement>("#gallery");
   if (host) mountGallery(host);
-  const bar = host?.querySelector<HTMLElement>("#bar");
-  if (bar) mountRoom(bar);
+  for (const [id, room] of Object.entries(ROOMS)) {
+    const fig = host?.querySelector<HTMLElement>(`#${id}`);
+    if (fig) mountRoom(fig, room);
+  }
 }

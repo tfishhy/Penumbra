@@ -66,8 +66,8 @@
   background: transparent;
   pointer-events: none;
 }
-/* The one page of the gallery to be used, not only looked at. */
-#bar iframe {
+/* The pages of the gallery to be used, not only looked at. */
+:is(#bar, #tables, #records) iframe {
   pointer-events: auto;
 }
 

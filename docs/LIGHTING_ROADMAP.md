@@ -1726,8 +1726,17 @@ decision: a variable in the attribute, `data-depth="var(--raise-card)"`, as for 
 - Unit: core 658, MCP 57; lint and types clean. Core and renderer 30.96 KB gzip with WebGPU, 21.2 KB without.
 - No ADR. api.md, frameworks.md, performance.md and the skill updated.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 57. Next: Phase 58, first open item. Notes:
-- Read CI for the last commit on `main` first. The full browser suite passed on e2fba12.
+## Phase 58 — Seen and tried
+
+Plan: again what is new is where few look. And two tests failed in CI today because a slow machine missed a moment: the rest of that kind before they do.
+
+- [x] **58.1 A restaurant and a record shop in the gallery.** The pages of 55.4 and 56.4, to be used where they are shown, and copied whole.
+  - **Test:** `gallery.spec.ts`.
+- [ ] **58.2 Tests that don't race.** Those that look for a moment by the clock read the animation, or hold it: found in `switch.spec.ts` and `follow.spec.ts`.
+- [ ] **58.3 The home page shows a card that leans.**
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 57. Next: Phase 58, first open item (58.2). Notes:
+- Read CI for the last commit on `main` first. The full browser suite passed on b3a551c; on 5cd893a all but one, a test that raced (58.2).
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `vite preview` refuses a second server for one project: serve another build from a second checkout.
 - Tests under a held clock must await `scene.settled()` after a change that needs new code or shaders: those arrive in real time.
@@ -2096,3 +2105,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 56.1 to 56.4 · cards that lean catch the light, to their corners; turned containers.
 - 2026-12-22 · 57.1 · heights from the stylesheet's variables.
 - 2026-12-22 · 57.2, 57.3 · height tokens; a change to one element no longer costs the others.
+- 2026-12-22 · 58.1 · a restaurant and a record shop in the gallery.

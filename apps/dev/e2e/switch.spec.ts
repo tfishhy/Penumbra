@@ -105,18 +105,23 @@ for (const query of ["", "&renderer=css"])
     const again = await seen();
     expect(Math.abs(again.face - off.face)).toBeLessThanOrEqual(3);
     expect(Math.abs(again.beside - off.beside)).toBeLessThanOrEqual(3);
-    // Switched on again it strikes: dark once more before it holds.
-    await page.locator("#open").check();
+    // Switched on again it strikes: dark once more before it holds. Read from
+    // the animation that plays: a slow machine can miss it by the clock.
     const levels = await page.evaluate(async () => {
-      const el = document.querySelector("#sign") as HTMLElement;
-      const out: number[] = [];
-      for (let t = performance.now(); performance.now() - t < 1800; ) {
-        out.push(Number(/brightness\(([\d.]+)\)/.exec(getComputedStyle(el).filter)?.[1] ?? 1));
-        await new Promise((r) => setTimeout(r, 10));
+      document.querySelector<HTMLElement>("#open")?.click();
+      const el = document.querySelector("#sign");
+      let playing: Animation[] = [];
+      for (let i = 0; i < 100 && !playing.length; i++) {
+        await new Promise((r) => setTimeout(r, 5));
+        playing = (el?.getAnimations() ?? []).filter(
+          (a) => ((a.effect as KeyframeEffect).getKeyframes().length ?? 0) > 2,
+        );
       }
-      return out;
+      return ((playing[0]?.effect as KeyframeEffect | undefined)?.getKeyframes() ?? []).map((k) =>
+        Number(/brightness\(([\d.]+)\)/.exec(String(k.filter))?.[1] ?? 1),
+      );
     });
-    expect(Math.max(...levels)).toBeGreaterThan(0.8);
+    expect(Math.max(0, ...levels)).toBeGreaterThan(0.8);
     expect(levels.some((v, i) => i > 0 && v < (levels[i - 1] ?? 0) - 0.05)).toBe(true);
     expect((await seen()).face).toBeGreaterThan(off.face + 60);
   });

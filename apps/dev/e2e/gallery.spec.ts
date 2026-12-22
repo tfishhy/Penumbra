@@ -30,3 +30,29 @@ test("the bar's switches work its lights, and the page can be copied", async ({
   expect(copied).not.toContain("data-penumbra");
   expect(errors).toEqual([]);
 });
+
+test("the tables' lamps and the records work in their frames", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/gallery.html");
+  const lamps = (id: string) =>
+    page
+      .frameLocator(`#${id} iframe`)
+      .locator("penumbra-scene")
+      .evaluate((el) => {
+        const { scene } = el as HTMLElement & { scene: { lights: { type: string }[] } | null };
+        return scene?.lights.filter((l) => l.type === "point").length;
+      });
+  await page.locator("#tables").scrollIntoViewIfNeeded();
+  await expect.poll(() => lamps("tables"), { timeout: 30_000 }).toBe(2);
+  await page.frameLocator("#tables iframe").getByRole("switch").first().click();
+  await expect.poll(() => lamps("tables")).toBe(1);
+  await page.locator("#records").scrollIntoViewIfNeeded();
+  await expect.poll(() => lamps("records"), { timeout: 30_000 }).toBe(1);
+  const sleeve = page.frameLocator("#records iframe").locator(".records a").first();
+  await sleeve.hover({ position: { x: 10, y: 10 } });
+  await expect
+    .poll(() => sleeve.evaluate((el) => Number(el.style.getPropertyValue("--x"))))
+    .toBeLessThan(-0.5);
+  expect(errors).toEqual([]);
+});
