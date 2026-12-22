@@ -33,6 +33,7 @@ import type { FrameInfo } from "./overlay.ts";
 import type { PickView } from "./pick-lights.ts";
 import { lightingScale, lightingSize, type Quality, type QualityLevel } from "./quality.ts";
 import beamStub from "./shaders/beam-stub.wgsl?raw";
+import bevelStub from "./shaders/bevel-stub.wgsl?raw";
 import binSource from "./shaders/bin.wgsl?raw";
 import bloomStub from "./shaders/bloom-stub.wgsl?raw";
 import causticsStub from "./shaders/caustics-stub.wgsl?raw";
@@ -51,6 +52,7 @@ import reflectStub from "./shaders/reflect-stub.wgsl?raw";
 import rimStub from "./shaders/rim-stub.wgsl?raw";
 import shadowSource from "./shaders/shadows.wgsl?raw";
 import spotStub from "./shaders/spot-stub.wgsl?raw";
+import textureStub from "./shaders/texture-stub.wgsl?raw";
 import tiltStub from "./shaders/tilt-stub.wgsl?raw";
 import wellStub from "./shaders/well-stub.wgsl?raw";
 import {
@@ -261,6 +263,10 @@ interface Features {
   tilt: boolean;
   /** Some slab is cut into the page (data-depth below 0): see well.wgsl. */
   well: boolean;
+  /** Some slab has a round edge (data-bevel): see bevel.wgsl. */
+  bevel: boolean;
+  /** Some slab has a grain (data-texture): see texture.wgsl. */
+  texture: boolean;
   /** The page is glossy: raised elements are reflected on it (see reflected). */
   reflect: boolean;
 }
@@ -268,7 +274,7 @@ interface Features {
 /**
  * The features that are override constants in the shaders (HAZE, TINT…,
  * their names in capitals), then the ones that aren't: `night`, `reflect`,
- * `mask`, `well` and `ends` swap a stub for their code instead.
+ * `mask`, `well`, `bevel`, `texture` and `ends` swap a stub for their code instead.
  */
 export const OVERRIDES = [
   "haze",
@@ -396,6 +402,8 @@ export function createShadowPass(
     reflect: extra(reflectStub, () => import("./shaders/reflect.wgsl?raw")),
     spot: extra(spotStub, () => import("./shaders/spot.wgsl?raw")),
     tilt: extra(tiltStub, () => withSlabs(import("./tilt-gpu.ts"))),
+    bevel: extra(bevelStub, () => withSlabs(import("./bevel-gpu.ts"))),
+    texture: extra(textureStub, () => withSlabs(import("./texture-gpu.ts"))),
     well: extra(wellStub, () => withSlabs(import("./well-gpu.ts"))),
     ends: extra(endsStub, () => withPack(import("./shaders/ends.wgsl?raw"))),
     mask: extra(maskStub, () => import("./shaders/mask.wgsl?raw")),
@@ -958,6 +966,8 @@ export function createShadowPass(
         mask: false,
         tilt: false,
         well: false,
+        bevel: false,
+        texture: false,
       };
       hasEmitters = anyFixed = false;
       for (const s of slabs) {
@@ -969,7 +979,9 @@ export function createShadowPass(
         needs.bloom ||= BLOOMING.has(material) || s.knobs?.roughness !== undefined;
         needs.frame ||= needsFrame(s);
         needs.mask ||= s.mask !== undefined;
-        needs.tilt ||= !!(s.lean ?? s.bevel);
+        needs.tilt ||= !!s.lean;
+        needs.bevel ||= !!s.bevel;
+        needs.texture ||= !!s.texture;
         needs.well ||= !!s.sunk;
         anyFixed ||= !!s.fixed;
         hasEmitters ||= material === EMISSIVE;

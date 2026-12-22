@@ -93,7 +93,7 @@ export function edgeLight(dx: number, dy: number, strength: number): string | nu
 }
 
 /**
- * A round edge (data-bevel; tilt.wgsl) `bevel` px wide, under a light whose
+ * A round edge (data-bevel; bevel.wgsl) `bevel` px wide, under a light whose
  * shadow falls along (dx, dy): light inside the edge that faces it, shade
  * inside the far one. Cut in (`side` −1), the other way round.
  */

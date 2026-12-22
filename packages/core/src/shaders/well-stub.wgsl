@@ -5,6 +5,6 @@ fn isWell(s: Slab, topZ: f32) -> bool {
 fn rimAt(p: vec2f, tile: u32, z: f32, index: i32) -> f32 {
   return z;
 }
-fn wellLight(p: vec2f, z: f32, i: u32, s: Slab, l: Light, lp: vec2f) -> f32 {
-  return -1.0;
+fn asOpening(p: vec2f, z: f32, i: u32, s: ptr<function, Slab>) -> f32 {
+  return 0.0;
 }

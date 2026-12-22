@@ -63,8 +63,10 @@ export interface Slab {
    * tangent). Default: level.
    */
   lean?: number[];
-  /** Px of its edge that are round (data-bevel, tilt.wgsl). Default 0: the material's own. */
+  /** Px of its edge that are round (data-bevel, bevel.wgsl). Default 0: the material's own. */
   bevel?: number;
+  /** The grain of its surface (data-texture, texture-gpu.ts): "linen", "fine leather"… */
+  texture?: string | undefined;
   /**
    * Per-corner radii, CSS order: top-left, top-right, bottom-right,
    * bottom-left. Overrides `radius` (which stays the fallback). Default:
@@ -173,7 +175,7 @@ export const SLAB_FLOATS = 16;
  *
  *   [0..3]   centre.x, centre.y, halfWidth, halfHeight
  *   [4..7]   radius, z, fixed + 2 × glow cap + 512 × floor (0 or 1, the
- *            cap in 1/255 steps, px; slabCenter and slabGlowCap in
+ *            cap in 1/255 steps, px (and, over 2^20, texture-gpu.ts); slabCenter and slabGlowCap in
  *            common.wgsl, visibility in shadows.wgsl),
  *            opacity (or how deep it is cut in: well-gpu.ts)
  *   [8..11]  albedo r, g, b, material slot (table index + 16 × knobs;
@@ -223,7 +225,7 @@ export function packSlabs(
     // exact in a float. The default, 255 (cap 1), is no limit.
     const cap = Math.round(Math.min(Math.max(s.glowCap ?? 1, 0), 1) * 255);
     // The floor goes over both, in steps of 512 (whole px).
-    data[o + 6] = (s.fixed ? 1 : 0) + 2 * cap + 512 * (s.floor ?? 0);
+    data[o + 6] = (s.fixed ? 1 : 0) + 2 * cap + 512 * Math.min(s.floor ?? 0, 2047);
     const material = s.material ?? 0;
     data[o + 7] = opacityOf(s) * (s.opacity ?? 1);
     const [r, g, b] = s.albedo ?? [1, 1, 1];

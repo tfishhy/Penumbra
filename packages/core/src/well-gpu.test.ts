@@ -15,7 +15,7 @@ it("packs how deep a hole is over its opacity, and how much of it there is to se
   pack(slabs, data);
   const w = (i: number) => data[i * 16 + 7] ?? 0;
   expect([w(0), w(3)]).toEqual([1, 1]); // slabs like any
-  // wellDepth in well.wgsl, and what wellLight mixes by.
+  // wellDepth in well.wgsl, and what asOpening makes its opacity.
   expect(Math.floor(-w(1)) / 64).toBe(6);
   expect((-w(1) % 1) / 0.98).toBeCloseTo(1, 2);
   expect(Math.floor(-w(2)) / 64).toBe(2.5);

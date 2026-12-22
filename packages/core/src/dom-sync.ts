@@ -368,6 +368,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       "data-depth-press",
       "data-material",
       "data-bevel",
+      "data-texture",
       "data-emission",
       "data-light",
       "data-light-hover",
@@ -785,6 +786,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     if (frame && frame.angle !== 0) slab.rotation = frame.angle;
     if (frame?.lean) slab.lean = frame.lean;
     slab.bevel = Number(e.el.dataset.bevel) || 0;
+    slab.texture = e.el.dataset.texture;
     if (e.lamp) lamps?.lampOn(slab, e.lamp, e.el, lifts);
     if (e.knobs) slab.knobs = e.knobs;
     if (e.uneven || cut.includes(true)) {

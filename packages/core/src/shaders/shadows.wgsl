@@ -149,6 +149,16 @@ fn receiverAt(p: vec2f, tile: u32, pxPerCss: f32) -> Receiver {
 // touch than the lighten side reads better on white UI surfaces).
 const RIM_SHADE = 0.35;
 
+// How much of the difference is shown. All of it (1) made a white card in a
+// tilt of 15° look dirty; its text is to be read at any angle.
+const LEAN = 0.5;
+
+// What leaning changes of a light's share (Lambert): n·ℓ for the leaning top
+// less n·ℓ for a level one, which is ℓ.z.
+fn leanLight(lean: vec2f, ldir: vec3f) -> f32 {
+  return LEAN * (dot(vec3f(lean, sqrt(max(1.0 - dot(lean, lean), 0.0))), ldir) - ldir.z);
+}
+
 struct Surface {
   normal: vec3f,
   steepness: f32, // sin θ: 0 on the flat top, 1 at the very edge
@@ -241,13 +251,11 @@ fn visibility(p: vec2f, z: f32, tile: u32, l: Light, lp: vec2f, owner: i32) -> v
   let count = tileCounts[tile] & 0xffffu; // the high bits: lights (bin.wgsl)
   for (var i = 0u; i < count; i++) {
     let index = tileSlabs[tile * MAX_PER_TILE + i];
-    let s = slab(index);
-    let hole = wellLight(p, z, index, s, l, lp);
-    if (hole >= 0.0) {
-      v *= hole; // cut into the page, or what that is cut into (well.wgsl)
-      continue;
-    }
-    if (s.params.y <= z || i32(index) == owner || max(z, 0.0) < floor(s.params.z / 512.0)) {
+    var s = slab(index);
+    // 1: a hole p is in, now its opening, whose shadow is the light in there
+    // (well.wgsl); else 0.
+    let hole = asOpening(p, z, index, &s);
+    if (s.params.y <= z || i32(index) == owner || max(z, 0.0) < floor(s.params.z / 512.0) % 2048.0) {
       continue; // level with or below the receiver, or the light itself, or
       // in a box that clips it, and the receiver is lower than that: outside
     }
@@ -255,7 +263,7 @@ fn visibility(p: vec2f, z: f32, tile: u32, l: Light, lp: vec2f, owner: i32) -> v
     if (TILT && slabs[index].look.z >= 2.0) {
       sh = leanShadow(index, s, l, z, lp, p, sh);
     }
-    if (GROUNDED && sh.sigma > 0.0 && !(FRAME && s.mask >= 0)) {
+    if (GROUNDED && hole == 0.0 && sh.sigma > 0.0 && !(FRAME && s.mask >= 0)) {
       sh = layerShadow(s, l, z, lp, nearestLayer(s, l, z, lp, p));
     }
     if (sh.sigma > 0.0) {
@@ -266,6 +274,7 @@ fn visibility(p: vec2f, z: f32, tile: u32, l: Light, lp: vec2f, owner: i32) -> v
       } else {
         cover = roundedBoxShadow(local, sh.halfSize, cornerRadius(s, local) * sh.scale, sh.sigma);
       }
+      cover = abs(hole - cover);
       let opacity = s.params.w;
       if (TINT && opacity < 1.0 && opacity > 0.0) {
         filtered *= 1.0 - cover * (1.0 - (1.0 - opacity) * glassFilter(index));
@@ -756,11 +765,9 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   // On a flat top n = up, so n·ℓ − ℓ.z = 0: no rim light or shade, and the
   // only highlight left is the sheen. Most pixels of a matte page (all of
   // them but the bevels) therefore skip the highlight maths entirely.
-  // (A top that leans is lit unevenly all over: tilt.wgsl.)
-  var lean = vec2f(0.0);
-  if (TILT) {
-    lean = leanAt(index, p);
-  }
+  // (A top that leans, or a round edge, is lit unevenly: tilt.wgsl,
+  // bevel.wgsl, texture.wgsl.)
+  let lean = leanAt(index, p) + grainAt(index, p);
   let leans = any(lean != vec2f(0.0));
   if (leans) {
     surf.normal = normalize(surf.normal + vec3f(lean, 0.0));

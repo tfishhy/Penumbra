@@ -83,11 +83,15 @@ test("reduced motion: lit all round, and nothing is drawn", async ({ page }) => 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await waitForScene(page, PAGE);
   await put(page, 'data-light-chase="2"');
-  await page.waitForTimeout(300);
+  // Its code comes with the first such light, sooner or later.
+  const sides = async () => (await samplePixels(page, SIDES)).map(luma);
+  await expect
+    .poll(async () => Math.min(...(await sides())), { timeout: 30_000 })
+    .toBeGreaterThan(60);
   await quiet(page);
-  const sides = (await samplePixels(page, SIDES)).map(luma);
-  expect(Math.max(...sides) - Math.min(...sides)).toBeLessThan(25);
-  expect(Math.min(...sides)).toBeGreaterThan(60);
+  const lit = await sides();
+  expect(Math.max(...lit) - Math.min(...lit)).toBeLessThan(25);
+  expect(Math.min(...lit)).toBeGreaterThan(60);
 });
 
 test("off the screen it costs nothing", async ({ page }) => {

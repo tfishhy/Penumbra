@@ -15,6 +15,8 @@
  *                           2: and the Phase 12–13 effects (backlights,
  *                           letter shadows, a screen as a light, gloss)
  *   --new=gloss,screen      with --effects=2, only these of the four
+ *   --shape=holes,bevel     badges cut into their cards, cards with round edges;
+ *                           also `leather`, a grain on every card
  *   --backlights=1          with --new=backlight, at most this many backlit
  *                           badges (default all 7)
  *                           (glass caustics, chrome bloom, …) under
@@ -63,6 +65,7 @@ const capacity = args.has("capacity");
 const latest = args.get("new");
 // With --new=backlight: at most this many backlit badges (default all 7).
 const backlights = args.get("backlights");
+const shape = args.get("shape");
 const workers = args.has("worker") ? [false, true] : [false];
 const duration = Number(args.get("duration") || 5);
 const software = args.has("software");
@@ -188,7 +191,7 @@ async function main() {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(
-      `${base}?n=${n}&quality=${quality}&emissive=${emissive}&haze=${haze}&effects=${effects}&duration=${duration}&auto${worker ? "&worker" : ""}${latest ? `&new=${latest}` : ""}${backlights ? `&backlights=${backlights}` : ""}`,
+      `${base}?n=${n}&quality=${quality}&emissive=${emissive}&haze=${haze}&effects=${effects}&duration=${duration}&auto${worker ? "&worker" : ""}${latest ? `&new=${latest}` : ""}${backlights ? `&backlights=${backlights}` : ""}${shape ? `&shape=${shape}` : ""}`,
     );
     const label = `n=${n} ${quality}${emissive ? ` glow ${emissive}` : ""}${haze ? ` haze ${haze}` : ""}${effects ? ` effects${effects > 1 ? "+new" : ""}` : ""}${worker ? " worker" : ""}`;
     process.stdout.write(`  ${label.padEnd(28)} `);

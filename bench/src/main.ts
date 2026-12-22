@@ -48,6 +48,9 @@ const latest = params.get("effects") === "2";
 // Which of them, to cost each alone: new=gloss,backlight,letters,screen.
 const maxBacklights = Number(params.get("backlights") ?? Number.POSITIVE_INFINITY);
 const latestOn = new Set((params.get("new") ?? "gloss,backlight,letters,screen").split(","));
+// shape=holes: the badges are cut into their cards; shape=bevel: every card has a
+// round edge; shape=leather: a grain (roadmap 69.4). Several: holes,bevel.
+const shape = new Set((params.get("shape") ?? "").split(","));
 // The materials the effects scene cycles through, with a background each
 // (glass and acrylic tinted, so they cast coloured light and caustics).
 const EFFECT_MATERIALS: [string, string][] = [
@@ -91,6 +94,8 @@ function buildPage(count: number, glowing: number) {
     const card = document.createElement("article");
     card.className = "card";
     card.dataset.depth = String(depths[i % depths.length]);
+    if (shape.has("bevel")) card.dataset.bevel = "12";
+    if (shape.has("leather")) card.dataset.texture = "leather";
     const h = document.createElement("h2");
     h.textContent = `Card ${i + 1}`;
     card.append(h);
@@ -98,7 +103,7 @@ function buildPage(count: number, glowing: number) {
     if (i % 3 === 0 && made < count) {
       const badge = document.createElement("span");
       badge.className = "badge";
-      badge.dataset.depth = "4";
+      badge.dataset.depth = shape.has("holes") ? "-4" : "4";
       badge.textContent = "New";
       card.append(badge);
       made++;

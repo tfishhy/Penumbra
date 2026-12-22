@@ -88,6 +88,51 @@ export function renameWgsl(source: string, map: Map<string, string>): string {
   return source.replace(re, (n) => map.get(n) ?? n);
 }
 
+/**
+ * Then, inside each function, its own parameters and variables to one
+ * letter, in the order they come: `a`, `b`… mean something else in the next
+ * function, so the same few letters serve them all, which gzip likes (0.2 KB).
+ * Letters the function uses already are left to it, and so are names after a
+ * dot (a field may share its name with a variable) and entry points, whose
+ * parameters carry attributes. Takes minified code: a function ends at the
+ * brace that closes it.
+ */
+export function shortenLocals(source: string): string {
+  let out = "";
+  let from = 0;
+  for (const m of source.matchAll(/\bfn \w+\(/g)) {
+    if (m.index < from) continue;
+    let end = source.indexOf("{", m.index) + 1;
+    for (let depth = 1; depth > 0 && end < source.length; end++) {
+      if (source[end] === "{") depth++;
+      if (source[end] === "}") depth--;
+    }
+    const code = source.slice(m.index, end);
+    out += source.slice(from, m.index);
+    from = end;
+    const params = code.slice(m[0].length, code.indexOf(")", m[0].length));
+    if (code.includes("@")) {
+      out += code;
+      continue;
+    }
+    const own = [
+      ...[...params.matchAll(/(\w+):/g)].map((p) => p[1] ?? ""),
+      ...[...code.matchAll(/\b(?:let|const|var) (\w+)/g)].map((v) => v[1] ?? ""),
+    ].filter((name) => name.length > 1);
+    const used = new Set(code.match(/\w+/g));
+    const free = [..."abcdefghijklmnopqrstuvwxyz"].filter((c) => !used.has(c));
+    const map = new Map<string, string>();
+    for (const name of own) {
+      if (map.has(name)) continue;
+      const letter = free.shift();
+      if (!letter) break;
+      map.set(name, letter);
+    }
+    out += code.replace(/(?<![\w.])[A-Za-z_]\w*/g, (t) => map.get(t) ?? t);
+  }
+  return out + source.slice(from);
+}
+
 const shaderDir = join(import.meta.dirname, "src", "shaders");
 const renames = wgslRenames(
   readdirSync(shaderDir)
@@ -102,7 +147,7 @@ const wgsl = (): Plugin => ({
   async load(id) {
     const [file, query] = id.split("?");
     if (!file?.endsWith(".wgsl") || query !== "raw") return null;
-    const code = renameWgsl(minifyWgsl(await readFile(file, "utf8")), renames);
+    const code = shortenLocals(renameWgsl(minifyWgsl(await readFile(file, "utf8")), renames));
     return `export default ${JSON.stringify(code)};`;
   },
 });
