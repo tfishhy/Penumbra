@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Penumbra · lamps to copy</title>
+    <style>
+      :root { color-scheme: light dark; }
+      :root[data-theme="light"] { color-scheme: light; }
+      :root[data-theme="dark"] { color-scheme: dark; }
+      body { margin: 0; background: light-dark(#f1eee8, #121217); color: light-dark(#23232b, #e4e4ec);
+        font: 15px/1.5 system-ui, sans-serif; }
+      main { max-width: 640px; margin: 0 auto; padding: 40px 24px 120px; }
+      section { padding: 56px 0; }
+      h2 { margin: 0 0 4px; font: 600 15px/1.4 system-ui, sans-serif; }
+      #status { display: block; padding: 0 24px 16px; font-size: 12px; opacity: 0.6; }
+      section > p { margin: 0 0 28px; opacity: 0.75; }
+    </style>
+  </head>
+  <body>
+    <!-- Lamps to copy (roadmap 36.2): src/design-lamps.ts in penumbra-light is
+         the source. ?lamp=<id> shows one, ?theme=dark or light picks a theme. -->
+    <main></main>
+    <output id="status" data-state="starting"></output>
+    <script type="module" src="/src/lamps.ts"></script>
+  </body>
+</html>

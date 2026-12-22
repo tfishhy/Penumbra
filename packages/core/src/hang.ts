@@ -3,6 +3,7 @@
 // lights with a place on the page, so neither renderer knows about it, and
 // watches for whatever can move the elements.
 import type { Light, Side } from "./light.ts";
+import { whenSeen } from "./seen.ts";
 
 interface Box {
   x: number;
@@ -102,9 +103,6 @@ export interface Hangers {
   place(lights: readonly Light[]): Light[];
   destroy(): void;
 }
-
-/** How far into the screen an element must be to count as seen (`when: "view"`). */
-const IN_VIEW = "-15% 0px";
 
 /** Selectors whose match changes though the markup doesn't. */
 const LIVE = /:(focus|hover|active|checked|target|invalid|valid|placeholder-shown)/;
@@ -213,35 +211,24 @@ export function createHangers(onMove: (ms: number) => void): Hangers {
     frame ||= requestAnimationFrame(check);
   };
 
-  // Lights that wait to be seen (`when: "view"`). The browser says when, off
-  // the page's thread, so scrolling costs nothing more. Once seen for good:
-  // a lamp that went out behind you would only come on again and again.
+  // Lights that wait to be seen (`when: "view"`). Once seen for good: a lamp
+  // that went out behind you would only come on again and again.
   const seen = new WeakSet<Element>();
-  const waiting = new Set<Element>();
-  const views =
-    typeof IntersectionObserver === "undefined"
-      ? null
-      : new IntersectionObserver(
-          (entries) => {
-            const now = entries.filter((e) => e.isIntersecting);
-            for (const { target } of now) {
-              seen.add(target);
-              waiting.delete(target);
-              views?.unobserve(target);
-            }
-            if (now.length) onMove(0);
-          },
-          { rootMargin: IN_VIEW },
-        );
+  const waiting = new Map<Element, (() => void) | null>();
   const waits = (light: Light, ref: Ref | undefined) => {
-    if ((light as { when?: string }).when !== "view" || ref === undefined || !views) return false;
+    if ((light as { when?: string }).when !== "view" || ref === undefined) return false;
     const el = find(ref);
     if (!el || seen.has(el)) return false;
-    if (!waiting.has(el)) {
-      waiting.add(el);
-      views.observe(el);
-    }
-    return true;
+    if (!waiting.has(el))
+      waiting.set(
+        el,
+        whenSeen(el, () => {
+          seen.add(el);
+          waiting.delete(el);
+          onMove(0);
+        }),
+      );
+    return !!waiting.get(el);
   };
 
   // What can move an element: its size or the page's, a change of markup or
@@ -351,7 +338,7 @@ export function createHangers(onMove: (ms: number) => void): Hangers {
       cancelAnimationFrame(frame);
       watchLive(false);
       resizes.disconnect();
-      views?.disconnect();
+      for (const stop of waiting.values()) stop?.();
       mutations.disconnect();
       for (const [target, type, run] of events)
         target.removeEventListener(type, run, { capture: true });

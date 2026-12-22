@@ -1287,20 +1287,19 @@ decision: element lights take the same words as attributes (`data-start-up`, a s
 - Unit: core 586; lint and types clean. Core and renderer 30.78 KB gzip with WebGPU (budget 31).
 - No ADR. api.md, llms.txt, the skill's ideas and HOW_IT_WORKS updated; owner check added.
 
-## Phase 36 — Moving light that costs only where it falls
+## Phase 36 — Lamps people can start from
 
-Plan: lights now flicker, strike, warm up and follow the reading, and each of their frames shades the whole screen again, though a candle with a reach of 300 px changes a tenth of it. The canvas keeps its picture between frames of the same place, and a frame can already be cut to the rows near the screen (`partial` in `shadow-pass.ts`). So cut it to where the light that changes falls (36.1), then see what a scroll with such a light costs (36.2). The core has 0.2 KB left: this has to load with the first animated light, or be paid for (36.3).
+Plan: the lights can do a great deal now, and someone new to them meets forty fields. So: a few finished lamps in markup to copy (36.2), room in the core for what comes next (36.3), and the tools hand the lamps out (36.4).
 
-decision: exact or not at all. A pixel outside the cut must be one that could not have changed; where that can't be known cheaply (haze, bounce light, a light without a reach), the frame is drawn whole, as now.
-
-- [ ] **36.1 Shade only where the light changes.** For a frame in which only lights changed, the box around the reach of those that did, before and after.
-  - **Check:** the same picture as a whole frame, to the pixel, through a flicker and a move; GPU time against a whole frame, for a candle on a full page.
-- [ ] **36.2 A scroll with a light along.** What `along: "scroll"` and a follow-spot cost per frame of a scroll, and what of it is needed.
-  - **Check:** the bench on a scrolling page, before and after.
+- [x] **36.1 Shade only where a light changes: dropped.** The idea: a candle with a reach of 300 px changes a tenth of the screen, so shade only that part of each of its frames.
+  - **Why not:** it changes all of it. By day a lamp's brightness decides how far the page beyond its reach is dimmed (`poolMiss` in `shadows.wgsl`), and at night it lights the whole room a little (`litBounce`), so a cut frame would show an edge. What is left is a light that moves by day at one brightness. That would need a second picture of the whole canvas in memory, since a canvas doesn't keep its last one, to save about half of a frame that takes 1.6 ms on a desktop GPU.
+- [x] **36.2 Lamps to copy.** Four small, finished pieces of markup: a neon sign, a desk lamp, a reading line and a lit card.
+  - **Done:** [lamps.md](lamps.md) and `/lamps.html`, both from `design-lamps.ts`. In a light theme the `strength` of such a light has to stay low (0.12 to 0.25), or it greys the page beside it. Fixed on the way: `view` asked for a place 15 % inside the screen, so a light at the top or the end of a page never came on; now half of the element on screen is enough (`seen.ts`).
+  - **Test:** `design-lamps.test.ts` (the checker, the docs), `lamps.spec.ts`, `start-up.spec.ts` for the top and the end of a page.
 - [ ] **36.3 Room in the core.** Back to 30.5 KB or less.
   - **Check:** `size`; the lazy tests.
-- [ ] **36.4 Lamps people can start from.** Three or four small, finished pieces of markup (a sign, a desk lamp, a reading line, a lit card) in the docs and for the design tools to hand out.
-  - **Check:** each rendered in both themes and looked at; the checker finds nothing in them.
+- [ ] **36.4 The tools hand them out.** `npx penumbra-light lamp sign`, the MCP server and the skill know them by name.
+  - **Check:** each prints the markup of the docs, from one source.
 
 Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 35. Next: Phase 36, first open item. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on 5285807; the runs after it failed on one test that counted the wrong file and on a benchmark judged on five frames, both fixed in cbf5907.
@@ -1620,3 +1619,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 35.3 · the lab's beam panel has a second colour and a start-up; a light put back comes on again.
 - 2026-12-22 · 35.4 · `along: "scroll"`: a light that runs down an element as it is read.
 - 2026-12-22 · checkpoint: phase 35 · elements that light up: start-ups, two colours, the lab, a light along the reading. Phase 36 planned.
+- 2026-12-22 · 36.1 · dropped: a lamp's brightness changes the page beyond its reach too, so a frame can't be cut to it. Phase 36 is about lamps to copy instead.
+- 2026-12-22 · 36.2 · four lamps to copy, with a page and docs from one source; lights that wait to be seen also come on at the top and end of a page.

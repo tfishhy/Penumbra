@@ -17,6 +17,7 @@ export {
   DIRECTIONS,
   type Direction,
 } from "./design-directions.ts";
+export { LAMP_IDS, LAMPS, type Lamp, lampCode } from "./design-lamps.ts";
 export {
   type Finding,
   formatFindings,

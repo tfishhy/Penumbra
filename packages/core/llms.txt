@@ -259,7 +259,7 @@ scene.setLights([
 ]);
 ```
 
-**Waiting to be seen:** `when: "view"` on a light that belongs to an element (`at`, or `target`) leaves it out until that element is on screen, well inside the edge, then brings it on, with its `startUp` if it has one. It stays on after that. The light still counts toward the eight.
+**Waiting to be seen:** `when: "view"` on a light that belongs to an element (`at`, or `target`) leaves it out until half of that element is on screen (or it fills half of the screen), then brings it on, with its `startUp` if it has one. It stays on after that. The light still counts toward the eight.
 
 **Following the reading:** `along: "scroll"` on a light with an `at` makes it run down that element as the page is read: it hangs level with the middle of the screen, between the element's top and its end. On the line of a timeline or the edge of an article, `from: "left"`. The lighting is then drawn again on every frame of a scroll, where it otherwise only moves with the page, so keep it to one light. In the CSS fallback too.
 

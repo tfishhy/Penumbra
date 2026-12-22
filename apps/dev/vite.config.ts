@@ -39,6 +39,7 @@ export default defineConfig({
         skill: resolve(import.meta.dirname, "skill.html"),
         letters: resolve(import.meta.dirname, "letters.html"),
         recipes: resolve(import.meta.dirname, "recipes.html"),
+        lamps: resolve(import.meta.dirname, "lamps.html"),
         element: resolve(import.meta.dirname, "element.html"),
         svelte: resolve(import.meta.dirname, "svelte.html"),
         tutorial: resolve(import.meta.dirname, "tutorial.html"),

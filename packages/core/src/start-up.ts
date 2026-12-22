@@ -3,6 +3,7 @@
 // leaves them alone.
 import { endOf, type Light, type TubeLight } from "./light.ts";
 import { parseColor } from "./material.ts";
+import { whenSeen } from "./seen.ts";
 
 export type StartUp = "fade" | "bulb" | "neon";
 
@@ -112,19 +113,14 @@ export function elementStart(el: HTMLElement, raw: string, onSeen: () => void): 
   const delay = Math.max(Number(words.find((w) => /^\d+$/.test(w)) ?? 0), 0);
   let born: number | null = null;
   let finished = false;
-  let seen = !words.includes("view") || typeof IntersectionObserver === "undefined";
-  const views = seen
+  let seen = !words.includes("view");
+  const unwatch = seen
     ? null
-    : new IntersectionObserver(
-        (entries) => {
-          if (!entries.some((e) => e.isIntersecting)) return;
-          seen = true;
-          views?.disconnect();
-          onSeen();
-        },
-        { rootMargin: "-15% 0px" },
-      );
-  views?.observe(el);
+    : whenSeen(el, () => {
+        seen = true;
+        onSeen();
+      });
+  seen ||= !unwatch;
   const face = el.animate?.(faceFrames(kind), {
     duration: START_MS[kind],
     delay,
@@ -150,7 +146,7 @@ export function elementStart(el: HTMLElement, raw: string, onSeen: () => void): 
       return true;
     },
     stop() {
-      views?.disconnect();
+      unwatch?.();
       face?.cancel();
     },
   };

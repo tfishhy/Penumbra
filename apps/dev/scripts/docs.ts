@@ -26,6 +26,7 @@ const GROUPS: [string, [string, string, string][]][] = [
     "Light a page",
     [
       ["recipes", "recipes", "Recipes"],
+      ["lamps", "lamps", "Lamps to copy"],
       ["dark-themes", "dark-themes", "Dark pages"],
       ["phones", "phones", "Phones"],
       ["scrolling", "scrolling", "Scrolling"],

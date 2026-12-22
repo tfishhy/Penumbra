@@ -1,0 +1,144 @@
+# Lamps to copy
+
+Small pieces of markup with a light in them, finished enough to paste. Each works in a light and a dark theme (`light-dark()` follows the page's `color-scheme`), and is plain HTML and CSS without Penumbra.
+
+They need this once per page:
+
+```js
+import { createScene } from "penumbra-light";
+import "penumbra-light/element"; // defines <penumbra-light>
+createScene({ theme: "auto" });
+```
+
+`npx penumbra-light lamp sign` prints one with everything it needs. One or two on a page is enough: a light says "here", and eight of them say nothing. The fields are in the [API reference](api.md#lights); whole moods are in the [recipes](recipes.md).
+
+## Neon sign
+
+The one thing to press. It strikes when it comes on screen and runs from one colour to the other.
+
+```html
+<a class="sign" href="#visit" data-depth="8" data-depth-hover="14" data-depth-press="4"
+   data-light="#ff4fa0 #4f8bff" data-glare="0.45 50" data-light-start="neon view">Open late</a>
+```
+
+```css
+.sign {
+  display: inline-block;
+  padding: 16px 36px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #c2185f, #2f5fd0);
+  color: #fff;
+  font: 700 22px/1.2 system-ui, sans-serif;
+  text-decoration: none;
+}
+```
+
+![Neon sign, in a light and a dark theme](images/lamps/sign.png)
+
+## Picture light
+
+A slim bar over a picture or a quote, lighting it from above. It warms up like a bulb.
+
+```html
+<figure class="picture" data-depth="6">
+  <div class="bar" data-depth="3">
+    <penumbra-light type="beam" from="bottom" opening="150" spread="46" radius="420"
+      temperature="2800" strength="0.12" haze="0.2" glare="0.4" glare-size="40"
+      start-up="bulb" when="view"></penumbra-light>
+  </div>
+  <blockquote>Light is the first thing you notice and the last you can name.</blockquote>
+</figure>
+```
+
+```css
+.picture {
+  position: relative;
+  margin: 0;
+  padding: 72px 40px 48px;
+  border-radius: 16px;
+  background: light-dark(#fbfaf7, #1d1c22);
+  color: light-dark(#2a2722, #eceaf2);
+  font: 500 22px/1.45 Georgia, serif;
+}
+.picture blockquote {
+  margin: 0;
+}
+.bar {
+  position: absolute;
+  top: 24px;
+  left: calc(50% - 75px);
+  width: 150px;
+  height: 6px;
+  border-radius: 3px;
+  background: light-dark(#8b7a5c, #a08a62);
+}
+```
+
+![Picture light, in a light and a dark theme](images/lamps/picture-light.png)
+
+## Reading line
+
+A small lamp that runs down a list and stays beside the step being read.
+
+```html
+<ol class="steps">
+  <penumbra-light from="left" x="1" along="scroll" size="16" height="90" radius="420"
+    color="#ffb46b" strength="0.25" glare="0.45"></penumbra-light>
+  <li data-depth="8">Sketch it on paper</li>
+  <li data-depth="8">Build the smallest one that works</li>
+  <li data-depth="8">Show it to someone</li>
+</ol>
+```
+
+```css
+.steps {
+  display: grid;
+  gap: 28px;
+  margin: 0;
+  padding: 0 0 0 44px;
+  border-left: 2px solid light-dark(#d8d4cc, #3a3a44);
+  list-style: none;
+}
+.steps li {
+  padding: 26px 24px;
+  border-radius: 14px;
+  background: light-dark(#fff, #22222a);
+  color: light-dark(#23232b, #e4e4ec);
+  font: 600 17px/1.4 system-ui, sans-serif;
+}
+```
+
+![Reading line, in a light and a dark theme](images/lamps/reading-line.png)
+
+## Cards that light up
+
+A row of choices. The one you are on, with the pointer or the keyboard, lights its neighbours.
+
+```html
+<div class="choices">
+  <button type="button" data-depth="8" data-depth-hover="16" data-depth-press="3"
+    data-light-hover="#ffb46b">Morning</button>
+  <button type="button" data-depth="8" data-depth-hover="16" data-depth-press="3"
+    data-light-hover="#ff8f6b">Evening</button>
+  <button type="button" data-depth="8" data-depth-hover="16" data-depth-press="3"
+    data-light-hover="#8fa8ff">Night</button>
+</div>
+```
+
+```css
+.choices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+}
+.choices button {
+  padding: 44px 12px;
+  border: 0;
+  border-radius: 16px;
+  background: light-dark(#fff, #24242d);
+  color: light-dark(#23232b, #e8e8f0);
+  font: 600 18px/1.2 system-ui, sans-serif;
+}
+```
+
+![Cards that light up, in a light and a dark theme](images/lamps/lit-cards.png)

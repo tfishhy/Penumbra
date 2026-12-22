@@ -166,3 +166,30 @@ test("a page's first lights come on once it has faded in", async ({ page }) => {
   const peak = levels.findIndex((l) => l > on * 0.6);
   expect(Math.min(...levels.slice(peak))).toBeLessThan(on * 0.6);
 });
+
+// The margin it used to need kept anything at the top or the end of a page out for good.
+test("a light at the very top of a page, and one at its end, come on too", async ({ page }) => {
+  await waitForStillScene(page, PAGE);
+  await page.evaluate(() => {
+    document.querySelector("#toolbar")?.remove();
+    const stage = document.querySelector<HTMLElement>(".stage");
+    if (stage) stage.className = "";
+    const spot = (id: string, y: number) =>
+      `<i id="${id}" style="position:absolute;left:440px;top:${y}px;width:20px;height:20px"></i>`;
+    if (stage)
+      stage.innerHTML = `${spot("top", 4)}<div style="height:2000px"></div>${spot("end", 1970)}`;
+    document.body.style.margin = "0";
+  });
+  const at = (id: string) => lamp({ at: `#${id}`, x: 0, y: 0, glare: 0, when: "view" });
+  const by = async (y: number) => {
+    await advance(page, 64);
+    const [[r, g, b] = [0, 0, 0]] = await samplePixels(page, [[490, y]]);
+    return r + g + b;
+  };
+  await set(page, [SKY]);
+  const dark = await by(24);
+  await set(page, [SKY, at("top"), at("end")]);
+  await expect.poll(() => by(24), { timeout: 20_000 }).toBeGreaterThan(dark + 30);
+  await page.evaluate(() => window.scrollTo(0, 9999));
+  await expect.poll(() => by(580), { timeout: 20_000 }).toBeGreaterThan(dark + 30);
+});

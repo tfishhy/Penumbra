@@ -1,0 +1,140 @@
+/**
+ * Lamps to copy: small, finished pieces of markup, each a light with a
+ * reason to be there. The one source for docs/lamps.md, `npx penumbra-light
+ * lamp`, the MCP server and the page that shows them (apps/dev/lamps.html).
+ */
+export interface Lamp {
+  id: string;
+  title: string;
+  /** What it is for. */
+  says: string;
+  html: string;
+  css: string;
+}
+
+export const LAMPS: readonly Lamp[] = [
+  {
+    id: "sign",
+    title: "Neon sign",
+    says: "The one thing to press. It strikes when it comes on screen and runs from one colour to the other.",
+    html: `<a class="sign" href="#visit" data-depth="8" data-depth-hover="14" data-depth-press="4"
+   data-light="#ff4fa0 #4f8bff" data-glare="0.45 50" data-light-start="neon view">Open late</a>`,
+    css: `.sign {
+  display: inline-block;
+  padding: 16px 36px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #c2185f, #2f5fd0);
+  color: #fff;
+  font: 700 22px/1.2 system-ui, sans-serif;
+  text-decoration: none;
+}`,
+  },
+  {
+    id: "picture-light",
+    title: "Picture light",
+    says: "A slim bar over a picture or a quote, lighting it from above. It warms up like a bulb.",
+    html: `<figure class="picture" data-depth="6">
+  <div class="bar" data-depth="3">
+    <penumbra-light type="beam" from="bottom" opening="150" spread="46" radius="420"
+      temperature="2800" strength="0.12" haze="0.2" glare="0.4" glare-size="40"
+      start-up="bulb" when="view"></penumbra-light>
+  </div>
+  <blockquote>Light is the first thing you notice and the last you can name.</blockquote>
+</figure>`,
+    css: `.picture {
+  position: relative;
+  margin: 0;
+  padding: 72px 40px 48px;
+  border-radius: 16px;
+  background: light-dark(#fbfaf7, #1d1c22);
+  color: light-dark(#2a2722, #eceaf2);
+  font: 500 22px/1.45 Georgia, serif;
+}
+.picture blockquote {
+  margin: 0;
+}
+.bar {
+  position: absolute;
+  top: 24px;
+  left: calc(50% - 75px);
+  width: 150px;
+  height: 6px;
+  border-radius: 3px;
+  background: light-dark(#8b7a5c, #a08a62);
+}`,
+  },
+  {
+    id: "reading-line",
+    title: "Reading line",
+    says: "A small lamp that runs down a list and stays beside the step being read.",
+    html: `<ol class="steps">
+  <penumbra-light from="left" x="1" along="scroll" size="16" height="90" radius="420"
+    color="#ffb46b" strength="0.25" glare="0.45"></penumbra-light>
+  <li data-depth="8">Sketch it on paper</li>
+  <li data-depth="8">Build the smallest one that works</li>
+  <li data-depth="8">Show it to someone</li>
+</ol>`,
+    css: `.steps {
+  display: grid;
+  gap: 28px;
+  margin: 0;
+  padding: 0 0 0 44px;
+  border-left: 2px solid light-dark(#d8d4cc, #3a3a44);
+  list-style: none;
+}
+.steps li {
+  padding: 26px 24px;
+  border-radius: 14px;
+  background: light-dark(#fff, #22222a);
+  color: light-dark(#23232b, #e4e4ec);
+  font: 600 17px/1.4 system-ui, sans-serif;
+}`,
+  },
+  {
+    id: "lit-cards",
+    title: "Cards that light up",
+    says: "A row of choices. The one you are on, with the pointer or the keyboard, lights its neighbours.",
+    html: `<div class="choices">
+  <button type="button" data-depth="8" data-depth-hover="16" data-depth-press="3"
+    data-light-hover="#ffb46b">Morning</button>
+  <button type="button" data-depth="8" data-depth-hover="16" data-depth-press="3"
+    data-light-hover="#ff8f6b">Evening</button>
+  <button type="button" data-depth="8" data-depth-hover="16" data-depth-press="3"
+    data-light-hover="#8fa8ff">Night</button>
+</div>`,
+    css: `.choices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+}
+.choices button {
+  padding: 44px 12px;
+  border: 0;
+  border-radius: 16px;
+  background: light-dark(#fff, #24242d);
+  color: light-dark(#23232b, #e8e8f0);
+  font: 600 18px/1.2 system-ui, sans-serif;
+}`,
+  },
+];
+
+export const LAMP_IDS: readonly string[] = LAMPS.map((l) => l.id);
+
+/** One lamp as someone would paste it: its markup, its style, and what else the page needs. */
+export function lampCode(id: string): string {
+  const lamp = LAMPS.find((l) => l.id === id);
+  if (!lamp) throw new Error(`No lamp "${id}". Lamps: ${LAMP_IDS.join(", ")}.`);
+  const element = lamp.html.includes("<penumbra-light");
+  return `<!-- ${lamp.title}. ${lamp.says} -->
+${lamp.html}
+
+<style>
+:root { color-scheme: light dark; }
+${lamp.css}
+</style>
+
+<script type="module">
+import { createScene } from "penumbra-light";${element ? '\nimport "penumbra-light/element"; // defines <penumbra-light>' : ""}
+createScene({ theme: "auto" }); // once per page
+</script>`;
+}
