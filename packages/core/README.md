@@ -49,6 +49,10 @@ On the left, the sun comes in low through a window and you can see the frame on 
 |---|---|
 | ![One page at four points of its scroll: pink morning light with long shadows, forenoon, low orange evening sun, and night with one lamp lit](https://raw.githubusercontent.com/tfishhy/Penumbra/main/docs/images/readme-day.webp) | ![A bar's page with its switches: lamp and sign lit in the dark, the room's light on, the lamp alone, the sign alone](https://raw.githubusercontent.com/tfishhy/Penumbra/main/docs/images/readme-switches.webp) |
 
+| Cards that turn catch the light by how they lean | A lamp in each component, lit while a table is free |
+|---|---|
+| ![Record sleeves under one lamp: those turned to it are bright, one turned away is dark, and each has the shadow of its tilt](https://raw.githubusercontent.com/tfishhy/Penumbra/main/docs/images/readme-records.webp) | ![Three restaurant tables as cards: two with a lit lamp over them, and one that is held and dark](https://raw.githubusercontent.com/tfishhy/Penumbra/main/docs/images/readme-tables.webp) |
+
 ```html
 <penumbra-scene theme="page" time="6:30 21:30" night="0.6">…</penumbra-scene>
 
@@ -56,7 +60,7 @@ On the left, the sun comes in low through a window and you can see the frame on 
 <penumbra-light temperature="2600" start-up="bulb" switch="#lamp"></penumbra-light>
 ```
 
-Neither page has a script of its own. Shadows also follow whatever you animate, and elements that fade in bring their shadow along. Both are in the [recipes](https://github.com/tfishhy/Penumbra/blob/main/docs/recipes.md).
+The first two pages have no script of their own; in the others CSS turns the cards, and a button works the lamp beside it. Shadows also follow whatever you animate, and elements that fade in bring their shadow along. All four are in the [recipes](https://github.com/tfishhy/Penumbra/blob/main/docs/recipes.md).
 
 ## Why
 
