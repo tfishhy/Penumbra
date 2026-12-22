@@ -172,6 +172,8 @@ export interface DirectionalLight extends LightBase {
    * WebGPU only; the CSS fallback keeps the plain sun.
    */
   parallax?: number;
+  /** @internal The default sun: it goes down as `night` rises, and leaves no moonlight. */
+  sets?: boolean;
   /** Direction shadows fall toward, CSS degrees (0 = up, clockwise). */
   angle: number;
   /** Height of the sun above the horizon in degrees: 90 = straight overhead (no offset). */
@@ -1054,7 +1056,16 @@ export function packLights(
       const [sx, sy] = shadowStep(light);
       const sinE = Math.sin((Math.min(Math.max(light.elevation, 1), 90) * Math.PI) / 180);
       out.set(
-        [sx, sy, sinE, 0, LIGHT_KIND.directional, strength, Math.max(light.softness, 0), 0],
+        [
+          sx,
+          sy,
+          sinE,
+          light.sets ? 1 : 0,
+          LIGHT_KIND.directional,
+          strength,
+          Math.max(light.softness, 0),
+          0,
+        ],
         o,
       );
     } else if (light.type === "ambient") {

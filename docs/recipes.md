@@ -1,6 +1,6 @@
 # Recipes
 
-Penumbra has no mood presets to pick from: it has tools (lights, materials, heights, gloss, night) that you compose into the mood your page needs. Here are ten, each built from those tools on the same small page. Run them at `apps/dev/recipes.html?r=<name>` (`pnpm --filter @penumbra/dev dev`); `?r=off` shows the page unlit.
+Penumbra has no mood presets to pick from: it has tools (lights, materials, heights, gloss, night) that you compose into the mood your page needs. Here are eleven, built from those tools, ten of them on the same small page. Run them at `apps/dev/recipes.html?r=<name>` (`pnpm --filter @penumbra/dev dev`); `?r=off` shows the page unlit.
 
 Positions are in CSS px of the page; adjust them to where your lights should hang. The page's heading is text-shaped throughout (`data-depth-shape="text"`), so it casts and mirrors its letters rather than a box.
 
@@ -202,6 +202,38 @@ createScene({
 Further down a page, hang such a light from its section and add `when: "view"`: it comes on when someone gets there.
 
 ![Opening time](images/recipes/opening-time.png)
+
+## A room with switches
+
+A bar's page with three lights and a switch for each, all plain checkboxes and a slider. There is no script: a light names the control that works it. The room's switch also turns the page's own theme, in CSS, and the lights follow what the page shows.
+
+```html
+<penumbra-scene theme="page" night="0.55" night-switch="#room" transition="400">
+  <span class="sign" data-depth="8" data-light="#ff5a3c" data-glare="0.7"
+        data-light-start="neon" data-light-switch="#sign">OPEN</span>
+  <section class="menu" data-depth="12">
+    <penumbra-light from="top" y="-46" temperature="2600" height="130" size="26" radius="820"
+                    glare="0.6" start-up="bulb" switch="#lamp, #dim"></penumbra-light>
+    …
+  </section>
+  <fieldset data-depth="6" aria-label="Lights">
+    <label><input type="checkbox" id="room"> Room</label>
+    <label><input type="checkbox" id="lamp" checked> Lamp</label>
+    <label>Dim <input type="range" id="dim" min="10" max="100" value="90"></label>
+    <label><input type="checkbox" id="sign" checked> Sign</label>
+  </fieldset>
+</penumbra-scene>
+```
+
+```css
+:root { color-scheme: dark; }
+:root:has(#room:checked) { color-scheme: light; }
+body { background: light-dark(#ece5d9, #17120f); transition: background-color 0.4s; }
+```
+
+The whole page is `apps/dev/switches.html`.
+
+![A room with switches: lamp and sign; the room's light too; the lamp alone; the sign alone](images/recipes/switches.png)
 
 ## Making your own
 

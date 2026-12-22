@@ -732,7 +732,7 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   var hueSum = vec3f(0.0); // Σ w·chroma over the coloured lights (see below)
   var hueClear = 1.0;      // Π (1 − w): how little of the page they tint
   var lamps = vec3f(0.0);  // night: Σ colour × intensity × pool × visibility
-  var fill = vec3f(0.0);   // night: the sky's share of lamps (not added on dark pages)
+  var fill = vec3f(0.0);   // night: the sky's share of lamps, and a setting sun's (not added on dark pages)
   var glint = vec3f(0.0);  // small, sharp highlights: not held by the text cap
   var poolSum = 0.0;       // day: Σ i over the lamps (i = min(intensity, 1))
   var poolMiss = 0.0;      //   Σ i·(1 − E·v): their light missing here
@@ -857,7 +857,9 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       } else if (lightKind(l) == KIND_DIRECTIONAL) {
         // Moonlight (or a sun at night's edge): even light from one
         // direction, its colour × intensity, where nothing blocks it.
-        lamps += l.color.rgb * l.color.w * vc;
+        let moon = l.color.rgb * l.color.w * vc;
+        lamps += moon;
+        fill += moon * l.geom.w; // a sun that sets: no light of the night's
       } else {
         // The sky's fill: light bounced around the room or from the sky,
         // strength × what reaches past the contact shadows (vc). This is the

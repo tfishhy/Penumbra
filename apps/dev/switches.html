@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A room with switches | Penumbra</title>
+    <meta name="description" content="A small bar's page whose lights are worked by plain checkboxes and a slider." />
+    <link rel="icon" type="image/svg+xml" href="./penumbra.svg" />
+    <!-- Roadmap 47.4: no script but the one that loads Penumbra. The room, the
+         lamp and the sign each name the control that works them. -->
+    <style>
+      /* The page's own theme hangs on the room's switch too, and the lights
+         follow what the page shows (theme="page"). */
+      :root { color-scheme: dark; }
+      :root:has(#room:checked) { color-scheme: light; }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; background: light-dark(#ece5d9, #17120f);
+        color: light-dark(#2b2520, #f1e7da); font: 16px/1.5 system-ui, sans-serif; }
+      body, .menu, .switches { transition: background-color 0.4s, color 0.4s; }
+      main { max-width: 980px; margin: 0 auto; padding: 72px 32px 48px; display: grid;
+        grid-template-columns: 1.1fr 1fr; gap: 56px; align-items: start; }
+      h1 { margin: 0 0 12px; font: 600 58px/1.02 Georgia, serif; letter-spacing: -0.02em; }
+      .lead { margin: 0 0 36px; max-width: 34ch; font-size: 18px; }
+      .sign { display: inline-block; padding: 10px 26px 12px; border-radius: 12px; background: #ff5a3c;
+        color: #2a0a04; font: 700 24px/1.2 system-ui, sans-serif; letter-spacing: 0.12em; }
+      .menu { margin-top: 26px; padding: 28px 30px; border-radius: 16px; background: light-dark(#fbf7f0, #29211b); }
+      .menu h2 { margin: 0 0 14px; font: 600 22px/1.2 Georgia, serif; }
+      .menu dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 10px 20px; }
+      .menu dd { margin: 0; font-variant-numeric: tabular-nums; }
+      .switches { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 14px 36px; padding: 20px 28px;
+        border: 0; margin: 0; border-radius: 16px; background: light-dark(#fbf7f0, #29211b); }
+      .switches label { display: flex; align-items: center; gap: 12px; font-weight: 600; }
+      .switches input { accent-color: light-dark(#b4491f, #ff9a6b); width: 20px; height: 20px; margin: 0; }
+      .switches input[type="range"] { width: 150px; }
+      @media (max-width: 760px) { main { grid-template-columns: 1fr; gap: 40px; padding-top: 48px; } }
+    </style>
+  </head>
+  <body>
+    <penumbra-scene theme="page" night="0.55" night-switch="#room" transition="400">
+      <main>
+        <section>
+          <h1 data-depth="8" data-depth-shape="text">The Low Lamp</h1>
+          <p class="lead">Small plates and long evenings, on the corner since 1974.</p>
+          <span class="sign" data-depth="8" data-light="#ff5a3c" data-glare="0.7"
+            data-light-start="neon" data-light-switch="#sign">OPEN</span>
+        </section>
+        <section class="menu" data-depth="12">
+          <penumbra-light from="top" y="-46" x="60" temperature="2600" height="130" size="26"
+            radius="820" glare="0.6" start-up="bulb" switch="#lamp, #dim"></penumbra-light>
+          <h2>Tonight</h2>
+          <dl>
+            <dt>Charred leeks, hazelnut</dt><dd>9</dd>
+            <dt>Mussels in cider</dt><dd>14</dd>
+            <dt>Bread, brown butter</dt><dd>5</dd>
+            <dt>Plum tart</dt><dd>8</dd>
+          </dl>
+        </section>
+        <fieldset class="switches" data-depth="6" aria-label="Lights">
+          <label><input type="checkbox" id="room" /> Room</label>
+          <label><input type="checkbox" id="lamp" checked /> Lamp</label>
+          <label>Dim <input type="range" id="dim" min="10" max="100" value="90" /></label>
+          <label><input type="checkbox" id="sign" checked /> Sign</label>
+        </fieldset>
+      </main>
+    </penumbra-scene>
+    <output id="status" style="position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; overflow: hidden"></output>
+    <script type="module">
+      import "penumbra-light/element";
+      // For the tests: the scene, and when it is ready.
+      window.penumbra = document.querySelector("penumbra-scene").scene;
+      await window.penumbra.ready;
+      document.querySelector("#status").dataset.state = "ready";
+    </script>
+  </body>
+</html>

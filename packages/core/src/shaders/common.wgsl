@@ -64,7 +64,9 @@ struct Light {
   // Directional: xy = sideways shadow travel per px of height gap
   // (direction × cot(elevation)). Point/cursor: xy = position, z = height,
   // w = 1 if xy is in viewport px (the cursor), else document px.
-  // Ambient: w = sky lift (see liftAt in shadows.wgsl).
+  // Ambient: w = sky lift (see liftAt in shadows.wgsl). Directional: w = 1
+  // for the default sun, which sets with the night: what is left of it then
+  // isn't moonlight falling on a dark page.
   geom: vec4f,
   // x = kind (KIND_*), y = strength (darkness of a fully shadowed surface),
   // z = softness (directional), spread (ambient) or lamp size (point),

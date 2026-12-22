@@ -124,7 +124,9 @@ fn nightShade(lamps: vec3f, fill: vec3f, kDay: vec3f, rest: vec3f, dark: f32) ->
   var glow = vec3f(0.0);
   if (dark > 0.0) {
     // The sky's fill isn't added: it keeps the dark readable (via k), it
-    // isn't a light falling on the page.
+    // isn't a light falling on the page. Nor is the default sun as it sets:
+    // added, it was a grey veil, and a dark page grew lighter as its night
+    // fell (#17120f: 23 by day, 44 at 0.55, 13 at 1).
     glow = (1.0 - exp(-(lamps - fill) * NIGHT_GAIN)) * (NIGHT_ADD * u.night * dark);
   }
   return NightShade(k, rim, glow);

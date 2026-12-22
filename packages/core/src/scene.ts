@@ -330,7 +330,12 @@ export function createScene(options: SceneOptions = {}): Scene {
       const set = 1 - Math.min(Math.max(night, 0), 1);
       const sun = resolveLight({ ...rig.sun, ...sunOverride, type: "directional" });
       return [
-        { ...sun, strength: sun.strength * set, intensity: sun.intensity * set },
+        {
+          ...sun,
+          strength: sun.strength * set,
+          intensity: sun.intensity * set,
+          sets: true,
+        } as Light,
         resolveLight({ ...rig.sky, type: "ambient" }),
       ];
     };
