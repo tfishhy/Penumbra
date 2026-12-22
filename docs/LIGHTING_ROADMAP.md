@@ -1547,11 +1547,49 @@ decision: the shaders keep their eight. Which eight is decided for each frame, b
 - [x] **48.1 The lights near the screen.** With more than 8, those whose reach ends on the screen (or up to 200 px beyond) are drawn, in the order given; the console says so only if more than 8 reach it together.
   - **Done:** `pick-lights.ts`, loaded with the first page that has too many. All lights still decide which shaders are needed, so a scroll compiles nothing. The checker's error is a warning now.
   - **Test:** `many-lights.spec.ts`: 14 signs and 7 lamps down a long page, each as bright as the first when it is reached, on the main thread and in a worker. `pick-lights.test.ts`.
-- [ ] **48.2 What a long page of lights costs.** Bench a scroll past 40 lit elements against the same without, and look for steps in the frame times where a light comes in.
-- [ ] **48.3 Without a radius.** A lamp without one reaches everywhere, so it is chosen by its distance and can come on in view. See whether its light there is ever enough to notice.
+- [x] **48.2 What a long page of lights costs.** Bench a scroll past 40 lit elements against the same without, and look for steps in the frame times where a light comes in.
+  - **Done:** 100 steps of 110 px past 40 signs (software, low): engine CPU p50 0.4 ms a frame, 0.3 with six of them lit and 0.3 with none; GPU 88 ms, 87 and 49. No step where a light comes in (max 4.7 ms, 5.0 with none). The lights are packed again only when others are chosen.
+- [x] **48.3 Without a radius.** A lamp without one reaches everywhere, so it is chosen by its distance and can come on in view. See whether its light there is ever enough to notice.
+  - **Done:** it counts as reaching three times its height, where its pool is down to 3 %.
+  - **Test:** `pick-lights.test.ts`.
+- [x] **48.4 Room.** The warning about lights left out moved to where they are chosen: 30.99 to 30.88 KB.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 47. Next: Phase 48, first open item. Notes:
-- Read CI for the last commit on `main` first. The full browser suite passed on 5285807; the runs after it failed on one test that counted the wrong file and on a benchmark judged on five frames, both fixed in cbf5907.
+### Checkpoint: Phase 48
+
+- Unit: core 644, MCP 57; lint and types clean. The full browser suite passed in CI on a86fbe2.
+- No ADR. api.md, the tutorial and the skill say "at once" and "on screen" where they said 8 a page.
+
+## Phase 49 — A light that runs round
+
+Plan: a card with a light running round its edge is what many pages want for the one that matters, and it is drawn today with a turning gradient behind the card, which lights nothing. `chase` runs along a tube already.
+
+decision: round the outline, clockwise, and only the outline: the element's own face keeps an even light, for the text on it.
+
+- [x] **49.1 `data-light-chase` on an element.** Seconds for one round.
+  - **Done:** in `ends.wgsl`, beside the tube's. From about the element's own size away the page has the light of the whole round, since from there all of the outline is as near as the part that is lit; before that a dark line swept over the page like the hand of a clock. It draws at most every 30 ms, and not at all off the screen. "Card with a light round it" is the ninth [lamp to copy](lamps.md). [Image](images/lamps/lit-edge.png).
+  - **Test:** `light-run.spec.ts`: brightest on each side in turn, and round in the time given; its face even and still; reduced motion; no frame drawn once it is scrolled away.
+- [x] **49.2 Where two coloured lights meet.** On a dark page there was a dark seam between a blue light and an orange one, exactly where both shine: the tint is that of the lights' sum, and theirs is nearly white, which tints nothing.
+  - **Done:** right for a white page, and kept there. On a dark one each light adds its own share, together √Σa² of it, so where they meet it is a little brighter than beside either. One light alone is as it was. [Image](images/roadmap/49.2-seam-after.png).
+  - **Test:** `light-run.spec.ts`: between two lamps the page is never below 0.75 of what it is under them (0.68 before), nor above 1.15.
+- [x] **49.3 Room.** Reading which elements are lights is loaded with the first one (`lamp-attributes.ts`): 31.01 to 30.70 KB.
+- [x] **49.4 Without WebGPU.** The halo there is even all round.
+  - decision: left so. The halo is a list of shadows, which can't turn; a gradient that can needs an element or a border of its own, and those belong to the page.
+
+### Checkpoint: Phase 49
+
+- Unit: core 648, MCP 57; lint and types clean. Core and renderer 30.70 KB gzip with WebGPU.
+- No ADR. api.md, lamps.md, the MCP README and the skill updated.
+
+## Phase 50 — A checker that knows real pages
+
+Plan: Phases 44 to 49 found what goes wrong on pages other people build: Tailwind's shadows beside the engine's, dialogs with nothing lit on them, a switch whose control isn't there. `penumbra-light check` and the MCP tool see such markup before anyone looks at the page.
+
+- [x] **50.1 Four rules.** `class-shadow`, `unlit-dialog`, `switch-target` and `chase-many`; and the bindings' `lightHover`, `lightStart`, `lightSwitch` and `lightChase` are read as the attributes they become.
+  - **Test:** `design-lint.test.ts`.
+- [ ] **50.2 The same on a running page.** `check http://…` measures text; it could also say which lit elements have a `box-shadow` of their own from a stylesheet, which the markup doesn't show.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 49. Next: Phase 50, first open item. Notes:
+- Read CI for the last commit on `main` first. The full browser suite passed on a86fbe2.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `vite preview` refuses a second server for one project: serve another build from a second checkout.
 - Tests under a held clock must await `scene.settled()` after a change that needs new code or shaders: those arrive in real time.
@@ -1904,3 +1942,6 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 47.2, 47.3 · switches for elements that are lights, and for the room.
 - 2026-12-22 · 47.4, 47.5 · a room with switches; a dark page no longer gets lighter as its night falls.
 - 2026-12-22 · 48.1 · more than 8 lights on a page: those near the screen are drawn.
+- 2026-12-22 · 48.2 to 48.4 · a scroll past 40 lit signs costs what one past six does.
+- 2026-12-22 · 49.1 to 49.3 · a light that runs round an element; two coloured lights add up on a dark page.
+- 2026-12-22 · 50.1 · the checker knows shadow classes, unlit dialogs, switches without a control.

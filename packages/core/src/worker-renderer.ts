@@ -207,7 +207,10 @@ export async function createWorkerRenderer(
     lost,
     async settled(afterRead = true) {
       // As on the main thread: what the elements need is known after a frame.
-      if (afterRead) await firstFrame;
+      if (afterRead) {
+        await firstFrame;
+        await sync?.settled();
+      }
       await compiled();
       seen = true;
       invalidate();

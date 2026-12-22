@@ -119,6 +119,8 @@ export interface DepthActionOptions {
   lightStart?: string;
   /** A selector for the control on the page that switches or dims it (data-light-switch). */
   lightSwitch?: string;
+  /** Its light runs round it, once in so many seconds (data-light-chase). */
+  lightChase?: number;
   /** Embossed text: true, or "engraved" (data-depth-text). */
   text?: boolean | "engraved";
 }
@@ -137,6 +139,7 @@ const ATTRIBUTES: Record<keyof DepthActionOptions, string> = {
   lightHover: "data-light-hover",
   lightStart: "data-light-start",
   lightSwitch: "data-light-switch",
+  lightChase: "data-light-chase",
   text: "data-depth-text",
 };
 

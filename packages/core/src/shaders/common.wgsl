@@ -139,7 +139,8 @@ const MAX_MATERIALS = 16u;
 // shadows.wgsl).
 // bar: xy = direction × half length, z = half width, w = a spotlight's
 // cos(inner angle). spot: xyz = a spotlight's unit axis, w = cos(outer
-// half-angle); all 0 for other lights. A beam has spot.z > 0 (a spotlight's
+// half-angle); all 0 for other lights, but x for an element's that runs round it
+// (ends.wgsl). A beam has spot.z > 0 (a spotlight's
 // is negative: it points down); its layout is packBeam's in src/beam.ts.
 // See packLights() in src/light.ts. After the lights' own records come the
 // points of beams' outlines, eight to a record.

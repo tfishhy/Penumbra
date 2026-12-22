@@ -45,6 +45,8 @@ export function elementLight(s: Slab): AreaLight {
     ...(end && { colorEnd: `#${end.map(hex).join("")}` }),
     ...glareOf(s.lightGlare),
     ...(s.lightWarmth ? { warmth: s.lightWarmth } : {}),
+    // (A tube's fields, which its place in the record is shared with.)
+    ...(s.lightRun !== undefined && { chase: 1, chasePhase: s.lightRun }),
   };
 }
 
@@ -86,7 +88,7 @@ export function elementLights(slabs: readonly Slab[], before: string): ElementLi
   let key = "";
   slabs.forEach((s, i) => {
     if (s.light)
-      key += `${i},${s.x},${s.y},${s.width},${s.height},${s.z},${s.rotation ?? 0},${s.fixed ?? false},${s.light},${s.lightEnd ?? 0},${s.lightBehind ?? false},${s.lightAmount ?? 1},${s.lightGlare ?? 0},${s.lightWarmth ?? 0};`;
+      key += `${i},${s.x},${s.y},${s.width},${s.height},${s.z},${s.rotation ?? 0},${s.fixed ?? false},${s.light},${s.lightEnd ?? 0},${s.lightBehind ?? false},${s.lightAmount ?? 1},${s.lightGlare ?? 0},${s.lightWarmth ?? 0},${s.lightRun ?? 0};`;
   });
   if (key === before) return null;
   const lights: Light[] = [];

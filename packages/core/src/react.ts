@@ -165,6 +165,8 @@ type DepthOwnProps<T extends ElementType> = {
   lightStart?: string;
   /** A selector for the control on the page that switches or dims it (data-light-switch). */
   lightSwitch?: string;
+  /** Its light runs round it, once in so many seconds (data-light-chase). */
+  lightChase?: number;
   /** The element to render. Default "div". */
   as?: T;
 };
@@ -189,6 +191,7 @@ export function Depth<T extends ElementType = "div">({
   lightHover,
   lightStart,
   lightSwitch,
+  lightChase,
   as,
   ...rest
 }: DepthProps<T>): ReactNode {
@@ -208,6 +211,7 @@ export function Depth<T extends ElementType = "div">({
     "data-light-hover": flag(lightHover),
     "data-light-start": lightStart,
     "data-light-switch": lightSwitch,
+    "data-light-chase": lightChase,
   });
 }
 

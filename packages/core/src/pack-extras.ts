@@ -1,6 +1,6 @@
 // The part of a light's GPU record only some lights have: its pattern, its
 // glare and its second colour. Loaded with the first shader that reads any.
-import { chaseOf, endOf, type Light, type LightPattern } from "./light.ts";
+import { chaseOf, endOf, type Light, type LightPattern, type TubeLight } from "./light.ts";
 import { parseColor } from "./material.ts";
 
 /** Pattern shapes on the GPU (gobo.x). Must match GOBO_* in shadows.wgsl. */
@@ -42,7 +42,9 @@ export function packExtras(
     const falloff = Math.min(Math.max(light.glareFalloff ?? 3, 0.5), 8);
     shapes.set([core, Math.max(light.glareSize ?? 40 + 5 * core, 1), falloff / 2], at + 12);
   }
-  if (light.type === "tube" && chaseOf(light) > 0) shapes[at + 3] = 1 + (light.chasePhase ?? 0);
+  // (An element's is in spot.x: its bar.w says which element it is.)
+  if ((light.type === "tube" || element) && chaseOf(light) > 0)
+    shapes[at + (element ? 4 : 3)] = 1 + ((light as TubeLight).chasePhase ?? 0);
   const end = parseColor(endOf(light));
   if (end) shapes[at + 15] = 1 + end.reduce((code, v) => code * 256 + Math.round(v * 255), 0);
 }

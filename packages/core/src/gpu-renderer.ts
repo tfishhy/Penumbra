@@ -222,7 +222,10 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
       // Features the page's elements decide (glass, materials) are known
       // after a frame has read them. `ready` doesn't wait for that frame:
       // a hidden tab (or a test's held clock) draws none.
-      if (afterRead) await firstRead;
+      if (afterRead) {
+        await firstRead;
+        await sync?.settled();
+      }
       await layerCode;
       await shadows.settled();
     },

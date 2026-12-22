@@ -22,6 +22,10 @@ export interface Lift {
   glow?: Lift;
   /** How its light comes on (data-light-start). */
   start?: ElementStart;
+  /** Its light runs round it (data-light-chase): once in so many ms. */
+  lap?: number;
+  /** On screen: only then does it run. */
+  seen?: boolean;
 }
 
 type Rgb = [number, number, number];
@@ -74,6 +78,8 @@ export interface Lifts {
   offset(el: HTMLElement): number;
   /** How much of its light an element with data-light-hover or -start gives now, 0..1. */
   glow(el: HTMLElement): number;
+  /** Where its light is on its way round it, 0..1; undefined: it doesn't run. */
+  run(el: HTMLElement): number | undefined;
   /** The colour of its light now: `rgb`, but for a bulb that is warming up. */
   color(el: HTMLElement, rgb: Rgb): Rgb;
   /** Advance every moving lift by one frame; whether any moved. `seen`: whether the lighting shows yet. */
@@ -82,6 +88,9 @@ export interface Lifts {
   readonly moving: boolean;
   destroy(): void;
 }
+
+/** A light that only runs is drawn at most this often, ms (see MOTION_MS in scene.ts). */
+const RUN_MS = 30;
 
 /** The lifts of one scene; `onDirty` asks for a frame when one starts moving. */
 export function createLifts(onDirty: () => void): Lifts {
@@ -121,6 +130,27 @@ export function createLifts(onDirty: () => void): Lifts {
           (error: unknown) => console.warn("penumbra: start-ups failed to load", error),
         );
       }
+    }
+  };
+  // Lights that run round their element.
+  let drawnAt = 0;
+  const onScreen =
+    typeof IntersectionObserver === "undefined"
+      ? null
+      : new IntersectionObserver((all) => {
+          for (const { target, isIntersecting } of all) {
+            const l = lifts.get(target as HTMLElement);
+            if (l) l.seen = isIntersecting;
+          }
+          if (runs()) wake();
+        });
+  const runs = () => [...lifts.values()].some((l) => l.lap && l.seen);
+  const readLaps = () => {
+    for (const [el, l] of lifts) {
+      const lap = reducedMotion() ? 0 : Math.max(Number(el.dataset.lightChase) || 0, 0) * 1000;
+      if (lap && !l.lap) onScreen?.observe(el);
+      if (!lap && l.lap) onScreen?.unobserve(el);
+      l.lap = lap;
     }
   };
   const canHover = () => window.matchMedia?.("(hover: hover)").matches ?? true;
@@ -165,10 +195,12 @@ export function createLifts(onDirty: () => void): Lifts {
       for (const [el, l] of lifts)
         if (!els.has(el)) {
           l.start?.stop();
+          onScreen?.unobserve(el);
           lifts.delete(el);
         }
       for (const el of els) if (!lifts.has(el)) lifts.set(el, { offset: 0, target: 0 });
       readStarts();
+      readLaps();
       update();
     },
     offset: (el) => lifts.get(el)?.offset ?? 0,
@@ -176,10 +208,18 @@ export function createLifts(onDirty: () => void): Lifts {
       const l = lifts.get(el);
       const { lightStart, lightSwitch } = el.dataset;
       if (lightSwitch === undefined) {
-        if (lightStart === undefined) return l?.glow?.offset ?? 0;
+        // (Without a light of its own it has one only while hovered.)
+        if (lightStart === undefined)
+          return (el.dataset.light ?? el.dataset.backlight) === undefined
+            ? (l?.glow?.offset ?? 0)
+            : 1;
         if (reducedMotion()) return 1;
       }
       return l?.start?.level(lastStep) ?? 0;
+    },
+    run(el) {
+      const lap = lifts.get(el)?.lap;
+      return lap ? (lastStep / lap) % 1 : undefined;
     },
     color(el, rgb) {
       const start = lifts.get(el)?.start;
@@ -202,6 +242,12 @@ export function createLifts(onDirty: () => void): Lifts {
         }
         if (l.offset !== l.target || (l.glow && l.glow.offset !== l.glow.target)) still = true;
       }
+      // One that runs goes on, but alone it isn't drawn at every frame.
+      if (runs()) {
+        still = true;
+        moved ||= now - drawnAt >= RUN_MS;
+      }
+      if (moved) drawnAt = now;
       moving = still;
       return moved;
     },
@@ -211,6 +257,7 @@ export function createLifts(onDirty: () => void): Lifts {
     destroy() {
       clearTimeout(recheck);
       for (const l of lifts.values()) l.start?.stop();
+      onScreen?.disconnect();
       for (const type of EVENTS) document.removeEventListener(type, onEvent, { capture: true });
       lifts.clear();
     },

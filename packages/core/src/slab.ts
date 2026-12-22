@@ -70,6 +70,8 @@ export interface Slab {
    * itself is left unlit by it (see elementLight in element-light.ts).
    */
   lightBehind?: boolean;
+  /** Its light runs round its outline (data-light-chase): where it is now, 0..1. */
+  lightRun?: number;
   /** How much of its light it gives, 0..1 (default 1): data-light-hover fades it in. */
   lightAmount?: number;
   /**

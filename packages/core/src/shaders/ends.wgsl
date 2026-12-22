@@ -1,5 +1,5 @@
 // Lights that differ along their length, in colour (`colorEnd`) or because
-// one runs along them (`chase`): loaded once a page has one. Every loop
+// one runs along them, or round them (`chase`): loaded once a page has one. Every loop
 // over the lights takes them from `lightAt`, so whatever a light does at p
 // (its pool, tint, highlight, glare, haze) is in its colour there.
 //
@@ -32,6 +32,8 @@ const CHASE_REST = 0.12;
 const CHASE_TAIL = 4.5;
 const CHASE_NOSE = 0.018;
 const CHASE_MEAN = 0.335;
+const LAP_AWAY = 0.22; // of the way round it
+const LAP_RIM = 8.0; // px
 
 fn chased(s: f32, away: f32, h: f32, reach: f32, long: f32) -> f32 {
   let b = fract(h - s);
@@ -41,18 +43,49 @@ fn chased(s: f32, away: f32, h: f32, reach: f32, long: f32) -> f32 {
   return mix(k, CHASE_MEAN, smoothstep(0.75, 1.0, away / reach));
 }
 
+// Round an element (data-light-chase) the way is its outline, clockwise from
+// its top left corner: x = how far along it the point nearest to q is, 0..1,
+// y = how far q is from there, below 0 inside. q is in the element's own px, from its middle,
+// `half` its half size. Which side is nearest: the one q is least inside, or
+// most outside, of; past a corner both give the corner. (The corners' own
+// rounding would move the light by a few px: left out.)
+fn lapAt(q: vec2f, half: vec2f) -> vec2f {
+  let c = clamp(q, -half, half);
+  let inside = half - abs(q);
+  var way = 0.0;
+  if (inside.y < inside.x) {
+    way = select(4.0 * half.x + 2.0 * half.y - (c.x + half.x), c.x + half.x, q.y < 0.0);
+  } else {
+    way = select(4.0 * (half.x + half.y) - (c.y + half.y), 2.0 * half.x + c.y + half.y, q.x > 0.0);
+  }
+  let within = max(min(inside.x, inside.y), 0.0);
+  return vec2f(way / (4.0 * (half.x + half.y)), distance(q, c) - within);
+}
+
 fn lightAt(i: u32, p: vec2f) -> Light {
   var l = lights[i];
   // 1 + the colour as one number, 0xrrggbb; 0: the light has one colour.
   let code = u32(lightShapes[i].glow.w);
-  let run = lightShapes[i].bar.w;
+  let owned = lightOwner(i) >= 0;
+  let run = select(lightShapes[i].bar.w, lightShapes[i].spot.x, owned);
   if (run >= 1.0 && lightShapes[i].spot.z <= 0.0 && lightShapes[i].spot.w == 0.0) {
     let along = lightShapes[i].bar.xy;
     let d = p - lightPos(l);
     let s = saturate(0.5 + 0.5 * dot(d, along) / max(dot(along, along), 1e-6));
-    let away = distance(d, along * (2.0 * s - 1.0));
-    let k = chased(s, away, run - 1.0, select(600.0, l.params.w, l.params.w > 0.0),
-      2.0 * length(along));
+    var at = vec2f(s, distance(d, along * (2.0 * s - 1.0)));
+    var long = 2.0 * length(along);
+    if (owned) {
+      let e = slab(u32(lightOwner(i)));
+      at = lapAt(toLocal(e, p - slabCenter(e)), e.rect.zw);
+      long = 4.0 * (e.rect.z + e.rect.w);
+    }
+    var k = chased(at.x, max(at.y, 0.0), run - 1.0, select(600.0, l.params.w, l.params.w > 0.0), long);
+    if (owned) {
+      // Its own face has the light of the whole round, but for its rim; and
+      // so has the page from about its own size away: there all of the
+      // outline is as near as the part that is lit.
+      k = mix(k, CHASE_MEAN, max(smoothstep(0.0, LAP_AWAY * long, at.y), smoothstep(0.0, LAP_RIM, -at.y)));
+    }
     l.color.w *= k;
     l.params.y *= k;
   }

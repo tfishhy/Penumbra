@@ -210,6 +210,38 @@ A lamp its visitor turns on and dims, with a plain checkbox and a plain slider. 
 
 ![Lamp with a switch, in a light and a dark theme](images/lamps/desk-lamp.png)
 
+## Card with a light round it
+
+The one card of several that matters. A light runs round its edge and over the page beside it.
+
+```html
+<section class="plan" data-depth="10" data-light="#8f6bff #4fd0ff"
+  data-light-chase="6" data-glare="0.8 34">
+  <h3>Team</h3>
+  <p>Everything in Starter, for all of you.</p>
+</section>
+```
+
+```css
+.plan {
+  max-width: 340px;
+  padding: 30px 32px;
+  border-radius: 20px;
+  background: light-dark(#fff, #1b1c25);
+  color: light-dark(#23232b, #ececf2);
+  font: 16px/1.5 system-ui, sans-serif;
+}
+.plan h3 {
+  margin: 0 0 8px;
+  font-size: 24px;
+}
+.plan p {
+  margin: 0;
+}
+```
+
+![Card with a light round it, in a light and a dark theme](images/lamps/lit-edge.png)
+
 ## Cards that light up
 
 A row of choices. The one you are on, with the pointer or the keyboard, lights its neighbours.
