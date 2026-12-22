@@ -154,3 +154,23 @@ test("letters that are cut in are shaded by their own edges", async ({ page }) =
   expect(left).toBeLessThan(middle * 0.75); // the sun is on the upper left
   expect(Math.abs(outside - middle)).toBeLessThan(12);
 });
+
+test("what glows in a hole isn't dimmed by its walls, and lights what is around it", async ({
+  page,
+}) => {
+  const card = (material: string) =>
+    `<div class="box" style="left:80px" data-depth="20"><i data-depth="-12" ${material} style="background:#ff7a3c"></i></div>`;
+  const points: [number, number][] = [
+    [146, 200], // under the wall
+    [230, 200],
+    [230, 270], // the card, below the hole
+  ];
+  await put(page, card(""));
+  const [, , [, , plain = 0] = []] = await samplePixels(page, points);
+  await put(page, card('data-material="emissive"'));
+  await expect
+    .poll(async () => (await samplePixels(page, points))[2]?.[2] ?? 255, { timeout: 30_000 })
+    .toBeLessThan(plain - 6); // orange light: less blue
+  const [wall, middle] = await at(page, points);
+  expect(Math.abs(wall - middle)).toBeLessThan(6);
+});

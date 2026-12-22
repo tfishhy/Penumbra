@@ -1926,6 +1926,16 @@ Plan: every element has the same edge, a hard one 1 to 2 px wide. A key, a knob 
 - Unit: core 672, MCP 57; lint and types clean. Core and renderer 30.97 KB gzip with WebGPU, 22.01 KB without.
 - No ADR: it is Phase 56's light with another lean. HOW_IT_WORKS ("A round edge is a top that leans"), api.md, recipes.md and the skill updated.
 
+## Phase 69 — Holes and round edges where pages have them
+
+Plan: Phases 67 and 68 were made on tidy cards. Put both where real pages would, look, and mend what shows. Then make room: the core has 0.02 KB left.
+
+- [x] **69.1 What glows in a hole.** A lit dial or a status slot was dimmed by its own walls, and gave its surroundings no light: bounce light took the card around it for what is seen there.
+  - **Test:** `cut-in.spec.ts`, "what glows in a hole".
+- [x] **69.2 Tried and right as they are:** a field in a fixed bar, a scroll box cut in with rows in it, holes and keys on a card that leans, that is turned, that is glass; a hole in a hole; a raised element across a rim; at night, under haze, on a glossy floor, with grounded shadows; without WebGPU.
+- [ ] **69.3 Room in the core.**
+- [ ] **69.4 What holes and round edges cost:** a page full of them, measured, and made cheaper if it is much.
+
 Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 to 63. So is Phase 64. So is Phase 65. So are Phases 66 to 68. Next: plan Phase 69. Notes:
 - Read CI for the last commit on `main` first: the full browser suite has not finished on anything since ac89acd (65.2, a change in the shadow loop). What failed in CI before it is fixed (65.5).
 - `popups.ts` marks what opens over the page and lifts bars over what scrolls under them. When a test finds something lit that it didn't mark, start there. Try a change to it on real libraries: a page for each with esbuild, outside of the repository, takes minutes.

@@ -90,7 +90,9 @@ fn gi_scene(@builtin(global_invocation_id) id: vec3u) {
     let index = tileSlabs[tile * MAX_PER_TILE + i];
     let s = slabFrameAt(index);
     let local = toLocal(s, p - slabCenter(s));
-    if ((top < 0 || s.params.y > z) && sdRoundedBox(local, s.rect.zw, cornerRadius(s, local)) < 0.0) {
+    // (A hole is seen, not what it is cut into, up to its rim: well.wgsl.)
+    let hole = s.params.w < 0.0 && z < s.params.y + floor(-s.params.w) / 64.0 + 0.05;
+    if ((top < 0 || s.params.y > z || hole) && sdRoundedBox(local, s.rect.zw, cornerRadius(s, local)) < 0.0) {
       top = i32(index);
       z = s.params.y;
     }

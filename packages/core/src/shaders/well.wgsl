@@ -72,8 +72,8 @@ fn wellLight(p: vec2f, z: f32, i: u32, s: Slab, l: Light, lp: vec2f) -> f32 {
     return select(-1.0, 1.0, i32(i) < wellTop && s.params.y < wellRim + 0.05);
   }
   let rim = s.params.y + wellDepth(s);
-  if (z >= rim - 0.05 || (i32(i) != wellTop && !inOutline(s, p))) {
-    return 1.0;
+  if (z >= rim - 0.05 || (i32(i) != wellTop && !inOutline(s, p)) || materialOf(lookOf(i)).b.w > 0.0) {
+    return 1.0; // not in it; or it glows, and its walls don't dim it
   }
   var opening = s;
   opening.params.y = rim;
