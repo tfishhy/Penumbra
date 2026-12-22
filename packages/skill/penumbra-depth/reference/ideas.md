@@ -7,7 +7,8 @@ A `box-shadow` can make a card look raised. These need a light. Use **one** per 
 - A sign that strikes when someone reaches it: `data-light="#ff4fa0" data-light-start="neon view"` on the word or button.
 - A card that is a lamp while you are on it: `data-light-hover="#ffb46b"`. One row of cards, not the whole page.
 - The page is the time of day: `sunAt(hours)` from the visitor's clock, with `night` after dusk. A bakery at 6 am, the same bakery at 10 pm.
-- A switch that is a switch: a lamp with `data-light` on its bulb, turned off by removing the attribute. The room answers.
+- A switch that is a switch: `<penumbra-light switch="#lamp">` with a checkbox on the page. The room answers, with no code.
+- A lamp over everything that is free, open or online, in a list: each item brings its own `<penumbra-light>` and the button that works it (`switch="button"` in a web component). Dark says taken without a word.
 - A sold-out card whose light goes out while the rest of the row stays lit.
 - Progress as sunrise: `setNight(1 - done)` while something long finishes.
 
@@ -22,12 +23,14 @@ A `box-shadow` can make a card look raised. These need a light. Use **one** per 
 **Light as material**
 - Stained glass: `glass` panels with real colours throw coloured shadows on the page (`data-material="glass"`, a tinted background). Overlap two for a third colour.
 - Letterpress: a sun at 12° to 15°, elements 2 to 5 px high, `paper`. Everything looks printed.
+- Things to pick up: cards turned a little under the pointer in CSS (`rotateX`/`rotateY`, 14° at most) catch one lamp by how they lean. Records, tickets, playing cards; in colour, for white has nowhere brighter to go.
+- A card with a back: a menu, a ticket, a flash card that turns over (`rotateY(180deg)`), and the light goes over the paper as it does.
 - A wet floor: `floor: { gloss: 0.8 }` under one emissive sign.
 - A screen that lights its room: bare `data-light` on a `<video>` shines in the colour of what it's playing.
 
 **Light as story**
 - The brand's mark as the only light on the page: a `beam` with the logo's path as its `outline`.
-- Scroll moves the sun (`setLights` with `sunAt`), so a long article runs from morning to night.
+- Scroll moves the sun (`time="6:30 21:30"` on the scene), so a long article runs from morning to night.
 - The eclipse: one round hero, a light behind it, nothing else on the page.
 - Two people, two lamps: a chat where each side is lit in its own warmth.
 
