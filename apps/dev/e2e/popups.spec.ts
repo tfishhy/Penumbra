@@ -125,6 +125,32 @@ test("a menu kept in the page stands over what it opens on next", async ({ page 
   expect(await across(page)).toBeLessThan(3);
 });
 
+test("a menu taken out and put back is a new one", async ({ page }) => {
+  await cards(page);
+  await append(page, KINDS["a menu, as Radix's"]);
+  const menu = page.locator("#p");
+  const first = Number(await menu.getAttribute("data-depth"));
+  // As Tippy does: the same element, kept in between.
+  await drawn(page, () =>
+    page.evaluate(() => {
+      const menu = document.querySelector("#p")?.parentElement;
+      Object.assign(window, { menu });
+      menu?.remove();
+    }),
+  );
+  await drawn(page, () =>
+    page.evaluate(() => {
+      document.querySelector(".stage")?.append(document.createElement("i"));
+      for (const card of document.querySelectorAll<HTMLElement>(".card")) card.dataset.depth = "40";
+    }),
+  );
+  await drawn(page, () =>
+    page.evaluate(() => document.body.append((window as unknown as { menu: Node }).menu)),
+  );
+  expect(Number(await menu.getAttribute("data-depth"))).toBe(first + 28);
+  expect(await across(page)).toBeLessThan(3);
+});
+
 test("a dialog that was in the page, fading in", async ({ page }) => {
   await cards(page);
   // Bootstrap's: shown by its style first, then by a class, with a transition.

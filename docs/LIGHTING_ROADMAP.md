@@ -1852,7 +1852,15 @@ Plan: seen in 64.4. A button half out of a table that scrolls had round corners 
 - [x] **65.3 Room in the core.** 30.99 to 30.92 KB: how an element leans is packed by code that comes with the shader for it (`tilt-gpu.ts`).
   - **Test:** `tilt-gpu.test.ts`; `tilt.spec.ts` passes as it was.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 to 63. So is Phase 64. So are 65.1 to 65.3. Next: go on with Phase 65 or plan the next. Notes:
+- [x] **65.4 A menu put back.** Some libraries (Tippy) take a menu out of the page and put the same element back. It kept its first height, and was taken for one the page had marked. Taken out, it loses the mark.
+  - **Test:** `popups.spec.ts`, "a menu taken out and put back".
+
+### Checkpoint: Phase 65
+
+- Unit: core 663, MCP 57; lint and types clean. Core and renderer 30.92 KB gzip with WebGPU, 21.70 KB without.
+- No ADR. Tried and right as it is: a page read from right to left that scrolls sideways (a screenshot of one by the browser's own tool is shifted, with the engine and without).
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 to 63. So is Phase 64. So is Phase 65. Next: plan Phase 66. Notes:
 - Read CI for the last commit on `main` first.
 - `popups.ts` marks what opens over the page and lifts bars over what scrolls under them. When a test finds something lit that it didn't mark, start there. Try a change to it on real libraries: a page for each with esbuild, outside of the repository, takes minutes.
 - `playwright test home` runs everything when the checkout is under `/home`: name files as `e2e/home.spec.ts`.
@@ -2247,3 +2255,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 65.1 · what a scroll box cuts off is square there.
 - 2026-12-22 · 65.2 · the shadow of what a card clips stays on the card.
 - 2026-12-22 · 65.3 · room in the core.
+- 2026-12-22 · 65.4 · a menu put back is measured again. checkpoint: phase 65.

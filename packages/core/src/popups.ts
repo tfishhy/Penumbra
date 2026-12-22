@@ -298,7 +298,12 @@ export function createPopups(
       if (!changed.size) return;
       const now = [...changed].slice(0, MAX_CHANGED);
       changed.clear();
-      for (const el of ours) if (!el.isConnected) ours.delete(el);
+      // (Taken out, it is as it was: some put the same one back later.)
+      for (const el of ours)
+        if (!el.isConnected) {
+          ours.delete(el);
+          delete el.dataset.depth;
+        }
       const boxes = new Set(now.flatMap(([el, fresh]) => opened(el, fresh)));
       // One of ours shown again may be over something else by now.
       for (const el of ours)
