@@ -212,4 +212,33 @@ test.describe("without WebGPU", () => {
     const [above] = await at(page, [[b.x + 10, s.y - 3]]);
     expect(above).toBeGreaterThan(200);
   });
+
+  test("it goes with the element while a transition moves it", async ({ page }) => {
+    await waitForScene(page, "/outlines.html?renderer=css");
+    await expect(page.locator(shade)).toHaveCount(3);
+    // How far each one's middle is from its element's, at every frame.
+    const off = await page.evaluate(async () => {
+      const badge = document.querySelector<HTMLElement>("#badge");
+      if (!badge) return [];
+      const middle = (el: Element) => {
+        const r = el.getBoundingClientRect();
+        return r.left + r.width / 2;
+      };
+      const near = [...document.querySelectorAll("[data-penumbra-cutout]")].sort(
+        (a, b) => Math.abs(middle(a) - middle(badge)) - Math.abs(middle(b) - middle(badge)),
+      )[0];
+      badge.style.transition = "translate 600ms linear";
+      badge.style.translate = "120px 0";
+      const out: number[] = [];
+      for (const t0 = performance.now(); performance.now() - t0 < 800; ) {
+        await new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
+        if (near) out.push(Math.abs(middle(near) - middle(badge)));
+      }
+      return out;
+    });
+    expect(off.length).toBeGreaterThan(5);
+    // A frame behind at most (it is placed in the page's own frame).
+    expect(off.sort((a, b) => a - b)[Math.floor(off.length * 0.8)]).toBeLessThan(12);
+    expect(off[0]).toBeLessThan(1);
+  });
 });

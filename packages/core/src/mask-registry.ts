@@ -60,6 +60,11 @@ export function createMaskRegistry(onReady: () => void): MaskRegistry {
   const outlines = new Map<string, Shape>();
   const wants = new Map<Element, string>();
   const has = new Map<Element, Shape>();
+  const pending = new Set<string>();
+  const shownAt = (el: Element) => {
+    const shown = has.get(el);
+    return shown && maskCode(shown.slot, shown.span);
+  };
   const sweep = () => {
     const wanted = new Set(wants.values());
     const shown = new Set(has.values());
@@ -70,8 +75,9 @@ export function createMaskRegistry(onReady: () => void): MaskRegistry {
     }
   };
   const drawOutline = async (svg: string, s: Shape) => {
+    pending.add(svg);
     try {
-      const image = await svgImage(svg);
+      const image = await svgImage(svg).finally(() => pending.delete(svg));
       if (outlines.get(svg) !== s) return; // given up meanwhile
       ready.push({ slot: s.slot, levels: mipChain(image, s.span) });
       s.drawn = true;
@@ -132,6 +138,10 @@ export function createMaskRegistry(onReady: () => void): MaskRegistry {
 
   /** The place of the outline a box has by its CSS. */
   const outlineFor = (el: Element, svg: string, w: number, h: number): number | undefined => {
+    // One that is being drawn is finished first: a clip-path that moves asks
+    // for another at every frame, and none was ever ready. (Once it is, the
+    // element is read again, and asks for what it is by then.)
+    if (pending.has(wants.get(el) ?? "")) return shownAt(el);
     if (wants.get(el) !== svg) {
       wants.set(el, svg);
       sweep();
@@ -152,8 +162,7 @@ export function createMaskRegistry(onReady: () => void): MaskRegistry {
       }
     }
     if (s?.drawn) has.set(el, s);
-    const shown = has.get(el);
-    return shown && maskCode(shown.slot, shown.span);
+    return shownAt(el);
   };
 
   return {

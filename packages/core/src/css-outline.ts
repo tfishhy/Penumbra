@@ -54,6 +54,8 @@ export function shadowFilter(
 }
 
 const MARK = "data-penumbra-cutout";
+/** What says that something may start to move, or has stopped. */
+const MOVES = ["transitionrun", "transitionend", "animationstart", "animationend"];
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 /** `zIndex`: the layers' stacking level (SceneOptions.zIndex). */
@@ -140,6 +142,12 @@ export function createCssOutlines(zIndex = 2147483645) {
       if (html !== d.html) d.svg.innerHTML = d.html = html;
       if (place !== d.place) d.svg.style.cssText = d.place = place;
     }
+    // While something moves one of them, or what it is in, the next frame too.
+    const moves = (a: Animation) => {
+      const target = (a.effect as KeyframeEffect | null)?.target;
+      return a.playState === "running" && !!target && next.some((n) => target.contains(n.el));
+    };
+    if (next.length && document.getAnimations().some(moves)) schedule();
   };
   const schedule = () => {
     if (!frame) frame = requestAnimationFrame(paint);
@@ -150,7 +158,7 @@ export function createCssOutlines(zIndex = 2147483645) {
   const sizes = new ResizeObserver(schedule);
   window.addEventListener("resize", schedule, { passive: true });
   document.addEventListener("scroll", onScroll, { passive: true, capture: true });
-  document.addEventListener("transitionend", schedule, { passive: true });
+  for (const type of MOVES) document.addEventListener(type, schedule, { passive: true });
 
   return {
     /** Draw them for these elements and lights, in the next frame. */
@@ -169,7 +177,7 @@ export function createCssOutlines(zIndex = 2147483645) {
       sizes.disconnect();
       window.removeEventListener("resize", schedule);
       document.removeEventListener("scroll", onScroll, { capture: true });
-      document.removeEventListener("transitionend", schedule);
+      for (const type of MOVES) document.removeEventListener(type, schedule);
       anchor.destroy();
       style.remove();
     },

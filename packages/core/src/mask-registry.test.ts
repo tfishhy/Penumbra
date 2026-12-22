@@ -206,4 +206,32 @@ describe("outlines", () => {
     expect(slotOf(reg, last)).toBe(MASK_SLOTS - 1);
     expect(reg.takeReady().map((m) => m.slot)).toEqual([MASK_SLOTS - 1]);
   });
+
+  it("are finished one after the other while a clip-path moves at every frame", async () => {
+    const waiting: (() => void)[] = [];
+    vi.stubGlobal(
+      "Image",
+      class {
+        decode = () => new Promise<void>((r) => waiting.push(r));
+      },
+    );
+    let read = 0;
+    const reg = createMaskRegistry(() => read++);
+    const el = block("circle(1%)");
+    // Three frames for each drawing: the shape follows, a few frames behind.
+    for (let i = 1; i <= 9; i++) {
+      el.clipPath = `circle(${i}%)`;
+      slotOf(reg, el);
+      if (i % 3 === 0) for (const done of waiting.splice(0)) done();
+      await settle();
+    }
+    expect(read).toBe(3);
+    // It stops: read again after the last drawing, it is drawn as it is now.
+    slotOf(reg, el);
+    for (const done of waiting.splice(0)) done();
+    await settle();
+    expect(read).toBe(4);
+    slotOf(reg, el);
+    expect(waiting).toHaveLength(0);
+  });
 });

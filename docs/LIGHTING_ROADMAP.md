@@ -2159,6 +2159,9 @@ Plan: the cut-outs are the one thing the fallback had nothing for.
   - It follows the element in scroll boxes, ends where the box does, and can't be clicked. Its code (1.9 KB) comes with a page's first cut-out.
   - **Test:** `outlines.spec.ts`, "without WebGPU"; `css-outline.test.ts`.
 
+- [x] **87.2 Outlines that move.** A `clip-path` that animates asked for a new outline at every frame and gave the last one up before it was drawn, so its light stood still until the end. One is finished before the next is begun. Without WebGPU the shadow follows its element through transitions and animations.
+  - **Test:** `mask-registry.test.ts`, "finished one after the other"; `outlines.spec.ts`, "goes with the element while a transition moves it" (up to 90 px behind before).
+
 Handoff (2026-12-22): Phases 29 to 84 are done; nothing is half done. Next: plan Phase 85. Notes:
 - Read CI for the last commit on `main` first. What failed on 2026-12-22 was in the tests and is fixed: fixed waits on a slow machine, and a pointer that Chromium remembers from an earlier test and tells a new page about (the cursor light comes on; see `tutorial-sun.spec.ts`).
 - `popups.ts` marks what opens over the page and lifts bars over what scrolls under them. When a test finds something lit that it didn't mark, start there. Try a change to it on real libraries: a page for each with esbuild, outside of the repository, takes minutes.
@@ -2596,3 +2599,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 86.1, 86.2 · six cut-outs to copy; paper and acrylic shapes glow at their edges only.
 - 2026-12-22 · 86.3 · emissive shapes and backlights glow from the outline, not the box.
 - 2026-12-22 · 87.1 · cut-outs have their shadow without WebGPU too. checkpoint: phase 86.
+- 2026-12-22 · 87.2 · outlines that animate are followed, in both renderers.
