@@ -1802,6 +1802,18 @@ Plan: 60.3 found one effect that a page went on paying for once it had used it. 
 - Unit: core 659, MCP 57; lint and types clean. The full browser suite passed in CI on ddb81b7.
 - No ADR. frameworks.md updated.
 
+## Phase 63 — What component libraries open over the page
+
+Plan: Phases 54 and 62 tried design systems made of web components. Most React pages use another kind, whose menus and dialogs are put at the end of `<body>`. Tried on Material UI, Ant Design, Mantine and Radix: the shadows of the cards beneath ran across every menu, select, date picker and dialog.
+
+- decision: the engine marks them itself (ADR 0045), rather than asking each page to reach into its library.
+
+- [x] **63.1 Menus, dialogs and toasts of component libraries.** What opens over the page gets a height over whatever it covers (`popups.ts`), [before and after](images/roadmap/opened-over-the-page.png). In the page's own markup too, shown by a class, and outside of the scene's root. `data-unlit` leaves an element alone.
+  - **Test:** `popups.spec.ts`. Tried on the four libraries themselves.
+- [ ] **63.2 The same pages while something moves:** a menu opened after a scroll, a dialog that fades in and out, a tooltip that follows its button.
+- [ ] **63.3 Without WebGPU, and at night:** the same pages with `renderer: "css"`, and with a lamp on a dark page.
+- [ ] **63.4 The checker and the skill:** what they say about menus and dialogs of a library.
+
 Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 and 62. Next: plan Phase 63. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on ddb81b7.
 - Not yet read in CI: 9a89102 (62.2, a select's list). Its run was cancelled by a later push; `components.spec.ts` passed locally, 16 of 16. If it fails, start there.
@@ -2185,3 +2197,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 61.2, 61.3 · less to go over; the new cards in the README and the skill.
 - 2026-12-22 · 62.1 · design systems' dialogs have their shadow.
 - 2026-12-22 · 62.2 · a list that opens out of a component is over what it covers.
+- 2026-12-22 · 63.1 · menus and dialogs of component libraries are lit above what they cover. decision: they are marked by the engine.

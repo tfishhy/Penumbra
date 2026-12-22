@@ -84,7 +84,7 @@ Light with a source reads as a place. Light without one reads as an effect, and 
 | Top bar, nav (sticky or fixed) | `6`–`8` | Fixed and sticky elements are handled. |
 | Floating action button | `14`, hover `20`, press `6` | |
 | Tooltip | `12` | |
-| Dropdown, menu, popover | `16` | Above whatever opened it. |
+| Dropdown, menu, popover | `16` | Above whatever opened it. One a library puts at the end of `<body>` needs no mark: it gets a height by itself. |
 | Toast, snackbar | `20` | |
 | Modal, dialog, sheet | `24`–`32` | Its backdrop gets none. |
 | Icon or logo with a shape (`<img>`, `<svg>`) | `2`–`6` + `data-depth-shape="alpha"` | Casts its silhouette. At most 8 per page. |

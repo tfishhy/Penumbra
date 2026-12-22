@@ -6,6 +6,7 @@
 
 import type { Components } from "./components.ts";
 import { hasComponents } from "./has-components.ts";
+import { createPopups } from "./popups.ts";
 
 /** Keyframe entries that change neither where an element is nor how much of it there is to see. */
 const STILL =
@@ -28,6 +29,8 @@ export interface Follow {
    * picture of it on its way; undefined when it is where it is.
    */
   place(el: Element): DOMRect | undefined;
+  /** What opened over the page outside of the root, lit like the rest (popups.ts). */
+  outside(): HTMLElement[];
   /** Whether anything is: then there has to be a next frame. */
   readonly moving: boolean;
   destroy(): void;
@@ -167,13 +170,17 @@ export function createFollow(
   watch(root);
   findComponents([root]);
 
+  const popups = createPopups(root, reread, onDirty);
+
   soon(0);
   let near = false;
   return {
     get ready() {
       return ready;
     },
+    outside: popups.outside,
     step() {
+      popups.step();
       near = false;
       for (const [a, el] of following) {
         const runs = a.playState === "running";
@@ -225,6 +232,7 @@ export function createFollow(
       stopped = true;
       clearTimeout(timer);
       mutations.disconnect();
+      popups.destroy();
       ended.abort();
     },
   };

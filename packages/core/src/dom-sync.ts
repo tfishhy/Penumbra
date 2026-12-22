@@ -480,10 +480,13 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
   // --- Scan: find elements and cache their costly properties ----------------
 
   const rescan = () => {
-    const els = (parts?.find(SELECTOR) ?? [
-      ...(root.matches(SELECTOR) ? [root] : []),
-      ...root.querySelectorAll(SELECTOR),
-    ]) as HTMLElement[];
+    const els = [
+      ...(parts?.find(SELECTOR) ?? [
+        ...(root.matches(SELECTOR) ? [root] : []),
+        ...root.querySelectorAll(SELECTOR),
+      ]),
+      ...(follow?.outside() ?? []),
+    ] as HTMLElement[];
     const roots = rescanAll ? null : [...rescanRoots];
     const nextScanned = new Map<Element, { z: number; entry: Entry | null }>();
 

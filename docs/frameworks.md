@@ -172,6 +172,17 @@ export class MoodPage extends LitElement {
 }
 ```
 
+## What opens over the page
+
+Menus, selects, date pickers, dialogs, drawers and toasts need nothing. Libraries such as Material UI, Radix (and shadcn/ui), Ant Design and Mantine put them at the end of `<body>`; the engine gives them a height above whatever they cover.
+
+![A menu and a dialog of two component libraries, before and after](images/roadmap/opened-over-the-page.png)
+
+- **For a height of your own,** put `data-depth` on the panel, in the way the library has for it: `<Menu slotProps={{ paper: { "data-depth": 16 } }}>` in Material UI, `<DropdownMenu.Content data-depth="16">` in Radix.
+- **What is on it** is marked as anywhere: `<Button data-depth="4">` in a dialog.
+- **The library's own shadow** stays under the light, a second one. Take it off if it shows: `elevation={0}`, `shadow="none"`, or `box-shadow: none`.
+- **To leave one alone,** put `data-unlit` on it, or on something it is in.
+
 ## Web components and design systems
 
 Shoelace, Web Awesome, Material Web, Ionic, or components of your own: mark the element, as any other.
