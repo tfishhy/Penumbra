@@ -945,20 +945,36 @@ export function createShadowPass(
       const grew = !slabBuffer || slabs.length > slabCapacity;
       ensureSlabCapacity(slabs.length);
       scratch = packSlabs(slabs, scratch);
-      anyFixed = slabs.some((s) => s.fixed);
       // Element lights: re-packed only when one appears, moves or changes.
       lastSlabs = slabs;
       const lightsChanged = readElements();
-      selectFeatures({
-        tint: slabs.some(isTintedGlass),
-        glass: slabs.some(isGlass),
-        matx: slabs.some((s) => EXTENDED_MATERIALS.has(s.material ?? 0)),
-        knobs: slabs.some(hasSlabKnobs),
-        bloom: slabs.some((s) => BLOOMING.has(s.material ?? 0) || s.knobs?.roughness !== undefined),
-        frame: slabs.some(needsFrame),
-        mask: slabs.some((x) => x.mask !== undefined),
-        tilt: slabs.some((s) => s.lean),
-      });
+      // One time over them for all: a change to one element comes here with
+      // every other.
+      const needs = {
+        tint: false,
+        glass: false,
+        matx: false,
+        knobs: false,
+        bloom: false,
+        frame: false,
+        mask: false,
+        tilt: false,
+      };
+      hasEmitters = anyFixed = false;
+      for (const s of slabs) {
+        const material = s.material ?? 0;
+        needs.glass ||= isGlass(s);
+        needs.tint ||= isTintedGlass(s);
+        needs.matx ||= EXTENDED_MATERIALS.has(material);
+        needs.knobs ||= hasSlabKnobs(s);
+        needs.bloom ||= BLOOMING.has(material) || s.knobs?.roughness !== undefined;
+        needs.frame ||= needsFrame(s);
+        needs.mask ||= s.mask !== undefined;
+        needs.tilt ||= !!s.lean;
+        anyFixed ||= !!s.fixed;
+        hasEmitters ||= material === EMISSIVE;
+      }
+      selectFeatures(needs);
       // A re-created buffer is empty: everything must be uploaded.
       const range = grew
         ? slabs.length > 0
@@ -977,7 +993,6 @@ export function createShadowPass(
       }
       [current, scratch] = [scratch, current];
       slabCount = slabs.length;
-      hasEmitters = slabs.some((s) => s.material === EMISSIVE);
       loadBounce();
       const uploaded = range ? range[1] - range[0] : 0;
       return lightsChanged ? Math.max(uploaded, 1) : uploaded;

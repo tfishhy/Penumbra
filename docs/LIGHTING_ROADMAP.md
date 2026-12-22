@@ -1780,6 +1780,8 @@ Plan: 60.3 found one effect that a page went on paying for once it had used it. 
 - [x] **61.1 A shader of what is on.** The code of an effect stayed in the shader once it had loaded: after a night, every frame by day took 25 % longer, on the home page's own switch too. Each set of effects is compiled from its own code now, with stubs for the rest, and kept.
   - 383 ms before a night and 404 after it, where it was 508 (software rendering, medians of 7).
   - Fewer compiles as a page starts, too: what was compiled is no longer thrown away when an effect's code arrives.
+- [x] **61.2 Once over the elements, not eight times,** to know which effects they need, whenever one of them changes.
+- [ ] **61.3 Where the new cards are found.** The README, the skill's ideas, troubleshooting.
 
 Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. Next: Phase 61, whose first item is done: plan what follows. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on b4e20e6.
