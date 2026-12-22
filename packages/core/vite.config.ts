@@ -27,7 +27,8 @@ export function minifyWgsl(source: string): string {
 
 /**
  * Shortens the shaders' own names (functions, constants, locals, structs
- * and their fields) to `_a`, `_b`… in the published build: ~1.4 KB gzip.
+ * and their fields) to `A`, `B`… `Aa`… in the published build: ~1.7 KB gzip.
+ * (A capital first: no keyword, builtin or two-letter local looks like that.)
  * One table serves every shader file, so code shared between files
  * (common.wgsl is prepended to each pass) keeps matching. Left alone:
  * entry points and override flags (JS names them), anything inside an
@@ -62,10 +63,10 @@ export function wgslRenames(sources: string[]): Map<string, string> {
     .map((n) => ({ n, w: uses(n) * n.length }))
     .sort((a, b) => b.w - a.w || (a.n < b.n ? -1 : 1));
   const short = (k: number) => {
-    let s = "";
-    for (let i = k; i >= 0; i = Math.floor(i / 26) - 1)
-      s = "abcdefghijklmnopqrstuvwxyz"[i % 26] + s;
-    return `_${s}`;
+    const letter = (i: number) => String.fromCharCode(65 + (i % 26));
+    if (k < 26) return letter(k);
+    const rest = k - 26;
+    return letter(rest) + "abcdefghijklmnopqrstuvwxyz0123456789"[Math.floor(rest / 26)];
   };
   const map = new Map<string, string>();
   let k = 0;

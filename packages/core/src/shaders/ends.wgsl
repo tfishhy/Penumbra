@@ -1,7 +1,6 @@
 // Lights that differ along their length, in colour (`colorEnd`) or because
-// one runs along them (`chase`): appended once a page has one. Every
-// loop over the lights then takes them from here (shadeCode in
-// shadow-pass.ts puts `lightAt(li, p)` for its `lights[li]`), so whatever a light does at p
+// one runs along them (`chase`): loaded once a page has one. Every loop
+// over the lights takes them from `lightAt`, so whatever a light does at p
 // (its pool, tint, highlight, glare, haze) is in its colour there.
 //
 // How much of the second colour there is at p, t in 0..1:

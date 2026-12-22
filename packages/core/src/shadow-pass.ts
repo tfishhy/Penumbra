@@ -41,6 +41,7 @@ import binSource from "./shaders/bin.wgsl?raw";
 import bloomStub from "./shaders/bloom-stub.wgsl?raw";
 import causticsStub from "./shaders/caustics-stub.wgsl?raw";
 import commonSource from "./shaders/common.wgsl?raw";
+import endsStub from "./shaders/ends-stub.wgsl?raw";
 import glareStub from "./shaders/glare-stub.wgsl?raw";
 import goboStub from "./shaders/gobo-stub.wgsl?raw";
 import groundedStub from "./shaders/grounded-stub.wgsl?raw";
@@ -392,20 +393,16 @@ export function createShadowPass(
     rim: extra(rimStub, () => import("./shaders/rim.wgsl?raw")),
     night: extra(nightStub, () => import("./shaders/night.wgsl?raw")),
     reflect: extra(reflectStub, () => import("./shaders/reflect.wgsl?raw")),
-    ends: extra("", () => withPack(import("./shaders/ends.wgsl?raw"))),
+    ends: extra(endsStub, () => withPack(import("./shaders/ends.wgsl?raw"))),
     mask: extra(maskStub, () => import("./shaders/mask.wgsl?raw")),
     matx: extra(matxStub, () => import("./shaders/matx.wgsl?raw")),
   };
-  const shadeCode = () => {
-    const code =
-      commonSource +
-      shadowSource +
-      Object.values(extras)
-        .map((x) => x.code ?? x.stub)
-        .join("");
-    // Not by a stub: pages without one keep reading their lights straight.
-    return extras.ends.code ? code.replaceAll("= lights[li];", "= lightAt(li, p);") : code;
-  };
+  const shadeCode = () =>
+    commonSource +
+    shadowSource +
+    Object.values(extras)
+      .map((x) => x.code ?? x.stub)
+      .join("");
   let shadeModule = device.createShaderModule({ label: "penumbra shade", code: shadeCode() });
 
   // Every pipeline compiles asynchronously (owner report, 2026-12-12: the

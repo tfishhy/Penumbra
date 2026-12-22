@@ -14,6 +14,7 @@ const signatures = (code: string) => code.match(/^fn [^{]+/gm)?.map((s) => s.tri
 
 const LAZY = [
   "beam",
+  "ends",
   "gobo",
   "grounded",
   "caustics",
@@ -45,10 +46,11 @@ describe("shader code loaded on demand", () => {
     }
   });
 
-  it("reads lights so that ends.wgsl can stand in, wherever their colour is used", () => {
-    for (const name of ["shadows", "haze", "reflect"])
-      expect(shader(name).match(/ = lights\[li\];/g)).toHaveLength(1);
-    expect(code(shader("ends"))).not.toContain("lights[li]");
+  it("takes lights from lightAt, wherever their colour is used", () => {
+    for (const name of ["shadows", "haze", "reflect"]) {
+      expect(shader(name).match(/ = lightAt\(li, p\);/g)).toHaveLength(1);
+      expect(code(shader(name))).not.toContain("lights[li]");
+    }
   });
 
   it.each(LAZY)("%s: the stub has the file's signatures", (name) => {

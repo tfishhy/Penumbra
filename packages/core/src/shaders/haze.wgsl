@@ -102,7 +102,7 @@ fn fs_haze(@builtin(position) frag: vec4f) -> @location(0) vec4f {
   let noise = hazeNoise(floor(p / HAZE_CELL));
   var air = vec3f(0.0);
   for (var li = 0u; li < u.lightCount; li++) {
-    let l = lights[li];
+    let l = lightAt(li, p);
     if (l.extra.x <= 0.0 || lightKind(l) == KIND_AMBIENT) {
       continue;
     }

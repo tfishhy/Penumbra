@@ -72,7 +72,7 @@ fn reflected(c: vec4f, p: vec2f, tile: u32, r: Receiver) -> vec4f {
     a = k + a * (1.0 - k);
   }
   for (var li = 0u; li < u.lightCount; li++) {
-    let l = lights[li];
+    let l = lightAt(li, p);
     let gap = l.geom.z - r.topZ;
     if (lightKind(l) != KIND_POSITIONED || gap <= 0.0 || l.color.w <= 0.0) {
       continue;

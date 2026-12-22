@@ -770,7 +770,7 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     }
     let li = firstTrailingBit(visit);
     visit &= visit - 1u;
-    let l = lights[li];
+    let l = lightAt(li, p);
     let lp = shinesFrom(l, li, p); // where this light shines on p from
     if (u.night > 0.0 && lightKind(l) == KIND_POSITIONED) {
       // Its pool lights the room a little (litBounce), past its own reach.
