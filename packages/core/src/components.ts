@@ -36,9 +36,16 @@ const drawsBox = (s: CSSStyleDeclaration) =>
     s.borderTopStyle !== "none" &&
     !!parseColor(s.borderTopColor));
 
-/** The box a component is drawn as: itself, or the largest in its shadow root. */
-export function boxOf(el: HTMLElement): HTMLElement {
+/** How high above its component a list that opens out of it is, px: over a card or two. */
+const POPPED = "14";
+
+/**
+ * The box a component is drawn as: itself, or the largest in its shadow root.
+ * `onPopped` is told what is drawn beside the component, as a select's list.
+ */
+export function boxOf(el: HTMLElement, onPopped?: (part: HTMLElement) => void): HTMLElement {
   if (!el.shadowRoot || drawsBox(getComputedStyle(el))) return el;
+  const own = el.getBoundingClientRect();
   let box = el;
   let size = 0;
   let seen = 0;
@@ -54,7 +61,17 @@ export function boxOf(el: HTMLElement): HTMLElement {
       // (Some paint it with a ::before that fills them.)
       const before = () => getComputedStyle(part, "::before");
       if (drawsBox(style) || (before().content !== "none" && drawsBox(before()))) {
-        const { width, height } = part.getBoundingClientRect();
+        const { left, top, width, height } = part.getBoundingClientRect();
+        // Its middle outside of the component: opened out of it, over the page.
+        const [x, y] = [left + width / 2, top + height / 2];
+        if (
+          own.width * own.height > 0 &&
+          width * height > 0 &&
+          (x < own.left || x > own.right || y < own.top || y > own.bottom)
+        ) {
+          onPopped?.(part);
+          continue;
+        }
         // As large as the screen: what dims the page behind a dialog.
         const whole = width >= innerWidth && height >= innerHeight;
         if (!whole && width * height > size + 1) {
@@ -62,7 +79,9 @@ export function boxOf(el: HTMLElement): HTMLElement {
           size = width * height;
         }
       }
-      look(part.shadowRoot?.children ?? part.children);
+      // (What a component in here is given to show is still this one's.)
+      if (part.shadowRoot) look(part.shadowRoot.children);
+      look(part.children);
     }
   };
   look(el.shadowRoot.children);
@@ -108,6 +127,8 @@ export function createComponents(
   // over a page of 300 components took 10 ms, at every change of a style.
   const lists = new Map<string, HTMLElement[]>();
   const structure = new MutationObserver(() => lists.clear());
+  /** What was marked in there by us. */
+  const popped = new Set<HTMLElement>();
   /** What each component was last drawn as. */
   const drawn = new WeakMap<Element, Element>();
   /** Components without a shadow root: some get theirs later, and nothing says so. */
@@ -215,7 +236,12 @@ export function createComponents(
       return !!host && holding.has(host) && node.contains(drawn.get(host) ?? null);
     },
     boxOf(el) {
-      const box = boxOf(el);
+      const box = boxOf(el, (part) => {
+        // Marked as the page would, if it could: lit from then on, while it shows.
+        if (part.dataset.depth !== undefined) return;
+        part.dataset.depth = POPPED;
+        popped.add(part);
+      });
       drawn.set(el, box);
       return box;
     },
@@ -224,6 +250,7 @@ export function createComponents(
       stopped = true;
       changes.disconnect();
       structure.disconnect();
+      for (const part of popped) delete part.dataset.depth;
     },
   };
 }

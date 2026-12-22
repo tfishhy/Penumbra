@@ -186,6 +186,7 @@ Shoelace, Web Awesome, Material Web, Ionic, or components of your own: mark the 
 - **Its own switches work lamps**: `<penumbra-light switch="#lamp">` with an `<sl-switch id="lamp">`, an `<md-switch>` or a slider.
 - **`<penumbra-light>` works in a shadow root**, so a lamp can be a component: it lights the scene the component is in, and hangs from the component. Its `at`, `target` and `switch` look beside it first, then on the page.
 - **A dialog in a component** (`<md-dialog data-depth="28">`) is lit where it is, above the page.
+- **What opens out of it**, as the list of a select, is lit above what it covers.
 - **A closed shadow root** can't be looked into: the element is lit as the box it is, with its own `border-radius`.
 - **An elevation of the component's own** stays under the light with WebGPU: two shadows. Take it off in the way the system has for it: `sl-card::part(base) { box-shadow: none }`, `md-fab { --md-fab-container-elevation: 0 }`.
 

@@ -1793,10 +1793,17 @@ Plan: 60.3 found one effect that a page went on paying for once it had used it. 
 - [x] **62.1 A dialog that fades in.** Shoelace's and Material's dialogs, tried open: no shadow of their own, and the button on them cast its shadow as if they weren't there. Their panel is at opacity 0 when they open, and was passed over for good; what dims the page behind Material's is larger than its panel, and that is painted by a `::before`.
   - **Test:** `components.spec.ts`, "a dialog's panel that fades in". Tried on the two libraries themselves, with WebGPU and without: cards, buttons, chips, fields, a menu, both dialogs.
   - A drawer and a `<sl-details>` are right as well.
-- [ ] **62.2 A list that opens out of a component.** The list of an `<sl-select>` is in its shadow root, and only the field is marked: on an open list that covers a lit card, that card's shadow shows. A second box of a component, drawn over the page while it is open, could be lit at the height of a menu (16).
+- [x] **62.2 A list that opens out of a component.** The list of an `<sl-select>` is in its shadow root, where the page can't mark it, and the shadow of a card it covered ran across it. What a component draws beside itself is marked by the engine now, 14 px above it, for as long as the scene is there.
+  - Without WebGPU it keeps the shadow the component gives it.
+  - **Test:** `components.spec.ts`, "a list that opens out of a component".
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phase 61 and 62.1. Next: 62.2, then plan Phase 63. Notes:
-- Read CI for the last commit on `main` first. The full browser suite passed on a41266a.
+### Checkpoint: Phase 62
+
+- Unit: core 659, MCP 57; lint and types clean. The full browser suite passed in CI on ddb81b7.
+- No ADR. frameworks.md updated.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 and 62. Next: plan Phase 63. Notes:
+- Read CI for the last commit on `main` first. The full browser suite passed on ddb81b7.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `vite preview` refuses a second server for one project: serve another build from a second checkout.
 - Tests under a held clock must await `scene.settled()` after a change that needs new code or shaders: those arrive in real time.
@@ -2173,3 +2180,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 61.1 · an effect that is off again costs nothing.
 - 2026-12-22 · 61.2, 61.3 · less to go over; the new cards in the README and the skill.
 - 2026-12-22 · 62.1 · design systems' dialogs have their shadow.
+- 2026-12-22 · 62.2 · a list that opens out of a component is over what it covers.

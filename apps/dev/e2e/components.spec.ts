@@ -362,3 +362,39 @@ for (const renderer of ["webgpu", "css"])
     expect(side).toBeGreaterThan(SHOWN);
     expect(Math.abs(off ?? 99)).toBeLessThan(6);
   });
+
+test("a list that opens out of a component is over the card it covers", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=sun&theme=light&haze=0");
+  await page.evaluate(() => {
+    customElements.define(
+      "x-select",
+      class extends HTMLElement {
+        connectedCallback() {
+          this.attachShadow({
+            mode: "open",
+          }).innerHTML = `<style>.f { height: 100%; background: #fff } .l { display: none; position: absolute; z-index: 2;
+              left: 0; top: 130px; width: 160px; height: 150px; background: #fff } .l.open { display: block }</style>
+             <div class="f"></div><div class="l"></div>`;
+        }
+      },
+    );
+  });
+  // A card under the lower half of the list: its shadow ran across that.
+  await put(
+    page,
+    '<x-select data-depth="4" style="left:300px"></x-select><div data-depth="8" style="left:220px;top:400px;background:#fff"></div>',
+  );
+  await page.waitForTimeout(300);
+  await quiet(page);
+  await page.evaluate(() =>
+    document.querySelector("x-select")?.shadowRoot?.querySelector(".l")?.classList.add("open"),
+  );
+  await page.waitForTimeout(300);
+  await quiet(page);
+  const [across = 0, beside = 0] = await shade(page, [
+    [386, 450],
+    [466, 370],
+  ]);
+  expect(across).toBeLessThan(2); // the list's own white
+  expect(beside).toBeGreaterThan(SHOWN);
+});
