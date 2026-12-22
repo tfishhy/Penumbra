@@ -93,7 +93,7 @@ describe("registration", () => {
   it("defines <penumbra-scene> on import; define() is idempotent", () => {
     expect(registry.get("penumbra-scene")).toBe(mod.PenumbraSceneElement);
     expect(mod.define()).toBe(mod.PenumbraSceneElement);
-    expect(registry.size).toBe(1);
+    expect([...registry.keys()].sort()).toEqual(["penumbra-light", "penumbra-scene"]);
   });
 
   it("leaves a name that is already taken alone", () => {

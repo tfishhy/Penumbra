@@ -263,3 +263,54 @@ test("with `follow` it swings to the next; under reduced motion it jumps", async
   await run();
   expect(await core(page, [490, 540])).not.toBeNull();
 });
+
+// Roadmap 33.4: lamps in the markup.
+test("<penumbra-light> is the light it describes, hung from what it is in", async ({ page }) => {
+  const grid = Array.from({ length: 100 * 70 }, (_, i): [number, number] => [
+    5 + 10 * (i % 100),
+    5 + 10 * Math.floor(i / 100),
+  ]);
+  const lamp = (inside: string) =>
+    `<div style="display:flex;gap:40px;padding:80px 200px"><div id="lamp" style="width:160px;height:30px">${inside}</div>
+     <div data-depth="12" style="width:200px;height:120px;background:#24222b"></div></div>`;
+  const sky = { type: "ambient", strength: 0.3 };
+  await open(page, lamp(""));
+  await drawn(page, () =>
+    setLights(page, [
+      sky,
+      { type: "beam", at: "#lamp", from: "bottom", spread: 60, haze: 0.5, glare: 0.4 },
+    ]),
+  );
+  const want = await samplePixels(page, grid);
+
+  await open(page, lamp(""));
+  await drawn(page, () => setLights(page, [sky]));
+  await drawn(page, () =>
+    page.evaluate(() => {
+      (document.querySelector("#lamp") as HTMLElement).innerHTML =
+        '<penumbra-light type="beam" from="bottom" spread="60" haze="0.5" glare="0.4"></penumbra-light>';
+    }),
+  );
+  const got = await samplePixels(page, grid);
+  const off = got.map((c, i) => Math.max(...c.map((v, k) => Math.abs(v - (want[i]?.[k] ?? 0)))));
+  expect(Math.max(...off)).toBeLessThanOrEqual(2);
+  // It takes no space, and an attribute changes it while the page runs.
+  expect(await page.locator("penumbra-light").boundingBox()).toBeNull();
+  await drawn(page, () =>
+    page.evaluate(() => document.querySelector("penumbra-light")?.setAttribute("off", "")),
+  );
+  const dark = await samplePixels(page, [[280, 160]]);
+  expect(luma(dark[0] ?? [0, 0, 0])).toBeLessThan(luma(want[16 * 100 + 28] ?? [0, 0, 0]) - 20);
+  // Back on, then gone with what it is in.
+  await drawn(page, () =>
+    page.evaluate(() => document.querySelector("penumbra-light")?.removeAttribute("off")),
+  );
+  await drawn(page, () =>
+    page.evaluate(() => {
+      const lamp = document.querySelector("#lamp");
+      lamp?.replaceWith(lamp.cloneNode(false)); // an empty one, so nothing else moves
+    }),
+  );
+  const gone = await samplePixels(page, [[280, 160]]);
+  expect(Math.abs(luma(gone[0] ?? [0, 0, 0]) - luma(dark[0] ?? [0, 0, 0]))).toBeLessThan(6);
+});

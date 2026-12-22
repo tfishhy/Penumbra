@@ -23,6 +23,9 @@
  * `setLights`, eased over `transition` too. `.scene` is the live Scene (null
  * while disconnected), for everything else.
  *
+ * It also defines <penumbra-light>, a light placed in the markup
+ * (light-element.ts), which works with any scene.
+ *
  * Registration: importing the module defines <penumbra-scene>, unless the
  * name is taken already (a second copy of the library on the page, or the
  * app defined it first): then the import does nothing and the first
@@ -38,6 +41,7 @@
  * bundle.
  */
 import type { LightInput } from "./light.ts";
+import { PenumbraLightElement } from "./light-element.ts";
 import { PRESET_NAMES, type PresetName } from "./presets.ts";
 import type { Quality } from "./quality.ts";
 import { createScene, type Scene, type SceneOptions } from "./scene.ts";
@@ -205,6 +209,10 @@ export function define(tag: string = TAG): CustomElementConstructor | undefined 
 }
 
 define();
+if (typeof customElements !== "undefined" && !customElements.get("penumbra-light"))
+  customElements.define("penumbra-light", PenumbraLightElement);
+
+export { PenumbraLightElement };
 
 declare global {
   interface HTMLElementTagNameMap {

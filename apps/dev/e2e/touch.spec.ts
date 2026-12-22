@@ -59,11 +59,15 @@ test.describe("on a touch screen", () => {
         type: "touchMove",
         touchPoints: [{ x: 300 - k * 22, y: 700 - k * 55 }],
       });
-    await advance(page, 600);
-    const under = await patch(page, 80, 150);
-    const start = await patch(page, 300, 700);
-    test.info().annotations.push({ type: "spot", description: `${under} vs ${start}` });
-    expect(under - start).toBeGreaterThan(5);
+    // The clock is held, but the GPU isn't: on a slow host the first frame
+    // moved on may be taken before it is on the canvas. A few more, then.
+    await expect(async () => {
+      await advance(page, 600);
+      const under = await patch(page, 80, 150);
+      const start = await patch(page, 300, 700);
+      test.info().annotations.push({ type: "spot", description: `${under} vs ${start}` });
+      expect(under - start).toBeGreaterThan(5);
+    }).toPass({ timeout: 60_000 });
   });
   test("a dragging finger carries the light; lifted, it goes back to rest", async ({ page }) => {
     await waitForScene(page, "/scenarios.html?s=flashlight");

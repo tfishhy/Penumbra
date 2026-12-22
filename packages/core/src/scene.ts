@@ -12,6 +12,7 @@ import {
   resolveLight,
   skyShadow,
 } from "./light.ts";
+import type { PenumbraLightElement } from "./light-element.ts";
 import type { OverlayOptions } from "./overlay.ts";
 import { type PresetName, presetLights } from "./presets.ts";
 import type { Quality } from "./quality.ts";
@@ -294,6 +295,18 @@ export function createScene(options: SceneOptions = {}): Scene {
 
   const prefs = watchPreferences(() => applyLights());
   const currentTheme = () => resolveTheme(themeOption, prefs.current);
+  // Lights placed in the markup (<penumbra-light>, light-element.ts): read
+  // when one says that something about them changed.
+  let markup: Light[] = [];
+  const readMarkup = () => {
+    markup = [...root.querySelectorAll<PenumbraLightElement>("penumbra-light")].flatMap((e) =>
+      e.light ? resolveLight(e.light) : [],
+    );
+  };
+  const onMarkup = () => {
+    readMarkup();
+    applyLights();
+  };
   const configuredLights = (): Light[] => {
     const theme = currentTheme();
     const rig = THEME_LIGHTS[theme];
@@ -309,7 +322,7 @@ export function createScene(options: SceneOptions = {}): Scene {
         resolveLight({ ...rig.sky, type: "ambient" }),
       ];
     };
-    const lights = explicit ?? defaults();
+    const lights = [...(explicit ?? defaults()), ...markup];
     // Sky lift and shadow colour follow the theme unless a light sets its
     // own; under a coloured sky, shadows take the sky's colour (skyShadow).
     const shade = skyShadow(lights) ?? THEME_SHADOW[theme];
@@ -571,6 +584,7 @@ export function createScene(options: SceneOptions = {}): Scene {
   // until then they are out.
   let hangers: import("./hang.ts").Hangers | null = null;
   let hanging = false;
+  let loading: Promise<void> | undefined;
   const hang = (lights: Light[]): Light[] => {
     if (!lights.some(isHung) || typeof document === "undefined") {
       hangers?.destroy();
@@ -580,7 +594,7 @@ export function createScene(options: SceneOptions = {}): Scene {
     }
     if (!hanging) {
       hanging = true;
-      void import("./hang.ts").then((m) => {
+      loading = import("./hang.ts").then((m) => {
         if (destroyed) return;
         hangers = m.createHangers((ms) => {
           if (ms) fadeFrom({ duration: ms });
@@ -625,6 +639,10 @@ export function createScene(options: SceneOptions = {}): Scene {
     if (easing()) return; // the frame loop sends them, eased
     sent = lights;
     renderer?.setLights(withPresence(lights), sentPointer());
+  }
+  if (typeof document !== "undefined") {
+    readMarkup();
+    document.addEventListener("penumbra-lights", onMarkup);
   }
   applyLights();
 
@@ -777,6 +795,7 @@ export function createScene(options: SceneOptions = {}): Scene {
     ready,
     async settled() {
       await ready;
+      await loading;
       await renderer?.settled?.();
     },
     get gpu() {
@@ -879,6 +898,8 @@ export function createScene(options: SceneOptions = {}): Scene {
       runAnimation(false);
       emboss?.destroy();
       hangers?.destroy();
+      if (typeof document !== "undefined")
+        document.removeEventListener("penumbra-lights", onMarkup);
       prefs.stop();
       renderer?.destroy();
       renderer = null;

@@ -73,7 +73,7 @@ const { createScene } = await import("./scene.ts");
 const { createWorkerRenderer } = await import("./worker-renderer.ts");
 const { dropWarner } = await import("./shadow-pass.ts");
 
-const root = {} as Element;
+const root = { querySelectorAll: () => [] } as unknown as Element;
 const until = async (check: () => boolean) => {
   for (let i = 0; i < 50 && !check(); i++) await new Promise((r) => setTimeout(r, 1));
   expect(check()).toBe(true);
@@ -161,7 +161,12 @@ describe("a worker that can't start", () => {
         transferControlToOffscreen() {}
       },
     );
-    vi.stubGlobal("document", { body: { append() {} }, querySelector: () => null });
+    vi.stubGlobal("document", {
+      body: { append() {} },
+      querySelector: () => null,
+      addEventListener() {},
+      removeEventListener() {},
+    });
     startWorker = () => {
       // What `new Worker(blobUrl)` does under a CSP without worker-src blob:.
       throw new DOMException("Refused to create a worker", "SecurityError");

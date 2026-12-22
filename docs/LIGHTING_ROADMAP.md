@@ -1228,9 +1228,17 @@ decision: attributes over an API for the simple cases, since that is how heights
 - [x] **33.3 Light on hover, in markup.** `data-light-hover` on a card: it is lit while the pointer or the keyboard is on it, with the same fade as `data-depth-hover`.
   - **Done:** the light is the one `data-light` makes, times how far it has faded in. `lift.ts` already follows hover, focus and presses for depths and now eases this too. decision: on a touch screen only a press or focus lights it, since a tap leaves `:hover` behind.
   - **Test:** `light-hover.spec.ts`: the page beside the card takes its colour on hover and on focus and loses it after; on a touch screen a tap leaves nothing on.
-- [ ] **33.4 Lamps in markup.** `<penumbra-light type="beam" from="bottom" spread="60">` inside any element: a light hung from its parent. Works without a framework, takes no space, and goes with the element when it goes. Test: the same picture as the same light in `lights`; removing the parent removes the light.
+- [x] **33.4 Lamps in markup.** `<penumbra-light type="beam" from="bottom" spread="60">` inside any element: a light hung from its parent.
+  - **Done:** defined by the import that defines `<penumbra-scene>`, and works with any scene. The element and the scene only share an event on the document and the element's `light`, so a page that doesn't import it pays 0.07 KB. decision: attributes are the light's fields as they are, dashed, and unknown ones pass through, so a field added to lights later works here without a change.
+  - **Test:** `hang.spec.ts`: the same picture as the same light in `lights`, within 2 levels at 7,000 points; no box; `off`, back on, and gone with its parent. `light-element.test.ts` for the attributes.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So is all of Phase 32. Next: 33.1, 33.2, 33.3, 33.4. Notes:
+### Checkpoint: Phase 33
+
+- Unit: core 568; lint and types clean. Core and renderer 30.88 KB gzip with WebGPU, 19.7 without (budget 31).
+- No ADR: nothing here changes how the engine is built. api.md, llms.txt, the skill and its ideas updated; owner check added.
+- Fixed on the way: on touch screens `data-depth-press` stayed pressed after a tap.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 and 33. Next: plan Phase 34 and start it. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on 5285807; the runs after it failed on one test that counted the wrong file and on a benchmark judged on five frames, both fixed in cbf5907.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `drawn` and `quiet` in `e2e/pixels.ts` wait for shaders and frames; in the fallback nothing counts frames, so wait for the stylesheet to change (see `beam.spec.ts`, "without WebGPU").
@@ -1258,6 +1266,7 @@ Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is
 
 ## Owner checks (needs real hardware or eyes)
 
+- After Phase 33: on the iPhone, a card with `data-light-hover` and one with `data-depth-press`: press and let go. Does the light come and go with the finger, and does nothing stay on?
 - After Phase 32: on a page with a fixed header (the lab: `position: fixed` on a card in the inspector will do), scroll fast with a wheel, a trackpad and on the iPhone. Does the header's shadow hold still now, and is there any flicker at its lower edge? On the PC, what does `penumbra.stats().gpu` say with and without it?
 - After Phase 31: open `/lab.html?light=beam&panel=1` and move the sliders. Is the light the one in your sketch? Is the end of the cone soft enough, and its opening too hard? Try "Your own (SVG path)" with a logo. In `/directions.html`, look at "A door ajar" and "Picture light". With `?light=tube&glare=1&theme=dark`: does the tube look switched on?
 - After Phase 23: without WebGPU (`/lab.html?light=candle&theme=dark&renderer=css`), do rounded cards' corners look clean on the dark page? `/lab.html?light=time&time=17.5&renderer=css` and `?light=tube&renderer=css`: do the shadows look neutral, with no hard edge where the tint returns? If you use Angular, Solid or Lit, try the recipe in `docs/frameworks.md`.
@@ -1533,3 +1542,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 33.1 · (this commit) · element lights' code loads with the first one. Core and WebGPU renderer 30.73 KB gzip (30.96).
 - 2026-12-22 · 33.2 · (this commit) · lights can follow focus, hover and choices, with no code.
 - 2026-12-22 · 33.3 · (this commit) · `data-light-hover`: a card that shines while you are on it. Core and WebGPU renderer 30.8 KB gzip.
+- 2026-12-22 · 33.4 · (this commit) · `<penumbra-light>`: lights in markup. Phase 33 done.

@@ -335,6 +335,21 @@ No framework needed: importing the module defines `<penumbra-scene>`, which owns
 | `.scene` | The live `Scene` while connected, else `null`: everything else (`stats()`, `refresh()`, `setGrounded()`…). |
 | `define(tag?)` | Registers the element (default `"penumbra-scene"`) unless the name is taken. Importing calls it; safe to call again. |
 
+The same import defines `<penumbra-light>`, a light in the markup. It hangs from the element it is in and goes when that goes; any scene whose root contains it has it, whether it comes from `createScene`, a framework or `<penumbra-scene>`:
+
+```html
+<script type="module">
+  import "penumbra-light/element";
+</script>
+
+<div class="lamp">
+  <penumbra-light type="beam" from="bottom" opening="120" spread="60" haze="0.3"></penumbra-light>
+</div>
+<penumbra-light type="point" at="#hero" glare="0.5" color="#ffb46b"></penumbra-light>
+```
+
+Its attributes are the light's fields, with dashes (`glare-size`, `shadow-color`), and `pattern` takes a pattern's name. Without `type` it is a `point`. `at` hangs it from another element; directly in the body or a `<penumbra-scene>`, `x` and `y` are places on the page. Changing an attribute changes the light, and `off` puts it out. It takes no space. These lights come after the scene's own and count toward the 8.
+
 The scene is created with `root` set to the element when it is connected, and destroyed when it is disconnected (moving the element builds a fresh scene). Attribute changes go to the live scene. Unknown values are ignored. The element is `display: contents`, so it takes no part in layout. If the name is already defined (for example by a second copy of the library), the import leaves it alone. The entry is separate from the core and adds about 1 KB gzip. On the server it defines nothing.
 
 In Angular, Solid and Lit, bind the options as attributes and `lights` as a property; each framework's syntax for that is in [`frameworks.md`](frameworks.md).

@@ -7,6 +7,7 @@ import {
   sunAt,
   type Theme,
 } from "penumbra-light";
+import "penumbra-light/element"; // <penumbra-light> (e2e: hang.spec.ts)
 import { createBeamPanel } from "./beam-panel.ts";
 
 // Light lab: the newest lighting effects on one page.

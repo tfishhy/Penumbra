@@ -1,0 +1,83 @@
+/**
+ * <penumbra-light>: a light in the markup, hung from the element it is in.
+ *
+ *   <div class="lamp">
+ *     <penumbra-light type="beam" from="bottom" spread="60"></penumbra-light>
+ *   </div>
+ *
+ * Its attributes are the light's fields, with dashes (`glare-size`,
+ * `shadow-color`); `pattern` takes the pattern's name. Without an `at` it
+ * hangs from its parent; directly in the body or a <penumbra-scene>, `x` and
+ * `y` are places on the page. It draws nothing and takes no space, and the
+ * light goes when it does. Every scene whose root it is in has it, after the
+ * scene's own lights. `off` puts it out.
+ *
+ * It tells scenes with an event on the document, `penumbra-lights`; they ask
+ * each element for its `light`. So neither knows the other's code.
+ */
+import type { LightInput } from "./light.ts";
+
+const NUMBER = /^\s*[-+]?(\d+\.?\d*|\.\d+)\s*$/;
+/** Lights with no place on the page: nothing to hang. */
+const EVERYWHERE = /^(directional|ambient|cursor|overhead|edge)$/;
+
+/** The light that attributes describe; `parent` is what it hangs from unless they say. */
+export function lightFrom(
+  attributes: Iterable<{ name: string; value: string }>,
+  parent: Element | null,
+): LightInput | null {
+  const light: Record<string, unknown> = {};
+  for (const { name, value } of attributes) {
+    if (name === "off") return null;
+    if (/^(id|class|style|slot|hidden|data-.*|aria-.*|on.*)$/.test(name)) continue;
+    const field = name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
+    light[field] =
+      field === "pattern" ? { shape: value } : NUMBER.test(value) ? Number(value) : value;
+  }
+  light.type ??= "point";
+  if (parent && light.at === undefined && !EVERYWHERE.test(String(light.type)))
+    if (!/^(BODY|PENUMBRA-SCENE)$/.test(parent.tagName)) light.at = parent;
+  return light as LightInput;
+}
+
+let told = false;
+/** Tells the scenes, once for all the changes of one task. */
+const tell = () => {
+  if (told) return;
+  told = true;
+  queueMicrotask(() => {
+    told = false;
+    document.dispatchEvent(new Event("penumbra-lights"));
+  });
+};
+
+const Base: typeof HTMLElement =
+  typeof HTMLElement === "undefined" ? (class {} as typeof HTMLElement) : HTMLElement;
+
+export class PenumbraLightElement extends Base {
+  #watch: MutationObserver | null = null;
+
+  /** The light it is, or null while it is `off`. */
+  get light(): LightInput | null {
+    return lightFrom(this.attributes, this.parentElement);
+  }
+
+  connectedCallback(): void {
+    this.style.display = "none";
+    // Any attribute may be a field, also ones added to lights later.
+    this.#watch = new MutationObserver(tell);
+    this.#watch.observe(this, { attributes: true });
+    tell();
+  }
+
+  disconnectedCallback(): void {
+    this.#watch?.disconnect();
+    tell();
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "penumbra-light": PenumbraLightElement;
+  }
+}
