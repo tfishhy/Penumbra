@@ -3,6 +3,15 @@
 Real-time WebGPU lighting (shadows, highlights, glow, bounce light) over live HTML.
 `PROJECT_BRIEF.md` describes the vision, architecture and budgets; `docs/LIGHTING_ROADMAP.md` is the current plan.
 
+## First rule: keep working until the time runs out
+
+This is the owner's standing instruction for every scheduled session, and it wins over any "one phase per session" wording elsewhere.
+
+- A finished item, a finished phase, a checkpoint or a green CI run is **not** a reason to stop. Take the next open item in `docs/LIGHTING_ROADMAP.md`; when none is left, plan the next phase and start it.
+- An item that looks big is not a reason to stop either: split it in the roadmap and do the first part.
+- While CI or a long test runs, work on the next item. Don't end the turn to wait, and don't write a closing summary while there is time left.
+- Stop only a few minutes before the next scheduled run, or when something blocks all the open items. Then have everything pushed, CI read, the Handoff note up to date, and no fresh "Work in progress" commit (it makes the next run stop).
+
 ## Working on the code
 
 - **Decisions:** record significant ones as ADRs in `docs/decisions/NNNN-title.md` (Context, Options, Decision, Consequences).
@@ -11,7 +20,6 @@ Real-time WebGPU lighting (shadows, highlights, glow, bounce light) over live HT
 - **Comment the shaders:** explain the math (SDFs, penumbra estimation, cascades).
 - **Dependencies** must solve a real problem.
 - **Small, reviewable commits** with plain messages ("Add spotlight haze", "Fix shadow flicker on scroll").
-- **Keep going after a phase:** when a roadmap phase is done and there is time, start the next one, until the next scheduled run. Then stop a few minutes early, with everything pushed, CI read and the Handoff note up to date, and no fresh "Work in progress" commit (it makes the next run stop).
 
 ## Hard constraints
 

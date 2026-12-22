@@ -17,7 +17,7 @@ Read the brief fully, then `CLAUDE.md`, then `docs/REBRIEF.md` (what exists), th
 
 ## Rules for the session
 
-0. **Don't stop.** Work through the whole phase and its checkpoint in one session, item after item. Finishing one item is not a reason to end the session.
+0. **Don't stop.** Work through the whole phase and its checkpoint in one session, item after item. Finishing one item is not a reason to end the session, and neither is finishing a phase (see the first rule in `CLAUDE.md`).
    - When the phase is done and there is time left, go on with the next one, until the next scheduled session starts. With too little time for the next item, take a smaller one. Stop a few minutes early, with everything pushed, CI read and the Handoff note up to date.
    - Near that time, don't leave a fresh "Work in progress" commit behind: it makes the next session stop.
 1. **Pick the work.**
