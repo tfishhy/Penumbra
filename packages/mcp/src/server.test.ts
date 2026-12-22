@@ -91,6 +91,11 @@ describe("penumbra MCP server", () => {
     const text = JSON.stringify(r.content);
     expect(text).toMatch(/depth-off-ladder/);
     expect(text).not.toMatch(/text-box-shadow line/);
+    const css = await client.callTool({
+      name: "lint_depth",
+      arguments: { html: ".card { --lit-dept: 8 }" },
+    });
+    expect(JSON.stringify(css.content)).toMatch(/Did you mean --lit-depth/);
   });
 
   it("composes scene options as JSON, and validates its input", async () => {

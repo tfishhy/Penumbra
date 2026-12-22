@@ -56,6 +56,19 @@ describe("penumbra-light check, directions and move", () => {
     expect(JSON.parse(exec(["check", "src", "--json"]).stdout)).toHaveLength(1);
   });
 
+  it("reads the lighting in stylesheets, and in a component's styles", () => {
+    dir = mkdtempSync(join(tmpdir(), "penumbra-cli-"));
+    writeFileSync(join(dir, "a.css"), ".card {\n  --lit-depth: 8;\n  --lit-materal: gloss;\n}");
+    writeFileSync(join(dir, "b.vue"), "<style>\n.x { --lit-shape: round }\n</style>");
+    writeFileSync(join(dir, "c.css"), ".plain { box-shadow: 0 1px 2px #000 }");
+    const r = exec(["check", "."]);
+    expect(r.status).toBe(2);
+    expect(r.stdout).toContain("a.css:3  error  css-property\n    .card:");
+    expect(r.stdout).toContain("Did you mean --lit-material?");
+    expect(r.stdout).toContain("b.vue:2  error  css-value");
+    expect(r.stdout).toContain("3 file(s) checked, 2 finding(s)");
+  });
+
   it("lists the controls, and prints one", () => {
     dir = mkdtempSync(join(tmpdir(), "penumbra-cli-"));
     expect(exec(["control"]).stdout).toContain("switch");

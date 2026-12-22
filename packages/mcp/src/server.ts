@@ -34,6 +34,7 @@ import {
   MOVES,
   writeBrief,
 } from "../../core/src/design.ts";
+import { lintCss, stylesIn } from "../../core/src/design-css.ts";
 import { formatFindings, lintHtml, RULES } from "../../core/src/design-lint.ts";
 import { annotateHtml, summarize } from "./annotate-html.ts";
 import { renderPreview } from "./render.ts";
@@ -242,7 +243,11 @@ export function createServer(): McpServer {
         RULES.map((r) => `${r.id} (${r.severity}): ${r.summary}`).join(" ") +
         " Returns one line per finding: severity, rule id, line, element, advice.",
       inputSchema: {
-        html: z.string().describe("A whole HTML document or a fragment."),
+        html: z
+          .string()
+          .describe(
+            "A whole HTML document or a fragment, its <style> blocks included; or a stylesheet with --lit- properties.",
+          ),
         disable: z
           .array(z.string())
           .optional()
@@ -276,7 +281,11 @@ export function createServer(): McpServer {
     },
     async ({ html, ...rest }) => {
       try {
-        const findings = lintHtml(html, defined(rest));
+        // (A stylesheet by itself, or those in the page.)
+        const markup = /<[a-z]/i.test(html);
+        const findings = markup
+          ? [...lintHtml(html, defined(rest)), ...lintCss(stylesIn(html))]
+          : lintCss(html);
         return { content: [{ type: "text", text: formatFindings(findings) }] };
       } catch (error) {
         return failure("lint_depth", error);

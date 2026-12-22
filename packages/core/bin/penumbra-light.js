@@ -30,7 +30,8 @@ const USAGE = `Usage: npx penumbra-light <command>
                             knows how to light a page. Run it from your project
                             root; --global installs it for every project.
   check <path...> [--json]  Find weak or lazy lighting in .html, .jsx, .tsx,
-                            .vue, .svelte and .astro files. Exits 2 when there
+                            .vue, .svelte and .astro files, and in the --lit-
+                            properties of .css and .scss. Exits 2 when there
                             is an error or a warning. With a \`\`\`penumbra block
                             in ./LIGHTING.md, also what leaves that brief: a
                             height, a material, a light or a colour it hasn't.
@@ -123,13 +124,15 @@ function installSkill() {
 async function check(paths) {
   if (!paths.length) fail("check needs a file or folder, such as src/, or a page's URL");
   if (/^https?:\/\//i.test(paths[0])) return checkPage(paths[0]);
-  const { checkBrief, lintHtml, parseBrief, readableMarkup } = await design();
+  const { checkBrief, lintCss, lintHtml, parseBrief, readableMarkup, stylesAsMarkup, stylesIn } =
+    await design();
   const MARKUP = new Set([".html", ".htm", ".jsx", ".tsx", ".vue", ".svelte", ".astro"]);
+  const STYLES = new Set([".css", ".scss", ".pcss"]);
   // The project's brief, if it keeps one: scenes are often made in plain
   // scripts, so with a brief those are read too.
   const file = ["LIGHTING.md", "lighting.md"].find((f) => existsSync(f));
   const brief = file ? parseBrief(readFileSync(file, "utf8")) : null;
-  const KINDS = new Set([...MARKUP, ...(brief ? [".js", ".mjs", ".ts", ".mts"] : [])]);
+  const KINDS = new Set([...MARKUP, ...STYLES, ...(brief ? [".js", ".mjs", ".ts", ".mts"] : [])]);
   const files = [];
   const walk = (p) => {
     if (statSync(p).isDirectory()) {
@@ -143,10 +146,14 @@ async function check(paths) {
     walk(p);
   }
   const found = files.flatMap((file) => {
-    const source = readableMarkup(readFileSync(file, "utf8"));
+    const text = readFileSync(file, "utf8");
+    // A stylesheet, or those in a page or a component (lines as in the file).
+    const css = STYLES.has(extname(file)) ? text : MARKUP.has(extname(file)) ? stylesIn(text) : "";
+    const source = STYLES.has(extname(file)) ? "" : readableMarkup(text);
     return [
       ...(MARKUP.has(extname(file)) ? lintHtml(source) : []),
-      ...(brief ? checkBrief(source, brief) : []),
+      ...lintCss(css),
+      ...(brief ? [source, stylesAsMarkup(css)].flatMap((s) => checkBrief(s, brief)) : []),
     ].map((f) => ({ file, ...f }));
   });
   if (flags.json) console.log(JSON.stringify(found, null, 2));

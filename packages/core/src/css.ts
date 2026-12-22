@@ -26,38 +26,14 @@
  * and the focus. Otherwise nothing runs. Rules in a stylesheet from another
  * origin can't be read, nor are shadow roots looked into.
  */
+import { PROPERTIES, SCENE } from "./css-names.ts";
 import { PRESET_NAMES, type PresetName } from "./presets.ts";
 import type { Scene } from "./scene.ts";
 import type { ThemeOption } from "./theme.ts";
 
+export { PROPERTIES };
+
 const PREFIX = "--lit-";
-
-/** A property's name (after `--lit-`) and the attribute it is written as. */
-export const PROPERTIES: Readonly<Record<string, string>> = {
-  depth: "data-depth",
-  hover: "data-depth-hover",
-  press: "data-depth-press",
-  shape: "data-depth-shape",
-  text: "data-depth-text",
-  material: "data-material",
-  emission: "data-emission",
-  roughness: "data-roughness",
-  metalness: "data-metalness",
-  transmission: "data-transmission",
-  bevel: "data-bevel",
-  texture: "data-texture",
-  light: "data-light",
-  "light-hover": "data-light-hover",
-  "light-start": "data-light-start",
-  "light-switch": "data-light-switch",
-  "light-chase": "data-light-chase",
-  backlight: "data-backlight",
-  glare: "data-glare",
-  warmth: "data-warmth",
-};
-
-/** What `:root` can say of the whole scene. (Its `texture` is the page's own.) */
-const SCENE = ["night", "time", "preset", "theme", "gloss", "transition"];
 
 /**
  * Numbers: registered as such, the browser works out `calc()` and can animate

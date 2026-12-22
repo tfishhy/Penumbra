@@ -9,6 +9,7 @@
 export { type Brief, checkBrief, parseBrief, writeBrief } from "./design-brief.ts";
 export { CONTROL_IDS, CONTROLS, controlCode } from "./design-controls.ts";
 export { critiqueScene, type SceneFinding } from "./design-critique.ts";
+export { lintCss, stylesAsMarkup, stylesIn } from "./design-css.ts";
 export {
   composeDirection,
   type DesignFrame,
