@@ -26,6 +26,7 @@ Every light, material and effect, each with a picture rendered by the engine (cl
 | `area` | A softbox: contact-hardening shadows. | <a href="images/roadmap/2.3-area.png"><img src="images/roadmap/2.3-area.png" alt="area" width="240"></a> |
 | `spot` | A spotlight: a pool of light, the rest in its shadow. | <a href="images/roadmap/2.4-spot.png"><img src="images/roadmap/2.4-spot.png" alt="spot" width="240"></a> |
 | `beam` | Light that leaves an opening and spreads along the page. | <a href="images/roadmap/31.1-beam.png"><img src="images/roadmap/31.1-beam.png" alt="beam" width="240"></a> |
+| `beam` with a `shape` | The same light as a fan, a ray, a half circle, a ring, a rectangle or an outline of your own. | <a href="images/roadmap/31.2-shapes.png"><img src="images/roadmap/31.2-shapes.png" alt="beam shapes" width="240"></a> |
 | `tube` | A neon tube: shadows fall away on both sides, its colour on the page. | <a href="images/roadmap/2.5-tube.png"><img src="images/roadmap/2.5-tube.png" alt="tube" width="240"></a> |
 | `ambient` | Sky light: contact shadows; `gradient` brightens the top. | <a href="images/roadmap/2.7-sky-gradient.png"><img src="images/roadmap/2.7-sky-gradient.png" alt="ambient" width="240"></a> |
 | `data-light` | An element that glows as a real light. | <a href="images/roadmap/2.6-element-light.png"><img src="images/roadmap/2.6-element-light.png" alt="data-light" width="240"></a> |
@@ -182,6 +183,25 @@ Every field is optional; the defaults are `DEFAULT_LIGHT`, `DEFAULT_POINT_LIGHT`
 | `beam` (light from an opening) | light that leaves an opening at `x`, `y` (its middle, document px) and spreads along the page, as from a lamp's shade or a door left ajar. `angle` 180 is where it goes (CSS degrees: 0 up, 90 right, 180 down), `opening` 120 the opening's width, `spread` 50 the angle between the light's two edges (0 = a straight beam, up to 170), `radius` 700 how far it reaches (0 = no end), `feather` 0.3 (0–1) how soft its edges get with distance (they are always sharp at the opening). Brightest at the opening, a quarter of that half way along, nothing at the end; behind the opening nothing is lit. `height` 120 and `size` 12 are the shadows': elements in the beam cast them away from the opening, longer further along it and for a lower light. `strength` 0.35 is how dark the page beside the beam goes. On a dark page give it some `haze` to see the light itself. A `spot` is the other kind: it shines down onto the page and draws an oval pool. |
 | `tube` (neon) | a tube of light from (`x1`, `y1`) to (`x2`, `y2`) in the document (default 200 px long), `height` 120, `size` 8, `radius` 600, `color` `#ff4fd8`. Each point is lit from the tube's nearest point: shadows fall straight away from it on either side, and its colour tints the page around it. |
 | `ambient` (sky) | `spread` 1: contact shadows whose blur grows with height. `lift` (0..1): how much lighter raised surfaces come out, more the higher they are; default from the theme (dark 1, light 0), also for your own `lights`. `gradient` (0..1, default 0): a sky brighter toward the top of the screen, as in a room lit from above; its shadows slide down (0.3 px per px of height at 1, also in the CSS fallback) and the bottom bevels of raised elements are shaded |
+
+**Beam shapes:** a `beam` takes a `shape`, with all the same settings:
+
+| `shape` | |
+|---|---|
+| `"cone"` (default) | From an opening, spreading. `"straight"`, `"fan"` and `"ray"` are the same light with other defaults (`spread` 0; `opening` 40 and `spread` 130; `opening` 14 and `spread` 3). |
+| `"half"` | A half circle, `opening` 320 wide, its flat side on the opening. `length` (default half the opening) stretches it along the light. |
+| `"ring"` | `opening` 320 across, centred on `x`, `y`; `thickness` defaults to an eighth of that. `length` makes it an oval. |
+| `"rect"` | A rounded rectangle, `opening` 320 × `length` 200, centred on `x`, `y`; `corner` 16. |
+| `outline` | A shape of your own instead: an SVG path (`"M0 0L20 0L10 30Z"`; its first closed shape) or a list of `[x, y]` points. Centred on `x`, `y`, drawn as if the light went down (`angle` 180), and scaled to `opening` px wide if you set it. Up to 64 points are kept; a page has room for about two outlines as detailed as that, or many simple ones. |
+
+`angle` turns them all, and `spread` widens them further along the light (a rectangle becomes the patch a window throws on a floor). The half circle, ring, rectangle and outline are evenly bright (`radius` 0) unless you set a `radius`. The ring, rectangle and outline are lit from above their middle (`height` 400), so elements in them cast shadows away from there.
+
+```ts
+scene.setLights([
+  { type: "beam", shape: "ring", x: 400, y: 300, opening: 260, temperature: 3000 },
+  { type: "beam", outline: "M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z", x: 900, y: 300, opening: 320 },
+]);
+```
 
 **Coloured lights mix:** coloured lights' tints add up as light does, so red, green and blue lamps together light the page white. Give each its complement as `shadowColor` (red `#ff2a2a` with `#00ffff`, and so on) and every shadow loses only its own light's colour: where one light is blocked the other two show (cyan, magenta, yellow), where two are blocked the third (the lab's "Red, green and blue lamps").
 

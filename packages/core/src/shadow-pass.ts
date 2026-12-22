@@ -9,6 +9,7 @@ import {
   type Light,
   MAX_LIGHTS,
   needsViewport,
+  type PackBeam,
   packLights,
 } from "./light.ts";
 import { MASK_COLUMNS, MASK_MIPS, MASK_ROWS, MASK_SLOT_PX, type MaskImage } from "./mask.ts";
@@ -207,6 +208,8 @@ const UNIFORM_BYTES = 112; // struct Uniforms in common.wgsl, padded to 16
 const BOUNCE_GAIN = 3;
 /** The light array: always MAX_LIGHTS entries (a fixed-size uniform array). */
 const LIGHTS_BYTES = MAX_LIGHTS * LIGHT_FLOATS * 4;
+/** The lights' shapes, then beams' outlines (OUTLINE_SLOTS in common.wgsl). */
+const SHAPES_FLOATS = (MAX_LIGHTS + 22) * LIGHT_SHAPE_FLOATS;
 const SLAB_BYTES = SLAB_FLOATS * 4;
 
 /** Low-res lighting: premultiplied colour, plus the surface height (or −1 = mixed). */
@@ -354,6 +357,7 @@ export function createShadowPass(
     wanted: false,
     loading: false,
   });
+  let packBeam: PackBeam | null = null; // with the beams' shader
   const extras = {
     gobo: extra(goboStub, () => import("./shaders/gobo.wgsl?raw")),
     grounded: extra(groundedStub, () => import("./shaders/grounded.wgsl?raw")),
@@ -361,7 +365,13 @@ export function createShadowPass(
     bloom: extra(bloomStub, () => import("./shaders/bloom.wgsl?raw")),
     haze: extra(hazeStub, () => import("./shaders/haze.wgsl?raw")),
     knobs: extra(knobsStub, () => import("./shaders/knobs.wgsl?raw")),
-    beam: extra(beamStub, () => import("./shaders/beam.wgsl?raw")),
+    beam: extra(beamStub, () =>
+      import("./beam-gpu.ts").then((m) => {
+        packBeam = m.packBeam;
+        uploadLights();
+        return m;
+      }),
+    ),
     glare: extra(glareStub, () => import("./shaders/glare.wgsl?raw")),
     rim: extra(rimStub, () => import("./shaders/rim.wgsl?raw")),
     night: extra(nightStub, () => import("./shaders/night.wgsl?raw")),
@@ -571,10 +581,10 @@ export function createShadowPass(
   // lightShapes in common.wgsl.
   const lightShapesBuffer = device.createBuffer({
     label: "penumbra light shapes",
-    size: MAX_LIGHTS * LIGHT_SHAPE_FLOATS * 4,
+    size: SHAPES_FLOATS * 4,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
-  let shapeData = new Float32Array(MAX_LIGHTS * LIGHT_SHAPE_FLOATS);
+  let shapeData = new Float32Array(SHAPES_FLOATS);
   // Lights on the right or bottom edge are placed from the viewport's size:
   // the last lights set, and the viewport (CSS px) they were packed for.
   let lastLights: { lights: readonly Light[]; pointer: { x: number; y: number } | null } | null =
@@ -890,6 +900,7 @@ export function createShadowPass(
       shapeData,
       packedViewport,
       elementSources,
+      packBeam,
     );
     lightData = packed.data;
     shapeData = packed.shapes;

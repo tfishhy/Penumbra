@@ -329,6 +329,9 @@ export interface TubeLight extends PositionedLight {
   y2: number;
 }
 
+/** What a beam's light is cut to; see BeamLight. */
+export type BeamShape = "cone" | "straight" | "fan" | "ray" | "half" | "ring" | "rect";
+
 /**
  * Light that leaves an opening and spreads along the page: bright at the
  * opening, fading with distance, its edges sharp near it and softer further
@@ -336,15 +339,38 @@ export interface TubeLight extends PositionedLight {
  * draws an oval pool, a beam runs across it, so elements in it cast their
  * shadows away from the opening. Nothing behind the opening is lit.
  * `radius` is how far it reaches; the maths is in beam.ts.
+ *
+ * `shape` cuts the light to something else, with the same settings. The
+ * first four differ only in their defaults: `cone`, `straight` (no spread),
+ * `fan` (wide) and `ray` (narrow). `half` is a half circle with its flat
+ * side on the opening. `ring` and `rect` (rounded) are lit from above their
+ * middle, at (x, y), and so is an `outline` of your own; elements in them
+ * cast shadows away from there, and they are evenly bright unless given a
+ * `radius`.
  */
 export interface BeamLight extends PositionedLight {
   type: "beam";
-  /** The middle of the opening, document CSS px. */
+  /** Default "cone". */
+  shape?: BeamShape;
+  /**
+   * A shape of your own (it wins over `shape`): an SVG path, of which the
+   * first closed shape is used, or a list of points. Drawn as if the light
+   * went down (angle 180), centred on (x, y), and scaled to `opening` px
+   * wide if that is set.
+   */
+  outline?: string | readonly (readonly [number, number])[];
+  /** Size along the light, CSS px, of a half circle (default half its opening), ring or rectangle (default its opening). */
+  length?: number;
+  /** A ring's thickness, CSS px (default an eighth of its opening). */
+  thickness?: number;
+  /** A rectangle's corner radius, CSS px (default 16). */
+  corner?: number;
+  /** The middle of the opening, or of the shape, document CSS px. */
   x: number;
   y: number;
   /** Where the light goes, CSS degrees (0 = up, 90 = right, 180 = down). */
   angle: number;
-  /** The opening's width, CSS px. */
+  /** The opening's width, or the shape's, CSS px. */
   opening: number;
   /** How far the light spreads: the angle between its two edges, degrees (0–170; 0 = a straight beam). */
   spread: number;
@@ -491,6 +517,19 @@ export const DEFAULT_BEAM_LIGHT: BeamLight = {
   color: "#ffffff",
 };
 
+// Shapes lit from above: from higher up, and even up to their outline.
+const FROM_ABOVE = { opening: 320, spread: 0, radius: 0, height: 400, size: 6 };
+/** What a beam's shape changes in its defaults. */
+const BEAM_SHAPES: Record<string, Partial<BeamLight>> = {
+  straight: { spread: 0 },
+  fan: { opening: 40, spread: 130 },
+  ray: { opening: 14, spread: 3 },
+  half: { opening: 320, spread: 0, radius: 0 },
+  ring: FROM_ABOVE,
+  rect: { ...FROM_ABOVE, length: 200 },
+  outline: { ...FROM_ABOVE, opening: 0 },
+};
+
 export const DEFAULT_AMBIENT_LIGHT: AmbientLight = {
   type: "ambient",
   spread: 1,
@@ -547,7 +586,9 @@ const DEFAULTS: Record<Light["type"], Light> = {
 function resolveFields(input: LightInput): Light {
   // An unknown (or missing) type is a sun.
   const base = DEFAULTS[input.type ?? "directional"] ?? DEFAULT_LIGHT;
-  return { ...base, ...input, type: base.type } as Light;
+  const beam = input as Partial<BeamLight>;
+  const shape = base.type === "beam" && BEAM_SHAPES[beam.outline ? "outline" : (beam.shape ?? "")];
+  return { ...base, ...shape, ...input, type: base.type } as Light;
 }
 
 /**
@@ -656,10 +697,9 @@ export function warmFade(
  *           for an element light −(its slab index + 1).
  *   spot    xyz = a spotlight's unit axis, w = cos(outer half-angle); all
  *           0 for other lights (no cone).
- *           A beam (BeamLight) uses both: bar.xy = across the opening ×
- *           half its width; spot = tan(half its spread), its reach, 1 (a
- *           spotlight's z is negative: it points down), its feather. Its
- *           params.w stays 0: it fades along the beam, not from a centre.
+ *           A beam (BeamLight) uses both, see packBeam in beam.ts; its
+ *           spot.z is above 0 (a spotlight's isn't: it points down), and
+ *           its params.w stays 0, since it has its own way of fading.
  *   gobo    the light's pattern (packPattern); all 0 for none.
  */
 export const LIGHT_FLOATS = 16;
@@ -695,27 +735,6 @@ export function tubeShape(light: TubeLight): LightShape {
     c: [(light.x1 + light.x2) / 2, (light.y1 + light.y2) / 2],
     along: dx === 0 && dy === 0 ? [0.01, 0] : [dx, dy],
     halfWidth: 0,
-  };
-}
-
-/**
- * A beam as the shader has it (BeamLight): `along` = across its opening ×
- * half the opening's width (turned so that (-y, x) of it is the way the
- * light goes), the tangent of half its spread, its reach (0: no end) and feather.
- */
-export function beamShape(light: BeamLight): {
-  along: [number, number];
-  tan: number;
-  reach: number;
-  feather: number;
-} {
-  const a = (light.angle * Math.PI) / 180;
-  const half = Math.max(light.opening, 1) / 2;
-  return {
-    along: [-Math.cos(a) * half, -Math.sin(a) * half],
-    tan: Math.tan((Math.min(Math.max(light.spread, 0), 170) * Math.PI) / 360),
-    reach: Math.max(light.radius, 0),
-    feather: Math.min(Math.max(light.feather, 0), 1),
   };
 }
 
@@ -945,6 +964,14 @@ export function edgeBar(
   }
 }
 
+/** beam.ts's packBeam, loaded with the beams' shader. */
+export type PackBeam = (
+  light: BeamLight,
+  index: number,
+  shapes: Float32Array,
+  used: number,
+) => number;
+
 /**
  * Pack lights into `out` (resized as needed). Cursor lights use `pointer`
  * (viewport CSS px); with no pointer position yet, they're left out. Edge
@@ -961,6 +988,7 @@ export function packLights(
   shapes: Float32Array<ArrayBuffer> = new Float32Array(MAX_LIGHTS * LIGHT_SHAPE_FLOATS),
   viewport: { width: number; height: number } | null = null,
   elements: ReadonlyMap<Light, { slab: number; fixed: boolean }> | null = null,
+  packBeam: PackBeam | null = null,
 ): {
   data: Float32Array<ArrayBuffer>;
   shapes: Float32Array<ArrayBuffer>;
@@ -971,6 +999,7 @@ export function packLights(
   out.fill(0);
   shapes.fill(0);
   let n = 0;
+  let points = 0; // of beams' outlines, so far
   // Lights looked at: when the array fills, the rest are dropped.
   let seen = 0;
   for (const light of lights) {
@@ -1050,7 +1079,10 @@ export function packLights(
       );
       shapes.set([shape.along[0], shape.along[1], shape.halfWidth, 0], n * LIGHT_SHAPE_FLOATS);
     } else if (light.type === "beam") {
-      const { along, tan, reach, feather } = beamShape(light);
+      // (Not loaded yet, or an outline without an area: not drawn.)
+      const next = packBeam ? packBeam(light, n, shapes, points) : -1;
+      if (next < 0) continue;
+      points = next;
       out.set(
         [
           light.x,
@@ -1064,7 +1096,6 @@ export function packLights(
         ],
         o,
       );
-      shapes.set([...along, 0, 0, tan, reach, 1, feather], n * LIGHT_SHAPE_FLOATS);
     } else if (light.type === "spot") {
       const { axis, cosOuter, cosInner } = spotCone(light);
       out.set(

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { animateLight, FLICKER_JITTER } from "./animate-light.ts";
-import { beamPoint, beamReach } from "./beam.ts";
+import { beamPoint, beamReach, OUTLINE_SLOTS, packBeam } from "./beam.ts";
 import {
   type AreaLight,
   areaShape,
@@ -24,6 +24,8 @@ import {
   LIGHT_FLOATS,
   LIGHT_KIND,
   LIGHT_SHAPE_FLOATS,
+  type Light,
+  type LightInput,
   MAX_LIGHTS,
   MAX_SHADOW_SCALE,
   nightPool,
@@ -679,13 +681,120 @@ describe("beam light", () => {
     expect(beamPoint({ ...down, spread: 0 }, 530, 400)[0]).toBeCloseTo(530);
   });
 
+  const pack = (lights: Light[]) =>
+    packLights(
+      lights,
+      null,
+      undefined,
+      new Float32Array((MAX_LIGHTS + OUTLINE_SLOTS) * LIGHT_SHAPE_FLOATS),
+      null,
+      null,
+      packBeam,
+    );
+
   it("packs apart from a spotlight, with no lamp's falloff", () => {
-    const { data, shapes } = packLights([down], null);
+    const { data, shapes } = pack([down]);
     expect(data[7]).toBe(0);
     expect([...shapes.slice(4, 8)].map((v) => Math.round(v * 100) / 100)).toEqual([
       0.58, 800, 1, 0.3,
     ]);
-    const spot = packLights([{ ...DEFAULT_SPOT_LIGHT, target: { x: 1e5, y: 0 } }], null);
+    const spot = pack([{ ...DEFAULT_SPOT_LIGHT, target: { x: 1e5, y: 0 } }]);
     expect(spot.shapes[6]).toBeLessThan(0); // points down: how the shader tells them apart
+    // Not drawn before its code is loaded.
+    expect(packLights([down], null)).toMatchObject({ count: 0, dropped: 0 });
+  });
+
+  it("packs outlines one after another, and leaves out what has no room or no area", () => {
+    const shape = (outline: BeamLight["outline"]) =>
+      resolveLight({ type: "beam", ...(outline && { outline }) });
+    const square = shape("M0 0h100v100h-100z");
+    const { shapes, count } = pack([square, square]);
+    expect(count).toBe(2);
+    const at = (i: number) => shapes[i * LIGHT_SHAPE_FLOATS + 2];
+    expect([at(0), at(1)]).toEqual([4 * 1024, 4 * 1024 + 4]);
+    const start = MAX_LIGHTS * LIGHT_SHAPE_FLOATS;
+    expect([...shapes.slice(start, start + 8)]).toEqual([-50, -50, 50, -50, 50, 50, -50, 50]);
+    const line = pack([
+      shape([
+        [0, 0],
+        [10, 0],
+      ]),
+      square,
+    ]);
+    expect(line.count).toBe(1);
+    // Every outline as rich as can be: they share the room there is.
+    const circle = shape("M0 0a200 200 0 1 0 400 0a200 200 0 1 0 -400 0z");
+    expect(pack(Array(8).fill(circle)).count).toBeGreaterThanOrEqual(2);
+  });
+
+  describe("shapes", () => {
+    const light = (fields: LightInput) =>
+      resolveLight({ x: 500, y: 500, feather: 0, ...fields } as LightInput) as BeamLight;
+    // Where the light crosses half its brightness going out from `from`.
+    const edge = (l: BeamLight, from: [number, number], dir: [number, number]) => {
+      const full = beamReach(l, ...from);
+      let d = 0;
+      while (d < 600 && beamReach(l, from[0] + dir[0] * d, from[1] + dir[1] * d) > full / 2)
+        d += 0.25;
+      return d;
+    };
+
+    it("ring: lit between its two circles", () => {
+      const l = light({ type: "beam", shape: "ring", opening: 200, thickness: 30 });
+      expect(beamReach(l, 500, 500)).toBe(0);
+      for (const [dx, dy] of [
+        [1, 0],
+        [0, 1],
+        [-0.6, 0.8],
+      ] as [number, number][]) {
+        const mid: [number, number] = [500 + dx * 85, 500 + dy * 85];
+        expect(edge(l, mid, [dx, dy])).toBeCloseTo(15, 0);
+        expect(edge(l, mid, [-dx, -dy])).toBeCloseTo(15, 0);
+      }
+    });
+
+    it("rect: its width, length and corners, and turned", () => {
+      const l = light({ type: "beam", shape: "rect", opening: 300, length: 100, corner: 40 });
+      expect(edge(l, [500, 500], [1, 0])).toBeCloseTo(150, 0);
+      expect(edge(l, [500, 500], [0, 1])).toBeCloseTo(50, 0);
+      expect(beamReach(l, 646, 546)).toBe(0); // the rounded corner
+      const turned = { ...l, angle: 90 };
+      expect(edge(turned, [500, 500], [1, 0])).toBeCloseTo(50, 0);
+      expect(edge(turned, [500, 500], [0, 1])).toBeCloseTo(150, 0);
+    });
+
+    it("rect with a spread: wider the further along the light", () => {
+      const l = light({ type: "beam", shape: "rect", opening: 200, length: 200, spread: 40 });
+      const tan = Math.tan(Math.PI / 9);
+      expect(edge(l, [500, 420], [1, 0])).toBeCloseTo(100 - 80 * tan, 0);
+      expect(edge(l, [500, 580], [1, 0])).toBeCloseTo(100 + 80 * tan, 0);
+    });
+
+    it("half: a half circle with its flat side on the opening", () => {
+      const l = light({ type: "beam", shape: "half", opening: 200 });
+      expect(beamReach(l, 500, 497)).toBe(0);
+      expect(edge(l, [500, 502], [0, 1])).toBeCloseTo(98, 0);
+      expect(edge(l, [500, 502], [1, 0])).toBeCloseTo(100, 0);
+    });
+
+    it("an outline of one's own, scaled and turned", () => {
+      // An arrow head pointing down.
+      const l = light({ type: "beam", outline: "M0 0L20 0L10 30Z", opening: 200 });
+      expect(edge(l, [500, 352], [0, 1])).toBeCloseTo(298, -1);
+      expect(edge(l, [500, 500], [1, 0])).toBeCloseTo(50, 0);
+      const up = { ...l, angle: 0 };
+      expect([beamReach(l, 530, 360), beamReach(up, 530, 360)]).toEqual([1, 0]);
+      expect(beamReach(up, 570, 640)).toBeGreaterThan(0.9);
+    });
+
+    it("straight, fan and ray are the cone with other settings", () => {
+      for (const [shape, spread] of [
+        ["straight", 0],
+        ["fan", 130],
+        ["ray", 3],
+      ] as const)
+        expect(light({ type: "beam", shape }).spread).toBe(spread);
+      expect(light({ type: "beam", shape: "fan", spread: 90 }).spread).toBe(90);
+    });
   });
 });

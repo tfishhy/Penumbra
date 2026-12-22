@@ -6,6 +6,7 @@ export {
   type AmbientLight,
   type AreaLight,
   type BeamLight,
+  type BeamShape,
   type CursorLight,
   DEFAULT_AMBIENT_LIGHT,
   DEFAULT_AREA_LIGHT,

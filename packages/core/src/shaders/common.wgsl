@@ -8,6 +8,7 @@
 const TILE_SIZE = 16u;
 const MAX_PER_TILE = 64u;
 const MAX_LIGHTS = 8u;
+const OUTLINE_SLOTS = 22u; // src/beam.ts
 const MAX_SHADOW_SCALE = 8.0;
 // Light kinds (Light.params.x); must match LIGHT_KIND in src/light.ts.
 const KIND_DIRECTIONAL = 0u;
@@ -136,9 +137,10 @@ const MAX_MATERIALS = 16u;
 // shadows.wgsl).
 // bar: xy = direction × half length, z = half width, w = a spotlight's
 // cos(inner angle). spot: xyz = a spotlight's unit axis, w = cos(outer
-// half-angle); all 0 for other lights. A beam (beamPoint below): bar.xy =
-// across its opening × half its width; spot = (tan of half its spread, its
-// reach, 1, its feather): a spotlight points down, so its z is negative. See packLights() in src/light.ts.
+// half-angle); all 0 for other lights. A beam has spot.z > 0 (a spotlight's
+// is negative: it points down); its layout is packBeam's in src/beam.ts.
+// See packLights() in src/light.ts. After the lights' own records come the
+// points of beams' outlines, six to a record.
 struct LightShape {
   bar: vec4f,
   spot: vec4f,
@@ -147,7 +149,7 @@ struct LightShape {
   // above the page it hangs (px), w = its motion phase. All 0: none.
   gobo: vec4f,
 }
-@group(0) @binding(12) var<uniform> lightShapes: array<LightShape, MAX_LIGHTS>;
+@group(0) @binding(12) var<uniform> lightShapes: array<LightShape, MAX_LIGHTS + OUTLINE_SLOTS>;
 @group(0) @binding(7) var<uniform> materials: array<Material, MAX_MATERIALS>;
 
 // Load only the geometry of slab i. Reading `slabs[i]` whole would also
@@ -375,7 +377,11 @@ fn lightPoint(l: Light, index: u32, p: vec2f) -> vec2f {
     // px along it, the beam is H + a·tan to each side (H = half the
     // opening), so p at b across came from the share b / (H + a·tan). That
     // is the ray from the point where the two edges would meet behind the
-    // opening, without dividing by a spread that may be 0. beam.ts.
+    // opening, without dividing by a spread that may be 0. The shapes lit
+    // from above (kinds from 3) shine from their middle. beam.ts.
+    if (spot.z > 2.5) {
+      return c;
+    }
     let h = sqrt(len2);
     let a = dot(d, vec2f(-along.y, along.x)) / h;
     return c + along * clamp(dot(d, along) / (h * (h + max(a, 0.0) * spot.x)), -1.0, 1.0);

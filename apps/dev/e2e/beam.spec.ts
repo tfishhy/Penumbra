@@ -100,3 +100,98 @@ test("only a page with a beam loads its shader", async ({ page }) => {
   await beam(page, {});
   expect(asked).toHaveLength(1);
 });
+
+// Roadmap 31.2: the same light cut to other shapes. How far it is lit from a
+// point inside, along a direction, to where it is half as bright: that is the
+// outline, however soft the edge.
+const ARROW = "M0 0L20 0L10 30Z"; // scaled to 200 px wide: 300 long
+type Ray = [from: [number, number], dir: [number, number], want: number];
+const SHAPES: [name: string, fields: object, rays: Ray[]][] = [
+  [
+    "ring",
+    { shape: "ring", opening: 400, thickness: 80 },
+    [
+      [[800, 400], [1, 0], 40],
+      [[800, 400], [-1, 0], 40],
+      [[640, 240], [0, -1], 40],
+      [[640, 240], [0, 1], 40],
+    ],
+  ],
+  [
+    "rectangle",
+    { shape: "rect", opening: 400, length: 200 },
+    [
+      [[640, 400], [1, 0], 200],
+      [[640, 400], [0, 1], 100],
+      [[500, 400], [0, -1], 100],
+    ],
+  ],
+  [
+    "rectangle, turned a quarter",
+    { shape: "rect", opening: 400, length: 200, angle: 90 },
+    [
+      [[640, 400], [1, 0], 100],
+      [[640, 400], [0, 1], 200],
+    ],
+  ],
+  [
+    "half circle",
+    { shape: "half", y: 300, opening: 400 },
+    [
+      [[640, 400], [0, 1], 100],
+      [[640, 400], [0, -1], 100],
+      [[640, 400], [1, 0], Math.sqrt(200 ** 2 - 100 ** 2)],
+    ],
+  ],
+  [
+    "outline",
+    { outline: ARROW, opening: 200 },
+    [
+      [[640, 350], [1, 0], 66.7],
+      [[640, 350], [-1, 0], 66.7],
+      [[640, 350], [0, -1], 100],
+    ],
+  ],
+  [
+    "straight",
+    { shape: "straight", y: 200, opening: 160, radius: 0 },
+    [
+      [[640, 300], [1, 0], 80],
+      [[640, 700], [-1, 0], 80],
+    ],
+  ],
+];
+
+for (const feather of [0, 0.3])
+  test(`every shape is lit up to its outline, feather ${feather}`, async ({ page }) => {
+    await beam(page, {});
+    for (const [name, fields, rays] of SHAPES) {
+      await drawn(page, () =>
+        page.evaluate(
+          (light) => {
+            const { penumbra } = window as unknown as {
+              penumbra: { setLights(l: object[]): void };
+            };
+            penumbra.setLights([light]);
+          },
+          { type: "beam", x: 640, y: 400, strength: 0.8, feather, ...fields },
+        ),
+      );
+      const points = rays.flatMap(([[x, y], [dx, dy], want]) =>
+        Array.from({ length: Math.round(want) + 90 }, (_, i): [number, number] => [
+          x + dx * i,
+          y + dy * i,
+        ]),
+      );
+      const values = (await samplePixels(page, [[20, 780], ...points])).map(luma);
+      const dark = values.shift() ?? 0;
+      for (const [from, dir, want] of rays) {
+        const line = values.splice(0, Math.round(want) + 90);
+        const half = (dark + (line[0] ?? 0)) / 2;
+        const got = line.findIndex((v) => v < half);
+        expect(line[0], `${name}: lit inside`).toBeGreaterThan(dark + 60);
+        // A pixel's middle is half a px in, and it is in or out as a whole.
+        expect(Math.abs(got - want), `${name} from ${from} going ${dir}: ${got}`).toBeLessThan(2.5);
+      }
+    }
+  });

@@ -99,12 +99,11 @@ function modeLights(): LightInput[] {
         {
           type: "beam",
           ...(lampMoved ? lamp : { x: innerWidth * 0.5, y: innerHeight * 0.1 }),
-          opening: 130,
-          spread: 60,
-          radius: 800,
           temperature: 3200,
           haze,
-          ...JSON.parse(params.get("beam") ?? "{}"),
+          ...(params.has("beam")
+            ? JSON.parse(params.get("beam") ?? "{}")
+            : { opening: 130, spread: 60, radius: 800 }),
         },
         sky,
       ];
