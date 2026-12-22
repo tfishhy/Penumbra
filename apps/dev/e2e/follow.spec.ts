@@ -38,7 +38,7 @@ async function moving(page: Page) {
     page,
     Array.from({ length: 900 }, (_, x): [number, number] => [x, 260]),
   );
-  const right = row.findLastIndex((c) => Math.min(...c) >= 254);
+  const right = row.map((c) => Math.min(...c) >= 254).lastIndexOf(true);
   const near = row[right + 7] ?? [0, 0, 0];
   const page0 = row[880] ?? [0, 0, 0];
   return { right, shadow: page0[1] - near[1] };
@@ -59,7 +59,7 @@ test("a shadow is as faint as what casts it", async ({ page }) => {
   expect(Math.abs(await shadowAt(page, 760))).toBeLessThanOrEqual(1);
 });
 
-const WAYS = {
+const WAYS: Record<string, () => void> = {
   "a CSS transition": () => document.querySelector(".box")?.classList.add("there"),
   "a CSS animation": () => document.querySelector(".box")?.classList.add("float"),
   "element.animate()": () =>

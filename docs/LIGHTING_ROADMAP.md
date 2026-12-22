@@ -1605,7 +1605,8 @@ decision: followed without being asked. An attribute for it is one more thing to
 - [x] **51.2 Along with what moves.** CSS transitions, CSS animations and `element.animate()`, on a lit element or anything it is in, are read again frame by frame while they run.
   - **Done:** `follow.ts`, loaded after the first frame. Looked for when one says it starts, after a change in the page and shortly after a scroll, since libraries that use `element.animate()` say nothing. Those that change only colours or filters don't count, and one without an end is followed only near the screen.
   - **Test:** `follow.spec.ts`: a card on its way in each of the three has its shadow beside it, and the page rests once it is there; a section that fades in; one that floats for ever, on the screen and off it.
-- [ ] **51.3 With a real library.** Framer Motion's `whileInView` and AOS on a long page, with the published build: how many frames, how much time per frame.
+- [x] **51.3 With a real library.** Motion (Framer Motion's own `animate` and `inView`) and AOS on a page of ten sections, thirty cards and thirty buttons, with the published build: how many frames, how much time per frame.
+  - **Done:** with both, nothing of a card shows before it comes in, its shadow comes in with it, and the page is at rest after. Main thread while three cards arrive (software, low): 0.9 ms a frame with Motion, 1.0 with AOS, 0.6 and 0.7 of it reading the page.
 
 Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 50. Next: Phase 51, first open item. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on a86fbe2.
