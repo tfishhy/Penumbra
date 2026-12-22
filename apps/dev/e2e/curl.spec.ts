@@ -37,3 +37,20 @@ test("a raised corner is lit by the way it faces", async ({ page }) => {
   ]);
   expect(up).toBeLessThan(middle - 15);
 });
+
+test("a corner comes up under the pointer and lies down again", async ({ page }) => {
+  await waitForScene(page, "/pinboard.html");
+  await quiet(page);
+  // Turned by 2 degrees: just below its lower right corner.
+  const flat = await box(page, "#flat");
+  const under: [number, number][] = [[flat.right - 14, flat.bottom + 6]];
+  const [open] = await at(page, under);
+  await page.mouse.move(flat.cx, flat.cy);
+  await expect
+    .poll(async () => (await at(page, under))[0], { timeout: 20_000 })
+    .toBeLessThan(open - 40);
+  await page.mouse.move(5, 5);
+  await expect
+    .poll(async () => (await at(page, under))[0], { timeout: 20_000 })
+    .toBeGreaterThan(open - 5);
+});

@@ -151,7 +151,7 @@ const MOVING = "[data-depth-animated]";
 const FAINT = 0.02;
 /** What rises, sinks or shines by itself, or by the pointer (lift.ts). */
 const LIFTS =
-  "[data-depth-hover], [data-depth-press], [data-light-hover], [data-light-start], [data-light-switch], [data-light-chase]";
+  "[data-depth-hover], [data-curl-hover], [data-depth-press], [data-light-hover], [data-light-start], [data-light-switch], [data-light-chase]";
 /** Elements that are lights. */
 const LAMPS = "[data-light], [data-backlight], [data-light-hover]";
 
@@ -375,6 +375,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       "data-bevel",
       "data-texture",
       "data-curl",
+      "data-curl-hover",
       "data-emission",
       "data-light",
       "data-light-hover",
@@ -489,7 +490,11 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
   const heights = (e: Entry) => {
     let z = e.z + (follow?.raised(e.el) ?? 0);
     if (lifts) for (const el of e.chain) z += lifts.offset(el);
-    return { z, sunk: Math.max(-e.depth - (lifts?.offset(e.el) ?? 0), 0) };
+    return {
+      z,
+      sunk: Math.max(-e.depth - (lifts?.offset(e.el) ?? 0), 0),
+      curl: lifts ? lifts.curl(e.el) : e.el.dataset.curl,
+    };
   };
 
   // --- Scan: find elements and cache their costly properties ----------------
@@ -825,7 +830,6 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     if (frame?.lean) slab.lean = frame.lean;
     slab.bevel = e.bevel;
     slab.texture = e.texture;
-    slab.curl = e.el.dataset.curl;
     if (e.lamp) lamps?.lampOn(slab, e.lamp, e.el, lifts);
     if (e.knobs) slab.knobs = e.knobs;
     slab.radii = e.radii.map((c, i) =>

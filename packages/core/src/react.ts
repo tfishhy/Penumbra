@@ -175,6 +175,8 @@ type DepthOwnProps<T extends ElementType> = {
   texture?: string;
   /** Its corners lift off what it lies on: how many px, and which, all by default ("12", "16 bottom right") (data-curl). */
   curl?: number | string;
+  /** How many px they are up while it is hovered or focused (data-curl-hover). */
+  curlHover?: number;
   /** It shines only while hovered, focused or pressed: true for its own colour, or a colour (data-light-hover). */
   lightHover?: boolean | string;
   /** How its light comes on: "fade", "bulb" or "neon", with a delay in ms and `view` to wait until it is on screen (data-light-start). */
@@ -204,6 +206,7 @@ export function Depth<T extends ElementType = "div">({
   bevel,
   texture,
   curl,
+  curlHover,
   shape,
   light,
   backlight,
@@ -227,6 +230,7 @@ export function Depth<T extends ElementType = "div">({
     "data-bevel": bevel,
     "data-texture": texture,
     "data-curl": curl,
+    "data-curl-hover": curlHover,
     "data-depth-shape": shape === "box" ? undefined : shape,
     "data-light": flag(light),
     "data-backlight": flag(backlight),

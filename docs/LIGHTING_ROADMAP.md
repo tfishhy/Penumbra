@@ -2188,6 +2188,9 @@ Plan: whoever designs with the directions should meet the paper there.
   - decision: matte, not the `paper` material. Its glow along the edge says a thick sheet lit through, and with a curl it was too much of a good thing.
   - **Test:** `design.test.ts` holds it to the critique, the lint and six accents; `directions.spec.ts`.
 
+- [x] **89.2 `data-curl-hover`:** a corner comes up under the pointer, or with the keyboard's focus, and lies down again. It eases with the code for `data-depth-hover`.
+  - **Test:** `curl.spec.ts`, "a corner comes up under the pointer".
+
 Handoff (2026-12-22): Phases 29 to 89 are done; nothing is half done. Next: plan Phase 90. Notes:
 - What found the most on 2026-12-22 was a page of odd but common CSS (a header flush in a rounded card, a mark over two lines, a mask, every material on one shape), looked at in a screenshot. It takes minutes: a page in `apps/dev` served by `vite`, deleted afterwards.
 - The bench's budget of 1 ms failed once on CI for `n=500 high glow 4` (1.3 ms at the median of 6 frames; 0.1 to 0.35 in every other run). If it comes back, it is real.
@@ -2633,3 +2636,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 88.1 · `data-curl`: paper whose corners lift off the page.
 - 2026-12-22 · 88.2 · curled paper without WebGPU. checkpoint: phases 87 and 88.
 - 2026-12-22 · 89.1 · a direction for paper: `noticeboard`.
+- 2026-12-22 · 89.2 · a corner comes up under the pointer.

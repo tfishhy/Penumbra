@@ -21,6 +21,8 @@ export interface Lift {
   target: number;
   /** Its data-depth when last asked: a new one is eased to (see rested). */
   rest?: number;
+  /** How far its corners are up (data-curl-hover), px, eased the same way. */
+  curl?: Lift;
   /** How lit it is (data-light-hover), 0..1, eased the same way. */
   glow?: Lift;
   /** How its light comes on (data-light-start). */
@@ -93,6 +95,8 @@ export interface Lifts {
   set(els: Set<HTMLElement>): void;
   /** An element's current offset from its resting depth. */
   offset(el: HTMLElement): number;
+  /** Its data-curl as it is now: with data-curl-hover, on its way there or back. */
+  curl(el: HTMLElement): string | undefined;
   /** How much of its light an element with data-light-hover or -start gives now, 0..1. */
   glow(el: HTMLElement): number;
   /** Where its light is on its way round it, 0..1; undefined: it doesn't run. */
@@ -189,6 +193,18 @@ export function createLifts(onDirty: () => void): Lifts {
         l.target = target;
         changed = true;
       }
+      const { curl, curlHover } = el.dataset;
+      if (curlHover !== undefined) {
+        const up = Number.parseFloat(
+          (el.matches(canHover() ? ON : ON_TOUCH) ? curlHover : curl) ?? "",
+        );
+        const to = Math.max(up || 0, 0);
+        l.curl ??= { offset: to, target: to };
+        if (to !== l.curl.target) {
+          l.curl.target = to;
+          changed = true;
+        }
+      }
       // Its light: also while pressed. A tap leaves :hover behind on a touch
       // screen, which would leave the light on, so there only :active counts.
       const lit = el.dataset.lightHover === undefined ? 0 : +el.matches(canHover() ? ON : ON_TOUCH);
@@ -223,6 +239,14 @@ export function createLifts(onDirty: () => void): Lifts {
       update();
     },
     offset: (el) => lifts.get(el)?.offset ?? 0,
+    curl(el) {
+      const { curl, curlHover } = el.dataset;
+      if (curlHover === undefined) return curl;
+      // Which corners is up to data-curl, if it is there. (Never "": the
+      // shader for it is to be here before the first hand is.)
+      const [, corners = ""] = (curl ?? curlHover).trim().match(/^\S+\s+(.*)/) ?? [];
+      return `${lifts.get(el)?.curl?.offset ?? (Number.parseFloat(curl ?? "") || 0)} ${corners}`;
+    },
     glow(el) {
       const l = lifts.get(el);
       const { lightStart, lightSwitch } = el.dataset;
@@ -255,11 +279,12 @@ export function createLifts(onDirty: () => void): Lifts {
       for (const l of lifts.values()) {
         if (stepLift(l, dt, instant)) moved = true;
         if (l.glow && stepLift(l.glow, dt, instant)) moved = true;
+        if (l.curl && stepLift(l.curl, dt, instant)) moved = true;
         if (l.start?.busy(now)) {
           if (seen) l.start.begin(now);
           still = moved = true;
         }
-        if (l.offset !== l.target || (l.glow && l.glow.offset !== l.glow.target)) still = true;
+        if ([l, l.glow, l.curl].some((e) => e && e.offset !== e.target)) still = true;
       }
       // One that runs goes on, but alone it isn't drawn at every frame.
       if (runs()) {
