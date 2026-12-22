@@ -30,12 +30,14 @@ export function placeLight(light: Light, at?: Box | null, target?: Box | null): 
     from,
     follow: _f,
     when: _w,
+    along: _a,
     ...l
   } = light as Light & {
     at?: unknown;
     from?: Side;
     follow?: number;
     when?: string;
+    along?: string;
   };
   if (at === null || target === null) {
     const out = { ...l, strength: 0, intensity: 0, haze: 0, glare: 0 };
@@ -60,6 +62,16 @@ export function placeLight(light: Light, at?: Box | null, target?: Box | null): 
   }
   return l as Light;
 }
+
+/**
+ * Where on `box` the page is being read: its part at the middle of the
+ * screen, or its end nearest to there. A line as wide as the box.
+ */
+export function readingLine(box: Box, scrollY: number, screen: number): Box {
+  const y = Math.min(Math.max(scrollY + screen / 2, box.y), box.y + box.height);
+  return { x: box.x, y, width: box.width, height: 0 };
+}
+const reads = (l: Light) => (l as { along?: string }).along === "scroll";
 
 type Ref = string | Element;
 type Listener = [EventTarget, string, (e: Event) => void];
@@ -111,6 +123,10 @@ export function createHangers(onMove: (ms: number) => void): Hangers {
   // Where each light was last placed, for one that fades out there.
   const last: [at: Box | undefined, target: Box | undefined][] = [];
   let frame = 0;
+  // The elements a light is read along (`along: "scroll"`), and where on
+  // each it was last put.
+  const read = new Map<Element, number>();
+  const line = (box: Box) => readingLine(box, window.scrollY, window.innerHeight);
 
   const find = (ref: Ref): Element | null => {
     if (typeof ref !== "string") return ref.isConnected ? ref : null;
@@ -167,6 +183,10 @@ export function createHangers(onMove: (ms: number) => void): Hangers {
       was.el = el;
       moved = true;
       ms = Math.max(ms, was.follow);
+    }
+    for (const [el, y] of read) {
+      const box = boxes.get(el);
+      if (box && line(box).y !== y) moved = true;
     }
     const now = new Set(wanted.map(find));
     for (const el of now) {
@@ -253,7 +273,11 @@ export function createHangers(onMove: (ms: number) => void): Hangers {
       document,
       "scroll",
       (e) => {
-        if (e.target === document ? [...boxes.values()].some((b) => b.stuck) : near(e.target))
+        if (
+          e.target === document
+            ? read.size > 0 || [...boxes.values()].some((b) => b.stuck)
+            : near(e.target)
+        )
           later();
       },
     ],
@@ -301,10 +325,16 @@ export function createHangers(onMove: (ms: number) => void): Hangers {
       matched = now;
       wanted = [...now.keys()];
       watchLive(wanted.some((r) => typeof r === "string" && LIVE.test(r)));
+      read.clear();
       return lights.map((l, i) => {
         const { at, target } = refs(l);
         if (at === undefined && target === undefined) return l;
-        const a = boxOf(at);
+        let a: Box | null | undefined = boxOf(at);
+        const on = a && at !== undefined && reads(l) && find(at);
+        if (a && on) {
+          a = line(a);
+          read.set(on, a.y);
+        }
         const t = boxOf(target);
         if (waits(l, at ?? target)) return placeLight(l, null);
         const placed = placeLight(l, a, t);

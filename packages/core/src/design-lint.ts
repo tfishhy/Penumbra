@@ -110,6 +110,7 @@ const VALUES: Record<string, readonly string[]> = {
   type: LIGHT_TYPES,
   "start-up": ["fade", "bulb", "neon"],
   when: ["view"],
+  along: ["scroll"],
   from: ["top", "right", "bottom", "left"],
   side: ["top", "right", "bottom", "left"],
   shape: ["cone", "straight", "fan", "ray", "half", "ring", "rect"],

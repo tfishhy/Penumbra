@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { placeLight } from "./hang.ts";
+import { placeLight, readingLine } from "./hang.ts";
 import { aimOf, isHung, type LightInput, resolveLight, type SpotLight } from "./light.ts";
 
 const box = { x: 100, y: 200, width: 60, height: 20 };
@@ -54,5 +54,17 @@ describe("lights that belong to elements", () => {
     expect(hung({ type: "spot", target: "cursor" })).toBe(false);
     expect(hung({ type: "spot", target: { x: 1, y: 2 } })).toBe(false);
     expect(hung({ type: "directional" })).toBe(false);
+  });
+
+  it("run down an element as it is read, and stop at its ends", () => {
+    const list = { x: 40, y: 500, width: 4, height: 1000 };
+    const y = (scroll: number) => readingLine(list, scroll, 700).y;
+    expect([y(0), y(150), y(400), y(1150), y(3000)]).toEqual([500, 500, 750, 1500, 1500]);
+    const lamp = place(
+      { type: "point", at: "#a", from: "left", along: "scroll" },
+      readingLine(list, 400, 700),
+    );
+    expect(lamp).toMatchObject({ x: 40, y: 750 });
+    expect(lamp).not.toHaveProperty("along");
   });
 });

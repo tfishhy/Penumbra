@@ -236,6 +236,11 @@ interface HungLight extends PositionedLight {
    * then comes on, with its `startUp` if it has one, and stays on.
    */
   when?: "view";
+  /**
+   * `"scroll"`: the light runs down the element as it is read: it hangs
+   * level with the middle of the screen, as far as the element goes.
+   */
+  along?: "scroll";
 }
 
 export interface PointLight extends HungLight {

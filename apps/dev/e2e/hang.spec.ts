@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { drawn, type Rgb, samplePixels, waitForScene } from "./pixels.ts";
+import { drawn, framesDrawn, type Rgb, samplePixels, waitForScene } from "./pixels.ts";
 
 // Roadmap 32.2, 32.3: lights that hang from an element or point at one.
 test.use({ viewport: { width: 1000, height: 700 } });
@@ -106,6 +106,31 @@ test("a light on a fixed element stays with it as the page scrolls", async ({ pa
   const m = await middle(page, [310, 210], 200);
   expect(Math.abs((m?.[0] ?? 0) - 310)).toBeLessThan(1);
   expect(Math.abs((m?.[1] ?? 0) - 210)).toBeLessThan(1);
+});
+
+// Roadmap 35.4.
+test("a light runs down a list as it is read", async ({ page }) => {
+  await open(
+    page,
+    `<div style="height:3000px"></div>
+     <div id="lamp" style="position:absolute;left:300px;top:200px;width:4px;height:1400px"></div>`,
+  );
+  await drawn(page, () => setLights(page, [{ ...LAMP, along: "scroll" }]));
+  const at = async (y: number) => {
+    const m = await middle(page, [302, y], 200);
+    expect(Math.abs((m?.[0] ?? 0) - 302)).toBeLessThan(1);
+    expect(Math.abs((m?.[1] ?? 0) - y)).toBeLessThan(1);
+  };
+  const scroll = (y: number) => drawn(page, () => page.evaluate((y) => window.scrollTo(0, y), y));
+  await at(350); // level with the middle of the screen
+  await scroll(600);
+  await at(350);
+  await scroll(1500); // the list ends at 1600
+  await at(100);
+  // Nothing is drawn while the page holds still.
+  const frames = await framesDrawn(page);
+  await page.waitForTimeout(600);
+  expect(await framesDrawn(page)).toBe(frames);
 });
 
 test("a beam points at an element, and turns when it moves", async ({ page }) => {

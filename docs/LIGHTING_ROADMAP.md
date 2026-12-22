@@ -1278,9 +1278,9 @@ decision: element lights take the same words as attributes (`data-start-up`, a s
 - [x] **35.3 The lab shows it.** The beam panel gets a second colour and a start-up with a button to play it again; the code to copy follows.
   - **Done:** in `/lab.html?light=beam&panel=1`. Making "Play it again" showed that a light taken away and put back later didn't come on again; it does now.
   - **Test:** `beam.spec.ts`: the colour lands and the code names it; `start-up.spec.ts`: put back, a light comes on again; sent again, it doesn't.
-- [ ] **35.4 A light that follows the reading.** A light whose place or strength goes with the scroll through a section.
-  - **Check:** no work while nothing scrolls; scroll pacing as before.
-
+- [x] **35.4 A light that follows the reading.** A light whose place or strength goes with the scroll through a section.
+  - **Done:** `along: "scroll"` on a light with an `at`, in `hang.ts`: it stays level with the middle of the screen, as far as the element goes. decision: a place, not a strength: the eye is at that line, so the light has a reason to be there.
+  - **Test:** `hang.spec.ts`: within 1 px at three scrolls, and no frame while the page holds still.
 
 Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 34. Next: Phase 35, first open item. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on 5285807; the runs after it failed on one test that counted the wrong file and on a benchmark judged on five frames, both fixed in cbf5907.
@@ -1597,3 +1597,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 35.1 · `data-light-start`: signs and lamps in the markup come on too, their faces with them. Core 30.72 KB.
 - 2026-12-22 · 35.2 · two colours from one element, `area` lights too; the mix follows the distance to each end.
 - 2026-12-22 · 35.3 · the lab's beam panel has a second colour and a start-up; a light put back comes on again.
+- 2026-12-22 · 35.4 · `along: "scroll"`: a light that runs down an element as it is read.
