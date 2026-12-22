@@ -3,8 +3,14 @@
 // shadow-pass.ts puts `lightAt(li, p)` for its `lights[li]`), so whatever a light does at p
 // (its pool, tint, highlight, glare, haze) is in its colour there.
 //
-// How far along the light p is, t in 0..1:
-//  - a tube: where p's nearest point is between its two ends;
+// How much of the second colour there is at p, t in 0..1:
+//  - a tube, a panel, or an element that is a light (from its left edge to
+//    its right; its panel may be smaller, a round element's is a point): each
+//    end gives light by the inverse square of its distance, so the second's
+//    share is t = A / (A + B), A and B the squared distances to the first and
+//    the second end, the light's height included. Beside an end that is its
+//    colour, and further away the two run together, as they do in a room; how
+//    far along p is, instead, drew a straight column out from a small lamp.
 //  - a beam from an opening: the way it has come, a, over END_AT of its
 //    reach, since past that too little light is left to show a colour;
 //  - a beam's other shapes: across the shape, the way the light goes.
@@ -27,7 +33,18 @@ fn lightAt(i: u32, p: vec2f) -> Light {
   let spot = lightShapes[i].spot;
   let d = p - lightPos(l);
   let reach = max(length(bar.xy), 1e-3);
-  var t = 0.5 + 0.5 * dot(d, bar.xy) / (reach * reach);
+  var to = bar.xy; // from its middle to its second end
+  var off = d; // to p from its middle
+  let owner = lightOwner(i);
+  if (owner >= 0) {
+    let s = slab(u32(owner));
+    to = toWorld(s, vec2f(s.rect.z, 0.0));
+    off = p - slabCenter(s);
+  }
+  let h2 = l.geom.z * l.geom.z;
+  let near = dot(off + to, off + to) + h2;
+  let far = dot(off - to, off - to) + h2;
+  var t = near / (near + far);
   if (spot.z > 0.0) {
     let a = dot(d, vec2f(-bar.y, bar.x)) / reach;
     let shape = max(bar.w, 1.0);

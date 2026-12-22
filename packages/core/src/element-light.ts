@@ -15,6 +15,7 @@ import type { Slab } from "./slab.ts";
 export function elementLight(s: Slab): AreaLight {
   const [r, g, b] = s.light ?? [1, 1, 1];
   const amount = s.lightAmount ?? 1;
+  const end = s.lightEnd;
   const hex = (v: number) =>
     Math.round(Math.min(Math.max(v, 0), 1) * 255)
       .toString(16)
@@ -41,6 +42,7 @@ export function elementLight(s: Slab): AreaLight {
     // Hidden, a backlight shows only as its halo, so it is brighter.
     intensity: (s.lightBehind ? BACKLIGHT_INTENSITY : 1.2) * amount,
     color: `#${hex(r)}${hex(g)}${hex(b)}`,
+    ...(end && { colorEnd: `#${end.map(hex).join("")}` }),
     ...glareOf(s.lightGlare),
     ...(s.lightWarmth ? { warmth: s.lightWarmth } : {}),
   };
@@ -84,7 +86,7 @@ export function elementLights(slabs: readonly Slab[], before: string): ElementLi
   let key = "";
   slabs.forEach((s, i) => {
     if (s.light)
-      key += `${i},${s.x},${s.y},${s.width},${s.height},${s.z},${s.rotation ?? 0},${s.fixed ?? false},${s.light},${s.lightBehind ?? false},${s.lightAmount ?? 1},${s.lightGlare ?? 0},${s.lightWarmth ?? 0};`;
+      key += `${i},${s.x},${s.y},${s.width},${s.height},${s.z},${s.rotation ?? 0},${s.fixed ?? false},${s.light},${s.lightEnd ?? 0},${s.lightBehind ?? false},${s.lightAmount ?? 1},${s.lightGlare ?? 0},${s.lightWarmth ?? 0};`;
   });
   if (key === before) return null;
   const lights: Light[] = [];

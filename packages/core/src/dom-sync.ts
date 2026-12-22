@@ -103,6 +103,8 @@ interface Entry {
   glowCap: number;
   /** data-light: the colour it shines (its own value, else albedo), or null. */
   light: [number, number, number] | null;
+  /** A second colour, at its right edge. */
+  lightEnd: [number, number, number] | null;
   /** data-backlight: the light hides under the element instead of over it. */
   lightBehind: boolean;
   /** Its light changes by itself (lift.ts): data-light-hover, data-light-start. */
@@ -521,6 +523,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         glowCap: -1,
         frame: frameOf(style),
         light: null,
+        lightEnd: null,
         lightBehind: false,
         lightMoves: false,
         media: null,
@@ -538,7 +541,10 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       const value = light ?? backlight ?? lightHover;
       if (value !== undefined) {
         entry.lightMoves = (light === undefined && !behind) || lightStart !== undefined;
-        entry.light = parseColor(value ?? "") ?? entry.albedo;
+        // One colour or two, each a word with or without brackets.
+        const [first, second] = value.match(/[^\s(]+(\([^)]*\))?/g) ?? [];
+        entry.light = parseColor(first) ?? entry.albedo;
+        entry.lightEnd = parseColor(second);
         entry.lightBehind = behind;
         if (!value && isMedia(el)) {
           // Its own colour until the first sample (media-light.ts).
@@ -694,7 +700,10 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     if (frame && frame.angle !== 0) slab.rotation = frame.angle;
     const lit = e.lightMoves ? (lifts?.glow(e.el) ?? 0) : 1;
     if (e.light && lit > 0) {
-      slab.light = (e.lightMoves && lifts?.color(e.el, e.light)) || e.light;
+      const now = (rgb: [number, number, number]) =>
+        (e.lightMoves && lifts?.color(e.el, rgb)) || rgb;
+      slab.light = now(e.light);
+      if (e.lightEnd) slab.lightEnd = now(e.lightEnd);
       if (lit < 1) slab.lightAmount = lit;
       if (e.lightBehind) slab.lightBehind = true;
       if (e.lightGlare[0]) slab.lightGlare = e.lightGlare;

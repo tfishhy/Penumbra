@@ -1272,8 +1272,9 @@ decision: element lights take the same words as attributes (`data-start-up`, a s
 - [x] **35.1 Start-ups for elements.** `data-light-start="neon"` (and a delay after it) on a `data-light` or `data-backlight` element.
   - **Done:** `lift.ts` already fades element lights in and out; `start-up.ts` gives it the curve. `view` in the value waits until the element is on screen. The element's own face follows, dimmed by a CSS filter while its light is out: a lit sign over a dark page looked wrong. It is an animation, so no attribute or layout changes. On page load they wait for the fade-in. Bindings: `lightStart`.
   - **Test:** `light-start.spec.ts`: the page under a sign over a held clock, no frame after, the face's keyframes, at once under reduced motion.
-- [ ] **35.2 Two colours from one element.** `data-light="#ff4fa0 #4f8bff"`: from its left edge to its right.
-  - **Check:** the two ends' hues beside it; one colour draws as before.
+- [x] **35.2 Two colours from one element.** `data-light="#ff4fa0 #4f8bff"`: from its left edge to its right.
+  - **Done:** `data-backlight` and `data-light-hover` take two as well, and so does an `area` light. How much of each colour lands at a point now follows from its distance to each end; before, a small round lamp drew a straight column of colour down the page. [Image](images/roadmap/35.2-element-two-colours.png).
+  - **Test:** `two-colours.spec.ts`: red to blue under a button, a round lamp and a backlit card, with no step in between.
 - [ ] **35.3 The lab shows it.** The beam panel gets a second colour and a start-up with a button to play it again; the code to copy follows.
   - **Check:** the copied code gives the same light.
 - [ ] **35.4 A light that follows the reading.** A light whose place or strength goes with the scroll through a section.
@@ -1593,3 +1594,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 34.3 · `colorEnd`: two colours in a tube or a beam; core 30.67 KB, other pages unchanged to the pixel.
 - 2026-12-22 · 34.4 · checker rule for `<penumbra-light>`, `entrance` move, "Opening time" recipe. Phase 34 done.
 - 2026-12-22 · 35.1 · `data-light-start`: signs and lamps in the markup come on too, their faces with them. Core 30.72 KB.
+- 2026-12-22 · 35.2 · two colours from one element, `area` lights too; the mix follows the distance to each end.

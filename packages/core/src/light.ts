@@ -330,6 +330,8 @@ export interface AreaLight extends HungLight {
   depth: number;
   /** Rotation, CSS degrees clockwise (0: width runs left to right). */
   angle: number;
+  /** Its colour at the far end of its width: from `color` it goes over into this one. */
+  colorEnd?: string;
 }
 
 /**
