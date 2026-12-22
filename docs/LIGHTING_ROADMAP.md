@@ -1386,7 +1386,25 @@ decision: shadows of the element's own (`box-shadow`, `text-shadow`), at zero sp
 - Unit: core 612, MCP 54; lint and types clean. Core and renderer 19.5 KB gzip without WebGPU.
 - No ADR. api.md's comparison updated.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 40. Next: plan Phase 41 and start it. Notes:
+## Phase 41 — Marks that glow
+
+Plan: a logo or an icon with `data-depth-shape="alpha"` has a mask of its shape, as a word has of its letters, so with `data-light` it already glows from its outline; nobody would know. And without WebGPU it casts a faint square, and doesn't glow.
+
+decision: CSS `drop-shadow` for shapes: it follows what is drawn, and icons are small, so its cost is too.
+
+- [x] **41.1 A glowing mark, said and tested.** In the reference, with a test, and as a lamp to copy.
+  - **Done:** "Lit mark", the sixth lamp. Nothing to build with WebGPU: icons use the masks that letters do.
+  - **Test:** `css-glow.spec.ts`, with WebGPU and without: red beside a disc, and nothing in its box's corner.
+- [x] **41.2 Shapes without WebGPU.** Their shadow and their glow from their outline.
+  - **Done:** one filter for the shadow, a chain of them for the glow. A filter is also how a start-up dims an element's face, so for a shape that dimming is part of the chain.
+  - **Test:** as above; `css-glow.test.ts`; `lamps.spec.ts`.
+
+### Checkpoint: Phase 41
+
+- Unit: core 615, MCP 54; lint and types clean.
+- No ADR. lamps.md and its pictures redone, api.md updated; owner check added.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 41. Next: plan Phase 42 and start it. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on 5285807; the runs after it failed on one test that counted the wrong file and on a benchmark judged on five frames, both fixed in cbf5907.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `vite preview` refuses a second server for one project: serve another build from a second checkout.
@@ -1416,6 +1434,7 @@ Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is
 
 ## Owner checks (needs real hardware or eyes)
 
+- After Phase 41: open `/lamps.html` in Firefox, or with `?renderer=css`. Do the sign, the word and the bolt look switched on there too? On the iPhone, does scrolling past them stay smooth?
 - After Phase 37: on `/lamps.html?theme=dark`, does "Open late" look like neon tubes on your screen? And on `?theme=light`, is the glow round the dark letters pleasant or dirty?
 - After Phase 36: open `/lamps.html` (add `?theme=light` or `dark`) and try the four lamps. Which would you put on a page of yours, and which not?
 - After Phase 35: put `<penumbra-light from="left" along="scroll" size="16" glare="0.5">` in a long list and scroll on the PC and the iPhone. Does the lamp keep to the middle of the screen without shaking? And a button with `data-light="#ff4fa0 #4f8bff" data-light-start="neon view"`: does its face strike with its light?
@@ -1718,3 +1737,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 39.2 · the lamps beside their code; lights that wait to be seen fetch their shaders at once.
 - 2026-12-22 · 39.3 · types for `<penumbra-light>` in React and Vue. Phase 39 done.
 - 2026-12-22 · 40.1, 40.2 · elements that are lights glow without WebGPU too, and come on or answer a hover there.
+- 2026-12-22 · 41.1, 41.2 · marks that glow from their outline, with WebGPU and without; icons no longer cast a square in the fallback. A sixth lamp.

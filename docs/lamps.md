@@ -55,6 +55,26 @@ A short heading whose letters are the light. It strikes, then holds.
 
 ![Neon word, in a light and a dark theme](images/lamps/neon-word.png)
 
+## Lit mark
+
+A logo or an icon that glows from its own outline. Put your SVG in its place.
+
+```html
+<svg class="mark-lit" viewBox="0 0 24 24" role="img" aria-label="Volt"
+    data-depth="8" data-depth-shape="alpha" data-light="#ffb03a" data-glare="0.8 60"
+    data-light-start="bulb view"><path d="M13 2L4 14h6l-2 8 10-13h-6z"/></svg>
+```
+
+```css
+.mark-lit {
+  width: 120px;
+  height: 120px;
+  fill: light-dark(#a35c00, #fff0c8);
+}
+```
+
+![Lit mark, in a light and a dark theme](images/lamps/lit-mark.png)
+
 ## Picture light
 
 A slim bar over a picture or a quote, lighting it from above. It warms up like a bulb.

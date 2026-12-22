@@ -66,3 +66,36 @@ test("a light on hover glows while hovered or focused", async ({ page }) => {
   await page.keyboard.press("Tab");
   await expect.poll(lit).toBe(true);
 });
+
+// Roadmap 41: a mark glows from its own outline, with WebGPU and without.
+for (const renderer of ["webgpu", "css"])
+  test(`an icon glows from its shape, not its box (${renderer})`, async ({ page }) => {
+    await waitForScene(page, `/lab.html?light=sun&theme=dark&haze=0&renderer=${renderer}`);
+    await page.evaluate(() => {
+      document.querySelector("#toolbar")?.remove();
+      const stage = document.querySelector<HTMLElement>(".stage");
+      if (stage) stage.className = "";
+      // A disc: its box's corners are empty.
+      if (stage)
+        stage.innerHTML = `<svg data-depth="8" data-depth-shape="alpha" data-light="#ff3030" data-glare="0.9 40" viewBox="0 0 24 24" style="position:absolute;left:300px;top:200px;width:200px;height:200px;fill:#ffdcdc"><circle cx="12" cy="12" r="6"/></svg>`;
+      (window as unknown as { penumbra: { setLights(l: object[]): void } }).penumbra.setLights([
+        { type: "ambient", strength: 0.2 },
+      ]);
+    });
+    // The disc's edge is 50 px from its middle, the box's 100.
+    const at = async () => {
+      const px = await samplePixels(page, [
+        [400 + 54, 300],
+        [400 + 85, 300],
+        [310, 210],
+      ]);
+      return px.map(warm) as [number, number, number];
+    };
+    await expect
+      .poll(async () => (await at())[0] - (await at())[1], { timeout: 45_000 })
+      .toBeGreaterThan(20);
+    const [beside, away, corner] = await at();
+    test.info().annotations.push({ type: "red", description: `${beside} ${away} ${corner}` });
+    // No square: the box's corner is like the page beside it.
+    expect(corner).toBeLessThan(away + 6);
+  });

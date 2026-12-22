@@ -29,13 +29,14 @@ const at = (color: string, share: number) =>
  * The halo as a list of shadows. `glare` is data-glare's: how strong, how far
  * its halo spreads (px). For a box: a tight rim (none for a backlight, which
  * is under it) in a wide halo. Two colours each lean to their own side. For
- * letters: round each stroke, and a halo as tall as they are. Last, wide and
+ * letters: round each stroke, and a halo as tall as they are. For a shape
+ * the same as filters, which follow its outline, and its face with them. Last, wide and
  * faint, the light it would throw on the page around it.
  */
 export function haloOf(
   colors: readonly string[],
   glare: readonly number[],
-  kind: "box" | "behind" | "letters",
+  kind: "box" | "behind" | "letters" | "shape",
 ): string {
   const [first = "transparent", second = first] = colors;
   const between = first === second ? first : `color-mix(in srgb, ${first}, ${second})`;
@@ -56,6 +57,17 @@ export function haloOf(
       `0 0 ${size}px ${at(between, 0.6 * k)}`,
       ...pools,
     ].join(", ");
+  if (kind === "shape") {
+    const drop = (x: number, blur: number, color: string, much: number) =>
+      `drop-shadow(${Math.round(x)}px 0 ${Math.round(blur)}px ${at(color, much)})`;
+    return [
+      `brightness(calc(0.35 + 0.65 * var(${LIT})))`,
+      drop(0, 3, between, k),
+      drop(-0.08 * lean * size, size / 6, first, 0.8 * k * share),
+      ...(two ? [drop(0.16 * size, size / 6, second, 0.8 * k * share)] : []),
+      drop(0, size / 2, between, 0.4 * k),
+    ].join(" ");
+  }
   const halo = (x: number, color: string) =>
     `${Math.round(0.3 * x * size)}px 0 ${size}px ${Math.round(size / 8)}px ${at(color, 0.8 * k * share)}`;
   return [
@@ -66,9 +78,14 @@ export function haloOf(
   ].join(", ");
 }
 
+type Lamp = HTMLElement | SVGElement;
+
 export interface CssGlow {
   destroy(): void;
 }
+
+/** As wantsMask in mask.ts, and the stylesheet's `:is(img, svg)`. */
+const isShape = (el: Lamp) => el.dataset.depthShape === "alpha" && /^(img|svg)$/i.test(el.tagName);
 
 /** Keeps the halos of `root`'s lights as they are in the markup. */
 export function createCssGlow(root: Element): CssGlow {
@@ -76,12 +93,12 @@ export function createCssGlow(root: Element): CssGlow {
   style.dataset.penumbraFallback = "glow";
   style.textContent = RULES;
   document.head.append(style);
-  const starts = new Map<HTMLElement, ElementStart | null>();
+  const starts = new Map<Lamp, ElementStart | null>();
 
   const scan = () => {
     const now = new Set(
       [...(root.matches(LIGHTS) ? [root] : []), ...root.querySelectorAll(LIGHTS)].filter(
-        (el): el is HTMLElement => el instanceof HTMLElement,
+        (el): el is Lamp => el instanceof HTMLElement || el instanceof SVGElement,
       ),
     );
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -101,9 +118,11 @@ export function createCssGlow(root: Element): CssGlow {
         glare?.trim() ? glare.trim().split(/\s+/).map(Number) : [],
         depthShape === "text"
           ? "letters"
-          : light === undefined && backlight !== undefined
-            ? "behind"
-            : "box",
+          : isShape(el)
+            ? "shape"
+            : light === undefined && backlight !== undefined
+              ? "behind"
+              : "box",
       );
       if (el.style.getPropertyValue(HALO) !== halo) el.style.setProperty(HALO, halo);
       const was = starts.get(el);
@@ -112,7 +131,7 @@ export function createCssGlow(root: Element): CssGlow {
       if (lightStart === undefined || still) starts.set(el, null);
       else {
         const begin = () => start.begin(performance.now());
-        const start = elementStart(el, lightStart, begin);
+        const start = elementStart(el, lightStart, begin, !isShape(el));
         starts.set(el, start);
         begin();
       }

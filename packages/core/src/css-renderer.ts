@@ -666,6 +666,12 @@ export function cssReflection(gap: number, gloss: number, background: string): s
 const LIGHT = ":is([data-light], [data-backlight], [data-light-hover])";
 const HALO = `var(--penumbra-light, ${NO_SHADOW}), `;
 
+/** The first of a list of shadows (without spread) as a filter, for a shape. */
+const dropShadow = (list: string) => {
+  const [first = NO_SHADOW] = list.split(/, (?![^(]*\))/);
+  return `drop-shadow(${first})`;
+};
+
 /** Materials that let light through: their shadows need their own rules. */
 const TRANSMISSIVE = MATERIAL_NAMES.filter((name) => lightThrough(MATERIALS[name]) > 0);
 
@@ -724,6 +730,16 @@ export function fallbackStylesheet(
     const letters = `[data-depth="${depth}"][data-depth-shape="text"]`;
     rules.push(`:where(${letters}) { box-shadow: none; text-shadow: ${shadow}; }`);
     if (shining) rules.push(`:where(${letters}${LIGHT}) { text-shadow: ${HALO}${shadow}; }`);
+    // Icons and pictures by their shape, the same way: a box-shadow drew a
+    // square behind them. Only the first of the list, the sun's: filters
+    // chain, so a second would also be a shadow of the first.
+    const shape = `[data-depth="${depth}"][data-depth-shape="alpha"]:is(img, svg)`;
+    const drop = dropShadow(shadow);
+    rules.push(`:where(${shape}) { box-shadow: none; filter: ${drop}; }`);
+    if (shining)
+      rules.push(
+        `:where(${shape}${LIGHT}) { filter: var(--penumbra-light, brightness(1)) ${drop}; }`,
+      );
   }
   for (const [depth, material] of special) {
     const opacity = 1 - lightThrough(MATERIALS[material]);

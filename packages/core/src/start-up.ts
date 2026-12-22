@@ -81,9 +81,11 @@ export function startingLight(light: Light, k: number): Light {
 /** How much of its own brightness an element that is a light has while that is out. */
 const FACE = 0.35;
 /** The element's face over its light's start-up, as keyframes. */
-const faceFrames = (kind: StartUp): Keyframe[] =>
+const faceFrames = (kind: StartUp, dims: boolean): Keyframe[] =>
   Array.from({ length: 41 }, (_, i) => ({
-    filter: `brightness(${(FACE + (1 - FACE) * startLevel(kind, (i / 40) * START_MS[kind])).toFixed(3)})`,
+    ...(dims && {
+      filter: `brightness(${(FACE + (1 - FACE) * startLevel(kind, (i / 40) * START_MS[kind])).toFixed(3)})`,
+    }),
     // The halo's, where CSS draws it (css-glow.ts).
     "--penumbra-lit": startLevel(kind, (i / 40) * START_MS[kind]),
   }));
@@ -107,9 +109,16 @@ export interface ElementStart {
  * `raw` is a start-up, a delay in ms and `view`, in any order: "neon 500
  * view". The element's own face follows, or a lit sign would hang there with
  * its light still out. That is an animation, which changes no attribute and
- * no layout. `onSeen` is called when it comes on screen.
+ * no layout. `onSeen` is called when it comes on screen. Without `dims` its
+ * face is left to the stylesheet (a shape in the fallback, whose own filter
+ * is its shadow and its halo).
  */
-export function elementStart(el: HTMLElement, raw: string, onSeen: () => void): ElementStart {
+export function elementStart(
+  el: HTMLElement | SVGElement,
+  raw: string,
+  onSeen: () => void,
+  dims = true,
+): ElementStart {
   const words = raw.trim().split(/\s+/);
   const kind = (["bulb", "neon"] as const).find((k) => words.includes(k)) ?? "fade";
   const delay = Math.max(Number(words.find((w) => /^\d+$/.test(w)) ?? 0), 0);
@@ -123,7 +132,7 @@ export function elementStart(el: HTMLElement, raw: string, onSeen: () => void): 
         onSeen();
       });
   seen ||= !unwatch;
-  const face = el.animate?.(faceFrames(kind), {
+  const face = el.animate?.(faceFrames(kind, dims), {
     duration: START_MS[kind],
     delay,
     fill: "backwards",

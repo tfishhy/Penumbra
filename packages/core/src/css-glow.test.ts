@@ -27,6 +27,11 @@ describe("the halo of an element that is a light, in CSS", () => {
     for (const shadow of list(haloOf(["red", "blue"], [1, 50], "letters")))
       expect(shadow).toMatch(/^\S+ 0 \S+ color-mix/);
   });
+  it("is a chain of filters for a shape, its face with it", () => {
+    const filters = haloOf(["red", "blue"], [1, 60], "shape");
+    expect(filters).toMatch(/^brightness\(calc\(0\.35 \+ 0\.65 \* var\(--penumbra-lit\)\)\)/);
+    expect(filters.match(/drop-shadow\(/g)).toHaveLength(4);
+  });
   it("follows how far the light is on", () => {
     expect(haloOf(["red"], [], "box").match(/var\(--penumbra-lit\)/g)).toHaveLength(3);
   });
@@ -39,6 +44,8 @@ describe("the fallback's stylesheet with lights among its elements", () => {
     const [plain, shining] = [sheet(false), sheet(true)];
     expect(shining.filter((rule) => !rule.includes("--penumbra-light"))).toEqual(plain);
     for (const rule of shining.filter((r) => r.includes("var(--penumbra-light")))
-      expect(rule).toMatch(/^:where\(.*:is\(\[data-light\].*-shadow: var\(--penumbra-light/);
+      expect(rule).toMatch(
+        /^:where\(.*:is\(\[data-light\].*(-shadow|filter): var\(--penumbra-light/,
+      );
   });
 });
