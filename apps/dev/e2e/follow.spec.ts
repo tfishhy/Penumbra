@@ -44,6 +44,22 @@ async function moving(page: Page) {
   return { right, shadow: page0[1] - near[1] };
 }
 
+/**
+ * What runs on the page, held (nearly) still `at` ms from its start: a slow
+ * machine draws a shadow a frame behind what moves, or misses the moment.
+ */
+const hold = (page: Page, at: number) =>
+  page.evaluate((at) => {
+    for (const a of document.getAnimations()) {
+      a.currentTime = at;
+      a.playbackRate = 0.001;
+    }
+  }, at);
+const finish = (page: Page) =>
+  page.evaluate(() => {
+    for (const a of document.getAnimations()) a.finish();
+  });
+
 test("a shadow is as faint as what casts it", async ({ page }) => {
   await waitForScene(page, "/lab.html?light=sun&theme=light&haze=0");
   const box = (x: number, opacity: number, inner = "") =>
@@ -84,14 +100,16 @@ for (const [name, start] of Object.entries(WAYS))
     const rest = await moving(page);
     expect(rest.shadow).toBeGreaterThan(40);
     await page.evaluate(start);
-    await page.waitForTimeout(1500);
-    for (let i = 0; i < 2; i++) {
-      const now = await moving(page);
-      expect(now.right).toBeGreaterThan(rest.right + 40);
-      expect(now.right).toBeLessThan(rest.right + 499);
-      expect(now.shadow).toBeGreaterThan(rest.shadow * 0.6);
-      await page.waitForTimeout(500);
+    // A third of the way, and half.
+    for (const at of [2000, 3000]) {
+      await hold(page, at);
+      const right = rest.right + Math.round((500 * at) / 6000);
+      await expect
+        .poll(async () => (await moving(page)).shadow, { timeout: 15_000 })
+        .toBeGreaterThan(rest.shadow * 0.8);
+      expect(Math.abs((await moving(page)).right - right)).toBeLessThan(8);
     }
+    await finish(page);
     // There, and at rest: nothing more is drawn.
     await expect
       .poll(async () => (await moving(page)).right, { timeout: 15_000 })
@@ -114,17 +132,21 @@ test("a section that fades in brings its shadow along", async ({ page }) => {
   await quiet(page);
   expect(Math.abs(await shadowAt(page, 260))).toBeLessThanOrEqual(1);
   await page.evaluate(() => document.querySelector(".in")?.classList.add("seen"));
-  const levels: number[] = [];
-  for (let i = 0; i < 4; i++) {
-    await page.waitForTimeout(700);
-    levels.push(await shadowAt(page, 260));
-  }
-  await page.waitForTimeout(1800);
+  // Half there: half its shadow.
+  await hold(page, 2000);
+  const half = async () => {
+    await page.waitForTimeout(400);
+    return shadowAt(page, 260);
+  };
+  await expect.poll(half, { timeout: 15_000 }).toBeGreaterThan(20);
+  const between = await half();
+  await finish(page);
+  await page.waitForTimeout(400);
   await quiet(page);
   const full = await shadowAt(page, 260);
-  test.info().annotations.push({ type: "levels", description: `${levels.join(" ")} | ${full}` });
   expect(full).toBeGreaterThan(40);
-  expect(levels.some((l) => l > full * 0.15 && l < full * 0.85)).toBe(true);
+  expect(between / full).toBeGreaterThan(0.3);
+  expect(between / full).toBeLessThan(0.7);
 });
 
 test("one that floats for ever is followed only on the screen", async ({ page }) => {
@@ -162,11 +184,8 @@ test("a card a view transition takes to its place has its shadow on the way", as
   await page.evaluate(async () => {
     const change = () => document.querySelector(".box")?.classList.add("there");
     await document.startViewTransition(change).ready;
-    for (const a of document.getAnimations()) {
-      a.currentTime = 3600;
-      a.playbackRate = 0.001;
-    }
   });
+  await hold(page, 3600);
   await page.waitForTimeout(500);
   await expect
     .poll(async () => (await moving(page)).shadow, { timeout: 15_000 })
@@ -176,9 +195,7 @@ test("a card a view transition takes to its place has its shadow on the way", as
   expect(right).toBeLessThan(740);
   // And nothing waiting for it at its end.
   expect(await shadowAt(page, 760)).toBeLessThan(6);
-  await page.evaluate(() => {
-    for (const a of document.getAnimations()) a.finish();
-  });
+  await finish(page);
   await page.waitForTimeout(500);
   await quiet(page);
   expect(await shadowAt(page, 760)).toBeGreaterThan(full * 0.9);
