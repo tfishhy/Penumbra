@@ -92,6 +92,8 @@ interface Entry {
   clippers: Element[];
   /** One of its clippers can scroll: re-read it when a scroll box scrolls. */
   scrolls: boolean;
+  /** Inside content-visibility: auto: it has no box while the browser skips that. */
+  skipped: boolean;
   /** data-depth-animated itself or via an ancestor: re-read every frame. */
   animated: boolean;
   /** Material table index, from data-material. */
@@ -275,18 +277,14 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     if (isOverlay(r.target)) return "ignore";
     switch (r.type) {
       case "attributes":
-        // data-depth* changes membership or z (even when the attribute was
+        // data-depth* and data-light* change membership or z (even when the attribute was
         // just removed, so the target no longer matches). data-material,
         // class, style and hidden restyle the target and its subtree only
         // (sibling and :has() selectors aside: see refresh()).
         if (r.target === document.documentElement && r.target !== root)
           return r.attributeName === "style" ? "ignore" : "all";
-        return r.attributeName?.startsWith("data-depth") ||
-          r.attributeName?.startsWith("data-light") ||
-          r.attributeName === "data-backlight" ||
-          r.attributeName === "data-glare" ||
-          r.attributeName === "data-warmth" ||
-          containsLit(r.target)
+        // (Every data- attribute that is watched is about the lighting.)
+        return r.attributeName?.startsWith("data-") || containsLit(r.target)
           ? { subtree: [r.target] }
           : "reread";
       case "characterData":
@@ -387,7 +385,12 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     else markDirty();
   };
   const listen = (to: Node) => {
-    for (const type of ["load", "transitionend", "animationend"])
+    for (const type of [
+      "load",
+      "transitionend",
+      "animationend",
+      "contentvisibilityautostatechange",
+    ])
       to.addEventListener(type, onLoadish, capture);
   };
   listen(document);
@@ -453,6 +456,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     };
     const position = once((s) => s.position);
     const opacity = once((s) => Number(s.opacity));
+    const skips = once((s) => s.contentVisibility === "auto");
     // Overflow, folded to one value: "visible" unless either axis clips;
     // "auto"/"scroll" if either scrolls.
     const overflow = once((s): string => {
@@ -497,6 +501,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       let sticky = false;
       const clippers: Element[] = [];
       let scrolls = false;
+      let skipped = false;
       let shown = 1;
       for (
         let a: Element | null = box;
@@ -517,6 +522,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
           }
         }
         shown *= opacity(a);
+        if (a !== box && skips(a)) skipped = true;
         const p = position(a);
         if (p === "fixed") fixed = true;
         if (p === "sticky") sticky = true;
@@ -546,6 +552,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         sticky,
         clippers,
         scrolls,
+        skipped,
         animated: el.matches(MOVING) || !!above(el, MOVING),
         material: materialId(el.dataset.material),
         // An emitter's colour is the light it gives off: data-emission if
@@ -663,7 +670,10 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
   };
 
   const toSlab = (e: Entry, scrollX: number, scrollY: number): Slab | null => {
-    let r: Box & { width: number; height: number } = e.box.getBoundingClientRect();
+    // Asked for its box, the browser would lay out what it is skipping.
+    if (e.skipped && !e.box.checkVisibility({ contentVisibilityAuto: true })) return null;
+    let r: Box & { width: number; height: number } =
+      follow?.place(e.box) ?? e.box.getBoundingClientRect();
     if (e.clippers.length > 0) {
       // Cut the box to what its clipping ancestors show. Nothing visible:
       // no slab. Rotated and shaped elements are kept whole when partly

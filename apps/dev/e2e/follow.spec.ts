@@ -144,3 +144,31 @@ test("one that floats for ever is followed only on the screen", async ({ page })
   await page.waitForTimeout(1200);
   expect(await framesDrawn(page)).toBe(frames);
 });
+
+test("a card a view transition takes to its place has its shadow on the way", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=sun&theme=light&haze=0&quality=low");
+  await put(
+    page,
+    '<div class="box" data-depth="14"></div>',
+    `.box { view-transition-name: card } .there { left: 600px }
+     ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
+       animation-duration: 6s; animation-timing-function: linear }`,
+  );
+  await page.waitForTimeout(400);
+  await quiet(page);
+  const full = await shadowAt(page, 260);
+  await page.evaluate(() => {
+    document.startViewTransition(() => document.querySelector(".box")?.classList.add("there"));
+  });
+  // Well on its way (the new state fades in as it goes), and not there yet.
+  await page.waitForTimeout(3500);
+  const way = await moving(page);
+  expect(way.right).toBeGreaterThan(400);
+  expect(way.right).toBeLessThan(740);
+  expect(way.shadow).toBeGreaterThan(full * 0.3);
+  // And nothing waiting for it at its end.
+  expect(await shadowAt(page, 760)).toBeLessThan(6);
+  await page.waitForTimeout(3500);
+  await quiet(page);
+  expect(await shadowAt(page, 760)).toBeGreaterThan(full * 0.9);
+});

@@ -10,6 +10,7 @@ import { hasComponents } from "./has-components.ts";
 /** Keyframe entries that change neither where an element is nor how much of it there is to see. */
 const STILL =
   /^(offset|computedOffset|easing|composite|color|filter|backdropFilter|\w+Color|boxShadow|textShadow|fill|stroke|--.*)$/;
+const LIT = "[data-depth]";
 /** After a scroll, what comes into view may start an animation a moment later, ms. */
 const AFTER_SCROLL = 120;
 /** The same after a change of the page's markup or styles. */
@@ -22,6 +23,11 @@ export interface Follow {
   readonly ready: Promise<void> | undefined;
   /** Before the page is read: marks what is moving to be read again. */
   step(): void;
+  /**
+   * Where an element is seen, viewport px, while a view transition shows a
+   * picture of it on its way; undefined when it is where it is.
+   */
+  place(el: Element): DOMRect | undefined;
   /** Whether anything is: then there has to be a next frame. */
   readonly moving: boolean;
   destroy(): void;
@@ -59,8 +65,29 @@ export function createFollow(
   const following = new Map<Animation, Element>();
   const known = new WeakSet<Animation>(); // looked at: not for us, or followed
 
+  // A view transition that takes an element from one place to another
+  // (view-transition-name) shows a picture of it on the way, above the page,
+  // where the element itself is at its end already. What is lit in there,
+  // or around it, by the name.
+  const pictures = new Map<Element, string>();
+  const named = (name: string) => {
+    const asked = new Set<Element>();
+    for (const lit of parts?.find(LIT) ?? root.querySelectorAll(LIT))
+      for (let a: Element | null = lit; a && !asked.has(a); a = a.parentElement) {
+        asked.add(a);
+        if (getComputedStyle(a).viewTransitionName === name) return a;
+      }
+    return null;
+  };
+
   const targetOf = (a: Animation): Element | null => {
     const effect = a.effect as KeyframeEffect | null;
+    const [, picture] = effect?.pseudoElement?.match(/^::view-transition-group\((.+)\)$/) ?? [];
+    if (picture && picture !== "root") {
+      const el = named(picture);
+      if (el) pictures.set(el, picture);
+      return el;
+    }
     const el = effect?.target ?? null;
     if (
       !el ||
@@ -162,10 +189,34 @@ export function createFollow(
         if (runs) near = true;
         else {
           following.delete(a);
+          pictures.delete(el);
           known.delete(a); // it may be played again
         }
       }
       scrolled = false;
+    },
+    place(el) {
+      for (const [whole, name] of pictures) {
+        if (!whole.contains(el)) continue;
+        const group = getComputedStyle(
+          document.documentElement,
+          `::view-transition-group(${name})`,
+        );
+        const width = Number.parseFloat(group.width);
+        const height = Number.parseFloat(group.height);
+        if (!width || !height) return;
+        const { m41, m42 } = new DOMMatrix(group.transform);
+        const from = whole.getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        // The picture is as wide as the group, with its own proportions.
+        const k = width / from.width;
+        return new DOMRect(
+          m41 + (r.left - from.left) * k,
+          m42 + (r.top - from.top) * k,
+          r.width * k,
+          el === whole ? Math.max(height, r.height * k) : r.height * k,
+        );
+      }
     },
     get moving() {
       return near;

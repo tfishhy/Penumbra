@@ -98,8 +98,6 @@ export interface Overlay {
   readonly frames: number;
   /** Frames the callback skipped because nothing had changed. */
   readonly skippedFrames: number;
-  /** Main-thread ms spent rendering the last frame (callback + submit). */
-  readonly lastFrameMs: number;
   /** Ask for a frame. Calls within one animation frame coalesce into one render. */
   invalidate(): void;
   /**
@@ -146,7 +144,6 @@ export function createOverlay(device: GPUDevice, options: OverlayOptions = {}): 
   let beforeFrame: ((now: number) => void) | null = null;
   let frames = 0;
   let skippedFrames = 0;
-  let lastFrameMs = 0;
   let pxPerCss = 1;
 
   const render = (now: number) => {
@@ -160,46 +157,29 @@ export function createOverlay(device: GPUDevice, options: OverlayOptions = {}): 
       step(now);
       if (beforeFrame === step) invalidate();
     }
-    if (canvas.width === 0 || canvas.height === 0) return;
-    const start = performance.now();
-    let afterSubmit: false | undefined | (() => void);
+    if (!onFrame || canvas.width === 0 || canvas.height === 0) return;
 
     const encoder = device.createCommandEncoder({ label: "penumbra frame" });
     // getCurrentTexture() is what tells the browser "this frame has a new
     // image": call it only when the frame really draws.
     let view: GPUTextureView | null = null;
-    const currentView = () => {
-      view ??= context.getCurrentTexture().createView();
-      return view;
-    };
     const place = anchor?.next() ?? fixedPlace();
-    if (onFrame) {
-      afterSubmit = onFrame(encoder, {
-        get view() {
-          return currentView();
-        },
-        clearValue: clearColor,
-        width: canvas.width,
-        height: canvas.height,
-        pxPerCss,
-        originX: place.originX,
-        originY: place.originY,
-        viewport: place.view,
-      });
-      if (afterSubmit === false) {
-        skippedFrames++;
-        lastFrameMs = performance.now() - start;
-        return;
-      }
-    } else {
-      const view = currentView();
-      // Nothing to draw: just clear.
-      encoder
-        .beginRenderPass({
-          label: "penumbra clear",
-          colorAttachments: [{ view, clearValue: clearColor, loadOp: "clear", storeOp: "store" }],
-        })
-        .end();
+    const afterSubmit = onFrame(encoder, {
+      get view() {
+        view ??= context.getCurrentTexture().createView();
+        return view;
+      },
+      clearValue: clearColor,
+      width: canvas.width,
+      height: canvas.height,
+      pxPerCss,
+      originX: place.originX,
+      originY: place.originY,
+      viewport: place.view,
+    });
+    if (afterSubmit === false) {
+      skippedFrames++;
+      return;
     }
     frames++;
     device.queue.submit([encoder.finish()]);
@@ -207,7 +187,6 @@ export function createOverlay(device: GPUDevice, options: OverlayOptions = {}): 
     // browser shows the new image at the new place together.
     anchor?.apply(place);
     if (afterSubmit) afterSubmit();
-    lastFrameMs = performance.now() - start;
   };
 
   const invalidate = () => {
@@ -252,9 +231,6 @@ export function createOverlay(device: GPUDevice, options: OverlayOptions = {}): 
     },
     get skippedFrames() {
       return skippedFrames;
-    },
-    get lastFrameMs() {
-      return lastFrameMs;
     },
     setFrameCallback(callback) {
       onFrame = callback;

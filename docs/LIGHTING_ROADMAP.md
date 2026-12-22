@@ -1658,10 +1658,28 @@ decision: nothing to declare. A component is looked into when it is marked; an a
   - **Test:** `components.spec.ts`, with WebGPU and without: the corners, a field under its label, a component whose code comes later, one added later, one that moves. Without the change 8 of 10 fail.
 - [x] **54.2 `data-depth` in a shadow root**, and a whole scene in one. Slotted content is on top of the box it is shown in.
 - [x] **54.3 A design system's switches work lamps.** `switch` reads `checked`, `selected` and a number for `value` of a web component.
-- [ ] **54.4 View transitions.** Between two states of a page and between two pages: what is lit while the browser shows pictures of both, and after.
-- [ ] **54.5 `content-visibility: auto`, and the back button.** What is skipped has no boxes until it comes near; a page kept by the browser comes back with its canvas as it was, or without a device.
+- [x] **54.4 View transitions.** The page's cross-fade was right: the canvas is in the picture. An element with a `view-transition-name` left its shadow at both ends while its picture travelled between them.
+  - **Done:** `follow.ts` asks the browser where the picture is, frame by frame, and lights what is in it there.
+  - **Test:** `follow.spec.ts`, "a card a view transition takes to its place".
+- [x] **54.5 `content-visibility: auto`.** Lit rightly, but at a price: asked for a box in a section it skips, the browser lays it out. Such elements are left out until they come near. 60 sections: up to 5 ms of a frame before, 0.4 ms now.
+  - **Test:** `skipped.spec.ts`.
+  - decision: the back button isn't tested. A browser under test keeps no page alive; nothing in the engine stops one from being kept (no `unload`), and a device lost meanwhile has its fallback. In the owner checks.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 53. Next: Phase 54, first open item. Notes:
+### Checkpoint: Phase 54
+
+- Unit: core 657, MCP 57; lint and types clean. Core and renderer 30.99 KB gzip with WebGPU, 21.08 KB without.
+- No ADR. api.md, frameworks.md, performance.md and the skill updated.
+
+## Phase 55 — Room, and what a component page still lacks
+
+Plan: the core is 10 bytes under its budget: the next feature that touches it needs room first. And two things 54 left: `<penumbra-light>` inside a component, and a page that shows it all.
+
+- [ ] **55.1 Room in the core.** 0.5 KB at least, without a visible change: what only some pages need loads with the first that does.
+- [ ] **55.2 Lights in shadow roots.** `<penumbra-light>` in a component's shadow root lights the scene the component is in; `switch` finds a control beside it.
+- [ ] **55.3 The checker and components.** `penumbra-light check` on a running page looks into shadow roots; `lint` knows what is marked on a component.
+- [ ] **55.4 A recipe with a design system.**
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 54. Next: Phase 55, first open item. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on e2fba12.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `vite preview` refuses a second server for one project: serve another build from a second checkout.
@@ -1693,6 +1711,7 @@ Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is
 
 - **The published site has a dead link in its menu.** "Directions" (`/directions.html`) is a 404 there, in the menu, the docs and the sitemap: `.github/workflows/pages.yml` publishes only `index`, `gallery`, `play` and `record`. To publish it, and the page of lamps, change the line in "Assemble site" to `index.html|gallery.html|play.html|record.html|directions.html|directions-page.html|lamps.html) ;;`. What is published is the owner's decision, so it was left as it is; the gallery links to the lamps in the docs, which are published.
 
+- After Phase 54: on a page of yours with Penumbra, follow a link and come back with the back button, in Chrome and on the iPhone. Is it lit at once, and right?
 - After Phase 41: open `/lamps.html` in Firefox, or with `?renderer=css`. Do the sign, the word and the bolt look switched on there too? On the iPhone, does scrolling past them stay smooth?
 - After Phase 37: on `/lamps.html?theme=dark`, does "Open late" look like neon tubes on your screen? And on `?theme=light`, is the glow round the dark letters pleasant or dirty?
 - After Phase 36: open `/lamps.html` (add `?theme=light` or `dark`) and try the four lamps. Which would you put on a page of yours, and which not?
@@ -2024,3 +2043,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 53.1 · the bar with its switches, live in the gallery.
 - 2026-12-22 · 53.2 · the home page's sun moves with `setTime`.
 - 2026-12-22 · 54.1 to 54.3 · web components: their own shape, marks and scenes in shadow roots, their switches.
+- 2026-12-22 · 54.4, 54.5 · shadows on the way in a view transition; `content-visibility` costs nothing.

@@ -224,6 +224,7 @@ The renderer is a chunk of its own, asked for when the scene is created. If your
 
 ## Checklist for a fast page
 
+- [ ] On a long page, set `content-visibility: auto` with `contain-intrinsic-size` on the sections. What the browser skips isn't read either: 60 sections of 400 px, read 0.4 ms at most while scrolling.
 - [ ] Leave `quality: "auto"` on, unless you've measured a fixed level on your target devices.
 - [ ] Mark only what needs depth. Element count matters little to the GPU, but every rescan reads each lit element's style.
 - [ ] Give positioned lights a `radius`. A light costs in proportion to the area it reaches.
