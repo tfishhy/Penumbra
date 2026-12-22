@@ -1452,11 +1452,12 @@ const BARE = "data-penumbra-flat";
 /**
  * The rules, for elements marked BARE too. In a layer an `!important` rule
  * goes over the page's own; it draws the list the element's own rule would,
- * which each rule keeps in a property for it.
+ * which each rule keeps in a property for it. Not on what the keyboard is
+ * on: its ring is often a box-shadow.
  */
 export function overNone(rules: string): string {
   return `${rules.replace(/box-shadow: (?!none)([^;}]+);/g, "$& --penumbra-list: $1;")}
-:where([${BARE}]) { box-shadow: var(--penumbra-list) !important; }
+:where([${BARE}]:not(:focus-visible)) { box-shadow: var(--penumbra-list) !important; }
 @media ${PLAIN} { :where([${BARE}]) { box-shadow: none !important; } }`;
 }
 

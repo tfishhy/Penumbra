@@ -60,6 +60,17 @@ test("a card a library draws flat has the engine's shadow", async ({ page }) => 
   });
   await expect.poll(() => shadowOf(page, ".flat")).toBe(await shadowOf(page, ".card"));
   expect(await shadowOf(page, ".flat p")).toBe("none");
+  // The ring of what the keyboard is on is the page's.
+  await page.evaluate(() => {
+    document.head.insertAdjacentHTML(
+      "beforeend",
+      "<style>.flat:focus-visible { box-shadow: 0 0 0 3px rgb(255, 0, 0) }</style>",
+    );
+    document.querySelector<HTMLElement>(".flat")?.setAttribute("tabindex", "0");
+    document.querySelector<HTMLElement>(".flat")?.focus({ focusVisible: true } as FocusOptions);
+  });
+  expect(await shadowOf(page, ".flat")).toBe("rgb(255, 0, 0) 0px 0px 0px 3px");
+  await page.evaluate(() => document.querySelector<HTMLElement>(".flat")?.blur());
   // It goes with the light, and with the scene.
   const before = await shadowOf(page, ".flat");
   await (await scene(page)).evaluate((s) => s.setLight({ angle: 315 }));
