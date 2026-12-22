@@ -153,6 +153,10 @@ addEventListener("message", (event: MessageEvent<ToWorker>) => {
         shadows?.setGloss(message.gloss);
         dirty = true;
         return;
+      case "settle":
+        // Not awaited here: frames and lights keep coming meanwhile.
+        void (shadows?.settled() ?? Promise.resolve()).then(() => post({ type: "settled" }));
+        return;
       case "destroy":
         shadows?.destroy();
         device?.destroy();

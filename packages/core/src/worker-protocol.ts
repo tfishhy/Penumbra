@@ -42,6 +42,8 @@ export type ToWorker =
   | { type: "night"; night: number }
   | { type: "grounded"; grounded: boolean }
   | { type: "gloss"; gloss: number }
+  /** Answer with `settled` once every shader asked for so far is compiled. */
+  | { type: "settle" }
   | { type: "destroy" };
 
 export type FromWorker =
@@ -49,6 +51,8 @@ export type FromWorker =
   | { type: "failed"; reason: string }
   /** The GPU device was lost (not by "destroy"). */
   | { type: "lost" }
+  /** The answer to a `settle`, in order. */
+  | { type: "settled" }
   /** Sent after each frame the worker drew. */
   | {
       type: "stats";

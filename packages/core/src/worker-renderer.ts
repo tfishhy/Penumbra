@@ -89,11 +89,24 @@ export async function createWorkerRenderer(
     gpu: null,
   };
   let destroyed = false;
+  // Who waits for the worker's shaders, in the order they asked.
+  const settling: (() => void)[] = [];
+  const compiled = () =>
+    new Promise<void>((resolve) => {
+      if (destroyed) return resolve();
+      settling.push(resolve);
+      send({ type: "settle" });
+    });
+  // The page's elements come on (data-light-start) once there is light to see.
+  let seen = false;
   let onLost: (lost: boolean) => void = () => {};
   const lost = new Promise<boolean>((resolve) => (onLost = resolve));
   worker.addEventListener("message", (event: MessageEvent<FromWorker>) => {
     if (event.data.type === "stats") stats = event.data;
-    else if (event.data.type === "lost") onLost(!destroyed);
+    else if (event.data.type === "lost") {
+      for (const done of settling.splice(0)) done();
+      onLost(!destroyed);
+    } else if (event.data.type === "settled") settling.shift()?.();
   });
 
   let requested = false;
@@ -102,6 +115,10 @@ export async function createWorkerRenderer(
   let pendingSlabs: readonly Slab[] | null = options.slabs ?? null;
   let lastFrame: FrameStats | null = null;
   let posted = 0;
+  let readOnce = () => {};
+  const firstFrame = new Promise<void>((resolve) => {
+    readOnce = resolve;
+  });
   let sincePost = 0;
 
   const sync: DomSync | null = options.slabs
@@ -121,7 +138,7 @@ export async function createWorkerRenderer(
     }
     sincePost = 0;
     const start = performance.now();
-    const slabs = sync ? sync.read() : pendingSlabs;
+    const slabs = sync ? sync.read(seen) : pendingSlabs;
     pendingSlabs = null;
     const readMs = performance.now() - start;
     if (slabs) slabCount = slabs.length;
@@ -141,6 +158,7 @@ export async function createWorkerRenderer(
       masks.flatMap((m) => m.levels as ImageBitmap[]),
     );
     posted++;
+    readOnce();
     lastFrame = {
       frame: posted,
       cpuMs: performance.now() - start,
@@ -177,6 +195,13 @@ export async function createWorkerRenderer(
   return {
     surface: canvas,
     lost,
+    async settled(afterRead = true) {
+      // As on the main thread: what the elements need is known after a frame.
+      if (afterRead) await firstFrame;
+      await compiled();
+      seen = true;
+      invalidate();
+    },
     setLights(lights, pointer) {
       send({ type: "lights", lights, pointer });
       invalidate();
@@ -219,6 +244,7 @@ export async function createWorkerRenderer(
       stopObserving();
       sync?.destroy();
       send({ type: "destroy" });
+      for (const done of settling.splice(0)) done();
       canvas.remove();
     },
   };

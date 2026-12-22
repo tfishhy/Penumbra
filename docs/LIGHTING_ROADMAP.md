@@ -1321,7 +1321,25 @@ decision: near the letters the glow follows them, further out it is the box's, a
   - **Done:** "Neon word", the fifth lamp. On a light page the letters are dark and their glow is around them.
   - **Test:** the lamps' tests; `npx penumbra-light check` finds every line on `/lamps.html` readable.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 36. Next: Phase 37, first open item. Notes:
+### Checkpoint: Phase 37
+
+- Unit: core 602, MCP 54; lint and types clean. Core and renderer 30.58 KB gzip with WebGPU (budget 31).
+- No ADR. api.md, HOW_IT_WORKS, the skill and the lamps updated; owner check added.
+
+## Phase 38 — The new lights, held up to the light
+
+Plan: five phases of lights in a row. Before more of them, look for what they break: with the worker renderer, on a page that changes under them, and in what they cost.
+
+decision: every fault found gets a test that fails without its fix; a thing that turns out fine gets one line here.
+
+- [ ] **38.1 The same in a worker.** Start-ups, two colours, letters and `along` with `worker: true`.
+  - **Check:** the same picture as on the main thread; start-ups wait for the fade-in there too.
+- [ ] **38.2 On a page that changes.** Elements with these lights added, removed, hidden and moved to another parent while they come on; a scene destroyed meanwhile.
+  - **Check:** no error, no light left behind, no frame drawn once it is quiet.
+- [ ] **38.3 What they cost.** GPU and page time of each, on the bench page, against the same page without.
+  - **Check:** numbers in `docs/performance.md`; anything over a tenth of a frame looked into.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 37. Next: Phase 38, first open item. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on 5285807; the runs after it failed on one test that counted the wrong file and on a benchmark judged on five frames, both fixed in cbf5907.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `vite preview` refuses a second server for one project: serve another build from a second checkout.
@@ -1351,6 +1369,7 @@ Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is
 
 ## Owner checks (needs real hardware or eyes)
 
+- After Phase 37: on `/lamps.html?theme=dark`, does "Open late" look like neon tubes on your screen? And on `?theme=light`, is the glow round the dark letters pleasant or dirty?
 - After Phase 36: open `/lamps.html` (add `?theme=light` or `dark`) and try the four lamps. Which would you put on a page of yours, and which not?
 - After Phase 35: put `<penumbra-light from="left" along="scroll" size="16" glare="0.5">` in a long list and scroll on the PC and the iPhone. Does the lamp keep to the middle of the screen without shaking? And a button with `data-light="#ff4fa0 #4f8bff" data-light-start="neon view"`: does its face strike with its light?
 - After Phase 34: open `/recipes.html?r=opening-time` and reload it a few times. Does the neon strike like a real sign, or like a fault? Does the bulb warm up at the right pace? Is the way from pink to blue clean on your screen?
@@ -1646,3 +1665,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 36.3 · packing for patterns, glare and second colours loads with their shaders: 30.79 → 30.58 KB. Phase 36 done, Phase 37 planned.
 - 2026-12-22 · 37.1, 37.2 · letters that glow, from their masks' blurred copies, and a neon word to copy.
 - 2026-12-22 · ease.spec · the reduced-motion test waited 1.2 s for a shader that is now fetched when night first falls; it waits for the shader instead.
+- 2026-12-22 · checkpoint: phase 37 · letters that glow. Phase 38 planned: checking the new lights.
