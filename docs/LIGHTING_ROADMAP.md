@@ -1250,8 +1250,9 @@ decision: start-ups are a few named ones, not keyframes. A name can be tuned onc
 - [x] **34.2 Lights that wait to be seen.** `when: "view"` on a light that hangs from an element: it is out until that element is on screen, then comes on (with its start-up, if it has one).
   - **Done:** in `hang.ts`, with an `IntersectionObserver`, so a scroll does no work for it. decision: once on it stays on; a sign that strikes again each time it scrolls back would be a nuisance.
   - **Test:** `start-up.spec.ts`: out until its element is on screen, then on, and still on after scrolling away and back.
-- [ ] **34.3 Two colours in one light.** `colorEnd` for `tube` and `beam`: from `color` at one end to it at the other, in the pool, the glare and the haze.
-  - **Check:** the two ends' hues measured on the page; the same picture as before without it.
+- [x] **34.3 Two colours in one light.** `colorEnd` for `tube` and `beam`: from `color` at one end to it at the other, in the pool, the glare and the haze.
+  - **Done:** `ends.wgsl`, loaded with the first: every loop over the lights asks `lightAt` for a light, so the highlights and reflections follow too. Without WebGPU: the colour between the two. [Image](images/roadmap/34.3-two-colours.png).
+  - **Test:** `two-colours.spec.ts`: red at one end and blue at the other for a tube, a beam and a rectangle. Three pages without it are the same to the pixel.
 - [ ] **34.4 The design tools know them.** The checker reads `<penumbra-light>` (an unknown type or start-up, a light with nowhere to hang), a move that gives a page's lights their entrance, and a recipe.
   - **Check:** a unit test per finding; the recipe rendered and looked at.
 
@@ -1562,3 +1563,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 33.4 · (this commit) · `<penumbra-light>`: lights in markup. Phase 33 done.
 - 2026-12-22 · fixed layer · 808cb44 · Its canvas setup blanked the page's canvas until the next frame, seen as a touch test that failed under load; now set up in the frame that draws.
 - 2026-12-22 · 34.1, 34.2 · start-ups and `when: "view"`, both loaded on demand; the pointer's code left the core (31.01 → 30.54 KB).
+- 2026-12-22 · 34.3 · `colorEnd`: two colours in a tube or a beam; core 30.67 KB, other pages unchanged to the pixel.

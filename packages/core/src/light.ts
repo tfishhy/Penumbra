@@ -371,6 +371,8 @@ export interface TubeLight extends HungLight {
   y1: number;
   x2: number;
   y2: number;
+  /** Its colour at the second end: from `color` it goes over into this one. */
+  colorEnd?: string;
 }
 
 /** What a beam's light is cut to; see BeamLight. */
@@ -425,6 +427,8 @@ export interface BeamLight extends HungLight {
   spread: number;
   /** How soft its edges get with distance, 0..1. */
   feather: number;
+  /** Its colour at the far end: from `color` it goes over into this one on its way. */
+  colorEnd?: string;
 }
 
 export type Light =
@@ -751,7 +755,8 @@ export function warmFade(
  *           its params.w stays 0, since it has its own way of fading.
  *   gobo    the light's pattern (packPattern); all 0 for none.
  *   glow    x = its glare's core radius, y = its halo's size, z = half the
- *           power it falls off with; all 0 without glare.
+ *           power it falls off with; all 0 without glare. w = 1 + its
+ *           colorEnd as 0xrrggbb, 0 for a light of one colour (ends.wgsl).
  */
 export const LIGHT_FLOATS = 16;
 export const LIGHT_SHAPE_FLOATS = 16;
@@ -908,6 +913,9 @@ export function skyShadow(lights: readonly Light[]): string | null {
     .join("");
   return `#${hex}`;
 }
+
+/** The colour a light of two colours ends in. */
+export const endOf = (light: Light): string | undefined => (light as TubeLight).colorEnd;
 
 /** Whether a light flickers or pulses (then the scene animates it). */
 export function isAnimated(light: Light): boolean {
@@ -1161,6 +1169,10 @@ export function packLights(
       }
     }
     out.set([...(parseColor(light.color) ?? [1, 1, 1]), Math.max(light.intensity, 0)], o + 8);
+    const end = parseColor(endOf(light));
+    if (end)
+      shapes[n * LIGHT_SHAPE_FLOATS + 15] =
+        1 + end.reduce((code, v) => code * 256 + Math.round(v * 255), 0);
     out[o + 12] = Math.min(Math.max(light.haze ?? 0, 0), 1);
     if (light.pattern && light.type !== "ambient") {
       // Across a beam, a pattern turns with it (as drawn, the light goes down).

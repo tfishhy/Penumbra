@@ -39,7 +39,8 @@ function mix(a: unknown, b: unknown, t: number, key = ""): unknown {
     const by = key === "angle" ? ((((b - a + 180) % 360) + 360) % 360) - 180 : b - a;
     return t < 1 ? a + by * t : b;
   }
-  if (key === "color" || key === "shadowColor") return mixColor(a, b, t);
+  if (key === "color" || key === "shadowColor" || (key === "colorEnd" && a))
+    return mixColor(a, b, t);
   if (!a || !b || typeof a !== "object" || typeof b !== "object") return b;
   // Lists of points turn into each other only with as many points.
   if (Array.isArray(b))

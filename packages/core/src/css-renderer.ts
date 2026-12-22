@@ -9,6 +9,7 @@ import {
   type DirectionalLight,
   type EdgeLight,
   edgeBar,
+  endOf,
   falloff,
   type Light,
   type LightShape,
@@ -132,6 +133,17 @@ export function cssShadow(
 let beams: typeof import("./beam-image.ts") | null = null;
 export const loadBeams = async (): Promise<void> => {
   beams = await import("./beam-image.ts");
+};
+
+/**
+ * A light of two colours in the one between them: here a light's colour is
+ * worked out once, not for each pixel. Mixed as light (see ends.wgsl).
+ */
+const oneColor = (l: Light): Light => {
+  const [a, b] = [parseColor(l.color), parseColor(endOf(l))];
+  if (!a || !b) return l;
+  const mean = a.map((v, i) => Math.round(255 * Math.sqrt((v * v + (b[i] ?? v) ** 2) / 2)));
+  return { ...l, color: `rgb(${mean.join(" ")})` };
 };
 
 /** Lights the fallback draws per element: lamps at a point on the page. */
@@ -1767,7 +1779,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       }
       const hadLamps = lampsOn;
       const wasTracking = tracking;
-      lights = next;
+      lights = next.map(oneColor);
       pointer = nextPointer;
       lampsOn = lights.some(isLamp);
       tracking = lampsOn || lights.some((l) => l.type === "directional" && tints(l));

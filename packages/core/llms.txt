@@ -38,6 +38,7 @@ Every light, material and effect. Details follow in the sections below. For how 
 | `beam` | Light that leaves an opening and spreads along the page. |
 | `beam` with a `shape` | The same light as a fan, a ray, a half circle, a ring, a rectangle or an outline of your own. |
 | `glare` | The light itself glows: white at the core, deeper in colour outside. |
+| `colorEnd` | A tube or a beam that goes from one colour to another. |
 | `tube` | A neon tube: shadows fall away on both sides, its colour on the page. |
 | `ambient` | Sky light: contact shadows; `gradient` brightens the top. |
 | `data-light` | An element that glows as a real light. |
@@ -234,6 +235,14 @@ scene.setLights([
 Every setting can change while the page runs: call `setLights` again, with a `duration` to ease there. A beam turns into another beam of its shape (the cone, straight, fan and ray count as one; two lists of points with as many points too) and fades into one of a different shape. To try settings, open the light lab (`/lab.html?light=beam&panel=1` on the dev server): a slider for each, a shape picker and the code to copy.
 
 **Coloured lights mix:** coloured lights' tints add up as light does, so red, green and blue lamps together light the page white. Give each its complement as `shadowColor` (red `#ff2a2a` with `#00ffff`, and so on) and every shadow loses only its own light's colour: where one light is blocked the other two show (cyan, magenta, yellow), where two are blocked the third (the lab's "Red, green and blue lamps").
+
+**Two colours:** a `tube` or a `beam` takes `colorEnd`: from `color` at its first end (a tube's `x1`, `y1`; a beam's opening, or the near side of a ring, rectangle or outline) it goes over into that at the other. The page around it, its glare, its haze and the highlights it draws all follow. Without WebGPU the light has the one colour between the two.
+
+```ts
+scene.setLights([
+  { type: "tube", x1: 200, y1: 90, x2: 900, y2: 90, color: "#ff3fa4", colorEnd: "#2f7bff", glare: 0.8 },
+]);
+```
 
 **Patterns:** any light but a sky light takes `pattern: { shape, size, distance, angle, motion }`: it shines through something on its way to the page. `shape` is `"window"` (panes crossed by the frame's bars), `"blinds"` (slats of light), `"leaves"` (dappled light through a canopy) or `"water"` (the net of light off a pool). `size` is one cell in px (a pane, a slat, a gap in the leaves, a ripple; defaults 160, 28, 70, 90), `distance` how far above the page the pattern hangs (default 300 px), `angle` turns it (degrees), and `motion` (0..1) makes leaves sway and water ripple. The pattern lands where the light's rays do: a sun throws it along its shadows, a lamp magnifies it, and it blurs with distance like any shadow (by the sun's `softness` or the lamp's `size`); raised elements catch it offset. Its dark parts are the light's shadow, in its shadow colour, filled by the other lights; at `night` only its open parts light the room. Motion holds still under `prefers-reduced-motion`. WebGPU only (the CSS fallback ignores it); pages without a pattern run none of its code.
 

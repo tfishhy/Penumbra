@@ -149,7 +149,7 @@ struct LightShape {
   // above the page it hangs (px), w = its motion phase. All 0: none.
   gobo: vec4f,
   // Glare: x = its core's radius, y = its halo's size, z = half the power it
-  // falls off with. All 0: none.
+  // falls off with. All 0: none. w: a second colour (ends.wgsl).
   glow: vec4f,
 }
 @group(0) @binding(12) var<uniform> lightShapes: array<LightShape, MAX_LIGHTS + OUTLINE_SLOTS>;

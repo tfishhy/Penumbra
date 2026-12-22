@@ -1,7 +1,7 @@
 // How a light comes on (`startUp`): loaded by the scene with the first light
 // that has one. It dims and colours lights over their first second, then
 // leaves them alone.
-import type { Light } from "./light.ts";
+import { endOf, type Light, type TubeLight } from "./light.ts";
 import { parseColor } from "./material.ts";
 
 export type StartUp = "fade" | "bulb" | "neon";
@@ -66,8 +66,13 @@ export function startingLight(light: Light, k: number): Light {
   const out = { ...light, strength: light.strength * k, intensity: light.intensity * k };
   if (light.haze) out.haze = light.haze * Math.max(k, HAZE_LEFT);
   if (light.startUp === "bulb") {
-    const c = parseColor(light.color) ?? [1, 1, 1];
-    out.color = `rgb(${c.map((v, i) => Math.round(255 * (v + ((EMBER[i] ?? v) - v) * (1 - k)))).join(" ")})`;
+    const warm = (color: string) => {
+      const c = parseColor(color) ?? [1, 1, 1];
+      return `rgb(${c.map((v, i) => Math.round(255 * (v + ((EMBER[i] ?? v) - v) * (1 - k)))).join(" ")})`;
+    };
+    out.color = warm(light.color);
+    const end = endOf(light);
+    if (end) (out as TubeLight).colorEnd = warm(end);
   }
   return out;
 }

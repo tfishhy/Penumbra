@@ -3,6 +3,7 @@ import type { ElementLights } from "./element-light.ts";
 import type { GpuTimer } from "./gpu-timer.ts";
 import {
   beamDust,
+  endOf,
   LIGHT_FLOATS,
   LIGHT_KIND,
   LIGHT_SHAPE_FLOATS,
@@ -257,14 +258,16 @@ interface Features {
   night: boolean;
   /** Some slab casts the shadow of its shape (an icon, letters): see maskCover. */
   mask: boolean;
+  /** Some light has two colours: see lightAt. */
+  ends: boolean;
   /** The page is glossy: raised elements are reflected on it (see reflected). */
   reflect: boolean;
 }
 
 /**
  * The features that are override constants in the shaders (HAZE, TINT…,
- * their names in capitals), then the ones that aren't: `night`, `reflect` and
- * `mask` swap a stub for their code instead.
+ * their names in capitals), then the ones that aren't: `night`, `reflect`,
+ * `mask` and `ends` swap a stub for their code instead.
  */
 export const OVERRIDES = [
   "haze",
@@ -379,15 +382,20 @@ export function createShadowPass(
     rim: extra(rimStub, () => import("./shaders/rim.wgsl?raw")),
     night: extra(nightStub, () => import("./shaders/night.wgsl?raw")),
     reflect: extra(reflectStub, () => import("./shaders/reflect.wgsl?raw")),
+    ends: extra("", () => import("./shaders/ends.wgsl?raw")),
     mask: extra(maskStub, () => import("./shaders/mask.wgsl?raw")),
     matx: extra(matxStub, () => import("./shaders/matx.wgsl?raw")),
   };
-  const shadeCode = () =>
-    commonSource +
-    shadowSource +
-    Object.values(extras)
-      .map((x) => x.code ?? x.stub)
-      .join("");
+  const shadeCode = () => {
+    const code =
+      commonSource +
+      shadowSource +
+      Object.values(extras)
+        .map((x) => x.code ?? x.stub)
+        .join("");
+    // Not by a stub: pages without one keep reading their lights straight.
+    return extras.ends.code ? code.replaceAll("= lights[li];", "= lightAt(li, p);") : code;
+  };
   let shadeModule = device.createShaderModule({ label: "penumbra shade", code: shadeCode() });
 
   // Every pipeline compiles asynchronously (owner report, 2026-12-12: the
@@ -480,7 +488,7 @@ export function createShadowPass(
   const variants = new Map<string, Pipelines>();
   let generation = 0;
   const features = Object.fromEntries(
-    [...OVERRIDES, "night", "reflect", "mask"].map((f) => [f, false]),
+    [...OVERRIDES, "night", "reflect", "mask", "ends"].map((f) => [f, false]),
   ) as unknown as Features;
   const featureKey = () => Object.values(features).join();
   let pipelines: Pipelines | null = null;
@@ -939,7 +947,8 @@ export function createShadowPass(
     uniformF32[18] = dust.time;
     selectFeatures({
       haze: hazeWanted && (auto?.haze ?? true),
-      hue: lights.some((l) => l.type !== "ambient" && saturation(l) > SATURATED),
+      hue: lights.some((l) => l.type !== "ambient" && (!!endOf(l) || saturation(l) > SATURATED)),
+      ends: lights.some(endOf),
       // A bar or panel (a shape's first three floats); a spot's cone lives
       // in the rest.
       shaped: packed.shapes.some((v, i) => v !== 0 && i % LIGHT_SHAPE_FLOATS < 3),

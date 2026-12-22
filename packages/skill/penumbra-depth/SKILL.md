@@ -119,6 +119,7 @@ Start with **no `lights`**: the theme's sun (upper left) and sky fit almost ever
 - A stage or spotlight moment: `spot` with `target: "cursor"`.
 - A dim, moody screen: `night: 0.7` with lamps placed where the light should be.
 - A lamp or sign that should look switched on: `glare: 0.6` (white at its core, its colour around it); on an element, `data-light data-glare="0.6 80 3"`. Keep text out of the core.
+- Two brand colours in one light: `color` and `colorEnd` on a `tube` or `beam`. One such light on a page; keep the second a neighbour of the first on the colour wheel, or it passes through grey.
 - Warmth: `temperature: 2700` on a lamp; a time of day: `sunAt("18:30")`.
 
 Up to 8 lights. Effects such as `haze` and `dust` are for atmosphere, not dashboards.

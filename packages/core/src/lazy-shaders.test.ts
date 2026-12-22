@@ -45,6 +45,12 @@ describe("shader code loaded on demand", () => {
     }
   });
 
+  it("reads lights so that ends.wgsl can stand in, wherever their colour is used", () => {
+    for (const name of ["shadows", "haze", "reflect"])
+      expect(shader(name).match(/ = lights\[li\];/g)).toHaveLength(1);
+    expect(code(shader("ends"))).not.toContain("lights[li]");
+  });
+
   it.each(LAZY)("%s: the stub has the file's signatures", (name) => {
     const real = signatures(shader(name));
     for (const sig of signatures(shader(`${name}-stub`))) {
