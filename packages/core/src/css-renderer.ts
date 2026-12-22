@@ -35,6 +35,7 @@ import type { Quality } from "./quality.ts";
 import type { FrameStats, Renderer } from "./renderer.ts";
 import { lampPool, lightPoint, POOL_SHARE, pointShadow } from "./shadow.ts";
 import type { BounceSettings } from "./shadow-pass.ts";
+import { PLAIN } from "./theme.ts";
 
 /**
  * The CSS fallback, for browsers without WebGPU: one generated stylesheet of
@@ -758,6 +759,9 @@ export function fallbackStylesheet(
         `:where([data-depth][data-material="emissive"]${LIGHT}) { box-shadow: ${HALO}${list}; }`,
       );
   }
+  rules.push(
+    `@media ${PLAIN} { :where([data-depth]) { box-shadow: none; text-shadow: none; filter: none; } }`,
+  );
   return rules.join("\n");
 }
 

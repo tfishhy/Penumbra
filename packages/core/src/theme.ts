@@ -22,6 +22,9 @@ import {
   type Light,
 } from "./light.ts";
 
+/** When a page is shown without lighting: on paper, and in the system's own colours. */
+export const PLAIN = "print, (forced-colors: active)";
+
 /** A resolved theme. */
 export type Theme = "light" | "dark";
 /** "auto" follows the reader's `prefers-color-scheme` and reacts to changes. */

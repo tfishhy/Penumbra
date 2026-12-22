@@ -20,6 +20,7 @@ import type { FrameStats, Renderer, SceneStats } from "./renderer.ts";
 import type { Slab } from "./slab.ts";
 import {
   adaptLights,
+  PLAIN,
   resolveTheme,
   THEME_LIFT,
   THEME_LIGHTS,
@@ -551,7 +552,15 @@ export function createScene(options: SceneOptions = {}): Scene {
     sent = lights;
     send(lights);
   }
+  // On paper, and for readers whose system sets the colours (Windows' high
+  // contrast), the page is shown without lighting: it would only take
+  // contrast away, and a night would print as a dark sheet. (Hidden, not
+  // taken out: nothing is measured or drawn again after printing.)
+  let plain: HTMLStyleElement | undefined;
   if (typeof document !== "undefined") {
+    plain = document.createElement("style");
+    plain.textContent = `@media ${PLAIN}{[data-penumbra-overlay-anchor],[data-penumbra-overlay],[data-penumbra-fixed],[data-penumbra-layers]{visibility:hidden!important}}`;
+    document.head.append(plain);
     readMarkup();
     document.addEventListener("penumbra-lights", onMarkup);
   }
@@ -810,6 +819,7 @@ export function createScene(options: SceneOptions = {}): Scene {
       runAnimation(false);
       emboss?.destroy();
       hangers?.destroy();
+      plain?.remove();
       if (typeof document !== "undefined")
         document.removeEventListener("penumbra-lights", onMarkup);
       prefs.stop();

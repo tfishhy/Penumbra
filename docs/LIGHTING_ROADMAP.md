@@ -1443,7 +1443,19 @@ decision: tubes only, one light running from the first end to the second and rou
 - Bench since Phase 32 (software, n=100, medium, three runs each): GPU p50 432, 454 and 419 ms, against 541, 556 and 470.
 - No ADR. api.md, lamps.md, the skill and the MCP README updated.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 43. Next: plan Phase 44 and start it. Notes:
+## Phase 44 — Where the light should step aside
+
+Plan: nobody had looked at a lit page on paper, or with Windows' high contrast on. A night page without WebGPU printed blank: its dark layer covered the text. In high contrast that layer turned white over the text, and with WebGPU the page was dimmed.
+
+decision: no lighting at all in either. On paper it is ink; and someone who has set the colours of their system has said what they need.
+
+- [x] **44.1 Paper and high contrast.** Everything the engine adds is hidden in both, by one rule in a stylesheet of the scene's own.
+  - **Done:** hidden, not taken out, so the lighting is back after printing without a measure. The fallback's shadows and halos go too.
+  - **Test:** `plain.spec.ts`: a night page is to the level what it is without a scene, on paper and in forced colours, with WebGPU and without; all four fail without the rule.
+- [ ] **44.2 Where else.** The same look at: a page zoomed to 200 % and 400 %, text enlarged by the browser, a page read right to left.
+  - **Check:** shadows on their elements in each; labels still 4.5:1.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 43. Next: Phase 44, first open item. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on 5285807; the runs after it failed on one test that counted the wrong file and on a benchmark judged on five frames, both fixed in cbf5907.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `vite preview` refuses a second server for one project: serve another build from a second checkout.
@@ -1782,3 +1794,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 42.1 to 42.3 · previews show lights on; a direction with a glowing headline; briefs read two colours and lights in the markup.
 - 2026-12-22 · the site · found "Directions" missing from the published site (its menu link is a 404); the fix is one line in the Pages workflow, left to the owner (Owner checks).
 - 2026-12-22 · 43.1, 43.2 · `chase`: a light that runs along a tube, and a loading bar to copy. The plain page is about 17 % faster than at the start of Phase 32.
+- 2026-12-22 · 44.1 · no lighting on paper or in forced colours: a night page without WebGPU printed blank.
+- 2026-12-22 · shader sets · counted what a page of seven lamps compiles: two sets, however many parts load. Nothing to do.

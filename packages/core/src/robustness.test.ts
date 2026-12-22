@@ -162,6 +162,8 @@ describe("a worker that can't start", () => {
       },
     );
     vi.stubGlobal("document", {
+      createElement: () => ({ remove: () => {} }), // the scene's own <style>
+      head: { append: () => {} },
       body: { append() {} },
       querySelector: () => null,
       addEventListener() {},
