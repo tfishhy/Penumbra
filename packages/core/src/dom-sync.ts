@@ -598,7 +598,8 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       // Its outline, if that is no rounded box: a shape, cut by CSS, or with corners that aren't round (mask-registry.ts sees to it).
       let odd =
         /alpha|text/.test(el.dataset.depthShape ?? "") ||
-        style.clipPath + style.maskImage !== "nonenone";
+        style.clipPath + style.maskImage !== "nonenone" ||
+        box.tagName === "FIELDSET"; // (its legend stands half out of it)
       const radii = cornersOf(style);
       if (
         /[1-9]/.test(style.borderRadius) &&

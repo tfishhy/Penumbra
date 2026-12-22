@@ -136,6 +136,10 @@ export function outlineOf(el: HTMLElement): Outline {
   // corners at its two ends, or with `box-decoration-break: clone` each line's.
   const lines = [...el.getClientRects()].filter((r) => r.width > 0);
   let path = outlinePath(w, h, corners);
+  const heading = el.tagName === "FIELDSET" && el.querySelector(":scope > legend");
+  const legend = heading
+    ? ((heading as HTMLElement).offsetHeight - Number.parseFloat(style.borderTopWidth)) / 2
+    : 0;
   if (lines.length > 1) {
     const all = el.getBoundingClientRect();
     const k = w / all.width || 1; // (scaled by a transform or a zoom)
@@ -153,6 +157,9 @@ export function outlineOf(el: HTMLElement): Outline {
         return outlinePath(rw, rh, own, (r.left - all.left) * k, (r.top - all.top) * k);
       })
       .join("");
+  } else if (legend > 0) {
+    // A fieldset is drawn from the middle of its legend's height down.
+    path = outlinePath(w, h - legend, cornersOf(w, h - legend), 0, legend);
   } else if (clip === "none" && !mask && !corners.some(isBent)) {
     return { round: corners.map((c) => roundFor(c.bend)) };
   }

@@ -169,6 +169,25 @@ test("a cut shape has a bright rim towards the light, as a box has", async ({ pa
   expect(rims[2]).toBeLessThan(rims[1] - 3);
 });
 
+test("a fieldset stands from its border down, not from the top of its legend", async ({ page }) => {
+  await waitForScene(page, "/outlines.html");
+  await drawn(page, () =>
+    page.evaluate(() => {
+      const main = document.querySelector("main");
+      if (main)
+        main.innerHTML = `<fieldset id="set" data-depth="14" style="width:260px;height:160px;margin:0;border:2px solid #99a;background:#fff">
+          <legend style="font-size:30px;line-height:40px">Seats</legend></fieldset>`;
+    }),
+  );
+  const f = await box(page, "#set");
+  // Beside its upper right corner: above the border nothing casts a shadow.
+  const [above, beside] = await at(page, [
+    [f.right + 5, f.y + 18],
+    [f.right + 5, f.y + 90],
+  ]);
+  expect(above).toBeGreaterThan(beside + 60);
+});
+
 test.describe("without WebGPU", () => {
   const shade = "[data-penumbra-cutout]";
   const under = async (page: Page) => {

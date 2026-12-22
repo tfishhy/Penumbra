@@ -2204,7 +2204,10 @@ Plan: whoever designs with the directions should meet the paper there.
   - decision: not for letters and icons, which are mostly thinner than two such edges.
   - **Test:** `outlines.spec.ts`, "a bright rim towards the light".
 
-Handoff (2026-12-22): Phases 29 to 89 and 90.1 are done; nothing is half done. Next: go on with Phase 90 (cut-outs beside boxes), or plan the next. Notes:
+- [x] **90.2 A fieldset with a legend.** Its box starts at the top of the legend, and the browser draws it from the middle of that down; the light started where the box does.
+  - **Test:** `outlines.spec.ts`, "a fieldset stands from its border down".
+
+Handoff (2026-12-22): Phases 29 to 90 are done; nothing is half done. Next: plan Phase 91. Notes:
 - What found the most on 2026-12-22 was a page of odd but common CSS (a header flush in a rounded card, a mark over two lines, a mask, every material on one shape), looked at in a screenshot. It takes minutes: a page in `apps/dev` served by `vite`, deleted afterwards.
 - The bench's budget of 1 ms failed once on CI for `n=500 high glow 4` (1.3 ms at the median of 6 frames; 0.1 to 0.35 in every other run). If it comes back, it is real.
 - A module that is loaded with `import()` in one place and imported plainly in another brings the bundler's runtime helper into the core (0.1 KB): give what they share a file of its own, as `css-layers.ts`.
@@ -2212,7 +2215,7 @@ Handoff (2026-12-22): Phases 29 to 89 and 90.1 are done; nothing is half done. N
 - Read CI for the last commit on `main` first. What failed on 2026-12-22 was in the tests and is fixed: fixed waits on a slow machine, and a pointer that Chromium remembers from an earlier test and tells a new page about (the cursor light comes on; see `tutorial-sun.spec.ts`).
 - `popups.ts` marks what opens over the page and lifts bars over what scrolls under them. When a test finds something lit that it didn't mark, start there. Try a change to it on real libraries: a page for each with esbuild, outside of the repository, takes minutes.
 - `playwright test home` runs everything when the checkout is under `/home`: name files as `e2e/home.spec.ts`.
-- The core has 0.05 KB left under its budget. `packers` in `shadow-pass.ts` writes over packed slab data for parts loaded later (`tilt-gpu.ts`, `well-gpu.ts`, `bevel-gpu.ts`, `texture-gpu.ts`); a new per-element number can ride there.
+- The core has 0.02 KB left under its budget. `packers` in `shadow-pass.ts` writes over packed slab data for parts loaded later (`tilt-gpu.ts`, `well-gpu.ts`, `bevel-gpu.ts`, `texture-gpu.ts`); a new per-element number can ride there.
 - To look at pages from a script, start `vite preview` and wait for its port; a test run that was cut short leaves its server behind (port 4173), which blocks the next.
 - What cost a lot to find on 2026-12-22: in WGSL `select()` runs both sides, so guard costly code with `if`; `gpu` in `stats()` is the last frame drawn, so change something before each reading; a page's canvas is not finished when its frame is counted (`quiet` and `advance` in `e2e/pixels.ts` wait for the GPU).
 - Try new work on real libraries, not only on test pages: Shoelace and Material showed most of the faults of Phases 54 and 62.
@@ -2652,3 +2655,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 89.2 · a corner comes up under the pointer.
 - 2026-12-22 · 89.3 · a recipe, a rule and a worker test for paper and cut-outs. checkpoint: phase 89.
 - 2026-12-22 · 90.1 · cut shapes have the bright rim of a box.
+- 2026-12-22 · 90.2 · a fieldset is lit from its border down; core 30.98 KB.
