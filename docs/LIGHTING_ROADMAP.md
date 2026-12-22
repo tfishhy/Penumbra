@@ -1202,9 +1202,11 @@ decision: 29.2 stays under its own number, after 32.3: it changes how every fram
 - [x] **32.3 A light that points at an element.** `target: "#next"` on `spot` and `beam`.
   - **Done:** the same code. With a `duration` it swings (easing of angles and targets came with 31.3), and under reduced motion it jumps.
   - **Test:** `hang.spec.ts`: the middle of the light is within 1° of the target before and after it moves.
-- [ ] **32.4 A beam's air.** Dust in a beam (it takes `dust`, but hasn't been judged by eye), and a pattern across one: blinds in a door's light. Test: motes only inside the outline; a pattern's slats stay parallel to the opening.
+- [x] **32.4 A beam's air.** Dust in a beam, and a pattern across one.
+  - **Done:** both worked but for one thing: a pattern now turns with its beam, so blinds stay parallel to the opening when the light goes sideways. `angle` in the pattern turns it from there.
+  - **Test:** `beam.spec.ts`: along a beam going right the slats alternate by over 60 levels, across it by under 8; dust changes nothing beside the beam (under 2 levels) and over 30 inside.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. Next: 32.4, then 29.2. Notes:
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. Next: 29.2. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on 5285807; the runs after it failed on one test that counted the wrong file and on a benchmark judged on five frames, both fixed in cbf5907.
 - For 29.2: two instances of the shadow pass may do it without touching the shaders, one given the slabs without the fixed ones. Draw both over the fixed elements' boxes at full resolution, then a small shader draws the ratio its item describes. Only that shader and the wiring are new, and they can load with the first fixed element.
 - `drawn` and `quiet` in `e2e/pixels.ts` wait for shaders and frames; in the fallback nothing counts frames, so wait for the stylesheet to change (see `beam.spec.ts`, "without WebGPU").
@@ -1500,3 +1502,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · recipes · (this commit) · two more moods, "Under a lamp's shade" and "A logo made of light"; beams checked in the rendering worker (within 2 levels of the main thread). Phase 32 planned.
 - 2026-12-22 · 32.1 · (this commit) · core and WebGPU renderer 30.56 KB gzip (30.85), the same picture. The owner's rule to keep working until the time runs out now stands at the top of `CLAUDE.md`.
 - 2026-12-22 · 32.2, 32.3 · (this commit) · lights that hang from an element or point at one. Core and WebGPU renderer 30.71 KB gzip; the rest loads with the first such light.
+- 2026-12-22 · 32.4 · (this commit) · a pattern across a beam turns with it; dust in a beam checked.

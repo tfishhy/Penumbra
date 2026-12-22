@@ -340,3 +340,51 @@ test("without WebGPU: every shape is lit where it is with it, to 10 %", async ({
     }
   }
 });
+
+// Roadmap 32.4: what a beam carries across the page.
+test("blinds across a beam stay parallel to its opening as it turns", async ({ page }) => {
+  await beam(page, {
+    x: 200,
+    y: 400,
+    angle: 90,
+    opening: 260,
+    spread: 0,
+    radius: 0,
+    strength: 0.8,
+    size: 2,
+    pattern: { shape: "blinds", size: 60, distance: 40 },
+  });
+  const line = async (dx: number, dy: number) => {
+    const points = Array.from({ length: 180 }, (_, i): [number, number] => [
+      600 + dx * (i - 90),
+      400 + dy * (i - 90),
+    ]);
+    const v = (await samplePixels(page, points)).map(luma);
+    return Math.max(...v) - Math.min(...v);
+  };
+  expect(await line(1, 0)).toBeGreaterThan(60); // along the light: slat after slat
+  expect(await line(0, 1)).toBeLessThan(8); // across it: the same slat
+});
+
+test("dust drifts inside a beam, not beside it", async ({ page }) => {
+  const fields = { opening: 200, spread: 30, radius: 900, haze: 0.8, strength: 0 };
+  const grid = Array.from({ length: 160 * 80 }, (_, i): [number, number] => [
+    4 + 8 * (i % 160),
+    124 + 8 * Math.floor(i / 160),
+  ]);
+  // Held still, so both pictures are of the same moment.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await beam(page, fields, "theme=dark&haze=0.8");
+  const clear = (await samplePixels(page, grid)).map(luma);
+  await beam(page, { ...fields, dust: 1 }, "theme=dark&haze=0.8");
+  const dusty = (await samplePixels(page, grid)).map(luma);
+  let [inside, beside] = [0, 0];
+  grid.forEach(([x, y], i) => {
+    const change = Math.abs((dusty[i] ?? 0) - (clear[i] ?? 0));
+    const edge = 100 + (y - 120) * (Math.tan((15 * Math.PI) / 180) + 0.35 * 0.3) + 12;
+    if (Math.abs(x - 640) > edge) beside = Math.max(beside, change);
+    else inside = Math.max(inside, change);
+  });
+  expect(inside).toBeGreaterThan(30);
+  expect(beside).toBeLessThan(2);
+});

@@ -704,6 +704,16 @@ describe("beam light", () => {
     expect(packLights([down], null)).toMatchObject({ count: 0, dropped: 0 });
   });
 
+  it("turns a pattern with the beam", () => {
+    const turn = (angle: number, own = 0) => {
+      const l = { ...down, angle, pattern: { shape: "blinds", angle: own } as const };
+      return ((pack([l]).shapes[8] ?? 0) % 1) * 360;
+    };
+    expect(turn(180)).toBeCloseTo(0);
+    expect(turn(270)).toBeCloseTo(90);
+    expect(turn(90, 10)).toBeCloseTo(280);
+  });
+
   it("packs outlines one after another, and leaves out what has no room or no area", () => {
     const shape = (outline: BeamLight["outline"]) =>
       resolveLight({ type: "beam", ...(outline && { outline }) });

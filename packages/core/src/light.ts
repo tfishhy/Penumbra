@@ -160,8 +160,8 @@ export const PATTERN_SHAPE = { window: 1, blinds: 2, leaves: 3, water: 4 } as co
 export const PATTERN_SIZE = { window: 160, blinds: 28, leaves: 70, water: 90 } as const;
 
 /** A light's pattern as the shader's gobo vec4 (see LightShape in common.wgsl). */
-export function packPattern(pattern: LightPattern): [number, number, number, number] {
-  const turn = ((((pattern.angle ?? 0) / 360) % 1) + 1) % 1;
+export function packPattern(pattern: LightPattern, by = 0): [number, number, number, number] {
+  const turn = (((((pattern.angle ?? 0) + by) / 360) % 1) + 1) % 1;
   return [
     PATTERN_SHAPE[pattern.shape] + Math.min(turn, 0.999),
     Math.max(pattern.size ?? PATTERN_SIZE[pattern.shape], 2),
@@ -1211,7 +1211,9 @@ export function packLights(
     out.set([...(parseColor(light.color) ?? [1, 1, 1]), Math.max(light.intensity, 0)], o + 8);
     out[o + 12] = Math.min(Math.max(light.haze ?? 0, 0), 1);
     if (light.pattern && light.type !== "ambient") {
-      shapes.set(packPattern(light.pattern), n * LIGHT_SHAPE_FLOATS + 8);
+      // Across a beam, a pattern turns with it (as drawn, the light goes down).
+      const by = light.type === "beam" ? light.angle - 180 : 0;
+      shapes.set(packPattern(light.pattern, by), n * LIGHT_SHAPE_FLOATS + 8);
     }
     out.set(parseColor(light.shadowColor) ?? [0, 0, 0], o + 13);
     n++;
