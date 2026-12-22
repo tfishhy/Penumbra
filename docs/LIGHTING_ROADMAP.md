@@ -1804,6 +1804,10 @@ Plan: 60.3 found one effect that a page went on paying for once it had used it. 
 
 Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 and 62. Next: plan Phase 63. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on ddb81b7.
+- Not yet read in CI: 9a89102 (62.2, a select's list). Its run was cancelled by a later push; `components.spec.ts` passed locally, 16 of 16. If it fails, start there.
+- Nothing is half done. Phase 63 has no plan yet; the core has about 0.1 KB left under its budget, so room comes first if the phase touches it.
+- What cost a lot to find on 2026-12-22: in WGSL `select()` runs both sides, so guard costly code with `if`; `gpu` in `stats()` is the last frame drawn, so change something before each reading; a page's canvas is not finished when its frame is counted (`quiet` and `advance` in `e2e/pixels.ts` wait for the GPU).
+- Try new work on real libraries, not only on test pages: Shoelace and Material showed most of the faults of Phases 54 and 62.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `vite preview` refuses a second server for one project: serve another build from a second checkout.
 - Tests under a held clock must await `scene.settled()` after a change that needs new code or shaders: those arrive in real time.
