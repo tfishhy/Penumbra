@@ -1238,7 +1238,22 @@ decision: attributes over an API for the simple cases, since that is how heights
 - No ADR: nothing here changes how the engine is built. api.md, llms.txt, the skill and its ideas updated; owner check added.
 - Fixed on the way: on touch screens `data-depth-press` stayed pressed after a tap.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 and 33. Next: plan Phase 34 and start it. Notes:
+## Phase 34 — Lights that come on
+
+Plan: a light can have any shape and belong to an element, but it is simply there or not. Real lamps come on: a filament warms up, a neon sign strikes twice before it holds. And a page is read from the top down, so its lights should be able to wait until someone gets there. Then colour: a tube or a beam has one, where signs and glows often run from one to another.
+
+decision: start-ups are a few named ones, not keyframes. A name can be tuned once so that it looks real and never flashes more than three times in a second (WCAG 2.3.1); free keyframes would leave that to every page.
+
+- [ ] **34.1 Start-ups.** `startUp: "fade" | "bulb" | "neon"` and `delay` (ms) on any light, so several can come on one after another.
+  - **Check:** brightness over a held clock follows the curve; nothing redraws once it is on; at once under reduced motion and without WebGPU.
+- [ ] **34.2 Lights that wait to be seen.** `when: "view"` on a light that hangs from an element: it is out until that element is on screen, then comes on (with its start-up, if it has one).
+  - **Check:** out below the fold, on after a scroll there; frames while scrolling cost no more than before.
+- [ ] **34.3 Two colours in one light.** `colorEnd` for `tube` and `beam`: from `color` at one end to it at the other, in the pool, the glare and the haze.
+  - **Check:** the two ends' hues measured on the page; the same picture as before without it.
+- [ ] **34.4 The design tools know them.** The checker reads `<penumbra-light>` (an unknown type or start-up, a light with nowhere to hang), a move that gives a page's lights their entrance, and a recipe.
+  - **Check:** a unit test per finding; the recipe rendered and looked at.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 and 33. Next: Phase 34, first open item. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on 5285807; the runs after it failed on one test that counted the wrong file and on a benchmark judged on five frames, both fixed in cbf5907.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `drawn` and `quiet` in `e2e/pixels.ts` wait for shaders and frames; in the fallback nothing counts frames, so wait for the stylesheet to change (see `beam.spec.ts`, "without WebGPU").
