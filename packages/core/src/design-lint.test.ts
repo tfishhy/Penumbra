@@ -153,6 +153,15 @@ describe("lint_depth rules", () => {
     expect(ids(`<md-dialog><div data-depth="4">Save</div></md-dialog>`)).toEqual(["unlit-dialog"]);
     expect(ids(`<dialog data-depth="24"><div data-depth="4">Save</div></dialog>`)).toEqual([]);
     expect(ids(`<dialog>Nothing lit</dialog>`)).toEqual([]);
+    // A library's is a wrapper as large as the screen; its panel is lit by itself.
+    expect(ids(`<Dialog open><div data-depth="4">Save</div></Dialog>`)).toEqual([]);
+  });
+
+  it("finds a library's own shadow on what is lit", () => {
+    expect(ids(`<Card data-depth="8" elevation={3}>a</Card>`)).toEqual(["class-shadow"]);
+    expect(ids(`<Card data-depth="8" shadow="sm">a</Card>`)).toEqual(["class-shadow"]);
+    expect(ids(`<Card data-depth="8" elevation={0}>a</Card>`)).toEqual([]);
+    expect(ids(`<div data-depth="8" style="box-shadow: none">a</div>`)).toEqual([]);
   });
 
   it("looks for a light's switch, and for more than one that runs", () => {

@@ -1812,9 +1812,11 @@ Plan: Phases 54 and 62 tried design systems made of web components. Most React p
   - **Test:** `popups.spec.ts`. Tried on the four libraries themselves.
 - [x] **63.2 A bar over the cards.** Found with the same pages, scrolled: a sticky bar at 7 had the edges of the cards at 10 across it, and the heights the skill gives (7 for a bar, 8 for a card, 4 for a button on it) do the same. A fixed or sticky element stands 3 px above the highest that can pass under it (`raise` in `popups.ts`), all the time, so its shadow doesn't jump as they come and go.
   - **Test:** `popups.spec.ts`, "cards pass under a bar", and one for a bar beside the cards.
-- [ ] **63.3 The same pages while something moves:** a menu opened after a scroll, a dialog that fades in and out, a tooltip that follows its button.
-- [ ] **63.4 Without WebGPU, and at night:** the same pages with `renderer: "css"`, and with a lamp on a dark page.
-- [ ] **63.5 The checker and the skill:** what they say about menus and dialogs of a library.
+- [x] **63.3 The same pages scrolled, reopened, closed, at night and under a lamp.** Right in all four libraries: a menu opened again elsewhere, no shadow left when it closes, a dialog as dark as the page is.
+- [x] **63.4 Without WebGPU.** What opens is right there without help. But Material UI's cards and buttons had no shadow at all: `elevation={0}`, which the docs ask for, writes `box-shadow: none`, and that won over the engine's. Such an element draws the engine's now (`overNone` in `css-renderer.ts`); any other shadow of the page's own still wins.
+  - **Test:** `fallback.spec.ts`, "a card a library draws flat".
+- [x] **63.5 The checker and the skill.** The checker asked for `data-depth` on a library's `<Dialog>`, a wrapper as large as the screen, and complained of `box-shadow: none`. It does neither, and names a library's own shadow (`elevation={3}`, `shadow="sm"`) instead. The skill says how to light a library's components.
+  - **Test:** `design-lint.test.ts`.
 
 Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 and 62. Next: plan Phase 63. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on ddb81b7.
@@ -2201,3 +2203,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 62.2 · a list that opens out of a component is over what it covers.
 - 2026-12-22 · 63.1 · menus and dialogs of component libraries are lit above what they cover. decision: they are marked by the engine.
 - 2026-12-22 · 63.2 · a fixed or sticky bar stands above what scrolls under it. decision: the page's number is the least it is.
+- 2026-12-22 · 63.3, 63.4 · the libraries at night and without WebGPU; `box-shadow: none` no longer takes the engine's shadow away.
+- 2026-12-22 · 63.5 · the checker and the skill know component libraries.

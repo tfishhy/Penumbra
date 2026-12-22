@@ -368,7 +368,7 @@ export const RULES: readonly LintRule[] = [
       "A box-shadow on a lit element doubles its shadow with WebGPU (and wins over the CSS fallback's).",
     check: ({ lit, at }) =>
       lit
-        .filter((el) => /(^|;)\s*box-shadow\s*:/i.test(el.attrs.get("style") ?? ""))
+        .filter((el) => /(^|;)\s*box-shadow\s*:(?!\s*none)/i.test(el.attrs.get("style") ?? ""))
         .map((el) => at(el, "has an inline box-shadow as well as a data-depth; drop one of them.")),
   },
   {
@@ -496,9 +496,17 @@ export const RULES: readonly LintRule[] = [
     severity: "warning",
     summary:
       "A shadow class (Tailwind's shadow-lg) on a lit element: two shadows, and one of them ignores the light.",
-    check: ({ lit, depth, at }) =>
+    check: ({ doc, lit, depth, at }) =>
       lit.flatMap((el) => {
         const own = classesOf(el).find((c) => SHADOW_CLASS.test(c));
+        const prop = isComponent(doc.source, el) && ownElevation(el);
+        if (prop && depth(el) > 0)
+          return [
+            at(
+              el,
+              `${prop} draws the library's own shadow beside the one its data-depth casts. Take it off: ${prop.startsWith("shadow") ? 'shadow="none"' : "elevation={0}"}.`,
+            ),
+          ];
         return own && depth(el) > 0
           ? [
               at(
@@ -520,6 +528,8 @@ export const RULES: readonly LintRule[] = [
           (el) =>
             (/^(\w+-)?dialog$/.test(el.tag) || el.attrs.has("popover")) &&
             !el.attrs.has("data-depth") &&
+            // (A library's <Dialog> is no <dialog>: the engine lights its panel.)
+            !isComponent(doc.source, el) &&
             lit.some((l) => within(l, el)),
         )
         .map((el) =>
@@ -570,6 +580,16 @@ export const RULES: readonly LintRule[] = [
 /** Its classes, as HTML and as JSX write them. */
 const classesOf = (el: HtmlElement) =>
   (el.attrs.get("class") ?? el.attrs.get("classname") ?? "").split(/\s+/);
+/** Whether it is a component (<Dialog>, <Card>), not an element of the page. */
+const isComponent = (source: string, el: HtmlElement) =>
+  /^<[A-Z]/.test(source.slice(el.start, el.start + 2));
+/** A component's own shadow, as Material UI (elevation) and Mantine (shadow) ask for it. */
+const ownElevation = (el: HtmlElement) => {
+  const elevation = el.attrs.get("elevation")?.replace(/[{}]/g, "");
+  if (Number(elevation) > 0) return `elevation={${elevation}}`;
+  const shadow = el.attrs.get("shadow");
+  return shadow && /^(xs|sm|md|lg|xl)$/.test(shadow) ? `shadow="${shadow}"` : null;
+};
 /** shadow, shadow-lg, dark:shadow-xl…; not a shadow's colour, nor shadow-none. */
 const SHADOW_CLASS = /^([\w-]+:)*shadow(-(2xs|xs|sm|md|lg|xl|2xl|inner))?$/;
 const within = (el: HtmlElement, box: HtmlElement) => {

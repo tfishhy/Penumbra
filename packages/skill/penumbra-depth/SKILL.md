@@ -150,8 +150,9 @@ Up to 8 lights on screen at once (a long page can have more: those near the scre
 
 - Don't put `data-depth` on text, inline icons, table rows or every `div`.
 - Don't stack depths to fake hierarchy: nested depths add up.
-- Don't add `box-shadow` for elevation too; with WebGPU it doubles, and in the fallback yours wins anyway.
-- Don't use z-index to say what is higher: heights come only from `data-depth`. Where an element paints over a taller one, give it the greater depth.
+- Don't add `box-shadow` for elevation too; with WebGPU it doubles, and in the fallback yours wins anyway. A component library's cards and buttons have one: take it off where you light them (`elevation={0}`, `disableElevation`, `shadow="none"`, `shadow-none`).
+- Don't mark a library's `<Dialog>`, `<Menu>` or `<Select>` itself: that is often a wrapper as large as the screen. What it opens is lit above the page with nothing set. For another height, mark its panel (`DialogContent`, `slotProps.paper`).
+- Don't use z-index to say what is higher: heights come only from `data-depth`. Where an element paints over a taller one, give it the greater depth. (Fixed and sticky bars, and what a library opens over the page, have it by themselves.)
 - Don't animate `data-depth` by hand for hover; use `data-depth-hover` (it respects reduced motion). Elements that fade or slide in (CSS, `element.animate()`, Framer Motion) need nothing: their shadows follow.
 
 The engine never changes layout, focus order or accessibility; it is safe to add to any page and to remove (`scene.destroy()`).
