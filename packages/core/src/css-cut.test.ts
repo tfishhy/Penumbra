@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { cutFilter, cutLayers, roundLayer } from "./css-cut.ts";
+import { cutFilter, roundLayer } from "./css-cut.ts";
+import { cutLayers } from "./css-layers.ts";
 import { resolveLight } from "./light.ts";
 
 const at = { cx: 300, cy: 100 };

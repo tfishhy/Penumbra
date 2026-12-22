@@ -133,7 +133,7 @@ The edge: `data-bevel="8"` rounds it over that many px. A key or a chunky button
 
 The grain: `data-texture="linen"`, `leather`, `hammered`, `ribbed` or `plaster`, with `fine` or `coarse`. It is relief, not a picture: light from the side shows it, light from above doesn't, so give it a low sun (30° to 40°) or a lamp beside it. One texture on a page, on the thing the page is about or the ground everything lies on, and with a reason: a notebook is leather, a menu is linen. Short labels on it, no paragraphs. For the ground everything lies on: `texture="linen"` on `<penumbra-scene>`, or `floor: { texture: "linen" }`. Give the element a plain colour, not a gradient: without WebGPU the grain takes the place of a background image.
 
-The outline: whatever CSS cuts is lit as it is cut, with nothing to add. A price tag (`clip-path: polygon(…)`), a ticket (`corner-shape: scoop`), a bevelled plate (`corner-shape: bevel`), a squircle. One shape that says what the thing is beats ten plain cards; keep the rest rectangles. Up to 16 different ones on a page. Without WebGPU an element with a `clip-path` has no shadow, so don't let the design hang on it there; `corner-shape` keeps its own.
+The outline: whatever CSS cuts is lit as it is cut, with nothing to add. A price tag (`clip-path: polygon(…)`), a ticket (`corner-shape: scoop`), a bevelled plate (`corner-shape: bevel`), a squircle. One shape that says what the thing is beats ten plain cards; keep the rest rectangles. Up to 16 different ones on a page. It works without WebGPU too.
 
 ## Lights
 

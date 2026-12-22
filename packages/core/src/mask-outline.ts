@@ -99,11 +99,20 @@ export const roundFor = (bend: number): number => ((1 - 2 ** -(2 ** -bend)) / 0.
 const isBent = ({ rx, ry, bend }: Corner) =>
   rx > 0 && (Math.abs(rx - ry) > 1 || bend < 0.5 || (bend < 9 && rx * Math.abs(bend - 1) > 30));
 
+export interface Outline {
+  /** An SVG of it, to be drawn as an image. */
+  svg?: string;
+  /** The same as a path for an SVG in the page itself. */
+  path?: string;
+  /** Without either: how much smaller each corner's radius is. */
+  round: number[];
+}
+
 /**
  * The element's outline as an SVG, in the px of its layout; or none, if a box
  * will do, and by how much its corners' radii change then (`round`).
  */
-export function outlineOf(el: HTMLElement): { svg?: string; round: number[] } {
+export function outlineOf(el: HTMLElement): Outline {
   const style = getComputedStyle(el);
   const w = el.offsetWidth;
   const h = el.offsetHeight;
@@ -151,9 +160,10 @@ export function outlineOf(el: HTMLElement): { svg?: string; round: number[] } {
   const id = /^url\("?.*#([^")]+)/.exec(clip)?.[1];
   const own = id && document.getElementById(id);
   const def = own ? new XMLSerializer().serializeToString(own) : "";
-  const value = own ? `url(#${id})` : clip;
-  const css = `clip-path:${value}${mask && `;mask:${mask}`}`;
+  // (The page's own clip by its bare name: in here it is by itself.)
+  const css = `clip-path:${own ? `url(#${id})` : clip}${mask && `;mask:${mask}`}`;
   const quoted = css.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w * SCALE}" height="${h * SCALE}" viewBox="0 0 ${w} ${h}">${def}<path d="${path}" style="${quoted}"/></svg>`;
-  return { svg, round: [] };
+  const drawn = `<path d="${path}" style="${quoted}"/>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w * SCALE}" height="${h * SCALE}" viewBox="0 0 ${w} ${h}">${def}${drawn}</svg>`;
+  return { svg, path: drawn, round: [] };
 }

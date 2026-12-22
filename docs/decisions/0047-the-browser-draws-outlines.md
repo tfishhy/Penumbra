@@ -29,4 +29,4 @@ A small squircle stays a box, with the round corner that comes nearest: it keeps
 - 16 shapes on a page (8 before), 5.6 MB of texture on pages that have one. Elements cut alike in the same size share a place.
 - A shape that changes at every frame is drawn again at every frame. Fine for one, not for ten.
 - An image in a mask isn't followed, nor what an ancestor cuts, other than by `overflow`.
-- Without WebGPU, `clip-path` and `mask` cut the element's shadow off, and nothing can be done about it from outside.
+- Without WebGPU, `clip-path` and `mask` cut the element's own shadow off. The same SVG path, laid over the page with a filter that leaves only its shadows, stands in for it (roadmap 87.1).

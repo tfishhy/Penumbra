@@ -1787,8 +1787,27 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       );
     }
   };
+  // Elements CSS cuts, their own shadow too (css-outline.ts), the same.
+  let outlines: ReturnType<typeof import("./css-outline.ts").createCssOutlines> | null = null;
+  let outlinesLoading = false;
+  let cutOut: Lit[] = [];
+  const paintOutlines = () => {
+    if (outlines) outlines.paint(cutOut, lights);
+    else if (!outlinesLoading && cutOut.length) {
+      outlinesLoading = true;
+      import("./css-outline.ts").then(
+        (m) => {
+          if (!alive) return;
+          outlines = m.createCssOutlines(options.zIndex);
+          paintOutlines();
+        },
+        (error: unknown) => console.warn("penumbra: cut-out shadows failed to load", error),
+      );
+    }
+  };
   const paintTextures = () => {
     paintCuts();
+    paintOutlines();
     if (textures) textures.paint(lit, lights, floorTexture);
     else if (!texturesLoading && (floorTexture || lit.some((e) => e.texture))) {
       texturesLoading = true;
@@ -2010,6 +2029,11 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
           el.style.setProperty("--penumbra-glow", color);
       }
     }
+    cutOut = lit.filter(({ shown, el, z, receiverZ, opacity }) => {
+      if (z <= receiverZ || !opacity || el.dataset.depthShape) return false;
+      const { clipPath, maskImage } = getComputedStyle(shown);
+      return `${clipPath}${maskImage}` !== "nonenone";
+    });
     for (const old of before.values()) old.el.style.removeProperty("--penumbra-lamp");
     for (const el of glowing) if (!nowGlowing.has(el)) el.style.removeProperty("--penumbra-glow");
     glowing.clear();
@@ -2148,6 +2172,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       halos?.destroy();
       textures?.destroy();
       cuts?.destroy();
+      outlines?.destroy();
       observer.disconnect();
       parts?.destroy();
       componentStyles?.destroy();

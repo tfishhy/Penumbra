@@ -2111,7 +2111,7 @@ Plan: `clip-path` was ignored (1.7), and browsers have `corner-shape` now. A tag
   - decision: without an attribute. The CSS says it already, and a box's shadow is never right for such an element.
   - decision: a small squircle stays a box, with the round corner that comes nearest (within 1 % of its radius); so it keeps its rim and takes no place in the atlas.
   - decision: 16 places instead of 8 (5.6 MB, only on pages with a shape), shared by elements cut alike.
-  - decision: nothing for `clip-path` without WebGPU. It cuts off every shadow an element can have, and a filter on its parent would change the layout of what is fixed in there.
+  - `clip-path` without WebGPU was left out at first (it cuts off every shadow an element can have, and a filter on its parent would change the layout of what is fixed in there); see 87.1.
   - **Test:** `outlines.spec.ts`, "a shadow follows the outline" and "goes with a clip-path that changes"; `mask-outline.test.ts`.
 - [x] **85.2 Smooth halos.** The wide shadows of all shapes, letters and icons too, came out in faint blocks: the coarse copies they are read from are smoothed by a cubic B-spline now.
   - **Test:** `outlines.spec.ts`, "a wide halo round a shape is smooth" (its slope changed by 2.3 levels at a texel's edge, now 0.7).
@@ -2145,6 +2145,19 @@ Plan: the outlines of Phase 85 are most use to someone who doesn't know how a ma
   - decision: a backlight stays a panel with round corners. A halo that hugs any outline would need the distance to it from outside, which the atlas doesn't have that far out.
   - decision: an ancestor's `clip-path` stays unread. It is mostly a slanted section with a dozen cards in it, and each of them would become a shape and lose its rim, for a cut that touches none.
   - **Test:** `outlines.spec.ts`, "an emissive shape glows from its outline"; `element-light.test.ts`.
+
+### Checkpoint: Phase 86
+
+- No ADR. HOW_IT_WORKS ("How deep inside"), agents.md, README, the MCP server's README and the skill updated.
+
+## Phase 87 — Cut-outs without WebGPU
+
+Plan: the cut-outs are the one thing the fallback had nothing for.
+
+- [x] **87.1 An SVG casts the shadow.** The outline's path again, in an SVG the engine lays over the page; a filter leaves of it the shadows, one for each light, and nothing where the element is. [Image](images/roadmap/87.1-without-webgpu.png).
+  - decision: over the page, not under it. Under everything, a card's background would hide it; over it, only something higher that overlaps the cut-out gets a shade it shouldn't.
+  - It follows the element in scroll boxes, ends where the box does, and can't be clicked. Its code (1.9 KB) comes with a page's first cut-out.
+  - **Test:** `outlines.spec.ts`, "without WebGPU"; `css-outline.test.ts`.
 
 Handoff (2026-12-22): Phases 29 to 84 are done; nothing is half done. Next: plan Phase 85. Notes:
 - Read CI for the last commit on `main` first. What failed on 2026-12-22 was in the tests and is fixed: fixed waits on a slow machine, and a pointer that Chromium remembers from an earlier test and tells a new page about (the cursor light comes on; see `tutorial-sun.spec.ts`).
@@ -2582,3 +2595,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 85.5 · masks of gradients cut the light too; core 30.91 KB. checkpoint: phase 85.
 - 2026-12-22 · 86.1, 86.2 · six cut-outs to copy; paper and acrylic shapes glow at their edges only.
 - 2026-12-22 · 86.3 · emissive shapes and backlights glow from the outline, not the box.
+- 2026-12-22 · 87.1 · cut-outs have their shadow without WebGPU too. checkpoint: phase 86.

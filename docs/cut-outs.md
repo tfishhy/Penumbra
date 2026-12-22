@@ -14,7 +14,7 @@ createScene({ theme: "auto" });
 Any shape of your own works the same way, with nothing to add but `data-depth` (see [Corners and outlines](api.md#markup)). Three things to know:
 
 - What sticks out of the box is cut off, a focus ring too. Put a link or a button inside, with its outline drawn inward (`outline-offset: -4px`).
-- Without WebGPU they keep their shape and have no shadow: CSS cuts that off with the rest. Give them a colour that stands out from the page by itself.
+- Without WebGPU they look the same, but their shadow lies over everything it falls on: don't put them half under something else.
 - Up to 16 different shapes on a page have a shadow of their own. The same shape in the same size counts once.
 
 ## Ticket

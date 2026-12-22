@@ -154,3 +154,62 @@ test("an emissive shape glows from its outline", async ({ page }) => {
   expect(side).toBeGreaterThan(40);
   expect(corner).toBeLessThan(side * 0.7);
 });
+
+test.describe("without WebGPU", () => {
+  const shade = "[data-penumbra-cutout]";
+  const under = async (page: Page) => {
+    const b = await box(page, "#badge");
+    return at(page, [
+      [b.cx + 40, b.bottom - 6],
+      [b.right + 4, b.bottom + 4],
+      [b.cx + 30, b.cy],
+    ]);
+  };
+
+  test("what CSS cuts has a shadow of its shape too, and keeps its face", async ({ page }) => {
+    await waitForScene(page, "/outlines.html?renderer=css");
+    await expect(page.locator(shade)).toHaveCount(3); // the tag, the badge, the stamp
+    const [beside, corner, face] = await under(page);
+    expect(beside).toBeLessThan(150);
+    expect(corner).toBeGreaterThan(200); // the open page is 212
+    const own = light([47, 93, 80]);
+    expect(Math.abs(face - own)).toBeLessThan(3);
+    // Nothing of it can be clicked, and it goes with the scene.
+    const b = await box(page, "#badge");
+    const hit = await page.evaluate(
+      ([x, y]) => document.elementFromPoint(x ?? 0, y ?? 0)?.closest("svg") === null,
+      [b.cx + 40, b.bottom - 6],
+    );
+    expect(hit).toBe(true);
+    await page.evaluate(() =>
+      (window as unknown as { penumbra: { destroy(): void } }).penumbra.destroy(),
+    );
+    await expect(page.locator(shade)).toHaveCount(0);
+  });
+
+  test("it goes with the element in a scroll box, and ends where the box does", async ({
+    page,
+  }) => {
+    await waitForScene(page, "/outlines.html?renderer=css");
+    await page.evaluate(() => {
+      const badge = document.querySelector<HTMLElement>("#badge");
+      const scroller = document.createElement("div");
+      scroller.id = "scroller";
+      scroller.style.cssText = "height:240px;width:400px;overflow:auto;padding:20px";
+      const tall = document.createElement("div");
+      tall.style.height = "700px";
+      if (badge) tall.append(badge);
+      scroller.append(tall);
+      document.querySelector("main")?.replaceChildren(scroller);
+    });
+    await expect(page.locator(shade)).toHaveCount(1);
+    await expect.poll(async () => (await under(page))[0]).toBeLessThan(150);
+    // Up by 90: its shadow is there, and none above the box.
+    await page.evaluate(() => document.querySelector("#scroller")?.scrollTo(0, 90));
+    await expect.poll(async () => (await under(page))[0]).toBeLessThan(150);
+    const s = await box(page, "#scroller");
+    const b = await box(page, "#badge");
+    const [above] = await at(page, [[b.x + 10, s.y - 3]]);
+    expect(above).toBeGreaterThan(200);
+  });
+});
