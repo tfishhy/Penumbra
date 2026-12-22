@@ -1,6 +1,7 @@
 // The outline CSS gives a box when it is no rounded rectangle: cut by a
 // `clip-path`, with corners cut off, notched or scooped (`corner-shape`), or
-// with elliptical ones (`border-radius: 50%` on an oblong, a blob). Drawn as
+// with elliptical ones (`border-radius: 50%` on an oblong, a blob), or that
+// of a piece of text over several lines, a box on each. Drawn as
 // an SVG for the shape atlas (mask.ts). Loaded with a page's first shape.
 //
 // As for the other shapes, nothing on the page is read back: the box's edge
@@ -42,8 +43,14 @@ export function cornerCurve(bend: number, steps = 24): [number, number][] {
   });
 }
 
-/** The box's edge as an SVG path, clockwise from the top-left corner. */
-export function outlinePath(w: number, h: number, corners: readonly Corner[]): string {
+/** A box's edge as an SVG path, clockwise from the top-left corner, which is at (left, top). */
+export function outlinePath(
+  w: number,
+  h: number,
+  corners: readonly Corner[],
+  left = 0,
+  top = 0,
+): string {
   // Radii that would overlap are all made smaller alike (CSS Backgrounds 5.5).
   const [tl, tr, br, bl] = corners as [Corner, Corner, Corner, Corner];
   const fit = Math.min(
@@ -69,7 +76,7 @@ export function outlinePath(w: number, h: number, corners: readonly Corner[]): s
     // other corner is walked the other way.)
     if (i % 2) curve.reverse();
     return curve.map(
-      ([a, b]) => `${+(x + sx * a * rx).toFixed(2)} ${+(y + sy * b * ry).toFixed(2)}`,
+      ([a, b]) => `${+(left + x + sx * a * rx).toFixed(2)} ${+(top + y + sy * b * ry).toFixed(2)}`,
     );
   });
   return `M${points.join("L")}Z`;
@@ -78,27 +85,71 @@ export function outlinePath(w: number, h: number, corners: readonly Corner[]): s
 /** Drawn at this many px per CSS px. */
 const SCALE = 2;
 
-/** An SVG of the element's outline, in the px of its layout. */
-export function outlineOf(el: HTMLElement): string {
+/**
+ * How much smaller a round corner is that passes for one bent by k. With
+ * n = 2^k, a corner of radius r stays r · (1 − 2^(−1/n)) from the box's corner
+ * on each axis, and a circle (n = 2) 0.293 r: a squircle is a circle of 0.54
+ * of its radius, and nowhere more than about 1 % of r beside it. (A little
+ * larger, by the power, which is 1 for a circle: where the box went on past
+ * the element, the page unlit there was a bright line.)
+ */
+export const roundFor = (bend: number): number => ((1 - 2 ** -(2 ** -bend)) / 0.2929) ** 0.93;
+
+/** Whether a corner is far enough from any round one to need drawing. */
+const isBent = ({ rx, ry, bend }: Corner) =>
+  rx > 0 && (Math.abs(rx - ry) > 1 || bend < 0.5 || (bend < 9 && rx * Math.abs(bend - 1) > 30));
+
+/**
+ * The element's outline as an SVG, in the px of its layout; or none, if a box
+ * will do, and by how much its corners' radii change then (`round`).
+ */
+export function outlineOf(el: HTMLElement): { svg?: string; round: number[] } {
   const style = getComputedStyle(el);
   const w = el.offsetWidth;
   const h = el.offsetHeight;
   const px = (css: string | undefined, of: number) =>
     (Number.parseFloat(css ?? "") || 0) * (css?.endsWith("%") ? of / 100 : 1);
-  const corners = (["TopLeft", "TopRight", "BottomRight", "BottomLeft"] as const).map((c) => {
-    const [across, down] = style[`border${c}Radius`].split(" ");
-    return {
-      rx: px(across, w),
-      ry: px(down ?? across, h),
-      bend: bendOf((style as unknown as Record<string, string>)[`corner${c}Shape`]),
-    };
-  });
+  const cornersOf = (w: number, h: number): Corner[] =>
+    (["TopLeft", "TopRight", "BottomRight", "BottomLeft"] as const).map((c) => {
+      const [across, down] = style[`border${c}Radius`].split(" ");
+      return {
+        rx: px(across, w),
+        ry: px(down ?? across, h),
+        bend: bendOf((style as unknown as Record<string, string>)[`corner${c}Shape`]),
+      };
+    });
+  const corners = cornersOf(w, h);
   const clip = style.clipPath || "none";
+  // Text over several lines has a box on each. It is one box cut up, with its
+  // corners at its two ends, or with `box-decoration-break: clone` each line's.
+  const lines = [...el.getClientRects()].filter((r) => r.width > 0);
+  let path = outlinePath(w, h, corners);
+  if (lines.length > 1) {
+    const all = el.getBoundingClientRect();
+    const k = w / all.width || 1; // (scaled by a transform or a zoom)
+    const clone =
+      style.getPropertyValue("box-decoration-break") === "clone" ||
+      style.getPropertyValue("-webkit-box-decoration-break") === "clone";
+    const from = style.direction === "rtl" ? [1, 2] : [0, 3]; // the first line's corners
+    path = lines
+      .map((r, i) => {
+        const [rw, rh] = [r.width * k, r.height * k];
+        const own = cornersOf(rw, rh).map((c, j) => {
+          const kept = from.includes(j) ? i === 0 : i === lines.length - 1;
+          return clone || kept ? c : { rx: 0, ry: 0, bend: 1 };
+        });
+        return outlinePath(rw, rh, own, (r.left - all.left) * k, (r.top - all.top) * k);
+      })
+      .join("");
+  } else if (clip === "none" && !corners.some(isBent)) {
+    return { round: corners.map((c) => roundFor(c.bend)) };
+  }
   // A clip from the page's own SVG comes along.
   const id = /^url\("?.*#([^")]+)/.exec(clip)?.[1];
   const own = id && document.getElementById(id);
   const def = own ? new XMLSerializer().serializeToString(own) : "";
   const value = own ? `url(#${id})` : clip;
   const quoted = value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w * SCALE}" height="${h * SCALE}" viewBox="0 0 ${w} ${h}">${def}<path d="${outlinePath(w, h, corners)}" style="clip-path:${quoted}"/></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w * SCALE}" height="${h * SCALE}" viewBox="0 0 ${w} ${h}">${def}<path d="${path}" style="clip-path:${quoted}"/></svg>`;
+  return { svg, round: [] };
 }

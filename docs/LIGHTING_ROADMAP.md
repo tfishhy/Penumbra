@@ -2115,6 +2115,9 @@ Plan: `clip-path` was ignored (1.7), and browsers have `corner-shape` now. A tag
   - **Test:** `outlines.spec.ts`, "a shadow follows the outline" and "goes with a clip-path that changes"; `mask-outline.test.ts`.
 - [x] **85.2 Smooth halos.** The wide shadows of all shapes, letters and icons too, came out in faint blocks: the coarse copies they are read from are smoothed by a cubic B-spline now.
   - **Test:** `outlines.spec.ts`, "a wide halo round a shape is smooth" (its slope changed by 2.3 levels at a texel's edge, now 0.7).
+- [x] **85.3 Text over several lines.** A `<mark data-depth>` that broke across two lines was one box round both, with the words beside it in its shadow. Its path has a loop for each line.
+  - The shape code finishes the slab by itself now, so the corners' maths left the core: 30.99 to 30.90 KB. (Folding the materials' table into a helper saved nothing, gzipped, and was dropped.)
+  - **Test:** `outlines.spec.ts`, "text over two lines is two pieces".
 
 Handoff (2026-12-22): Phases 29 to 84 are done; nothing is half done. Next: plan Phase 85. Notes:
 - Read CI for the last commit on `main` first. What failed on 2026-12-22 was in the tests and is fixed: fixed waits on a slow machine, and a pointer that Chromium remembers from an earlier test and tells a new page about (the cursor light comes on; see `tutorial-sun.spec.ts`).
@@ -2544,4 +2547,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 83.1 · textures without WebGPU are left alone by a scroll.
 - 2026-12-22 · 84.1 · a slider among the controls to copy. checkpoint: phases 83 and 84 (no ADR: no choice that outlives them).
 - 2026-12-22 · 84.2 · the switch and the choice work in right-to-left pages.
-- 2026-12-22 · 85.1, 85.2 · elements are lit by the outline CSS cuts; the wide shadows of shapes are smooth.
+- 2026-12-22 · 85.1, 85.2 · ad90162 · elements are lit by the outline CSS cuts; the wide shadows of shapes are smooth. Bench n=100 medium 480.7 ms (software).
+- 2026-12-22 · 85.3 · text over several lines is lit line by line; core 30.90 KB.

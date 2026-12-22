@@ -528,6 +528,8 @@ A box is lit by a formula: how far a point is from a rounded rectangle. CSS can 
 
 **The browser draws it.** Reading `polygon()`, `inset()`, `path()`, `shape()` and the rest would be a second CSS engine. Instead the edge of the box is written as an SVG path, and the element's own `clip-path` is put on that path. It works there as on a box, percentages too. The page isn't looked at: the picture is made from computed styles only.
 
+**Text over several lines** is a box on each, and the path has a loop for each.
+
 **Corners.** `corner-shape` bends a corner along a superellipse, `|u|ⁿ + |v|ⁿ = 1` with `n = 2^k`: a circle for `k = 1`, a squircle for 2, a straight cut for 0, and turned about to a hollow below 0.
 
 **Squircles are cheaper.** On its diagonal, a corner of radius `r` stays `r · (1 − 2^(−1/n))` from the box's corner, on each axis: 0.293 r for a circle, 0.159 r for a squircle. So a squircle passes where a circle of `0.159 / 0.293 = 0.54` of its radius does, and nowhere do the two differ by more than about 1 % of the radius. Up to 30 px that can't be seen, and the box keeps its fast formula.

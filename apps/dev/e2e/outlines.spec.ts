@@ -70,3 +70,25 @@ test("a wide halo round a shape is smooth", async ({ page }) => {
   const bends = row.slice(8).map((v, i) => Math.abs(v - 2 * (row[i + 4] ?? 0) + (row[i] ?? 0)) / 4);
   expect(Math.max(...bends)).toBeLessThan(1.3);
 });
+
+test("text over two lines is two pieces, not the box round both", async ({ page }) => {
+  await waitForScene(page, "/outlines.html");
+  await quiet(page);
+  const [first, second] = await page.evaluate(() =>
+    [...(document.querySelector("#mark")?.getClientRects() ?? [])].map((r) => ({
+      right: r.right,
+      left: r.left,
+      bottom: r.bottom,
+      width: r.width,
+    })),
+  );
+  if (!first || !second) throw new Error("the mark is on one line");
+  const [shaded, below, beside] = await at(page, [
+    [first.left + first.width / 2, first.bottom + 3],
+    [second.left + second.width / 2, second.bottom + 3],
+    [first.right - 60, second.bottom + 3], // under the box round both lines
+  ]);
+  expect(shaded).toBeLessThan(150);
+  expect(below).toBeLessThan(150);
+  expect(beside).toBeGreaterThan(205);
+});

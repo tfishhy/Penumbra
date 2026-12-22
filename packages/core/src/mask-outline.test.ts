@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bendOf, cornerCurve, outlinePath } from "./mask-outline.ts";
+import { bendOf, cornerCurve, outlinePath, roundFor } from "./mask-outline.ts";
 
 describe("bendOf", () => {
   it("reads the computed value, and is round without one", () => {
@@ -39,5 +39,13 @@ describe("outlinePath", () => {
   });
   it("makes radii that would overlap smaller", () => {
     expect(outlinePath(100, 60, all(100, 100, 0))).toBe(outlinePath(100, 60, all(30, 30, 0)));
+  });
+});
+
+describe("roundFor", () => {
+  it("leaves round corners, takes a squircle for a smaller one and a square one for none", () => {
+    expect(roundFor(1)).toBeCloseTo(1, 3);
+    expect(roundFor(2)).toBeCloseTo(0.57, 2);
+    expect(roundFor(Number.POSITIVE_INFINITY)).toBe(0);
   });
 });

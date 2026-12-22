@@ -12,8 +12,12 @@ import {
   type MaskRegistry,
   maskCode,
   maskSpan,
+  wantsMask,
 } from "./mask.ts";
 import { outlineOf } from "./mask-outline.ts";
+import type { Slab } from "./slab.ts";
+
+type Corners = NonNullable<Slab["radii"]>;
 
 /**
  * A shape's first cell and how many it takes side by side; `drawn` once its
@@ -112,38 +116,56 @@ export function createMaskRegistry(onReady: () => void): MaskRegistry {
     for (const el of [...shapes.keys()].filter(changed)) redraw(el);
   });
 
-  return {
-    slotFor(el) {
-      const known = shapes.get(el);
-      if (known !== undefined) return known?.drawn ? maskCode(known.slot, known.span) : undefined;
-      const { width, height } = el.getBoundingClientRect();
-      const place = take(maskSpan(width, height));
-      if (!place) return undefined; // atlas full
-      const s = { ...place, drawn: false, ticket: 0 };
-      shapes.set(el, s);
-      void rasterise(el, s);
-      if (isText(el)) texts.observe(el, { subtree: true, childList: true, characterData: true });
-      return undefined;
-    },
-    outlineFor(el, box) {
-      if (!(box instanceof HTMLElement)) return undefined; // (an SVG: "alpha")
-      const svg = outlineOf(box);
-      if (wants.get(el) !== svg) {
-        wants.set(el, svg);
-        sweep();
+  /** The place of a `data-depth-shape` element's shape. */
+  const slotFor = (el: Element): number | undefined => {
+    const known = shapes.get(el);
+    if (known !== undefined) return known?.drawn ? maskCode(known.slot, known.span) : undefined;
+    const { width, height } = el.getBoundingClientRect();
+    const place = take(maskSpan(width, height));
+    if (!place) return undefined; // atlas full
+    const s = { ...place, drawn: false, ticket: 0 };
+    shapes.set(el, s);
+    void rasterise(el, s);
+    if (isText(el)) texts.observe(el, { subtree: true, childList: true, characterData: true });
+    return undefined;
+  };
+
+  /** The place of the outline a box has by its CSS. */
+  const outlineFor = (el: Element, svg: string, w: number, h: number): number | undefined => {
+    if (wants.get(el) !== svg) {
+      wants.set(el, svg);
+      sweep();
+    }
+    let s = outlines.get(svg);
+    if (!s) {
+      const place = take(maskSpan(w, h));
+      if (place) {
+        s = { ...place, drawn: false, ticket: 0 };
+        outlines.set(svg, s);
+        void drawOutline(svg, s);
       }
-      let s = outlines.get(svg);
-      if (!s) {
-        const place = take(maskSpan(box.offsetWidth, box.offsetHeight));
-        if (place) {
-          s = { ...place, drawn: false, ticket: 0 };
-          outlines.set(svg, s);
-          void drawOutline(svg, s);
+    }
+    if (s?.drawn) has.set(el, s);
+    const shown = has.get(el);
+    return shown && maskCode(shown.slot, shown.span);
+  };
+
+  return {
+    shape(slab, el, box) {
+      let slot: number | undefined;
+      if (wantsMask(el)) slot = slotFor(el);
+      else if (box instanceof HTMLElement) {
+        const outline = outlineOf(box);
+        if (outline.svg) slot = outlineFor(el, outline.svg, box.offsetWidth, box.offsetHeight);
+        else if (slab.radii) {
+          // Small squircles: a box with the round corners that come nearest.
+          const { round } = outline;
+          slab.radii = slab.radii.map((r, i) => r * (round[i] ?? 1)) as unknown as Corners;
         }
       }
-      if (s?.drawn) has.set(el, s);
-      const shown = has.get(el);
-      return shown && maskCode(shown.slot, shown.span);
+      if (slot === undefined) return;
+      slab.mask = slot;
+      slab.radii = [0, 0, 0, 0]; // (its corners are in its shape)
     },
     takeReady() {
       const out = ready;
