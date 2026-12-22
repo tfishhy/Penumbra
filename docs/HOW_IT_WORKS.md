@@ -495,3 +495,11 @@ What goes on it? Not the header's shadow: shadows under several lights aren't se
 **What is around isn't above.** The floor is lower than the card the hole is in, so by the usual rule the card, which covers it, would shade all of it. Whatever comes before the hole in the page and is no higher than its rim is what it is cut into, and is passed over. What comes after it is in it, or on top.
 
 **Without WebGPU** an inset `box-shadow` is the same thing: the browser draws it outside of a blurred and moved copy of the box. The offsets and the blur are the engine's own numbers.
+
+## A round edge is a top that leans (Phase 68)
+
+A card that is tilted is lit by how far it leans: `n · ℓ − ℓ.z`, what its top gets of a light less what a level one would. An edge rounded over `b` px is a top that leans differently at every point, so the same formula lights it, given the lean at that point.
+
+**How far it leans.** For each axis apart: 0 until `b` px from the side, then growing to 1 at the side. For a circle of radius `b` that is `(x, y) / b`, which is exactly how the surface of a ball leans. For a box it is a pillow. The direction to the nearest side would seem the natural choice, but it jumps from one side to the next at the diagonals, and draws a crease from each corner like the lid of an envelope. Where a corner is rounder than the edge there is no such jump, and there the direction to the outline is used.
+
+**No line where it starts.** The eye is quick to find a place where a slope begins at once, even with no step in brightness (a Mach band). So where a flat top is left, the growth is squared: it starts from nothing.

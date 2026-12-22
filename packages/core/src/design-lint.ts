@@ -400,6 +400,23 @@ export const RULES: readonly LintRule[] = [
             ),
   },
   {
+    id: "bevel-value",
+    severity: "warning",
+    summary:
+      "data-bevel is how many px of an edge are round, 1 to 63; it needs a data-depth to be lit.",
+    check: ({ doc, at }) =>
+      doc.elements.flatMap((el) => {
+        const raw = el.attrs.get("data-bevel");
+        if (raw === undefined) return [];
+        const px = num(raw);
+        if (!(px >= 0 && px <= 63))
+          return [at(el, `data-bevel="${raw}" isn't a number of px from 1 to 63.`)];
+        return el.attrs.has("data-depth") || isComponent(doc.source, el)
+          ? []
+          : [at(el, "has a data-bevel but no data-depth, so nothing lights its edge.")];
+      }),
+  },
+  {
     id: "too-many-levels",
     severity: "info",
     summary:

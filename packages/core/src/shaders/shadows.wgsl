@@ -759,7 +759,7 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   // (A top that leans is lit unevenly all over: tilt.wgsl.)
   var lean = vec2f(0.0);
   if (TILT) {
-    lean = leanOf(index);
+    lean = leanAt(index, p);
   }
   let leans = any(lean != vec2f(0.0));
   if (leans) {

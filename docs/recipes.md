@@ -363,17 +363,17 @@ A radio: the dial, the tray of keys, the switches and the grille are holes in it
     <input type="range" id="tune" …>  <!-- over it, with opacity: 0 -->
   </div>
   <div class="keys" data-depth="-8">
-    <button data-depth="13" data-depth-press="4">1</button> …
+    <button data-depth="13" data-depth-press="4" data-bevel="9">1</button> …
   </div>
   <label>Dial light
     <span class="track" data-depth="-6">
-      <input type="checkbox" id="dial-light"><i class="knob" data-depth="9"></i>
+      <input type="checkbox" id="dial-light"><i class="knob" data-depth="9" data-bevel="14"></i>
     </span>
   </label>
 </section>
 ```
 
-What is in a hole counts from its floor: a key at 13 in a tray at −8 stands 5 px above the face, and at 4, pressed, it is 4 px below. Give each floor a colour a little darker than the face; the shade does the rest. Shallow is enough: 3 to 5 px for a field, 6 for a switch, 9 for something as large as the dial. The controls are the browser's own, so the keyboard works; keep a visible `:focus-visible` outline on what holds them. The whole page is `apps/dev/desk.html`.
+What is in a hole counts from its floor: a key at 13 in a tray at −8 stands 5 px above the face, and at 4, pressed, it is 4 px below. `data-bevel` rounds the keys, and makes the 28 px knobs balls. Give each floor a colour a little darker than the face; the shade does the rest. Shallow is enough: 3 to 5 px for a field, 6 for a switch, 9 for something as large as the dial. The controls are the browser's own, so the keyboard works; keep a visible `:focus-visible` outline on what holds them. The whole page is `apps/dev/desk.html`.
 
 ![The radio by day, and at night with its dial lit](images/recipes/radio.png)
 

@@ -63,6 +63,8 @@ export interface Slab {
    * tangent). Default: level.
    */
   lean?: number[];
+  /** Px of its edge that are round (data-bevel, tilt.wgsl). Default 0: the material's own. */
+  bevel?: number;
   /**
    * Per-corner radii, CSS order: top-left, top-right, bottom-right,
    * bottom-left. Overrides `radius` (which stays the fallback). Default:

@@ -50,6 +50,14 @@ describe("cssShadow", () => {
     );
   });
 
+  it("rounds an edge: light inside the near one, shade inside the far; a bowl the other way", () => {
+    const list = (gap: number) => cssShadow(gap, 1, [sun], null, true, 10).split(/, (?=inset)/);
+    const [light = "", shade = ""] = list(8).slice(-2);
+    expect(light).toBe("inset 2.8px 2.8px 8px rgb(255 255 255 / 0.32)");
+    expect(shade).toBe("inset -2.8px -2.8px 8px rgb(0 0 0 / 0.24)");
+    expect(list(-8).slice(-2)[0]).toBe("inset -2.8px -2.8px 8px rgb(255 255 255 / 0.32)");
+  });
+
   it("uses the light's shadow colour", () => {
     expect(cssShadow(8, 1, [{ ...sky, shadowColor: "#0a1226" }])).toBe(
       "0px 0px 16px rgb(10 18 38 / 0.2)",

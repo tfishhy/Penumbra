@@ -93,6 +93,29 @@ export function edgeLight(dx: number, dy: number, strength: number): string | nu
 }
 
 /**
+ * A round edge (data-bevel; tilt.wgsl) `bevel` px wide, under a light whose
+ * shadow falls along (dx, dy): light inside the edge that faces it, shade
+ * inside the far one. Cut in (`side` −1), the other way round.
+ */
+export function roundEdge(
+  bevel: number,
+  dx: number,
+  dy: number,
+  strength: number,
+  side = 1,
+): string[] {
+  const len = Math.hypot(dx, dy);
+  if (!(bevel > 0) || len < 0.05 || strength <= 0) return [];
+  const at = (k: number) =>
+    `inset ${round((k * bevel * dx) / len)}px ${round((k * bevel * dy) / len)}px ${round(bevel * 0.8)}px`;
+  const alpha = (k: number) => round(Math.min(k * strength, 1) * 100) / 100;
+  return [
+    `${at(0.4 * side)} rgb(255 255 255 / ${alpha(0.8)})`,
+    `${at(-0.4 * side)} rgb(0 0 0 / ${alpha(0.6)})`,
+  ];
+}
+
+/**
  * The box-shadow list for an element `gap` px above its lit parent, made of
  * a material blocking `opacity` of the light: one shadow per directional or
  * ambient light. When nothing casts, a transparent shadow: unlike "none",
@@ -104,6 +127,7 @@ export function cssShadow(
   lights: readonly Light[],
   tint: GlassTint | null = null,
   edges = true,
+  bevel = 0,
 ): string {
   // Cut in (a depth below 0): what is lit in there is the shadow its opening
   // would cast on its floor (well.wgsl), and an inset shadow is all but that.
@@ -136,6 +160,7 @@ export function cssShadow(
     );
   }
   if (edges && edge && layers.length) layers.push(edge); // after the shadows
+  if (key && layers.length) layers.push(...roundEdge(bevel, ex, ey, key.strength, inset ? -1 : 1));
   return layers.length ? layers.join(", ") : NO_SHADOW;
 }
 
@@ -246,6 +271,8 @@ export interface LampBox {
   radius?: number;
   /** Coloured glass: its shadow's tint (glassShade); `opacity` is then max(b). */
   tint?: GlassTint | null;
+  /** Px of its edge that are round (data-bevel). */
+  bevel?: number;
 }
 
 /** An RGB triple, 0..1. */
@@ -356,6 +383,7 @@ export function lampShadow(
       const side = cutIn ? -1 : 1;
       const edge = edgeLight(side * mx, side * my, l.strength * extended.reach);
       if (edge) edges.push(edge);
+      edges.push(...roundEdge(box.bevel ?? 0, mx, my, l.strength * extended.reach, side));
       continue;
     }
     // Lamps, spots and the cursor: a point light.
@@ -393,6 +421,9 @@ export function lampShadow(
       l.strength * reach,
     );
     if (edge) edges.push(edge);
+    edges.push(
+      ...roundEdge(box.bevel ?? 0, cast.cx - box.cx, cast.cy - box.cy, l.strength * reach, side),
+    );
     layers.push(
       `${cutIn ? "inset " : ""}${round(cast.cx - box.cx)}px ${round(cast.cy - box.cy)}px ${round(cast.sigma * BLUR_PER_SIGMA)}px ${round(side * spread)}px rgb(${shadowRgb(l.shadowColor, box.tint)} / ${alpha})`,
     );
@@ -1493,6 +1524,7 @@ const WATCHED: MutationObserverInit = {
   attributeFilter: [
     "data-depth",
     "data-material",
+    "data-bevel",
     "data-emission",
     "data-transmission",
     "data-light",
@@ -1670,8 +1702,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       if (!shade?.tint && !e.own) continue;
       now.add(e.el);
       const shadow = shade?.tint
-        ? cssShadow(e.z - e.receiverZ, shade.opacity, lights, shade.tint)
-        : cssShadow(e.z - e.receiverZ, e.opacity, lights);
+        ? cssShadow(e.z - e.receiverZ, shade.opacity, lights, shade.tint, true, e.bevel)
+        : cssShadow(e.z - e.receiverZ, e.opacity, lights, null, true, e.bevel);
       if (e.el.style.getPropertyValue("--penumbra-shadow") !== shadow)
         e.el.style.setProperty("--penumbra-shadow", shadow);
     }
@@ -1716,6 +1748,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     opacity: number;
     /** Its opacity is its own (data-transmission), not its depth rule's. */
     own: boolean;
+    /** Px of its edge that are round (data-bevel). */
+    bevel: number;
     /** Glass's colour (for its tinted shadow), else null. */
     albedo: Rgb | null;
     box: LampBox | null;
@@ -1747,6 +1781,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
             z: e.z,
             receiverZ: e.receiverZ,
             opacity: e.opacity,
+            bevel: e.bevel,
           }
         : null;
     });
@@ -1884,6 +1919,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       // Glass's colour tints the light through it (a style read).
       const albedo =
         opacity > 0 && opacity < 1 ? parseColor(getComputedStyle(shown).backgroundColor) : null;
+      const bevel = el.dataset.depthShape ? 0 : Number(el.dataset.bevel) || 0;
       const old = before.get(el);
       before.delete(el);
       lit.push({
@@ -1892,7 +1928,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
         z,
         receiverZ,
         opacity,
-        own: token || transmission !== undefined,
+        own: token || transmission !== undefined || bevel > 0,
+        bevel,
         albedo,
         box: null,
         shadow: old?.shadow ?? "",

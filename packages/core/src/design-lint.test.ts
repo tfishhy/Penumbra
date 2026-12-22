@@ -141,6 +141,13 @@ describe("lint_depth rules", () => {
     expect(ids(`<div data-depth="-4" class="shadow-inner"></div>`)).toEqual(["class-shadow"]);
   });
 
+  it("checks a round edge", () => {
+    expect(ids(`<div data-depth="8" data-bevel="12"></div>`)).toEqual([]);
+    expect(ids(`<div data-depth="8" data-bevel="round"></div>`)).toEqual(["bevel-value"]);
+    expect(ids(`<div data-depth="8" data-bevel="90"></div>`)).toEqual(["bevel-value"]);
+    expect(ids(`<div data-bevel="12"></div>`)).toEqual(["bevel-value"]);
+  });
+
   it("suggests hover and press for raised buttons and links", () => {
     const f = lintHtml(`<a href="/" data-depth="4">Go</a><input type="submit" data-depth="4">`);
     expect(f.map((x) => x.rule)).toEqual(["interactive-no-hover", "interactive-no-hover"]);

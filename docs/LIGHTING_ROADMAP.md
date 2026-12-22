@@ -1906,11 +1906,31 @@ Plan: everything the engine lights stands on the page. Half of what an interface
 - Unit: core 669, MCP 57; lint and types clean. Core and renderer 30.94 KB gzip with WebGPU, 21.84 KB without. Room came from the names given to GPU objects for debugging: pipelines are named by their entry point now, the rest not at all.
 - ADR 0046. HOW_IT_WORKS ("A hole is a shadow turned round"), api.md, recipes.md, REBRIEF and the skill updated.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 to 63. So is Phase 64. So is Phase 65. So are Phases 66 and 67. Next: Phase 68. Notes:
+## Phase 68 — Edges as round as you like
+
+Plan: every element has the same edge, a hard one 1 to 2 px wide. A key, a knob or a soap-bar of a button is rounded over a good part of its width, and that is what the eye takes for a thing to press. `data-bevel` says how many px of it.
+
+- decision: in px, on the element, not as a material: a round edge is a shape, and any material can have one.
+- decision: it reuses what makes a card that leans catch the light (Phase 56). A rounded top is one that leans a little differently at every point.
+
+- [x] **68.1 The round edge.** Bright where it turns to a light, darker where it turns away; as wide as a round element's radius, the element is a ball. Cut in, a bowl. [Image](images/roadmap/68.1-bevel.png).
+  - **Bench:** n=100 medium 567 and 541 ms with it, 528 and 541 without, by turns: within what one run differs from the next.
+  - **Test:** `bevel.spec.ts`; `tilt-gpu.test.ts`, "packs a round edge".
+- [x] **68.2 The same without WebGPU.** Two inset shadows, light and shade, as wide as the edge.
+  - **Test:** `bevel.spec.ts`, "(renderer=css)"; `css-renderer.test.ts`, "rounds an edge".
+- [x] **68.3 The checker, the skill, the references; the radio's knobs and keys.** `bevel-value` names a width that can't be, or an edge nothing lights.
+  - **Test:** `design-lint.test.ts`, "checks a round edge".
+
+### Checkpoint: Phase 68
+
+- Unit: core 672, MCP 57; lint and types clean. Core and renderer 30.97 KB gzip with WebGPU, 22.01 KB without.
+- No ADR: it is Phase 56's light with another lean. HOW_IT_WORKS ("A round edge is a top that leans"), api.md, recipes.md and the skill updated.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 to 63. So is Phase 64. So is Phase 65. So are Phases 66 to 68. Next: plan Phase 69. Notes:
 - Read CI for the last commit on `main` first: the full browser suite has not finished on anything since ac89acd (65.2, a change in the shadow loop). What failed in CI before it is fixed (65.5).
 - `popups.ts` marks what opens over the page and lifts bars over what scrolls under them. When a test finds something lit that it didn't mark, start there. Try a change to it on real libraries: a page for each with esbuild, outside of the repository, takes minutes.
 - `playwright test home` runs everything when the checkout is under `/home`: name files as `e2e/home.spec.ts`.
-- Nothing is half done. The core has 0.08 KB left under its budget, so room comes first if the phase touches it.
+- Nothing is half done. The core has 0.03 KB left under its budget, so room comes first if the phase touches it.
 - What cost a lot to find on 2026-12-22: in WGSL `select()` runs both sides, so guard costly code with `if`; `gpu` in `stats()` is the last frame drawn, so change something before each reading; a page's canvas is not finished when its frame is counted (`quiet` and `advance` in `e2e/pixels.ts` wait for the GPU).
 - Try new work on real libraries, not only on test pages: Shoelace and Material showed most of the faults of Phases 54 and 62.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
@@ -2311,3 +2331,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · checkpoint: phase 66.
 - 2026-12-22 · 67.1 to 67.3 · what is cut into the page: a depth below 0, without WebGPU too, and letters.
 - 2026-12-22 · 67.4, 67.5 · the checker and the skill know what is cut in; a radio in the gallery. checkpoint: phase 67.
+- 2026-12-22 · 68.1 to 68.3 · round edges: keycaps, knobs, bowls, without WebGPU too. checkpoint: phase 68.

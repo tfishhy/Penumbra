@@ -127,6 +127,8 @@ Glass and frosted panels with a tint: the engine keeps text contrast as the CSS 
 
 Fine control, each 0..1: `data-roughness`, `data-metalness`, `data-transmission`.
 
+The edge: `data-bevel="8"` rounds it over that many px. A key or a chunky button takes 6 to 12; a knob, half its width (then it is a ball); a cut-in tray or slot becomes a bowl. For things you press or hold, not for cards of text: the label has to stay on the flat part. One kind of round edge on a page.
+
 ## Lights
 
 Start with **no `lights`**: the theme's sun (upper left) and sky fit almost every app. Use `theme: "auto"` to follow the user's dark mode, or `theme: "page"` if the site has a theme switch of its own (a `dark` class on `<html>`, say): it follows what the page shows. Give a light the brand's colour with the variable it already has: `data-light="var(--brand)"`. For a story told down the page, `time: ["6:30", "21:30"]` lets the sun cross it with the scroll; `time: "now"` is the visitor's own hour. Then, only with a reason:

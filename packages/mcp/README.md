@@ -99,6 +99,7 @@ It returns one line per finding: severity, rule id, line, element and advice. Th
 | `unlit-dialog` | warning | A `<dialog>` or popover with lit elements on it and no `data-depth` of its own: they stay unlit. |
 | `switch-target` | info | A light's `switch` (or `data-light-switch`, `night-switch`) names an id that isn't in the markup. |
 | `chase-many` | info | More than one `data-light-chase`. |
+| `bevel-value` | warning | `data-bevel` isn't a number from 1 to 63, or its element has no `data-depth`. |
 | `too-many-levels` | info | More than `maxLevels` distinct heights; depth reads as hierarchy. |
 | `interactive-no-hover` | info | A raised button or link without hover and press heights (a suggestion). |
 
