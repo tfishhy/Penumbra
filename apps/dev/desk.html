@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A radio on the desk | Penumbra</title>
+    <meta name="description" content="A radio's front with its dial, switches and slots cut into it, lit by the window beside it." />
+    <link rel="icon" type="image/svg+xml" href="./penumbra.svg" />
+    <!-- Roadmap 67: what has a depth below 0 is cut into what it is on. The
+         window's light throws the wall's shadow in; no inset box-shadow. -->
+    <style>
+      :root { color-scheme: light; }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; background: #b9a98f; color: #2c251c; font: 15px/1.4 "Helvetica Neue", Arial, sans-serif; }
+      main { max-width: 760px; margin: 0 auto; padding: 64px 24px; }
+      .radio { padding: 32px; border-radius: 26px; background: #e9e1d0; display: grid; gap: 26px; }
+      h1 { margin: 0; font-size: 17px; font-weight: 600; }
+      h1 span { font-weight: 400; color: #665b4a; }
+      .dial { position: relative; height: 104px; border-radius: 12px; background: #d8c9a6; padding: 16px 22px; display: flex;
+        justify-content: space-between; align-items: flex-end; font-variant-numeric: tabular-nums; font-size: 14px; color: #463c2c; }
+      .needle { position: absolute; left: 41%; top: 10px; bottom: 10px; width: 5px; border-radius: 3px; background: #c2391b; }
+      .row { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; align-items: start; }
+      .search { width: 100%; border: 0; border-radius: 14px; background: #ded4bf; padding: 15px 18px; font: inherit; color: inherit; }
+      .search::placeholder { color: #665b4a; }
+      .set { display: grid; gap: 14px; }
+      label.sw { display: flex; justify-content: space-between; align-items: center; }
+      .track { position: relative; width: 68px; height: 36px; border-radius: 18px; background: #cfc3aa; }
+      .track input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; z-index: 1; width: 100%; height: 100%; }
+      .thumb { position: absolute; left: 4px; top: 4px; width: 28px; height: 28px; border-radius: 50%; background: #f5f0e4; transition: translate 0.2s; }
+      .track:has(:checked) { background: #7f9a63; }
+      :checked + .thumb { translate: 32px 0; }
+      .track:has(:focus-visible) { outline: 2px solid #2c251c; outline-offset: 3px; }
+      .tray { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 12px; border-radius: 18px; background: #cdbfa2; }
+      .tray button { border: 0; border-radius: 9px; padding: 16px 0; font: inherit; font-weight: 600; background: #f1eadb; color: inherit; cursor: pointer; }
+      .grille { display: grid; grid-template-columns: repeat(12, 1fr); gap: 8px; }
+      .grille i { height: 74px; border-radius: 6px; background: #a99b80; }
+      @media (max-width: 620px) { .row { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <penumbra-scene theme="light">
+      <main>
+        <section class="radio" data-depth="16" data-material="plastic" aria-label="Radio">
+          <h1>Kestrel 4 <span>table radio</span></h1>
+          <div class="dial" data-depth="-9">
+            <span>88</span><span>92</span><span>96</span><span>100</span><span>104</span><span>108</span>
+            <div class="needle" data-depth="4"></div>
+          </div>
+          <div class="row">
+            <input class="search" data-depth="-5" aria-label="Find a station" placeholder="Find a station" />
+            <div class="set">
+              <label class="sw">Bass <span class="track" data-depth="-6"><input type="checkbox" checked /><i class="thumb" data-depth="8"></i></span></label>
+              <label class="sw">Sleep timer <span class="track" data-depth="-6"><input type="checkbox" /><i class="thumb" data-depth="8"></i></span></label>
+            </div>
+          </div>
+          <div class="tray" data-depth="-8">
+            <button type="button" data-depth="10" data-depth-press="3">1</button>
+            <button type="button" data-depth="10" data-depth-press="3">2</button>
+            <button type="button" data-depth="10" data-depth-press="3">3</button>
+            <button type="button" data-depth="10" data-depth-press="3">4</button>
+          </div>
+          <div class="grille" aria-hidden="true">
+            <i data-depth="-7"></i><i data-depth="-7"></i><i data-depth="-7"></i><i data-depth="-7"></i><i data-depth="-7"></i><i data-depth="-7"></i>
+            <i data-depth="-7"></i><i data-depth="-7"></i><i data-depth="-7"></i><i data-depth="-7"></i><i data-depth="-7"></i><i data-depth="-7"></i>
+          </div>
+        </section>
+      </main>
+    </penumbra-scene>
+    <output id="status" style="position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; overflow: hidden"></output>
+    <script>
+      // ?renderer=css shows it as a browser without WebGPU does.
+      if (new URLSearchParams(location.search).get("renderer") === "css")
+        Object.defineProperty(navigator, "gpu", { value: undefined });
+    </script>
+    <script type="module">
+      import "penumbra-light/element";
+
+      const el = document.querySelector("penumbra-scene");
+      el.lights = [
+        { type: "directional", angle: 128, elevation: 38, softness: 0.35, temperature: 4600, strength: 0.42 },
+        { type: "ambient", strength: 0.3 },
+      ];
+      // For the tests: the scene, and when it is ready.
+      window.penumbra = el.scene;
+      await window.penumbra.ready;
+      const status = document.querySelector("#status");
+      status.dataset.state = "ready";
+      status.textContent = "Lit";
+    </script>
+  </body>
+</html>

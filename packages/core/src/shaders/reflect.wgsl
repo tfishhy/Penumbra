@@ -43,12 +43,13 @@ fn reflected(c: vec4f, p: vec2f, tile: u32, r: Receiver) -> vec4f {
   }
   var col = vec3f(0.0); // premultiplied reflection colour
   var a = 0.0; // its opacity
+  let rim = rimAt(p, tile, r.topZ, r.top); // (what a hole is in is around it, not over it)
   let count = tileCounts[tile] & 0xffffu; // the high bits: lights (bin.wgsl)
   for (var i = 0u; i < count; i++) {
     let index = tileSlabs[tile * MAX_PER_TILE + i];
     let s = slab(index);
-    let gap = s.params.y - r.topZ;
-    if (gap <= 0.5) {
+    let gap = s.params.y - rim;
+    if (gap <= 0.5 || s.params.w < 0.0) {
       continue; // at or below the surface seen here: nothing to reflect
     }
     let q = p - vec2f(0.0, REFLECT_DROP * gap);

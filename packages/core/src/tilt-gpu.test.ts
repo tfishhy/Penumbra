@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { packSlabs, type Slab } from "./slab.ts";
-import { packLean } from "./tilt-gpu.ts";
+import { pack } from "./tilt-gpu.ts";
 
 it("packs how a slab leans over its colour, and leaves the level ones", () => {
   const slab: Slab = { x: 0, y: 0, width: 10, height: 10, radius: 0, z: 8, albedo: [1, 0.5, 0] };
@@ -10,7 +10,7 @@ it("packs how a slab leans over its colour, and leaves the level ones", () => {
     { ...slab, lean: [0, 0, 0.001, 1, 0.5] },
   ];
   const data = packSlabs(slabs);
-  packLean(slabs, data);
+  pack(slabs, data);
   const look = (i: number) => [...data.slice(i * 16 + 8, i * 16 + 11)];
   expect(look(0)).toEqual([1, 0.5, 0]);
   // leanOf and leanPoint in tilt.wgsl read them back.

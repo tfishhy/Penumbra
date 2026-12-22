@@ -33,7 +33,7 @@ fn occlusionAt(q: vec2f, z: f32, soft: f32) -> vec3f {
     if (inside <= 0.0) {
       continue;
     }
-    let opacity = s.params.w;
+    let opacity = max(s.params.w, 0.0); // (below 0: a hole, well.wgsl)
     var block = vec3f(opacity);
     if (TINT && opacity < 1.0 && opacity > 0.0) {
       block = 1.0 - (1.0 - opacity) * glassFilter(index);
@@ -99,6 +99,7 @@ fn fs_haze(@builtin(position) frag: vec4f) -> @location(0) vec4f {
   let r = receiverAt(p, tile, u.pxPerCss);
   // The surface most of the cell centre is on.
   let z = select(r.belowZ, r.topZ, r.cover >= 0.5);
+  let rim = rimAt(p, tile, z, r.top); // (what a hole is in is around it, not over it)
   let noise = hazeNoise(floor(p / HAZE_CELL));
   var air = vec3f(0.0);
   for (var li = 0u; li < u.lightCount; li++) {
@@ -122,7 +123,7 @@ fn fs_haze(@builtin(position) frag: vec4f) -> @location(0) vec4f {
       reach *= l.color.w * beamReach(li, p, lp) * (h2 + dot(p - lp, p - lp)) / h2;
     }
     if (reach > 0.0) {
-      air += airLight(p, z, l, lp, reach, noise);
+      air += airLight(p, rim, l, lp, reach, noise);
     }
   }
   return vec4f(air, z);

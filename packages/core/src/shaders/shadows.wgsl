@@ -101,7 +101,7 @@ fn receiverAt(p: vec2f, tile: u32, pxPerCss: f32) -> Receiver {
       continue;
     }
     let z = s.params.y;
-    if (z > r.topZ) {
+    if (z > r.topZ || isWell(s, r.topZ)) {
       if (r.cover >= 1.0) {
         // The previous top fully covers the pixel: it's underneath.
         r.belowZ = r.topZ;
@@ -242,7 +242,12 @@ fn visibility(p: vec2f, z: f32, tile: u32, l: Light, lp: vec2f, owner: i32) -> v
   for (var i = 0u; i < count; i++) {
     let index = tileSlabs[tile * MAX_PER_TILE + i];
     let s = slab(index);
-    if (s.params.y <= z || i32(index) == owner || z < floor(s.params.z / 512.0)) {
+    let hole = wellLight(p, z, index, s, l, lp);
+    if (hole >= 0.0) {
+      v *= hole; // cut into the page, or what that is cut into (well.wgsl)
+      continue;
+    }
+    if (s.params.y <= z || i32(index) == owner || max(z, 0.0) < floor(s.params.z / 512.0)) {
       continue; // level with or below the receiver, or the light itself, or
       // in a box that clips it, and the receiver is lower than that: outside
     }
@@ -735,7 +740,11 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       at = leanPoint(u32(index), s, p);
     }
     surf = surfaceAt(at, s, m, sd);
+    if (s.params.w < 0.0) {
+      surf.normal = vec3f(-surf.normal.xy, surf.normal.z); // a hole's walls face inward
+    }
   }
+  _ = rimAt(p, tile, z, index); // which holes p is in, for visibility()
   // Glass and frosted glass (m.b.y = transmission), not alpha-shaped slabs.
   var glass = GlassEdge(vec2f(0.0), 0.0);
   if (GLASS && index >= 0 && m.b.y > 0.0 && m.b.w <= 0.0) {
@@ -1025,7 +1034,8 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   // would hide it. Glass reflects only its opaque share (its colour comes
   // from what's behind it, and a white lift would wash it out).
   if (lift > 0.0 && index >= 0 && z > 0.0 && m.b.w <= 0.0) {
-    let opacity = slab(u32(index)).params.w;
+    let blocks = slab(u32(index)).params.w;
+    let opacity = select(blocks, 1.0, blocks < 0.0);
     glow += vec3f(min(lift, 1.0) * liftAt(z) * opacity * max(k.r, max(k.g, k.b)));
   }
   // Text on this top keeps its contrast (roadmap 9.1): away from the rim
@@ -1192,7 +1202,7 @@ fn dither(lit: vec4f, px: vec2f) -> vec4f {
 
 // Marks a texel near a slab edge: interpolating it onto neighbouring pixels
 // could put one surface's light on another surface (see fs_composite).
-const MIXED = -1.0;
+const MIXED = -1e4;
 
 struct LowresOut {
   // Premultiplied colour (rgba16float).
@@ -1249,7 +1259,7 @@ fn fs_lowres(@builtin(position) frag: vec4f) -> LowresOut {
 // bevel, so within the band): rims are always shaded exactly.
 //
 // So: one textureGather reads the 4 heights; if they agree (and none is
-// MIXED, −1), one hardware-filtered sample gives the bilinear colour. Only
+// MIXED), one hardware-filtered sample gives the bilinear colour. Only
 // pixels in a thin band around edges fall back to working out their surface
 // and shading exactly at full resolution.
 //
@@ -1263,7 +1273,7 @@ fn fs_lowres(@builtin(position) frag: vec4f) -> LowresOut {
 fn upsampled(uv: vec2f) -> bool {
   // The same 2×2 footprint that bilinear filtering uses.
   let z4 = textureGather(0, surfaces, lightingSampler, uv);
-  return z4.x >= 0.0 && all(abs(z4 - z4.x) < vec4f(0.25));
+  return z4.x > MIXED * 0.5 && all(abs(z4 - z4.x) < vec4f(0.25));
 }
 
 @fragment

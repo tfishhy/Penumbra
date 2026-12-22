@@ -7,7 +7,7 @@
 const LEAN = 0.5;
 
 // The level part of its top's normal: how far it leans to the right and down
-// the screen, as sines. Packed over its colour (packLean in tilt-gpu.ts).
+// the screen, as sines. Packed over its colour (pack in tilt-gpu.ts).
 fn leanOf(i: i32) -> vec2f {
   if (i < 0) {
     return vec2f(0.0);

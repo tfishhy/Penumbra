@@ -486,3 +486,12 @@ What goes on it? Not the header's shadow: shadows under several lights aren't se
 
 **What stays.** A header is over the cards that scroll under it, one after the other. Raising it only while something taller is under it would make its shadow jump as cards come and go. So the question isn't what is under it but what *can be*: scrolling moves things straight up and down, so anything that shares some of its width and that the page scrolls far enough to bring there. It stands 3 px over the highest of those, always. For a `sticky` element only what is in the same container counts, as it never leaves that.
 
+## A hole is a shadow turned round (Phase 67)
+
+**The question.** A search field sunk 6 px into a card: which points of its floor does the sun reach? Those from which a ray to the sun leaves through the opening instead of meeting a wall.
+
+**The answer is already there.** Think of a plate exactly as large as the opening, lying where the opening is. A point is in that plate's shadow if its ray to the sun meets the plate. That is the same ray and the same outline, so *the light on a hole's floor is the shadow its opening would cast*: `light = cover(opening at the rim, seen from the floor)`. The cover of a blurred, moved and scaled rounded box is what the engine works out for every shadow, soft edges, lamps and all. Under the sky it is the box blurred in place, which leaves half the light at the foot of a wall and a quarter in a corner: what is called ambient occlusion.
+
+**What is around isn't above.** The floor is lower than the card the hole is in, so by the usual rule the card, which covers it, would shade all of it. Whatever comes before the hole in the page and is no higher than its rim is what it is cut into, and is passed over. What comes after it is in it, or on top.
+
+**Without WebGPU** an inset `box-shadow` is the same thing: the browser draws it outside of a blurred and moved copy of the box. The offsets and the blur are the engine's own numbers.

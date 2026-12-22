@@ -22,6 +22,10 @@ export function minifyWgsl(source: string): string {
       // (identifiers and keywords stay separated: only spaces next to a
       // symbol go).
       .replace(/\s*([=+\-*/<>,;:{}()[\]!&|%^~.@])\s*/g, "$1")
+      // 1.0 is 1., 0.5 is .5, and a vector of zeros needs none written.
+      .replace(/(?<![\w.])(\d+)\.0(?![\d\w])/g, "$1.")
+      .replace(/(?<![\w.])0\.(?=\d)/g, ".")
+      .replace(/\b(vec[234]f)\(0\.\)/g, "$1()")
   );
 }
 

@@ -8,7 +8,7 @@ export { default } from "./shaders/tilt.wgsl?raw";
  * Adds how each slab leans to its packed data (packSlabs): over its colour,
  * in steps of 2 (leanOf in tilt.wgsl).
  */
-export function packLean(slabs: readonly Slab[], data: Float32Array): void {
+export function pack(slabs: readonly Slab[], data: Float32Array): void {
   slabs.forEach(({ lean }, i) => {
     if (!lean) return;
     const o = i * SLAB_FLOATS + 8;

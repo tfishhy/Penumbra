@@ -71,6 +71,8 @@ interface Entry {
   lifts: boolean;
   /** Absolute height (data-depth plus the nearest lit ancestor's). */
   z: number;
+  /** Its own data-depth: below 0 it is cut into what it is on. */
+  depth: number;
   /**
    * Corner radii, CSS order (top-left, top-right, bottom-right,
    * bottom-left): a px value, or a percentage of the shorter side.
@@ -472,11 +474,14 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       );
     }
   };
-  /** An entry's current height: its resting z plus its chain's lifts. */
-  const zNow = (e: Entry) => {
+  /**
+   * An entry's current height: its resting z plus its chain's lifts. And how
+   * far it is cut into what it is on, by its own depth (or a press).
+   */
+  const heights = (e: Entry) => {
     let z = e.z + (follow?.raised(e.el) ?? 0);
     if (lifts) for (const el of e.chain) z += lifts.offset(el);
-    return z;
+    return { z, sunk: Math.max(-e.depth - (lifts?.offset(e.el) ?? 0), 0) };
   };
 
   // --- Scan: find elements and cache their costly properties ----------------
@@ -536,7 +541,8 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       const parentZ = litParent ? (zOf.get(litParent) ?? 0) : 0;
       const own = getComputedStyle(el);
       const depth = el.dataset.depth ?? "";
-      const z = parentZ + (Number.parseFloat(inStyle(depth, own)) || 0);
+      const rise = Number.parseFloat(inStyle(depth, own)) || 0;
+      const z = parentZ + rise;
       if (depth.includes("var(")) tokens = true;
       zOf.set(el, z);
       nextScanned.set(el, { z, entry: null });
@@ -594,6 +600,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         on: litParent,
         lifts: el.matches(LIFTS),
         z,
+        depth: rise,
         radii,
         zoom: zoomOf(el),
         uneven: radii.some((r) => r.value !== r0?.value || r.percent !== r0?.percent),
@@ -766,7 +773,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       width,
       height,
       radius,
-      z: zNow(e),
+      ...heights(e),
       floor: e.floor,
       fixed,
       material: e.material,
@@ -815,7 +822,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
             slabs[i] = toSlab(e, scrollX, scrollY);
             changed = true;
           } else if (lifted && e.chain.length > 0 && slabs[i]) {
-            slabs[i] = { ...(slabs[i] as Slab), z: zNow(e) };
+            slabs[i] = { ...(slabs[i] as Slab), ...heights(e) };
             changed = true;
           }
         }

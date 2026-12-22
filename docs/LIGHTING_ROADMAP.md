@@ -1881,6 +1881,23 @@ Plan: the engine is right with component libraries now (Phases 63 to 65). What t
 - Unit: core 663, MCP 57; lint and types clean. Core and renderer 30.93 KB gzip with WebGPU, 21.70 KB without.
 - No ADR. recipes.md, frameworks.md and the skill updated.
 
+## Phase 67 — What is cut into the page
+
+Plan: everything the engine lights stands on the page. Half of what an interface is made of goes the other way: a search field, a switch's track, a slider's groove, a tray of buttons, a letter stamped in a card. With `data-depth` below 0 an element was lower than what it is in, and simply not lit.
+
+- decision: a negative `data-depth`, not a new attribute. It is the same scale going on below 0, heights still add up, and hover, press, variables and the bindings need nothing new.
+
+- [x] **67.1 Walls, a floor, and light that gets in.** A hole's floor sees a light where the ray to it leaves through the opening, which is where a slab as large as the opening would block it. So a hole is a shadow turned round, and costs what one does. What is in it (a knob, keys) casts its shadow on the floor and stands in the wall's; the far wall catches the light. [Image](images/roadmap/67.1-cut-in.png).
+  - decision: packed over the slab's opacity, which a hole has no use for: no more bytes in the shadow loops. The shader for it is loaded with a page's first hole.
+  - **Bench:** n=100 medium 510 and 551 ms with it, 528 and 517 without, by turns: no difference on a page with no holes.
+  - **Test:** `cut-in.spec.ts`; `well-gpu.test.ts`.
+- [x] **67.2 The same without WebGPU.** An inset `box-shadow` is a blurred opening too: the same numbers, from the sun, the sky and every lamp.
+  - **Test:** `cut-in.spec.ts`, "(renderer=css)"; `css-renderer.test.ts`.
+- [x] **67.3 Letters and icons cut in.** With `data-depth-shape`, the opening is the letters. [Image](images/roadmap/67.3-letters.png). With WebGPU only: CSS has no inset text shadow, so there the letters are flat.
+  - **Test:** `cut-in.spec.ts`, "letters that are cut in".
+- [ ] **67.4 The checker, the skill and the references know it.** A negative depth is an error to the checker, and the skill says to leave fields flat.
+- [ ] **67.5 A page of it in the gallery, and a recipe.**
+
 Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 to 63. So is Phase 64. So is Phase 65. So are 66.1 and 66.2. So is 66.3. Next: plan Phase 67. Notes:
 - Read CI for the last commit on `main` first: the full browser suite has not finished on anything since ac89acd (65.2, a change in the shadow loop). What failed in CI before it is fixed (65.5).
 - `popups.ts` marks what opens over the page and lifts bars over what scrolls under them. When a test finds something lit that it didn't mark, start there. Try a change to it on real libraries: a page for each with esbuild, outside of the repository, takes minutes.
@@ -2282,3 +2299,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 66.2 · the checker names Material UI's own shadows.
 - 2026-12-22 · 66.3 · a recipe: a dialog that dims the room.
 - 2026-12-22 · checkpoint: phase 66.
+- 2026-12-22 · 67.1 to 67.3 · what is cut into the page: a depth below 0, without WebGPU too, and letters.

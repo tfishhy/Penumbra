@@ -31,7 +31,6 @@ const FORMAT: GPUTextureFormat = "rgba16float";
 
 type Pipelines = readonly [march: GPURenderPipeline, blur: GPURenderPipeline];
 type Pass = (
-  label: string,
   targets: { view: GPUTextureView; clearValue: GPUColorDict }[],
   draw: { pipeline: GPURenderPipeline; group: GPUBindGroup; timing: number },
 ) => void;
@@ -39,11 +38,7 @@ type Pass = (
 export interface Haze {
   /** `pipeline`: the shadow pass's own, for its shader module. */
   compile(
-    pipeline: (
-      label: string,
-      entryPoint: string,
-      targets: GPUColorTargetState[],
-    ) => Promise<GPURenderPipeline>,
+    pipeline: (entryPoint: string, targets: GPUColorTargetState[]) => Promise<GPURenderPipeline>,
   ): Promise<Pipelines>;
   dust: typeof beamDust;
   /** The texture the haze ends up in, for a canvas of this size (CSS px). */
@@ -67,8 +62,8 @@ export function createHaze(device: GPUDevice, timing: number): Haze {
     dust: beamDust,
     compile: (pipeline) =>
       Promise.all([
-        pipeline("penumbra haze", "fs_haze", [{ format: FORMAT }]),
-        pipeline("penumbra haze blur", "fs_haze_blur", [{ format: FORMAT }]),
+        pipeline("fs_haze", [{ format: FORMAT }]),
+        pipeline("fs_haze_blur", [{ format: FORMAT }]),
       ]),
     view(width, height) {
       const w = Math.max(1, Math.ceil(width / HAZE_CELL));
@@ -105,12 +100,12 @@ export function createHaze(device: GPUDevice, timing: number): Haze {
       }
       const [march, blur] = groups as [GPUBindGroup, GPUBindGroup];
       const clearValue = { r: 0, g: 0, b: 0, a: 0 };
-      pass("penumbra haze", [{ view: raw, clearValue }], {
+      pass([{ view: raw, clearValue }], {
         pipeline: pipelines[0],
         group: march,
         timing,
       });
-      pass("penumbra haze blur", [{ view: blurred, clearValue }], {
+      pass([{ view: blurred, clearValue }], {
         pipeline: pipelines[1],
         group: blur,
         timing: timing + 1,

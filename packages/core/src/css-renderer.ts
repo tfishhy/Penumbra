@@ -105,13 +105,23 @@ export function cssShadow(
   tint: GlassTint | null = null,
   edges = true,
 ): string {
+  // Cut in (a depth below 0): what is lit in there is the shadow its opening
+  // would cast on its floor (well.wgsl), and an inset shadow is all but that.
+  const inset = gap < 0 ? "inset " : "";
+  if (inset) {
+    gap = -gap;
+    opacity = 1;
+    tint = null;
+  }
   if (!(gap > 0) || opacity <= 0) return NO_SHADOW;
   const layers: string[] = [];
   // The key light (the strongest sun) lights the edge facing it.
   const key = lights
     .filter((l): l is DirectionalLight => l.type === "directional")
     .reduce<DirectionalLight | null>((a, l) => (!a || l.strength > a.strength ? l : a), null);
-  const edge = key && edgeLight(...shadowStep(key), key.strength);
+  const [ex, ey] = key ? shadowStep(key) : [0, 0];
+  // (In a hole it is the far wall that faces the light.)
+  const edge = key && edgeLight(inset ? -ex : ex, inset ? -ey : ey, key.strength);
   for (const l of lights) {
     if (l.type !== "directional" && l.type !== "ambient") continue; // no CSS equivalent
     const alpha = round(Math.min(l.strength * opacity, 1) * 100) / 100;
@@ -122,7 +132,7 @@ export function cssShadow(
     // Over a white page, CSS's mix toward C equals the engine's multiply by
     // C; coloured glass mixes toward its own colour (GlassTint).
     layers.push(
-      `${round(sx * gap)}px ${round(sy * gap)}px ${round(blur)}px rgb(${shadowRgb(l.shadowColor, tint)} / ${alpha})`,
+      `${inset}${round(sx * gap)}px ${round(sy * gap)}px ${round(blur)}px rgb(${shadowRgb(l.shadowColor, tint)} / ${alpha})`,
     );
   }
   if (edges && edge && layers.length) layers.push(edge); // after the shadows
@@ -315,6 +325,9 @@ export function lampShadow(
   pointer: readonly [number, number] | null,
   view: LampView | null = null,
 ): string {
+  const cutIn = box.z < box.receiverZ;
+  // A hole's opening, casting on its floor: the light in it (see cssShadow).
+  if (cutIn) box = { ...box, z: box.receiverZ, receiverZ: box.z, opacity: 1, tint: null };
   if (!(box.z > box.receiverZ) || box.opacity <= 0) return NO_SHADOW;
   const layers: string[] = [];
   const edges: string[] = []; // lit edges, after the shadows
@@ -329,12 +342,19 @@ export function lampShadow(
         const a = round(layer.alpha * 100) / 100;
         mx += layer.dx / extended.layers.length;
         my += layer.dy / extended.layers.length;
-        if (a <= 0) continue;
+        if (a <= 0 || cutIn) continue;
         layers.push(
           `${round(layer.dx)}px ${round(layer.dy)}px ${round(layer.sigma * BLUR_PER_SIGMA)}px ${round(layer.spread)}px rgb(${rgb} / ${a})`,
         );
       }
-      const edge = edgeLight(mx, my, l.strength * extended.reach);
+      // (A hole: one for them all. Each inset would darken what the others light.)
+      const [first] = extended.layers;
+      if (cutIn && first && first.alpha >= 0.005)
+        layers.push(
+          `inset ${round(mx)}px ${round(my)}px ${round(first.sigma * BLUR_PER_SIGMA)}px ${round(-first.spread)}px rgb(${rgb} / ${round(first.alpha * 100) / 100})`,
+        );
+      const side = cutIn ? -1 : 1;
+      const edge = edgeLight(side * mx, side * my, l.strength * extended.reach);
       if (edge) edges.push(edge);
       continue;
     }
@@ -366,10 +386,15 @@ export function lampShadow(
     const alpha = round(Math.min(l.strength * box.opacity * reach, 1) * 100) / 100;
     if (alpha <= 0) continue;
     const spread = Math.max(Math.min(cast.halfW - box.halfW, cast.halfH - box.halfH), 0);
-    const edge = edgeLight(cast.cx - box.cx, cast.cy - box.cy, l.strength * reach);
+    const side = cutIn ? -1 : 1;
+    const edge = edgeLight(
+      side * (cast.cx - box.cx),
+      side * (cast.cy - box.cy),
+      l.strength * reach,
+    );
     if (edge) edges.push(edge);
     layers.push(
-      `${round(cast.cx - box.cx)}px ${round(cast.cy - box.cy)}px ${round(cast.sigma * BLUR_PER_SIGMA)}px ${round(spread)}px rgb(${shadowRgb(l.shadowColor, box.tint)} / ${alpha})`,
+      `${cutIn ? "inset " : ""}${round(cast.cx - box.cx)}px ${round(cast.cy - box.cy)}px ${round(cast.sigma * BLUR_PER_SIGMA)}px ${round(side * spread)}px rgb(${shadowRgb(l.shadowColor, box.tint)} / ${alpha})`,
     );
   }
   layers.push(...edges);

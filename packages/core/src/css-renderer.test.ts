@@ -42,6 +42,14 @@ describe("cssShadow", () => {
     expect(cssShadow(8, 1, [sun])).toBe(`${expected}, ${edgeLight(sx, sy, 0.4)}`);
   });
 
+  it("shades what is cut in from its walls, and lights the far one", () => {
+    const [sx, sy] = shadowStep(sun as Extract<Light, { type: "directional" }>);
+    const px = (v: number) => `${Math.round(v * 80) / 10}px`;
+    expect(cssShadow(-8, 0.3, [sun, sky])).toBe(
+      `inset ${px(sx)} ${px(sy)} 8px rgb(0 0 0 / 0.4), inset 0px 0px 16px rgb(0 0 0 / 0.2), ${edgeLight(-sx, -sy, 0.4)}`,
+    );
+  });
+
   it("uses the light's shadow colour", () => {
     expect(cssShadow(8, 1, [{ ...sky, shadowColor: "#0a1226" }])).toBe(
       "0px 0px 16px rgb(10 18 38 / 0.2)",
@@ -213,6 +221,25 @@ describe("lampShadow", () => {
     expect(lampShadow({ ...card, opacity: 0.5 }, [lamp(300, 300)], null)).toContain("/ 0.3)");
     expect(lampShadow(card, [sun, sky], null)).toBe("0 0 #0000");
     expect(lampShadow({ ...card, z: 0 }, [lamp(300, 300)], null)).toBe("0 0 #0000");
+  });
+
+  it("shades a hole on the side of the lamp, and the far side less than it is wide", () => {
+    const hole: LampBox = { ...card, z: 8, receiverZ: 20 };
+    const [first = "", edge = ""] = lampShadow(hole, [lamp(200, 300)], null).split(/, (?=inset)/);
+    expect(first).toMatch(/^inset /);
+    const [x = 0, y = 0, , spread = 0] = parse(first);
+    expect(x).toBeGreaterThan(5); // from the left wall
+    expect(y).toBe(0);
+    expect(spread).toBeLessThan(0); // the light widens on its way down
+    expect(parse(edge)[0]).toBeLessThan(0); // the right wall is lit
+    // As the engine: the opening's shadow on the floor.
+    const cast = pointShadow(
+      { lx: 200, ly: 300, height: 220, size: 40 },
+      { ...card, radius: 0 },
+      20,
+      8,
+    );
+    expect(x).toBeCloseTo((cast?.cx ?? 0) - card.cx, 0);
   });
 });
 

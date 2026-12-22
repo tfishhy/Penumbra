@@ -24,6 +24,11 @@ export interface Slab {
   /** Absolute height above the page, px. */
   z: number;
   /**
+   * It is cut into what it is on: how many px z, its floor, is below that
+   * (data-depth below 0; well.wgsl).
+   */
+  sunk?: number;
+  /**
    * The slab is `position: fixed` (or inside a fixed element): its x/y are
    * *viewport* coordinates and it doesn't move when the page scrolls.
    */
@@ -168,9 +173,9 @@ export const SLAB_FLOATS = 16;
  *   [4..7]   radius, z, fixed + 2 × glow cap + 512 × floor (0 or 1, the
  *            cap in 1/255 steps, px; slabCenter and slabGlowCap in
  *            common.wgsl, visibility in shadows.wgsl),
- *            opacity
+ *            opacity (or how deep it is cut in: well-gpu.ts)
  *   [8..11]  albedo r, g, b, material slot (table index + 16 × knobs;
- *            packMaterialSlot in material.ts); how it leans rides on the colour (packLean in
+ *            packMaterialSlot in material.ts); how it leans rides on the colour (pack in
  *            tilt-gpu.ts)
  *   [12..15] cos(rotation) + 4·(mask slot + 1), sin(rotation),
  *            radii TL+TR, radii BR+BL

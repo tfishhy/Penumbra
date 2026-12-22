@@ -12,7 +12,7 @@ fn causticAt(p: vec2f, z: f32, tile: u32, l: Light, lp: vec2f) -> vec3f {
     let index = tileSlabs[tile * MAX_PER_TILE + i];
     let s = slab(index);
     let opacity = s.params.w;
-    if (s.params.y <= z || opacity >= 1.0 || opacity <= 0.0 || (FRAME && s.mask >= 0)) {
+    if (s.params.y <= z || opacity >= 1.0 || opacity <= 0.0 || (FRAME && s.mask >= 0) || wellLight(p, z, index, s, l, lp) >= 0.0) {
       continue; // only glass above this point focuses light onto it
     }
     let sh = castShadow(s, l, z, lp);
