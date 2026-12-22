@@ -18,8 +18,8 @@ Read the brief fully, then `CLAUDE.md`, then `docs/REBRIEF.md` (what exists), th
 ## Rules for the session
 
 0. **Don't stop.** Work through the whole phase and its checkpoint in one session, item after item. Finishing one item is not a reason to end the session, and neither is finishing a phase (see the first rule in `CLAUDE.md`).
-   - When the phase is done and there is time left, go on with the next one, until the next scheduled session starts. With too little time for the next item, take a smaller one. Stop a few minutes early, with everything pushed, CI read and the Handoff note up to date.
-   - Near that time, don't leave a fresh "Work in progress" commit behind: it makes the next session stop.
+   - When the phase is done and there is time left, go on with the next one. With too little time for the next item, take a smaller one. Begin no new items after 2h30, and end by 2h50 with finished work pushed, CI read and the Handoff note up to date.
+   - A new session always takes over from the one before. Follow "Session handover" in `CLAUDE.md`: push a "Session start" commit first, and stop as soon as `main` has a newer one than yours.
 1. **Pick the work.**
    - Take the **first unchecked item** in the current phase. Don't skip ahead a phase unless an item is blocked; if it is, mark it `[blocked: reason]` and move on.
    - If an item is too big for one session, split it in this file first.
@@ -1814,7 +1814,7 @@ Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is
 - Software timings vary by 15 % from run to run: alternate the two builds and take medians.
 - Build before any browser test (they run on the built pages), and run the full suite from a second checkout (`git worktree`, its own `PW_PORT`) so work can go on in the first. Use no other browser meanwhile.
 - CI is the full browser run now (six machines, ~15 minutes): run the tests near a change locally, push, and read CI. Pushing again cancels the run in progress.
-- Two sessions ran at once on 2026-12-21 and did three items twice. Push a "Work in progress" commit when a phase starts, not when it ends, and look at every recent branch (`git for-each-ref --sort=-committerdate refs/remotes`), not only `main`.
+- Two sessions ran at once on 2026-12-21 and did three items twice. The "Session handover" rules in `CLAUDE.md` prevent that: the newest "Session start" commit on `main` says which session is working. Look at every recent branch too (`git for-each-ref --sort=-committerdate refs/remotes`), not only `main`.
 - To prove a new test fails without its change, keep the old `apps/dev/dist` and serve it on another port.
 - A page's cursor light needs a pointer move after `setLights`; a move before the scene is ready is a case of its own (26.1).
 - Helpers that only fold repeated code don't shrink the gzipped core; unique code does.
