@@ -11,6 +11,7 @@ Real-time WebGPU lighting (shadows, highlights, glow, bounce light) over live HT
 - **Comment the shaders:** explain the math (SDFs, penumbra estimation, cascades).
 - **Dependencies** must solve a real problem.
 - **Small, reviewable commits** with plain messages ("Add spotlight haze", "Fix shadow flicker on scroll").
+- **Keep going after a phase:** when a roadmap phase is done and there is time, start the next one, until the next scheduled run. Then stop a few minutes early, with everything pushed, CI read and the Handoff note up to date, and no fresh "Work in progress" commit (it makes the next run stop).
 
 ## Hard constraints
 

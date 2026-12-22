@@ -47,6 +47,7 @@ export default defineConfig({
         directions: resolve(import.meta.dirname, "directions.html"),
         directionsPage: resolve(import.meta.dirname, "directions-page.html"),
         fixture: resolve(import.meta.dirname, "fixture.html"),
+        preload: resolve(import.meta.dirname, "preload.html"),
         hero: resolve(import.meta.dirname, "hero.html"),
         readmeArticle: resolve(import.meta.dirname, "readme-article.html"),
         readmePricing: resolve(import.meta.dirname, "readme-pricing.html"),

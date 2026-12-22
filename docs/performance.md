@@ -207,6 +207,8 @@ else addEventListener("load", () => later(light), { once: true });
 
 With a bundler, the dynamic `import()` becomes its own chunk, so the 30 KB isn't in your main bundle at all. With a framework binding (`<DepthProvider>`, the Vue or Svelte one), lazy-load the component the same way your framework lazy-loads any other.
 
+The renderer is a chunk of its own, asked for when the scene is created. If your app creates its scene late but will certainly create one, call `preload()` early: on a slow connection that saves the round trip.
+
 ## Checklist for a fast page
 
 - [ ] Leave `quality: "auto"` on, unless you've measured a fixed level on your target devices.

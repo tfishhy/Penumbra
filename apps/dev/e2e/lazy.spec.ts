@@ -111,3 +111,29 @@ test("a WebGPU renderer that fails to load leaves the page to the fallback", asy
   await waitForScene(page, "/fixture.html");
   await expect(page.locator("#status")).toHaveAttribute("data-mode", "css");
 });
+
+// Roadmap 30.1: an app that creates its scene late can ask for the code early.
+for (const gpu of [true, false]) {
+  const chunk = gpu ? "webgpu" : "css-renderer";
+  test(`preload fetches the ${chunk} chunk before the scene is created`, async ({ page }) => {
+    if (!gpu)
+      await page.addInitScript(() =>
+        Object.defineProperty(Navigator.prototype, "gpu", { get: () => undefined }),
+      );
+    const asked = async (query: string) => {
+      await waitForScene(page, `/preload.html?wait=500${query}`);
+      return page.evaluate((name) => {
+        const at = performance
+          .getEntriesByType("resource")
+          .filter((r) => r.name.includes(`/${name}-`))
+          .map((r) => r.startTime);
+        const [created] = performance.getEntriesByName("create-scene");
+        return { files: at.length, early: (created?.startTime ?? 0) - (at[0] ?? 0) };
+      }, chunk);
+    };
+    const early = await asked("");
+    expect(early.files).toBe(1); // and the scene used that one
+    expect(early.early).toBeGreaterThan(300);
+    expect((await asked("&preload=0")).early).toBeLessThanOrEqual(0);
+  });
+}

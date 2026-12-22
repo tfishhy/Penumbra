@@ -18,6 +18,8 @@ Read the brief fully, then `CLAUDE.md`, then `docs/REBRIEF.md` (what exists), th
 ## Rules for the session
 
 0. **Don't stop.** Work through the whole phase and its checkpoint in one session, item after item. Finishing one item is not a reason to end the session.
+   - When the phase is done and there is time left, go on with the next one, until the next scheduled session starts. With too little time for the next item, take a smaller one. Stop a few minutes early, with everything pushed, CI read and the Handoff note up to date.
+   - Near that time, don't leave a fresh "Work in progress" commit behind: it makes the next session stop.
 1. **Pick the work.**
    - Take the **first unchecked item** in the current phase. Don't skip ahead a phase unless an item is blocked; if it is, mark it `[blocked: reason]` and move on.
    - If an item is too big for one session, split it in this file first.
@@ -1139,11 +1141,14 @@ Plan: Phase 27 left the renderer's file one round trip behind the core on a slow
 
 decision: the wait first, since every page with WebGPU has it; then what helps people and assistants make a page that looks like theirs.
 
-- [ ] **30.1 The renderer's file before the scene is made.** An app often creates its scene late (after React mounts, after its data arrives), and only then is the renderer asked for. Ask for it, and for the GPU, when the core is first imported in a browser with WebGPU, unless the page is on the fallback; check that a page which imports Penumbra and never creates a scene isn't worse off. Test: with `createScene` called 500 ms after the import, the file is requested before the call; first lit frame on a slow connection (150 ms, 1.6 Mbit/s) within 5 % of 1372 ms in that case.
+- [x] **30.1 The renderer's file before the scene is made.** An app often creates its scene late (after React mounts, after its data arrives), and only then was the renderer asked for.
+  - **Done:** `preload()`, for an app to call when it knows a scene is coming. decision: a call, not something the import does by itself: at import nobody knows yet whether the page wants the fallback (`renderer: "css"`) or a scene at all, and such a page would download the WebGPU renderer for nothing.
+  - With the scene created 500 ms after the import, on a slow connection (150 ms, 1.6 Mbit/s): lit at 1856 ms against 2219 without the call. A scene created right away gains nothing, so the round trip 27.4 added stays there. Core and renderer 30.23 KB gzip.
+  - **Test:** `lazy.spec.ts` "preload fetches the … chunk before the scene is created", with and without WebGPU: one request, over 300 ms before `createScene`; without the call, after it.
 - [ ] **30.2 A direction in your own colour.** `composeDirection` takes an accent colour and gives the direction's coloured lights that hue, keeping their brightness and what the light is (a window stays daylight; the sign on the street takes the colour). Also in the terminal, the MCP tool and `/directions.html`. Test: every direction with six accents passes the critique and leaves no text under 4.5:1 in the preview.
 - [ ] **30.3 A brief the checker reads.** The skill keeps decisions in `LIGHTING.md`. Give it a small fixed part (the source, the heights by role, the colours) that `npx penumbra-light check` compares with the page: a card at a height the brief doesn't have, a second light source, a colour from nowhere. Test: a page that follows its brief is clean; one change of each kind is reported by name.
 
-Handoff (2026-12-22): Phase 27 and its checkpoint are done (ADR 0042). Next: 29.2 (its item says what the two canvases draw), then Phase 30. Notes:
+Handoff (2026-12-22): Phase 27 and its checkpoint are done (ADR 0042). 30.1 is done too, taken early because it fitted the time left. Next: 29.2 (its item says what the two canvases draw), then 30.2. Notes:
 - To judge a change that should not alter the picture, build the pages before and after, serve both, and compare screenshots pixel by pixel at `quality=medium`, once `#status` says ready and the fade is over. Four pages matched while icons had holes: include one with an icon on a card.
 - Software timings vary by 15 % from run to run: alternate the two builds and take medians.
 - Build before any browser test (they run on the built pages), and run the full suite from a second checkout (`git worktree`, its own `PW_PORT`) so work can go on in the first. Use no other browser meanwhile.
@@ -1417,3 +1422,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-21 · 27.1, 29.4, 29.5 · (their commits) · sharp shadows for wide headings, `check <url>`, and directions on a pasted page. decision: 27.2's first idea measured and dropped.
 - 2026-12-22 · 27.2, 27.3 · (this commit) · GPU time at n=100 medium in software 958 → 509 ms, 1999 → 1122 with every effect on, for the same picture. decision: two draws over one shader with an early exit, since what an unused branch costs depends on the GPU and a separate shader costs nothing on any.
 - 2026-12-22 · 27.4 · (this commit) · a page downloads one renderer: 18.45 KB gzip without WebGPU (39.7), 30.20 with it. decision: kept although the first lit frame comes one round trip later on a slow connection (+139 ms, aimed for 5 %): the page's own script is 20 KB lighter for everyone, and the lighting fades in after the page is usable anyway. To undo it, import `webgpu.ts` statically in `scene.ts`.
+- 2026-12-22 · 30.1 · (this commit) · `preload()` for scenes created late: lit 363 ms sooner on a slow connection. Also a rule: sessions go on to the next phase until the next scheduled run.

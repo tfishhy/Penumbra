@@ -219,6 +219,20 @@ export interface Scene {
 }
 
 /**
+ * Ask for the renderer's code now, for a scene that is created later (once a
+ * framework has mounted, or data has arrived): the browser fetches it
+ * meanwhile, and `createScene` finds it there. Loads the WebGPU renderer, or
+ * the CSS fallback in a browser without WebGPU. Does nothing on a server.
+ * Not for scenes with `renderer: "css"` or `worker`, which use other code.
+ */
+export function preload(): void {
+  if (typeof document === "undefined") return;
+  // If it fails, createScene meets the same failure and deals with it.
+  const code = navigator.gpu ? import("./webgpu.ts") : import("./css-renderer.ts");
+  code.catch(() => {});
+}
+
+/**
  * Create a lit scene. Returns at once: the renderer starts asynchronously
  * (WebGPU device creation), and everything set before then is applied when
  * it does. With WebGPU it draws on an overlay canvas, kept in sync with the

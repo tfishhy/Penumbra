@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Penumbra · preload</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>A scene created late</h1>
+      <p>The scene waits <code>?wait=500</code> ms, as in an app that mounts first. <code>?preload=0</code> leaves out the early request. <output id="status">starting…</output></p>
+    </header>
+    <main class="grid">
+      <article class="card" data-depth="12"><h2>A card</h2><p>Lit once the scene is there.</p></article>
+    </main>
+    <script type="module" src="/src/preload.ts"></script>
+  </body>
+</html>

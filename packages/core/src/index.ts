@@ -37,6 +37,7 @@ export {
   createScene,
   DEFAULT_BOUNCE,
   type FloorOptions,
+  preload,
   type Scene,
   type SceneMode,
   type SceneOptions,
