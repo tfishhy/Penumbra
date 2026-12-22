@@ -19,13 +19,13 @@ import { droppedFrames, estimateRefreshMs, round, type Summary, summarize } from
  *   3. ticker: 1 s of a clock element changing its text 10×/s, as dashboards
  *      do. Each tick forces a layout read, but nothing lit moves, so the
  *      engine should draw nothing;
- *   4. turn: one card turns, a step at a time, at most TURNS, as under a
- *      pointer. Everything is measured again then, but what the others are
- *      hasn't changed: what that costs is the engine's to keep small;
- *   5. scroll: `duration` s of continuous scrolling, one step per frame,
+ *   4. scroll: `duration` s of continuous scrolling, one step per frame,
  *      bouncing at the ends, recording every frame; longer on a host so slow
  *      that it draws under MIN_FRAMES in that time (at most MORE_SECONDS
- *      more): the median of three or four frames is luck.
+ *      more): the median of three or four frames is luck;
+ *   5. turn: one card turns, a step at a time, at most TURNS, as under a
+ *      pointer. Everything is measured again then, but what the others are
+ *      hasn't changed: what that costs is the engine's to keep small.
  * Results appear as a table and as JSON (also on window.__bench, and
  * body[data-bench-done] is set for the Playwright harness).
  */
@@ -236,24 +236,6 @@ async function run(scene: Scene, engineFrames: FrameStats[]): Promise<Result> {
   const tickCpu = engineFrames.map((f) => f.cpuMs);
   clock.remove();
 
-  status.textContent = "Turning a card…";
-  const card = $<HTMLElement>(".card:nth-child(3), .card");
-  engineFrames.length = 0;
-  const turning = performance.now();
-  // (Fewer where a frame takes a second, as in software at "high".)
-  for (let i = 0; i < TURNS && (i < 4 || performance.now() - turning < 3000); i++) {
-    card.style.transform = `perspective(900px) rotateY(${(8 * Math.sin(i / 4)).toFixed(2)}deg)`;
-    // Two: on a slow GPU the frame that draws it isn't always the next.
-    await nextFrame();
-    await nextFrame();
-  }
-  const turned = engineFrames.filter((f) => f.drawn);
-  const turnCpu = turned.map((f) => f.cpuMs);
-  const turnRead = turned.map((f) => f.readMs);
-  card.style.transform = "";
-  await nextFrame();
-  await nextFrame();
-
   status.textContent = `Scrolling for ${duration} s…`;
   engineFrames.length = 0;
   const frameMs: number[] = [];
@@ -278,6 +260,26 @@ async function run(scene: Scene, engineFrames: FrameStats[]): Promise<Result> {
     }
     if (now >= end && (frameMs.length >= MIN_FRAMES || now >= end + MORE_SECONDS * 1000)) break;
   }
+
+  const scrolled = [...engineFrames];
+
+  // Last: it asks for other shaders, which run slowly at first, and those in
+  // use are warm while the scroll is measured.
+  status.textContent = "Turning a card…";
+  const card = $<HTMLElement>(".card:nth-child(3), .card");
+  engineFrames.length = 0;
+  const turning = performance.now();
+  // (Fewer where a frame takes a second, as in software at "high".)
+  for (let i = 0; i < TURNS && (i < 4 || performance.now() - turning < 3000); i++) {
+    card.style.transform = `perspective(900px) rotateY(${(8 * Math.sin(i / 4)).toFixed(2)}deg)`;
+    // Two: on a slow GPU the frame that draws it isn't always the next.
+    await nextFrame();
+    await nextFrame();
+  }
+  const turned = engineFrames.filter((f) => f.drawn);
+  const turnCpu = turned.map((f) => f.cpuMs);
+  const turnRead = turned.map((f) => f.readMs);
+  card.style.transform = "";
 
   const refreshMs = estimateRefreshMs(frameMs);
   const total = frameMs.reduce((s, v) => s + v, 0);
@@ -323,8 +325,8 @@ async function run(scene: Scene, engineFrames: FrameStats[]): Promise<Result> {
       fps: round((frameMs.length / total) * 1000, 1),
       dropped: droppedFrames(frameMs, refreshMs),
       frameMs: roundSummary(summarize(frameMs)),
-      engineCpuMs: roundSummary(summarize(engineFrames.map((f) => f.cpuMs))),
-      layoutReadMs: roundSummary(summarize(engineFrames.map((f) => f.readMs))),
+      engineCpuMs: roundSummary(summarize(scrolled.map((f) => f.cpuMs))),
+      layoutReadMs: roundSummary(summarize(scrolled.map((f) => f.readMs))),
       gpuMs: gpu.length
         ? {
             bin: roundSummary(summarize(gpu.map((g) => g.binMs))),

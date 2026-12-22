@@ -264,7 +264,7 @@ interface Features {
 /**
  * The features that are override constants in the shaders (HAZE, TINT…,
  * their names in capitals), then the ones that aren't: `night`, `reflect`,
- * `mask`, `ends` and `tilt` swap a stub for their code instead.
+ * `mask` and `ends` swap a stub for their code instead.
  */
 export const OVERRIDES = [
   "haze",
@@ -282,6 +282,7 @@ export const OVERRIDES = [
   "glare",
   "grounded",
   "gobo",
+  "tilt",
 ] as const satisfies readonly (keyof Features)[];
 
 /**
@@ -494,7 +495,7 @@ export function createShadowPass(
   const variants = new Map<string, Pipelines>();
   let generation = 0;
   const features = Object.fromEntries(
-    [...OVERRIDES, "night", "reflect", "mask", "ends", "tilt"].map((f) => [f, false]),
+    [...OVERRIDES, "night", "reflect", "mask", "ends"].map((f) => [f, false]),
   ) as unknown as Features;
   const featureKey = () => Object.values(features).join();
   let pipelines: Pipelines | null = null;

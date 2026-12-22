@@ -85,7 +85,11 @@ fn receiverAt(p: vec2f, tile: u32, pxPerCss: f32) -> Receiver {
   for (var i = 0u; i < count; i++) {
     let index = tileSlabs[tile * MAX_PER_TILE + i];
     let s = slab(index);
-    let local = toLocal(s, leanPoint(index, s, p) - slabCenter(s));
+    var at = p;
+    if (TILT && slabs[index].look.z >= 2.0) {
+      at = leanPoint(index, s, p);
+    }
+    let local = toLocal(s, at - slabCenter(s));
     var sdCss = sdRoundedBox(local, s.rect.zw, cornerRadius(s, local));
     if (FRAME && s.mask >= 0) {
       sdCss = maskDistance(s, local, sdCss, pxPerCss); // an icon: its shape's
@@ -218,6 +222,9 @@ fn toLight(l: Light, p: vec2f, z: f32, lp: vec2f) -> vec3f {
 // in GROUNDED_STEPS steps. That layer's blurred shadow is the coverage. For a
 // lamp the layers also scale, which keeps the search close to exact.
 override GROUNDED: bool = false;
+// Whether any element leans now (tilt.wgsl): its code stays once it is here,
+// and asking every slab whether it does took two thirds of a frame.
+override TILT: bool = false;
 // The search (nearestLayer) is in grounded.wgsl, loaded the first time a
 // page asks for grounded shadows; grounded-stub.wgsl stands in until then.
 
@@ -238,7 +245,10 @@ fn visibility(p: vec2f, z: f32, tile: u32, l: Light, lp: vec2f, owner: i32) -> v
     if (s.params.y <= z || i32(index) == owner) {
       continue; // level with or below the receiver (or the light itself)
     }
-    var sh = leanShadow(index, s, l, z, lp, p, castShadow(s, l, z, lp));
+    var sh = castShadow(s, l, z, lp);
+    if (TILT && slabs[index].look.z >= 2.0) {
+      sh = leanShadow(index, s, l, z, lp, p, sh);
+    }
     if (GROUNDED && sh.sigma > 0.0 && !(FRAME && s.mask >= 0)) {
       sh = layerShadow(s, l, z, lp, nearestLayer(s, l, z, lp, p));
     }
@@ -719,7 +729,11 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       m = withKnobs(m, u32(look.w) / 16u);
     }
     let s = slab(u32(index));
-    surf = surfaceAt(leanPoint(u32(index), s, p), s, m, sd);
+    var at = p;
+    if (TILT) {
+      at = leanPoint(u32(index), s, p);
+    }
+    surf = surfaceAt(at, s, m, sd);
   }
   // Glass and frosted glass (m.b.y = transmission), not alpha-shaped slabs.
   var glass = GlassEdge(vec2f(0.0), 0.0);
@@ -733,7 +747,10 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   // only highlight left is the sheen. Most pixels of a matte page (all of
   // them but the bevels) therefore skip the highlight maths entirely.
   // (A top that leans is lit unevenly all over: tilt.wgsl.)
-  let lean = leanOf(index);
+  var lean = vec2f(0.0);
+  if (TILT) {
+    lean = leanOf(index);
+  }
   let leans = any(lean != vec2f(0.0));
   if (leans) {
     surf.normal = normalize(surf.normal + vec3f(lean, 0.0));
@@ -909,7 +926,10 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       through += throughGlow(c, look, m, ldir); // translucent (matx.wgsl)
     }
     let diffuse = dot(surf.normal, ldir) - ldir.z;
-    let turned = leanLight(lean, ldir);
+    var turned = 0.0;
+    if (leans) {
+      turned = leanLight(lean, ldir);
+    }
     glow += c * tint * (m.a.x * max(diffuse, 0.0) + max(turned, 0.0));
     rimK *= 1.0 - reach * v * (RIM_SHADE * m.a.x * max(-diffuse, 0.0) + max(-turned, 0.0));
     var h = normalize(ldir + vec3f(0.0, 0.0, 1.0));

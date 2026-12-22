@@ -1761,7 +1761,9 @@ Plan: the core was 10 bytes under its budget. And the other card that turns, the
 - [x] **60.1 Room in the core.** 30.99 to 30.76 KB: bars, panels and tubes are packed by code that loads with the first of them (`long-lights.ts`), as beams are; most pages have none.
 - [x] **60.2 A card turned over.** The face that doesn't show (`backface-visibility: hidden`) was lit as if it did, over the one that does, with all that is on it. And past 25° or so a shadow came apart: its height is worked out up to 20° now.
   - **Test:** `tilt.spec.ts`, "a card turned over".
-- [x] **60.3 The turning card in the benchmark** took longer than CI waits, at a frame a second: it stops by the clock, and the gate takes the best of its turns.
+- [x] **60.3 What leaning costs the GPU.** Once a card had leaned, every frame after it took 2.4 times as long, with nothing leaning: the shader asked every slab at every pixel. It has a switch of its own now (`TILT`), and asks only those that lean.
+  - Software rendering, 60 and 100 elements, 30 frames each, alternated: 333 ms with nothing leaning and 358 on a86fbe2; about 30 % more while a card leans, nothing after.
+  - The benchmark turns its card last, stops by the clock, and the gate takes the best of the turns.
 - [x] **60.4 A card with a back, to copy.** A [recipe](recipes.md#a-menu-with-a-back), [image](images/recipes/menu-card.png): a menu that turns over under a lamp, by a button, with the focus along.
   - **Test:** `tilt.spec.ts`, "the menu turns over".
   - What is far from the middle of a leaning card was lit a few px beside itself: 5 at 14°. Seen from beside its middle a box's sides slant; that is worked out with its matrix now (`eyeOf` in `frame.ts`).
