@@ -2,11 +2,16 @@ import { describe, expect, it } from "vitest";
 import { animateLight, FLICKER_JITTER } from "./animate-light.ts";
 import { beamPoint, beamReach, OUTLINE_SLOTS, packBeam } from "./beam.ts";
 import {
+  BACKLIGHT_HEIGHT,
+  BACKLIGHT_REACH,
+  ELEMENT_LIGHT_LIFT,
+  ELEMENT_LIGHT_REACH,
+  elementLight,
+} from "./element-light.ts";
+import {
   type AreaLight,
   areaShape,
   areaSize,
-  BACKLIGHT_HEIGHT,
-  BACKLIGHT_REACH,
   BAR_HALF_LENGTH,
   type BeamLight,
   DEFAULT_AREA_LIGHT,
@@ -14,10 +19,7 @@ import {
   DEFAULT_LIGHT,
   DEFAULT_SPOT_LIGHT,
   DEFAULT_TUBE_LIGHT,
-  ELEMENT_LIGHT_LIFT,
-  ELEMENT_LIGHT_REACH,
   edgeBar,
-  elementLight,
   falloff,
   isAnimated,
   kelvinColor,

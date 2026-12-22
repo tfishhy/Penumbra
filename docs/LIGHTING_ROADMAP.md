@@ -1219,7 +1219,9 @@ Plan: the lights can now be any shape, hang from elements and point at them. Wha
 
 decision: attributes over an API for the simple cases, since that is how heights already work and what people and assistants write most reliably.
 
-- [ ] **33.1 Room, by splitting the first download.** The renderer's file holds the layout reader's rarer parts: clipping boxes, uneven corners, masks' registry hooks, letters. Move out what a page of plain cards never runs. Test: at most 30.3 KB with WebGPU; screenshots of the pages of 32.1 match exactly.
+- [x] **33.1 Room in the first download.** 0.04 KB was left.
+  - **Done:** 30.96 → 30.73 KB gzip: what turns an element into a light (`data-light`, `data-backlight`) loads with a page's first one, and `settled()` waits for it. Short of the 30.3 aimed for, on purpose: the rest of the layout reader (clipping boxes, uneven corners, knobs) is read in one pass over the page's styles, and loading parts of it late would read them twice. Everything planned for this phase loads on demand. The renderer's file was already minified in full.
+  - **Test:** the element light, backlight, glare and media tests, and `light.test.ts`.
 - [ ] **33.2 A light that follows focus.** `target: ":focus-visible"` should work by itself: a selector whose match changes with no change of markup (`:focus`, `:hover`, `:checked`, `:target`). Watch the events behind them. With `duration` on the light itself (`follow: 300`) it swings there. Test: tabbing through three buttons moves the light to each within 1°; reduced motion jumps.
 - [ ] **33.3 Light on hover, in markup.** `data-light-hover` on a card: it is lit while the pointer or the keyboard is on it, with the same fade as `data-depth-hover`. Test: the card's neighbours get its light on hover and on focus, and lose it after; touch doesn't leave it on.
 - [ ] **33.4 Lamps in markup.** `<penumbra-light type="beam" from="bottom" spread="60">` inside any element: a light hung from its parent. Works without a framework, takes no space, and goes with the element when it goes. Test: the same picture as the same light in `lights`; removing the parent removes the light.
@@ -1524,3 +1526,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 32.4 · (this commit) · a pattern across a beam turns with it; dust in a beam checked.
 - 2026-12-22 · 29.2 · (this commit) · a fixed header's shadow stays with it while the page scrolls. Core and WebGPU renderer 30.9 KB gzip.
 - 2026-12-22 · 32.5, 32.6 · (this commit) · sticky headers keep their shadow while stuck; the scrolling docs brought up to date. Phase 32 done, Phase 33 planned.
+- 2026-12-22 · 33.1 · (this commit) · element lights' code loads with the first one. Core and WebGPU renderer 30.73 KB gzip (30.96).

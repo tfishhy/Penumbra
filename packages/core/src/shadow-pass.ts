@@ -1,8 +1,8 @@
 import type { Bounce } from "./bounce.ts";
+import type { ElementLights } from "./element-light.ts";
 import type { GpuTimer } from "./gpu-timer.ts";
 import {
   beamDust,
-  elementLight,
   LIGHT_FLOATS,
   LIGHT_KIND,
   LIGHT_SHAPE_FLOATS,
@@ -596,9 +596,29 @@ export function createShadowPass(
   let packedViewport: { width: number; height: number } | null = null;
   // Lights from elements (data-light, Slab.light), after the app's own;
   // those of fixed elements are in viewport px. Re-packed when they change.
-  let elementLights: Light[] = [];
-  let elementSources = new Map<Light, { slab: number; fixed: boolean }>();
-  let elementKey = "";
+  // The code (element-light.ts) loads with the first.
+  let elements: ElementLights = { key: "", lights: [], sources: new Map() };
+  let element: typeof import("./element-light.ts") | null = null;
+  let elementLoading = false;
+  let lastSlabs: readonly Slab[] = [];
+  /** Whether the element lights have changed; they are uploaded then. */
+  const readElements = (): boolean => {
+    if (!element) {
+      if (!elementLoading && lastSlabs.some((s) => s.light)) {
+        elementLoading = true;
+        track(import("./element-light.ts")).then((m) => {
+          element = m;
+          if (!destroyed && readElements()) onChange?.();
+        });
+      }
+      return false;
+    }
+    const next = element.elementLights(lastSlabs, elements.key);
+    if (!next) return false;
+    elements = next;
+    uploadLights();
+    return true;
+  };
   // The material table is fixed for now: written once.
   const materialData = packMaterials();
   const materialsBuffer = device.createBuffer({
@@ -896,14 +916,14 @@ export function createShadowPass(
 
   const uploadLights = () => {
     if (!lastLights) return;
-    const lights = [...lastLights.lights, ...elementLights];
+    const lights = [...lastLights.lights, ...elements.lights];
     const packed = packLights(
       lights,
       lastLights.pointer,
       lightData,
       shapeData,
       packedViewport,
-      elementSources,
+      elements.sources,
       packBeam,
     );
     lightData = packed.data;
@@ -940,25 +960,8 @@ export function createShadowPass(
       scratch = packSlabs(slabs, scratch);
       anyFixed = slabs.some((s) => s.fixed);
       // Element lights: re-packed only when one appears, moves or changes.
-      let key = "";
-      for (const [i, s] of slabs.entries()) {
-        if (s.light) {
-          key += `${i},${s.x},${s.y},${s.width},${s.height},${s.z},${s.rotation ?? 0},${s.fixed ?? false},${s.light},${s.lightBehind ?? false},${s.lightGlare ?? 0},${s.lightWarmth ?? 0};`;
-        }
-      }
-      const lightsChanged = key !== elementKey;
-      if (lightsChanged) {
-        elementKey = key;
-        elementLights = [];
-        elementSources = new Map();
-        for (const [i, s] of slabs.entries()) {
-          if (!s.light) continue;
-          const light = elementLight(s);
-          elementLights.push(light);
-          elementSources.set(light, { slab: i, fixed: s.fixed ?? false });
-        }
-        uploadLights();
-      }
+      lastSlabs = slabs;
+      const lightsChanged = readElements();
       selectFeatures({
         tint: slabs.some(isTintedGlass),
         glass: slabs.some(isGlass),
