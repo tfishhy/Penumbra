@@ -236,7 +236,7 @@ Glass and frosted elements with a coloured background cast coloured shadows (sta
 |---|---|---|
 | Sun and sky shadows | ✓ on the real surface below | ✓ relative to the element's own depth |
 | Lamps, cursor, area, spot and tube lights | ✓ | ✓ a shadow per element, pointing away from the lamp, fading with its reach (and a spot's cone); measured on layout changes, so a cursor move costs no layout read |
-| Beams | ✓ | not drawn yet |
+| Beams, in any shape | ✓ | ✓ the same shapes, their light worked out on a coarse grid by the function the shader is checked against and drawn as a picture in the layers below (within 10 % of the same size; edges at least a few px soft). Haze shows on a dark page, without shafts; no glare or pattern. Each element casts one shadow, away from the opening. The code for it loads with the page's first beam |
 | Overhead and edge lights | ✓ | ✓ per element, cast from the bar's nearest point; repainted as the page scrolls (the bars are fixed to the viewport) |
 | A lamp's pool by day | ✓ the page away from each positioned light (or in its shadow) dims by up to 7 % | ✓ the same dim, from one fixed grey layer (`html::before`, no pointer events) with each light's pool cut out of it: circles for lamps, spots and the cursor, ellipses for panels and tubes, gradients from the bars; shadows don't cut the pool; repainted as the page scrolls. On a dark page the same layer adds the lights' colour instead (`mix-blend-mode: screen`, up to 8 %), with the raised elements on the page cut out (each in its own rounded shape, from its `border-radius`) |
 | Rim highlights, sheen, glass edges | ✓ | — |

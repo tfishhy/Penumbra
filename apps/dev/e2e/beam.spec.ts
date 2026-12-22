@@ -275,3 +275,68 @@ test("the panel's sliders change the beam as they are moved, and its code draws 
   const off = got.map((c, i) => Math.max(...c.map((v, k) => Math.abs(v - (want[i]?.[k] ?? 0)))));
   expect(Math.max(...off)).toBeLessThan(4);
 });
+
+// Roadmap 31.5: the same shapes without WebGPU, as pictures in CSS layers.
+test("without WebGPU: every shape is lit where it is with it, to 10 %", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (r) => {
+    if (/beam-image/.test(r.url())) asked.push(r.url());
+  });
+  await waitForScene(page, "/lab.html?renderer=css&light=spot&theme=light&haze=0");
+  expect(asked).toEqual([]); // no beam yet
+  await page.evaluate(() => document.querySelector(".stage")?.replaceChildren());
+  /** Sets one beam, and waits until its picture is in a stylesheet and drawn. */
+  const show = async (fields: object) => {
+    const pictures = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll("style")]
+          .map((s) => s.textContent?.match(/data:image\/png[^"]*/)?.[0] ?? "")
+          .join(""),
+      );
+    const before = await pictures();
+    await page.evaluate(
+      (light) => {
+        const { penumbra } = window as unknown as { penumbra: { setLights(l: object[]): void } };
+        penumbra.setLights([light]);
+      },
+      { type: "beam", x: 640, y: 400, strength: 0.8, feather: 0.3, ...fields },
+    );
+    await expect(async () => {
+      const now = await pictures();
+      expect(now).not.toBe("");
+      expect(now).not.toBe(before);
+    }).toPass();
+    await page.evaluate(
+      () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
+    );
+  };
+  // The widths of the first test of this file, against the same sizes.
+  await show({ y: 120, opening: 120, spread: 50, radius: 900 });
+  expect(asked).toHaveLength(1);
+  const distances = [20, 180, 360];
+  const rows = await samplePixels(page, [...distances.flatMap((d) => row(120 + d)), [640, 110]]);
+  const dark = luma(rows.at(-1) ?? [0, 0, 0]);
+  distances.forEach((d, i) => {
+    const [from, to] = lit(rows.slice(i * 1280, (i + 1) * 1280), dark);
+    const want = 120 + 2 * d * Math.tan((25 * Math.PI) / 180);
+    expect(Math.abs(to - from - want) / want, `${d} px along`).toBeLessThan(0.1);
+  });
+  for (const [name, fields, rays] of SHAPES) {
+    await show(fields);
+    for (const [[x, y], [dx, dy], want] of rays) {
+      const line = await samplePixels(
+        page,
+        Array.from({ length: Math.round(want) + 60 }, (_, i): [number, number] => [
+          x + dx * i,
+          y + dy * i,
+        ]),
+      );
+      const v = line.map(luma);
+      expect(v[0], `${name}: lit inside`).toBeGreaterThan(dark + 60);
+      const got = v.findIndex((l) => l < (dark + (v[0] ?? 0)) / 2);
+      expect(Math.abs(got - want), `${name}: ${got}, not ${want}`).toBeLessThan(
+        Math.max(0.1 * want, 5),
+      );
+    }
+  }
+});

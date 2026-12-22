@@ -3,6 +3,7 @@ import {
   type AreaLight,
   areaShape,
   areaSize,
+  type BeamLight,
   type CursorLight,
   type DirectionalLight,
   type EdgeLight,
@@ -125,12 +126,20 @@ export function cssShadow(
   return layers.length ? layers.join(", ") : NO_SHADOW;
 }
 
+// How beams are drawn (beam-image.ts): loaded with the page's first one,
+// and until then a beam isn't drawn.
+let beams: typeof import("./beam-image.ts") | null = null;
+export const loadBeams = async (): Promise<void> => {
+  beams = await import("./beam-image.ts");
+};
+
 /** Lights the fallback draws per element: lamps at a point on the page. */
 export type Lamp =
   | PointLight
   | SpotLight
   | AreaLight
   | TubeLight
+  | BeamLight
   | CursorLight
   | OverheadLight
   | EdgeLight;
@@ -139,6 +148,7 @@ export const isLamp = (l: Light): l is Lamp =>
   l.type === "spot" ||
   l.type === "area" ||
   l.type === "tube" ||
+  (l.type === "beam" && !!beams) ||
   l.type === "cursor" ||
   l.type === "overhead" ||
   l.type === "edge";
@@ -183,11 +193,19 @@ const fixedToView = (l: Light) => l.type === "cursor" || l.type === "overhead" |
 const fixedPart = (selector: string, frame: FixedFrame, declarations: string) =>
   `\n${selector} > div { position: fixed; inset: ${-(frame.view.margin ?? 0)}px;${declarations} }`;
 
+/** Beams are pictures with a place and a size (beamImage), which only the shorthands take. */
+const placed = (layers: readonly string[]) => layers.some((l) => l.startsWith("url("));
+/** The declaration that paints these layers, the first on top. */
+const paintLayers = (layers: readonly string[]) =>
+  layers.length ? ` background${placed(layers) ? "" : "-image"}: ${layers.join(", ")};` : "";
+
 /** A mask that cuts the union of `pools` out of the whole layer. */
 const cutPools = (pools: readonly string[]) =>
-  pools.length
-    ? ` mask-image: linear-gradient(#000, #000), ${pools.join(", ")}; mask-composite: subtract${", add".repeat(pools.length)};`
-    : "";
+  placed(pools)
+    ? ` mask: linear-gradient(#000, #000) subtract, ${pools.map((p) => `${p} add`).join(", ")};`
+    : pools.length
+      ? ` mask-image: linear-gradient(#000, #000), ${pools.join(", ")}; mask-composite: subtract${", add".repeat(pools.length)};`
+      : "";
 
 /** An element as the lamps see it: its box (document px) and heights. */
 export interface LampBox {
@@ -312,6 +330,7 @@ export function lampShadow(
       if (!pointer) continue;
       at = pointer;
     } else if (l.type === "point" || l.type === "spot") at = [l.x, l.y];
+    else if (beams && l.type === "beam") at = beams.beamPoint(l, box.cx, box.cy);
     else continue;
     const size = l.size;
     const cast = pointShadow(
@@ -325,7 +344,10 @@ export function lampShadow(
     // pixel darkens by the reach there, and the part of a shadow that shows
     // is the part touching its caster; its far end, for a high element
     // under a low bar, can lie past the light's reach).
-    let reach = falloff(Math.hypot(box.cx - at[0], box.cy - at[1]), l.radius);
+    let reach =
+      beams && l.type === "beam"
+        ? beams.beamReach(l, box.cx, box.cy)
+        : falloff(Math.hypot(box.cx - at[0], box.cy - at[1]), l.radius);
     if (l.type === "spot") reach *= spotReach(l, box.cx, box.cy, box.receiverZ);
     const alpha = round(Math.min(l.strength * box.opacity * reach, 1) * 100) / 100;
     if (alpha <= 0) continue;
@@ -697,6 +719,8 @@ export function fallbackStylesheet(
 
 /** The lamps' light added to a dark page by day (DAY_ADD in shadows.wgsl). */
 export const CSS_DAY_ADD = 0.08;
+/** HAZE_GAIN in haze.wgsl. */
+const HAZE_GAIN = 0.6;
 
 /** How dark a night room gets without WebGPU, at night 1 with no fill. */
 export const CSS_NIGHT_DARK = 0.88;
@@ -730,6 +754,18 @@ export function nightLayer(
     let x: number;
     let y: number;
     let r: number;
+    if (beams && l.type === "beam") {
+      const [left, top] = [l.x - view.scrollX, l.y - view.scrollY];
+      pools.push(
+        beams.beamImage(
+          l,
+          left,
+          top,
+          (e) => `rgb(0 0 0 / ${a3(1 - Math.exp(-2 * l.intensity * e))})`,
+        ),
+      );
+      continue;
+    }
     if (l.type === "point") [x, y, r] = [l.x, l.y, l.height * 1.3];
     else if (l.type === "spot") {
       const t = typeof l.target === "object" ? l.target : { x: l.x, y: l.y };
@@ -778,6 +814,8 @@ interface PoolShape {
   color: readonly [number, number, number];
   /** The gradient, each stop painted for its E. */
   make: (paint: Paint) => string;
+  /** The light, if it is a beam. */
+  beam?: BeamLight;
 }
 const a3 = (v: number) => Math.round(v * 1000) / 1000;
 
@@ -816,7 +854,11 @@ function poolShapes(
     if (!isLamp(l) || !(l.intensity > 0)) continue;
     const i = Math.min(l.intensity, 1);
     let make: (paint: Paint) => string;
-    if (l.type === "point" || l.type === "cursor") {
+    if (l.type === "beam") {
+      const draw = beams;
+      if (!draw) continue;
+      make = (paint) => draw.beamImage(l, l.x - view.scrollX, l.y - view.scrollY, paint);
+    } else if (l.type === "point" || l.type === "cursor") {
       const p =
         l.type === "point"
           ? l
@@ -887,6 +929,7 @@ function poolShapes(
       rgb: `${round(r * 255)} ${round(g * 255)} ${round(b * 255)}`,
       color: [r, g, b],
       make,
+      ...(l.type === "beam" && { beam: l }),
     });
   }
   return pools;
@@ -952,12 +995,17 @@ export function poolLayer(
     // raised elements' boxes (`holes`, viewport px) cut out of it, as the
     // GPU adds none over their tops (their labels keep their contrast).
     const k = CSS_DAY_ADD * scale * Math.min(dark, 1);
+    // A beam's haze is drawn too: on a dark page the air is where it shows.
     const images = (shapes: readonly PoolShape[]) =>
-      shapes.length
-        ? ` background-image: ${shapes
-            .map((p) => p.make((e) => `rgb(${p.rgb} / ${a3(k * (1 - Math.exp(-2 * p.i * e)))})`))
-            .join(", ")};`
-        : "";
+      paintLayers(
+        shapes.map((p) => {
+          const air = HAZE_GAIN * (p.beam?.haze ?? 0) * p.intensity * scale;
+          return p.make((e) => {
+            const page = k * (1 - Math.exp(-2 * p.i * e));
+            return `rgb(${p.rgb} / ${a3(Math.min(page + air * e, 1))})`;
+          });
+        }),
+      );
     // Each hole is the element's own rounded box (maskRect), so no square
     // notch of unlit page shows outside a rounded card's corners (23.1).
     const mask = holes.length ? maskLayers([FULL_MASK, ...holes.map(maskRect)], 0) : "";
@@ -969,11 +1017,25 @@ export function poolLayer(
     sum += p.i;
     peak = Math.max(peak, p.i);
   }
-  const dim = a3(POOL_SHARE * peak * scale);
+  // The page beside a beam is in its shadow, as on the GPU: its share of the
+  // direct lights' weights (see combineShadows in shadow.ts).
+  const weight = (l: Light) =>
+    l.type === "ambient" ? 0 : 1 / (1 - Math.min(Math.max(l.strength, 0), 0.95)) - 1;
+  const all = 1 + lights.reduce((s, l) => s + weight(l), 0);
+  const shade = (p: PoolShape) => (p.beam ? weight(p.beam) / all : 0);
+  const shared = POOL_SHARE * peak;
+  const most = shared + pools.reduce((s, p) => s + shade(p), 0);
+  const dim = a3(most * scale);
   if (!(dim > 0)) return "";
   const cut = (shapes: readonly PoolShape[]) =>
-    cutPools(shapes.map((p) => p.make((e) => `rgb(0 0 0 / ${a3((p.i / sum) * e)})`)));
-  const paint = ` background: rgb(0 0 0 / ${dim});`;
+    cutPools(
+      shapes.map((p) => {
+        const part = ((p.i / sum) * shared + shade(p)) / most;
+        return p.make((e) => `rgb(0 0 0 / ${a3(part * e)})`);
+      }),
+    );
+  // In the colour of the beam's shadow, or grey.
+  const paint = ` background: rgb(${shadowRgb(pools.find((p) => p.beam)?.beam?.shadowColor, null)} / ${dim});`;
   const split = frame && fixed.length > 0;
   const rule = `:where(html)::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2147483646;${split ? "" : paint}${cut(page)} }`;
   return split ? rule + fixedPart(child, frame, paint + cut(fixed)) : rule;
@@ -1161,7 +1223,7 @@ export function tintCuts(
     const at =
       l.type === "cursor"
         ? pointer
-        : l.type === "point" || l.type === "spot"
+        : l.type === "point" || l.type === "spot" || l.type === "beam"
           ? ([l.x, l.y] as const)
           : null;
     if (l.type === "cursor" && !at) continue;
@@ -1194,16 +1256,24 @@ export function tintCuts(
         cut(box, (x0 + x1) / 2, (y0 + y1) / 2, first.spread, first.sigma, x1 - x0, y1 - y0);
         continue;
       }
-      if (!at || (l.type !== "point" && l.type !== "spot" && l.type !== "cursor")) continue;
+      if (
+        !at ||
+        (l.type !== "point" && l.type !== "spot" && l.type !== "beam" && l.type !== "cursor")
+      )
+        continue;
+      const [lx, ly] = beams && l.type === "beam" ? beams.beamPoint(l, box.cx, box.cy) : at;
       const cast = pointShadow(
-        { lx: at[0], ly: at[1], height: l.height, size: l.size },
+        { lx, ly, height: l.height, size: l.size },
         { ...box, radius: 0 },
         box.z,
         0,
       );
       if (!cast) continue;
       // The shadow's darkness as lampShadow gives it.
-      let reach = falloff(Math.hypot(box.cx - at[0], box.cy - at[1]), l.radius);
+      let reach =
+        beams && l.type === "beam"
+          ? beams.beamReach(l, box.cx, box.cy)
+          : falloff(Math.hypot(box.cx - at[0], box.cy - at[1]), l.radius);
       if (l.type === "spot") reach *= spotReach(l, box.cx, box.cy, 0);
       if (l.strength * box.opacity * reach < TINT_CUT_ALPHA) continue;
       // The box-shadow's own box: the caster grown by its spread (the
@@ -1278,9 +1348,7 @@ export function tintLayer(
         holes.keeps.length,
       )
     : "";
-  const background = (list: readonly string[]) =>
-    list.length ? ` background-image: ${list.join(", ")};` : "";
-  return `[data-penumbra-tint] { position: fixed; inset: 0; pointer-events: none; z-index: 2147483646;${background(images)}${mask} }${frame && fixed.length ? fixedPart("[data-penumbra-tint]", frame, background(fixed)) : ""}`;
+  return `[data-penumbra-tint] { position: fixed; inset: 0; pointer-events: none; z-index: 2147483646;${paintLayers(images)}${mask} }${frame && fixed.length ? fixedPart("[data-penumbra-tint]", frame, paintLayers(fixed)) : ""}`;
 }
 
 /**
@@ -1677,6 +1745,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   };
 
   const observer = new MutationObserver(scan);
+  let alive = true;
   observer.observe(root, {
     subtree: true,
     childList: true,
@@ -1688,6 +1757,13 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
 
   return {
     setLights(next, nextPointer) {
+      if (!beams && next.some((l) => l.type === "beam")) {
+        void loadBeams().then(
+          // Drawn as the lights are by then, if the scene is still there.
+          () => alive && this.setLights(lights, pointer),
+          (error: unknown) => console.warn("penumbra: beams failed to load", error),
+        );
+      }
       const hadLamps = lampsOn;
       const wasTracking = tracking;
       lights = next;
@@ -1741,6 +1817,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     },
     refresh: scan,
     destroy() {
+      alive = false;
       observer.disconnect();
       resizes.disconnect();
       window.removeEventListener("resize", relayout);
