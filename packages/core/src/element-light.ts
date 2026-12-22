@@ -31,9 +31,14 @@ export function elementLight(s: Slab): AreaLight {
   // rounded outline, so a round element gets a round halo.
   // A shape (an icon, a badge cut out of a box) is taken for a rounded one: its
   // corners are mostly empty, and a halo round those was a square behind it.
+  // One that shines from its top (a heart, a word) does so from around its
+  // middle, or the line through it: from all of its box, the page round it was
+  // lit in a rectangle at night.
   const half = Math.min(s.width, s.height) / 2;
   const corner = !s.lightBehind
-    ? 0
+    ? s.mask === undefined
+      ? 0
+      : Math.min(0.8 * half, SHAPE_INSET)
     : s.mask === undefined
       ? Math.min(Math.max(s.radius, 0), half)
       : 0.8 * half;
@@ -47,7 +52,9 @@ export function elementLight(s: Slab): AreaLight {
     height: s.lightBehind ? Math.max(s.z * BACKLIGHT_HEIGHT, 1) : s.z + ELEMENT_LIGHT_LIFT,
     radius: s.lightBehind
       ? BACKLIGHT_REACH + (s.width + s.height) / 4 + corner
-      : ELEMENT_LIGHT_REACH + s.width + s.height,
+      : ELEMENT_LIGHT_REACH + s.width + s.height + corner,
+    // The shadows it casts are as soft as all of it makes them.
+    ...(corner > 0 && !s.lightBehind && { size: (s.width + s.height) / 4 }),
     strength: 0.5 * amount,
     // Hidden, a backlight shows only as its halo, so it is brighter.
     intensity: (s.lightBehind ? BACKLIGHT_INTENSITY : 1.2) * amount,
@@ -85,6 +92,9 @@ export const BACKLIGHT_REACH = 60;
 /** How far above an element's top its light is, CSS px. */
 export const ELEMENT_LIGHT_LIFT = 40;
 
+/** How far inside a shape's box its light starts at most, CSS px. */
+const SHAPE_INSET = 60;
+
 export interface ElementLights {
   /** What they were made from: compared with the next slabs'. */
   key: string;
@@ -98,7 +108,7 @@ export function elementLights(slabs: readonly Slab[], before: string): ElementLi
   let key = "";
   slabs.forEach((s, i) => {
     if (s.light)
-      key += `${i},${s.x},${s.y},${s.width},${s.height},${s.z},${s.rotation ?? 0},${s.fixed ?? false},${s.light},${s.lightEnd ?? 0},${s.lightBehind ? `${s.radius} ${s.mask}` : ""},${s.lightAmount ?? 1},${s.lightGlare ?? 0},${s.lightWarmth ?? 0},${s.lightRun ?? 0};`;
+      key += `${i},${s.x},${s.y},${s.width},${s.height},${s.z},${s.rotation ?? 0},${s.fixed ?? false},${s.light},${s.lightEnd ?? 0},${s.lightBehind ? s.radius : ""} ${s.mask},${s.lightAmount ?? 1},${s.lightGlare ?? 0},${s.lightWarmth ?? 0},${s.lightRun ?? 0};`;
   });
   if (key === before) return null;
   const lights: Light[] = [];

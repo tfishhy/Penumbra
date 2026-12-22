@@ -88,7 +88,21 @@ scene.setLights([
 ]);
 ```
 
-Or start from a preset: `studio`, `desk-lamp`, `sunset`, `neon-night`, `overcast` or `gallery`.
+The heights can be in your stylesheet instead of the markup:
+
+```css
+.card       { --lit-depth: 16; --lit-material: gloss }
+.card:hover { --lit-depth: 24 }
+@media (prefers-color-scheme: dark) { :root { --lit-night: 0.8 } }
+```
+
+```js
+import { lightFromCss } from "penumbra-light/css";
+
+lightFromCss(scene);
+```
+
+For the lights, you can also start from a preset: `studio`, `desk-lamp`, `sunset`, `neon-night`, `overcast` or `gallery`.
 
 React, Vue and Svelte each have bindings ([frameworks](docs/frameworks.md)). In plain HTML, wrap the page in `<penumbra-scene>`.
 

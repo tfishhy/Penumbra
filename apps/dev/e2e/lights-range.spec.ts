@@ -418,3 +418,39 @@ test("presets: sunset warms a light page; neon-night lights a dark one magenta a
   expect((left[0] ?? 0) - (left[1] ?? 0)).toBeGreaterThan(6);
   expect((right[1] ?? 0) - (right[0] ?? 0)).toBeGreaterThan(6);
 });
+
+test("a glowing shape lights the page round it at night, not in a rectangle", async ({ page }) => {
+  // Roadmap 93.5: the page was as bright all over the shape's box as in its
+  // middle, and the box showed.
+  await waitForScene(page, "/lab.html?light=sun&theme=dark&haze=0");
+  await page.evaluate(() => {
+    document.querySelector("#toolbar")?.remove();
+    const stage = document.querySelector<HTMLElement>(".stage");
+    if (!stage) return;
+    stage.className = "";
+    stage.innerHTML = `<svg data-depth="8" data-depth-shape="alpha" data-light="#ffb03a" width="160" height="160"
+      viewBox="0 0 24 24" fill="#ffd9a0" style="position:absolute;left:400px;top:220px"><circle cx="12" cy="12" r="5"/></svg>`;
+    const { penumbra } = window as unknown as {
+      penumbra: { setLights(l: object[]): void; setNight(n: number): void };
+    };
+    penumbra.setLights([{ type: "ambient", strength: 0.1 }]);
+    penumbra.setNight(1);
+  });
+  // 78 px from the middle to the right, where the box ends, and as far as its
+  // corner: as bright as each other they were.
+  const read = async () => {
+    const px = await samplePixels(page, [
+      [478, 300],
+      [473, 227],
+      [900, 600],
+    ]);
+    return px.map(([r = 0, g = 0, b = 0]) => 0.2126 * r + 0.7152 * g + 0.0722 * b);
+  };
+  await expect
+    .poll(async () => ((await read())[0] ?? 0) - ((await read())[2] ?? 0), { timeout: 30_000 })
+    .toBeGreaterThan(12);
+  await page.waitForTimeout(800);
+  const [side = 0, corner = 0, far = 0] = await read();
+  test.info().annotations.push({ type: "pool", description: `${side} ${corner} ${far}` });
+  expect(corner - far).toBeLessThan(0.8 * (side - far));
+});

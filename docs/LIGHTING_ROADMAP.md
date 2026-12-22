@@ -2299,8 +2299,13 @@ Plan: the same page, under each kind of light, with WebGPU and without, side by 
   - **Test:** `glass-dark.spec.ts`, "the halo of a lamp on a dark card" and "what glows stays as bright". Image: `93.3-halo-on-a-card.png` (above before, below after).
 - [x] **93.4 A cone on a dark page.** On a dark page the fallback added the lamps' light and shaded nothing, so a spotlight or a beam had no edge there. The page beside it is in its shade now, no darker than any shadow gets on such a page, and a spotlight's haze shows in it.
   - **Test:** `fallback-pools.spec.ts`, "on a dark page a spotlight's cone shows"; `css-renderer.test.ts`.
+- [x] **93.5 Elements that are lights, at night.** Eight of them on one dark page, in both renderers:
+  - A glowing word or icon lit the page in a rectangle: its light came from all of its box. It comes from around its middle, or the line through it, with shadows as soft as before.
+  - If the shape was drawn after its element was read, the light stayed that of the box: it was remembered by all but the shape.
+  - Without WebGPU a backlight lit its own face, which it is under, and a lit box had a disc in it.
+  - **Test:** `lights-range.spec.ts`, "a glowing shape lights the page round it"; `element-light.test.ts`.
 
-Handoff (2026-12-22, evening): Phases 29 to 92 are done, and 93 up to 93.4; nothing is half done. Next: go on with Phase 93 (what else differs between the two renderers), then its checkpoint. Notes:
+Handoff (2026-12-22, evening): Phases 29 to 92 are done, and 93 up to 93.5; nothing is half done. Next: go on with Phase 93 (what else differs between the two renderers), then its checkpoint. Notes:
 - What found the most this time: one page under every kind of light, with WebGPU and without, next to each other in one picture (`?renderer=css`, or `navigator.gpu` undefined before the scene starts). Text formulas agree where pictures don't. What is left there: a rim's highlight and sheen (only metals have a gradient), light that falls on the sides of cards near a glowing element, and shadows of cards inside of a spotlight's shade.
 - The fallback's lamps share one curve with the shaders (`poolShapes`, by day and by night). A new layer goes in `writeNight`; what needs a picture goes through `beam-image.ts`.
 - Run the browser tests from a second checkout that nothing else builds in. A run whose pages were rebuilt under it says nothing, and once let a fault through to `main` for six minutes. To stop a run, stop its whole process tree: the wrapper alone leaves the browsers running, and later tests time out.
@@ -2774,3 +2779,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 93.1, 93.2 · spotlights by day, and lamps and neon tubes that glow, without WebGPU.
 - 2026-12-22 · 93.3 · halos fade all the way on cards with text; without WebGPU what glows stays bright, and glows further.
 - 2026-12-22 · 93.4 · spotlights and beams have an edge on dark pages without WebGPU.
+- 2026-12-22 · 93.5 · glowing words and icons light the page round them at night, not in a rectangle.

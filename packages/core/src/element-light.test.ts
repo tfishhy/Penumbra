@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { elementLights } from "./element-light.ts";
+import { elementLight, elementLights } from "./element-light.ts";
 import type { Slab } from "./slab.ts";
 
 const slab: Slab = {
@@ -29,4 +29,23 @@ describe("a backlight", () => {
     expect(elementLights([{ ...slab, radius: 20 }], key)).not.toBeNull();
     expect(elementLights([{ ...slab, mask: 0 }], key)).not.toBeNull();
   });
+});
+
+it("a shape shines from around its middle, with shadows as soft as from all of it", () => {
+  const box = { x: 100, y: 100, width: 110, height: 110, radius: 0, z: 8 };
+  const heart = elementLight({ ...box, light: [1, 1, 1], mask: 0 });
+  const card = elementLight({ ...box, light: [1, 1, 1] });
+  expect(card.width).toBe(110);
+  expect(heart.width).toBeLessThan(30);
+  expect([heart.x, heart.y]).toEqual([card.x, card.y]);
+  expect(heart.size).toBe((card.width + card.depth) / 4); // a panel's own, when it is 0
+  // As far from its edge as before.
+  expect(heart.radius - card.radius).toBeCloseTo((card.width - heart.width) / 2);
+});
+
+it("a shape that is drawn after its element was read makes its light anew", () => {
+  const word: Slab = { ...slab, light: [1, 1, 1] };
+  const before = elementLights([word], "");
+  expect(elementLights([word], before?.key ?? "")).toBeNull();
+  expect(elementLights([{ ...word, mask: 2 }], before?.key ?? "")).not.toBeNull();
 });

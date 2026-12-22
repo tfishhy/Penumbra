@@ -191,6 +191,9 @@ export function createCssGlow(root: Element, onChange: () => void = () => {}): C
       const lights: Light[] = [];
       let changing = false;
       for (const el of starts.keys()) {
+        // (One under its element lights only what is around it: its halo.)
+        const { light, backlight, lightHover, emission, depth, depthShape } = el.dataset;
+        if (light === undefined && backlight !== undefined) continue;
         const box = parts?.boxOf(el as HTMLElement) ?? el;
         const r = box.getBoundingClientRect();
         if (!r.width || !r.height) continue;
@@ -200,23 +203,26 @@ export function createCssGlow(root: Element, onChange: () => void = () => {}): C
           .some((a) => a.playState === "running" && !(a as CSSAnimation).animationName);
         const amount = Number(getComputedStyle(el).getPropertyValue(LIT));
         if (!(amount > 0)) continue;
-        const { light, backlight, lightHover, emission, depth } = el.dataset;
-        const [first, second] = colorsIn(inStyle(light ?? backlight ?? lightHover ?? "", style));
+        const [first, second] = colorsIn(inStyle(light ?? lightHover ?? "", style));
         const own = parseColor(first) ?? parseColor(emission) ?? parseColor(style.backgroundColor);
         const end = parseColor(second);
+        const shaped = depthShape === "text" || isShape(el);
+        const grow = shaped ? 0 : 0.17;
         // The light the engine makes of it, in the page's px.
         lights.push(
           elementLight({
-            x: r.left + window.scrollX,
-            y: r.top + window.scrollY,
-            width: r.width,
-            height: r.height,
+            // (Its pool is an ellipse here: one that takes in most of the box.
+            // A shape shines from its middle, as with WebGPU.)
+            x: r.left + window.scrollX - grow * r.width,
+            y: r.top + window.scrollY - grow * r.height,
+            width: r.width * (1 + 2 * grow),
+            height: r.height * (1 + 2 * grow),
             radius: Number.parseFloat(style.borderTopLeftRadius) || 0,
             z: Number.parseFloat(depth ?? "") || 0,
             light: own ?? [1, 1, 1],
             ...(end && { lightEnd: end }),
             lightAmount: amount,
-            lightBehind: light === undefined && backlight !== undefined,
+            ...(shaped && { mask: 0 }),
           }),
         );
       }
