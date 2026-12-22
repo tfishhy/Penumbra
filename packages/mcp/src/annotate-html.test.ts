@@ -34,6 +34,21 @@ describe("annotateHtml", () => {
     expect(r.html).not.toMatch(/data-material="gloss"[^>]*data-material/);
   });
 
+  it("cuts fields in when asked, and only what is typed or chosen in", () => {
+    const form = `<div class="card"><input placeholder="Name"><input type="checkbox"><select></select><textarea></textarea><input type="submit" value="Go"></div>`;
+    expect(annotateHtml(form).html).toContain('<input placeholder="Name">');
+    const cut = annotateHtml(form, { fields: true });
+    expect(cut.html.match(/data-depth="-4"/g)).toHaveLength(3);
+    expect(cut.html).toContain('<input type="checkbox">');
+    expect(cut.html).toMatch(/type="submit" value="Go" data-depth="4"/);
+    expect(summarize(cut)).toMatch(/a form field.*cut into it/);
+    expect(lintHtml(cut.html).filter((f) => f.severity !== "info")).toEqual([]);
+    // Heights of one's own may be below 0 as well.
+    expect(annotateHtml("<div class='tray'></div>", { depth: { ".tray": -6 } }).html).toContain(
+      'data-depth="-6"',
+    );
+  });
+
   it("leaves text, a card's parts and existing depth alone", () => {
     expect(by("<h3")).toEqual([]);
     expect(by("card-body")).toEqual([]);

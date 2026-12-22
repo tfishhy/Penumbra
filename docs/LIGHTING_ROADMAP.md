@@ -2081,7 +2081,13 @@ Plan: a design system keeps its heights in the stylesheet and changes them with 
 - Unit: core 726, MCP 60; lint and types clean. Core and renderer 30.88 KB gzip with WebGPU, 22.2 KB without. Every shape of Phases 67 to 78 has its counterpart without WebGPU.
 - No ADR. HOW_IT_WORKS, api.md and compatibility.md updated.
 
-Handoff (2026-12-22): Phases 29 to 81 are done; nothing is half done. Next: plan Phase 82. Open ideas: `annotate_depth` cutting fields in; a slider among the controls to copy. Notes:
+## Phase 82 — Fields, marked by the tools
+
+- [x] **82.1 `annotate_depth` cuts fields in,** with `fields: true`: what is typed or chosen in, 4 px, not checkboxes or sliders. Heights of one's own may be below 0 there too; they were dropped.
+  - decision: not by default. A field cut in needs a floor darker than its card, which is in the page's CSS, where the tool doesn't look.
+  - **Test:** `annotate-html.test.ts`, "cuts fields in when asked".
+
+Handoff (2026-12-22): Phases 29 to 82 are done; nothing is half done. Next: plan Phase 83. Open idea: a slider among the controls to copy. Notes:
 - Read CI for the last commit on `main` first. What failed on 2026-12-22 was in the tests and is fixed: fixed waits on a slow machine, and a pointer that Chromium remembers from an earlier test and tells a new page about (the cursor light comes on; see `tutorial-sun.spec.ts`).
 - `popups.ts` marks what opens over the page and lifts bars over what scrolls under them. When a test finds something lit that it didn't mark, start there. Try a change to it on real libraries: a page for each with esbuild, outside of the repository, takes minutes.
 - `playwright test home` runs everything when the checkout is under `/home`: name files as `e2e/home.spec.ts`.
@@ -2505,3 +2511,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 79.1, 79.2 · textures and edges follow the reader's contrast and forced colours. checkpoint: phases 78 and 79.
 - 2026-12-22 · 80.1 · letters and icons cut in without WebGPU.
 - 2026-12-22 · 81.1 · letters and icons with round edges without WebGPU. checkpoint: phases 80 and 81.
+- 2026-12-22 · 82.1 · the MCP server's annotate_depth can cut fields in.

@@ -62,6 +62,7 @@ How it works: Chromium (Playwright) loads the page; requests under `/__penumbra_
 | `depth` | Your own heights instead of the roles, CSS selector → px. Simple selectors only (a tag, `.class`, `#id`, `[attr]`, `[attr*=v i]` and the other attribute operators, in comma lists); a selector with a combinator or pseudo-class is skipped and named in the reply. |
 | `materials` | Add `data-material` where the role makes it obvious (default `true`). |
 | `interactive` | Add `data-depth-hover` and `data-depth-press` to buttons (default `true`). |
+| `fields` | Cut text inputs, selects and textareas in, `-4` (default `false`; they need a background darker than their card). |
 
 It returns two texts: the HTML with attributes added, and a list of what it marked and why, one line per element. It uses `preview_depth`'s role ladder (header and nav 2, buttons 4 with hover 10 and press 1, cards and panels 8, popovers, menus and toasts 16, dialogs 24), and only the materials the role settles: overlays (popovers, toasts, dialogs) are `frosted`; cards and buttons keep the default.
 

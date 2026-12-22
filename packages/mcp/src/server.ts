@@ -209,6 +209,13 @@ export function createServer(): McpServer {
           .boolean()
           .optional()
           .describe("Add data-depth-hover/-press to buttons (default true)."),
+        fields: z
+          .boolean()
+          .optional()
+          .describe(
+            "Cut text inputs, selects and textareas 4 px into what they are on (default false). Give them " +
+              "a background a little darker than their card in the CSS.",
+          ),
       },
     },
     async ({ html, ...rest }) => {

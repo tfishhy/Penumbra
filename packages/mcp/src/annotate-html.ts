@@ -24,7 +24,14 @@ import {
   parseHtml,
   parseSelector,
 } from "../../core/src/design-html.ts";
-import { AUTO_INTERACTION, AUTO_MATERIAL, DEPTH_RANGE, depthRules, TEXT_TAGS } from "./annotate.ts";
+import {
+  AUTO_INTERACTION,
+  AUTO_MATERIAL,
+  DEPTH_RANGE,
+  depthRules,
+  FIELD_TAGS,
+  TEXT_TAGS,
+} from "./annotate.ts";
 
 export interface AnnotateOptions {
   /** Heights to set, CSS selector → px; default: the role ladder (AUTO_DEPTH). */
@@ -33,6 +40,12 @@ export interface AnnotateOptions {
   materials?: boolean;
   /** Add data-depth-hover/-press to buttons. Default true. */
   interactive?: boolean;
+  /**
+   * Cut the fields you type or choose in into what they are on (FIELD_DEPTH).
+   * Default false: their colour has to be darker than what is around them,
+   * and that is in the page's CSS.
+   */
+  fields?: boolean;
 }
 
 export interface Annotation {
@@ -70,6 +83,13 @@ const short = (s: string) => (s.length > 48 ? `${s.slice(0, 45)}…` : s);
 /** Is this a rule for buttons (its selector names them)? */
 const isButtonRule = (selector: string) => /\bbutton\b/.test(selector);
 
+/** How deep `fields` cuts one in, px (the skill's ladder: 3 to 5). */
+const FIELD_DEPTH = -4;
+/** Inputs that aren't a box to type in. */
+const NO_FIELD = /^(checkbox|radio|range|submit|button|reset|file|hidden|image|color)$/i;
+const isField = (el: HtmlElement) =>
+  FIELD_TAGS.has(el.tag) && !NO_FIELD.test(el.attrs.get("type") ?? "text");
+
 export function annotateHtml(html: string, options: AnnotateOptions = {}): AnnotateResult {
   const doc = parseHtml(html);
   const rules = depthRules(options.depth);
@@ -86,6 +106,12 @@ export function annotateHtml(html: string, options: AnnotateOptions = {}): Annot
     }
     for (const el of doc.elements) if (matches(el, parsed)) roles.set(el, { index, selector, z });
   });
+
+  // (Its own role, last: after any rule for a class it has.)
+  if (options.fields && !custom)
+    for (const el of doc.elements)
+      if (isField(el))
+        roles.set(el, { index: rules.length, selector: "a form field", z: FIELD_DEPTH });
 
   // 2. Walk in document order (parents before children), keeping each lit
   // element's absolute height so children can be made relative to it.
@@ -128,7 +154,7 @@ export function annotateHtml(html: string, options: AnnotateOptions = {}): Annot
       z = Math.max(DEPTH_RANGE.max - base, 0);
       capped = true;
     }
-    if (z <= 0) continue;
+    if (z === 0) continue;
 
     let text = ` data-depth="${z}"`;
     const a: Annotation = {
@@ -138,7 +164,8 @@ export function annotateHtml(html: string, options: AnnotateOptions = {}): Annot
       absolute: base + z,
       why: `matches "${short(role.selector)}" (${role.z} px)`,
     };
-    if (anc) a.why += `; relative to ${describe(anc)} at ${base}, so ${base + z} above the page`;
+    if (anc)
+      a.why += `; relative to ${describe(anc)} at ${base}, ${z < 0 ? "cut into it" : `so ${base + z} above the page`}`;
     if (capped) a.why += `; lowered to stay within ${DEPTH_RANGE.max} px above the page`;
 
     const material = AUTO_MATERIAL[role.z];
