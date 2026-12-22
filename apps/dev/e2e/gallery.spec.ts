@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { box, samplePixels } from "./pixels.ts";
 
 // The gallery's bar (roadmap 53.1): switches.html, live in the published page.
 test("the bar's switches work its lights, and the page can be copied", async ({
@@ -29,6 +30,29 @@ test("the bar's switches work its lights, and the page can be copied", async ({
   expect(copied).toContain('import "penumbra-light/element"');
   expect(copied).not.toContain("data-penumbra");
   expect(errors).toEqual([]);
+});
+
+test("the radio's keys move its dial, and its switches the light", async ({ page }) => {
+  await page.goto("/gallery.html");
+  await page.locator("#radio").scrollIntoViewIfNeeded();
+  const radio = page.frameLocator("#radio iframe");
+  const lit = () =>
+    radio
+      .locator("penumbra-scene")
+      .evaluate((el) => (el as HTMLElement & { scene: { mode: string } | null }).scene?.mode);
+  await expect.poll(lit, { timeout: 30_000 }).toBe("webgpu");
+  await radio.getByRole("button", { name: "3" }).click();
+  await expect(radio.locator("h1 output")).toHaveText("99.5 MHz");
+  await expect(radio.locator("#tune")).toHaveValue("99.5");
+  // The front, between the name and the frequency.
+  const front = async () => {
+    const b = await box(page, "#radio .lg-viewport");
+    const [rgb = [0, 0, 0]] = await samplePixels(page, [[b.cx, b.y + 0.16 * b.height]]);
+    return rgb[0];
+  };
+  const day = await front();
+  await radio.getByLabel("Daylight").uncheck();
+  await expect.poll(front, { timeout: 30_000 }).toBeLessThan(day - 40);
 });
 
 test("the tables' lamps and the records work in their frames", async ({ page }) => {

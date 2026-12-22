@@ -3,70 +3,95 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>A radio on the desk | Penumbra</title>
-    <meta name="description" content="A radio's front with its dial, switches and slots cut into it, lit by the window beside it." />
+    <title>A table radio | Penumbra</title>
+    <meta name="description" content="A radio whose dial, switches and grille are cut into its front, lit by the window beside it." />
     <link rel="icon" type="image/svg+xml" href="./penumbra.svg" />
-    <!-- Roadmap 67: what has a depth below 0 is cut into what it is on. The
-         window's light throws the wall's shadow in; no inset box-shadow. -->
+    <!-- Roadmap 67: what has a data-depth below 0 is cut into what it is on.
+         There is no box-shadow here, inset or other. The switches, the slider
+         and the keys are the browser's own controls. -->
     <style>
       :root { color-scheme: light; }
       * { box-sizing: border-box; }
-      body { margin: 0; min-height: 100vh; background: #b9a98f; color: #2c251c; font: 15px/1.4 "Helvetica Neue", Arial, sans-serif; }
-      main { max-width: 760px; margin: 0 auto; padding: 64px 24px; }
-      .radio { padding: 32px; border-radius: 26px; background: #e9e1d0; display: grid; gap: 26px; }
-      h1 { margin: 0; font-size: 17px; font-weight: 600; }
-      h1 span { font-weight: 400; color: #665b4a; }
-      .dial { position: relative; height: 104px; border-radius: 12px; background: #d8c9a6; padding: 16px 22px; display: flex;
-        justify-content: space-between; align-items: flex-end; font-variant-numeric: tabular-nums; font-size: 14px; color: #463c2c; }
-      .needle { position: absolute; left: 41%; top: 10px; bottom: 10px; width: 5px; border-radius: 3px; background: #c2391b; }
-      .row { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; align-items: start; }
-      .search { width: 100%; border: 0; border-radius: 14px; background: #ded4bf; padding: 15px 18px; font: inherit; color: inherit; }
-      .search::placeholder { color: #665b4a; }
+      body { margin: 0; min-height: 100vh; background: #b7a68b; color: #2c251c; font: 16px/1.4 "Helvetica Neue", Arial, sans-serif; }
+      main { max-width: 800px; margin: 0 auto; padding: 56px 24px; }
+      .radio { padding: 30px 32px 32px; border-radius: 28px; background: #e8dfcc; display: grid; gap: 26px; }
+      h1 { margin: 0; font-size: 18px; font-weight: 600; display: flex; justify-content: space-between; }
+      output { font-variant-numeric: tabular-nums; }
+      .tuner { display: grid; gap: 10px; }
+      .dial { position: relative; height: 84px; border-radius: 14px; background: #f0c987; }
+      .scale { margin: 0 22px; display: flex; justify-content: space-between; font-size: 15px;
+        font-variant-numeric: tabular-nums; }
+      .scale span { width: 0; display: flex; justify-content: center; }
+      .needle { --at: 0.41; position: absolute; left: calc(22px + var(--at) * (100% - 44px) - 2.5px); top: 12px; bottom: 12px;
+        width: 5px; border-radius: 3px; background: #b5301a; transition: left 0.3s ease-out; }
+      .dial input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+      .dial:has(:focus-visible), .track:has(:focus-visible), button:focus-visible { outline: 2px solid #2c251c; outline-offset: 3px; }
+      .row { display: grid; grid-template-columns: 1.5fr 1fr; gap: 32px; align-items: center; }
+      .keys { margin: 0; border: 0; min-width: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 12px; border-radius: 18px; background: #c4b594; }
+      .keys button { border: 0; border-radius: 9px; padding: 20px 0; font: inherit; font-weight: 600; font-size: 17px; background: #f3ecdc;
+        color: inherit; cursor: pointer; }
       .set { display: grid; gap: 14px; }
-      label.sw { display: flex; justify-content: space-between; align-items: center; }
-      .track { position: relative; width: 68px; height: 36px; border-radius: 18px; background: #cfc3aa; }
-      .track input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; z-index: 1; width: 100%; height: 100%; }
-      .thumb { position: absolute; left: 4px; top: 4px; width: 28px; height: 28px; border-radius: 50%; background: #f5f0e4; transition: translate 0.2s; }
-      .track:has(:checked) { background: #7f9a63; }
-      :checked + .thumb { translate: 32px 0; }
-      .track:has(:focus-visible) { outline: 2px solid #2c251c; outline-offset: 3px; }
-      .tray { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 12px; border-radius: 18px; background: #cdbfa2; }
-      .tray button { border: 0; border-radius: 9px; padding: 16px 0; font: inherit; font-weight: 600; background: #f1eadb; color: inherit; cursor: pointer; }
-      .grille { display: grid; grid-template-columns: repeat(12, 1fr); gap: 8px; }
-      .grille i { height: 74px; border-radius: 6px; background: #a99b80; }
-      @media (max-width: 620px) { .row { grid-template-columns: 1fr; } }
+      .set label { display: flex; justify-content: space-between; align-items: center; }
+      .track { position: relative; width: 70px; height: 38px; border-radius: 19px; background: #c4b594; transition: background-color 0.2s; }
+      .track:has(:checked) { background: #6f8f5c; }
+      .track input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
+      .knob { position: absolute; left: 5px; top: 5px; width: 28px; height: 28px; border-radius: 50%; background: #f6f0e3; transition: translate 0.2s ease-out; }
+      :checked + .knob { translate: 32px 0; }
+      .grille { display: grid; grid-template-columns: repeat(14, 1fr); gap: 10px; }
+      .grille i { height: 84px; border-radius: 99px; background: #9d8e72; }
+      @media (max-width: 640px) {
+        .row { grid-template-columns: 1fr; }
+        .radio { padding: 24px 20px; }
+        .grille { grid-template-columns: repeat(9, 1fr); }
+        .grille i:nth-child(n + 10) { display: none; }
+      }
+      @media (prefers-reduced-motion: reduce) { .needle, .knob, .track { transition: none; } }
     </style>
   </head>
   <body>
-    <penumbra-scene theme="light">
+    <penumbra-scene theme="light" night="0.8" night-switch="#day" transition="500">
       <main>
-        <section class="radio" data-depth="16" data-material="plastic" aria-label="Radio">
-          <h1>Kestrel 4 <span>table radio</span></h1>
-          <div class="dial" data-depth="-9">
-            <span>88</span><span>92</span><span>96</span><span>100</span><span>104</span><span>108</span>
-            <div class="needle" data-depth="4"></div>
+        <section class="radio" data-depth="18" aria-label="Radio">
+          <h1>Kestrel 4 <output for="tune">96.2 MHz</output></h1>
+          <div class="tuner">
+            <div class="dial" data-depth="-9" data-light="#ffbf6b" data-light-switch="#dial-light">
+              <div class="needle" data-depth="5"></div>
+              <input type="range" id="tune" min="88" max="108" step="0.1" value="96.2" aria-label="Tune, in MHz" />
+            </div>
+            <div class="scale" aria-hidden="true"><span>88</span><span>92</span><span>96</span><span>100</span><span>104</span><span>108</span></div>
           </div>
           <div class="row">
-            <input class="search" data-depth="-5" aria-label="Find a station" placeholder="Find a station" />
+            <fieldset class="keys" data-depth="-8" aria-label="Stations">
+              <button type="button" data-depth="13" data-depth-press="4" value="89.9">1</button>
+              <button type="button" data-depth="13" data-depth-press="4" value="94.1">2</button>
+              <button type="button" data-depth="13" data-depth-press="4" value="99.5">3</button>
+              <button type="button" data-depth="13" data-depth-press="4" value="105.3">4</button>
+            </fieldset>
             <div class="set">
-              <label class="sw">Bass <span class="track" data-depth="-6"><input type="checkbox" checked /><i class="thumb" data-depth="8"></i></span></label>
-              <label class="sw">Sleep timer <span class="track" data-depth="-6"><input type="checkbox" /><i class="thumb" data-depth="8"></i></span></label>
+              <label>Daylight <span class="track" data-depth="-6"><input type="checkbox" id="day" checked /><i class="knob" data-depth="9"></i></span></label>
+              <label>Dial light <span class="track" data-depth="-6"><input type="checkbox" id="dial-light" /><i class="knob" data-depth="9"></i></span></label>
             </div>
           </div>
-          <div class="tray" data-depth="-8">
-            <button type="button" data-depth="10" data-depth-press="3">1</button>
-            <button type="button" data-depth="10" data-depth-press="3">2</button>
-            <button type="button" data-depth="10" data-depth-press="3">3</button>
-            <button type="button" data-depth="10" data-depth-press="3">4</button>
-          </div>
           <div class="grille" aria-hidden="true">
-            <i data-depth="-7"></i><i data-depth="-7"></i><i data-depth="-7"></i><i data-depth="-7"></i><i data-depth="-7"></i><i data-depth="-7"></i>
-            <i data-depth="-7"></i><i data-depth="-7"></i><i data-depth="-7"></i><i data-depth="-7"></i><i data-depth="-7"></i><i data-depth="-7"></i>
+            <i data-depth="-7"></i><i data-depth="-7"></i><i data-depth="-7"></i><i data-depth="-7"></i><i data-depth="-7"></i>
+            <i data-depth="-7"></i><i data-depth="-7"></i><i data-depth="-7"></i><i data-depth="-7"></i><i data-depth="-7"></i>
+            <i data-depth="-7"></i><i data-depth="-7"></i><i data-depth="-7"></i><i data-depth="-7"></i>
           </div>
         </section>
       </main>
     </penumbra-scene>
     <output id="status" style="position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; overflow: hidden"></output>
+    <script>
+      // The slider moves the needle, and a key moves the slider.
+      const tune = document.querySelector("#tune");
+      const show = () => {
+        document.querySelector(".needle").style.setProperty("--at", (tune.value - 88) / 20);
+        document.querySelector("h1 output").value = `${Number(tune.value).toFixed(1)} MHz`;
+      };
+      tune.addEventListener("input", show);
+      for (const key of document.querySelectorAll(".keys button"))
+        key.addEventListener("click", () => { tune.value = key.value; show(); });
+    </script>
     <script>
       // ?renderer=css shows it as a browser without WebGPU does.
       if (new URLSearchParams(location.search).get("renderer") === "css")
@@ -75,17 +100,10 @@
     <script type="module">
       import "penumbra-light/element";
 
-      const el = document.querySelector("penumbra-scene");
-      el.lights = [
-        { type: "directional", angle: 128, elevation: 38, softness: 0.35, temperature: 4600, strength: 0.42 },
-        { type: "ambient", strength: 0.3 },
-      ];
       // For the tests: the scene, and when it is ready.
-      window.penumbra = el.scene;
+      window.penumbra = document.querySelector("penumbra-scene").scene;
       await window.penumbra.ready;
-      const status = document.querySelector("#status");
-      status.dataset.state = "ready";
-      status.textContent = "Lit";
+      document.querySelector("#status").dataset.state = "ready";
     </script>
   </body>
 </html>

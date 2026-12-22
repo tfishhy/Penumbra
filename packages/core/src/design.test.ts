@@ -285,7 +285,7 @@ describe("lazy lighting in markup", () => {
   });
   it("reads JSX and the bindings' <Depth>", () => {
     const jsx =
-      'const a = (\n  <div data-depth={90}>\n    <Depth z={-3} material={"glass"} />\n  </div>\n);';
+      'const a = (\n  <div data-depth={90}>\n    <Depth z={-30} material={"glass"} />\n  </div>\n);';
     const f = lintHtml(readableMarkup(jsx)).filter((x) => x.rule === "depth-off-ladder");
     expect(f.map((x) => x.line)).toEqual([2, 3]);
   });

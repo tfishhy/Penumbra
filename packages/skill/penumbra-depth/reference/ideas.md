@@ -23,6 +23,8 @@ A `box-shadow` can make a card look raised. These need a light. Use **one** per 
 **Light as material**
 - Stained glass: `glass` panels with real colours throw coloured shadows on the page (`data-material="glass"`, a tinted background). Overlap two for a third colour.
 - Letterpress: a sun at 12° to 15°, elements 2 to 5 px high, `paper`. Everything looks printed.
+- A front you could touch: a radio, a till, a thermostat. Dials, slots and trays cut into one body (`data-depth="-6"`), keys standing in them that press below the face (`data-depth-press`). One low light from the side.
+- Carved letters: a large heading cut into its card, `data-depth="-7" data-depth-shape="text"`, in the card's own colour a shade darker. It has to read flat as well: without WebGPU it is.
 - Things to pick up: cards turned a little under the pointer in CSS (`rotateX`/`rotateY`, 14° at most) catch one lamp by how they lean. Records, tickets, playing cards; in colour, for white has nowhere brighter to go.
 - A card with a back: a menu, a ticket, a flash card that turns over (`rotateY(180deg)`), and the light goes over the paper as it does.
 - A wet floor: `floor: { gloss: 0.8 }` under one emissive sign.

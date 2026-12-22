@@ -10,7 +10,7 @@
  */
 import { hueOf } from "./design-critique.ts";
 import { describe, type HtmlDocument, type HtmlElement, lineOf, parseHtml } from "./design-html.ts";
-import { AUTO_INTERACTION, DEPTH_RANGE, FIELD_TAGS, TEXT_TAGS } from "./design-ladder.ts";
+import { AUTO_INTERACTION, DEEPEST, DEPTH_RANGE, FIELD_TAGS, TEXT_TAGS } from "./design-ladder.ts";
 
 export type Severity = "error" | "warning" | "info";
 
@@ -83,7 +83,7 @@ const DEFAULTS: Required<LintOptions> = {
 };
 
 const num = (v: string | undefined) => (v === undefined ? Number.NaN : Number(v.trim()));
-const inLadder = (z: number) => Number.isFinite(z) && z >= DEPTH_RANGE.min && z <= DEPTH_RANGE.max;
+const inLadder = (z: number) => Number.isFinite(z) && z >= -DEEPEST && z <= DEPTH_RANGE.max;
 
 /** A design system's fields: sl-input, md-outlined-text-field, ion-textarea. */
 const FIELD_PARTS = /-(input|textarea|select|text-field)$/;
@@ -150,7 +150,7 @@ export const RULES: readonly LintRule[] = [
   {
     id: "depth-off-ladder",
     severity: "error",
-    summary: `data-depth (and hover, press) must be a number from ${DEPTH_RANGE.min} to ${DEPTH_RANGE.max} px.`,
+    summary: `data-depth (and hover, press) must be a number from ${-DEEPEST} (cut in) to ${DEPTH_RANGE.max} px.`,
     check: ({ doc, at }) => {
       const out: ReturnType<LintRule["check"]> = [];
       for (const el of doc.elements) {
@@ -163,10 +163,12 @@ export const RULES: readonly LintRule[] = [
             out.push(
               at(
                 el,
-                `${name}="${raw}" is ${Number.isFinite(z) ? "outside" : "not on"} the ${DEPTH_RANGE.min}–${DEPTH_RANGE.max} px ladder` +
+                `${name}="${raw}" is ${Number.isFinite(z) ? "outside" : "not on"} ${-DEEPEST} to ${DEPTH_RANGE.max} px ladder` +
                   (Number.isFinite(z) && z > DEPTH_RANGE.max
                     ? "; past ~40 px an element looks like it is flying (dialogs sit at 24–32)."
-                    : "."),
+                    : z < 0
+                      ? "; so deep a hole is all shadow (a field is cut in 3–5, a tray 8)."
+                      : "."),
               ),
             );
           }
@@ -328,7 +330,7 @@ export const RULES: readonly LintRule[] = [
         .filter(
           (el) =>
             TEXT_TAGS.has(el.tag) &&
-            depth(el) > 0 &&
+            Math.abs(depth(el)) > 0 &&
             // A knob, a bulb, an avatar: a shape that happens to be a span.
             (el.text !== "" || el.children.length > 0) &&
             // A label round its control is a row with a face, not a word.
@@ -350,7 +352,7 @@ export const RULES: readonly LintRule[] = [
   {
     id: "field-depth",
     severity: "info",
-    summary: "Form fields sit in the surface; the skill leaves inputs, selects and textareas flat.",
+    summary: "Form fields sit in the surface: flat, or cut into it (data-depth below 0).",
     check: ({ lit, depth, at }) =>
       lit
         .filter(
@@ -359,7 +361,12 @@ export const RULES: readonly LintRule[] = [
             !isInteractive(el) &&
             depth(el) > 0,
         )
-        .map((el) => at(el, "a raised field reads as a button; leave fields flat.")),
+        .map((el) =>
+          at(
+            el,
+            'a raised field reads as a button; leave it flat, or cut it in (data-depth="-4", a little darker than its card).',
+          ),
+        ),
   },
   {
     id: "inline-box-shadow",
@@ -370,6 +377,27 @@ export const RULES: readonly LintRule[] = [
       lit
         .filter((el) => /(^|;)\s*box-shadow\s*:(?!\s*none)/i.test(el.attrs.get("style") ?? ""))
         .map((el) => at(el, "has an inline box-shadow as well as a data-depth; drop one of them.")),
+  },
+  {
+    id: "painted-inset",
+    severity: "info",
+    summary: "An inset shadow drawn by hand on a lit page: a data-depth below 0 follows the light.",
+    check: ({ doc, lit, at }) =>
+      lit.length === 0
+        ? []
+        : doc.elements
+            .filter(
+              (el) =>
+                !el.attrs.has("data-depth") &&
+                (classesOf(el).some((c) => /^([\w-]+:)*(shadow-inner|inset-shadow-\w+)$/.test(c)) ||
+                  /box-shadow\s*:[^;]*\binset\b/i.test(el.attrs.get("style") ?? "")),
+            )
+            .map((el) =>
+              at(
+                el,
+                'looks sunken by a shadow of its own, which stays put when the light moves. data-depth="-4" instead cuts it in.',
+              ),
+            ),
   },
   {
     id: "too-many-levels",
@@ -516,7 +544,7 @@ export const RULES: readonly LintRule[] = [
               `${prop} draws the library's own shadow beside the one its data-depth casts. Take it off: ${prop.startsWith("shadow") ? 'shadow="none"' : "elevation={0}"}.`,
             ),
           ];
-        return own && depth(el) > 0
+        return own && Math.abs(depth(el)) > 0
           ? [
               at(
                 el,

@@ -85,14 +85,15 @@ It returns one line per finding: severity, rule id, line, element and advice. Th
 
 | Rule | Severity | |
 |---|---|---|
-| `depth-off-ladder` | error | `data-depth`, `-hover` or `-press` isn't a number from 0 to 64. |
+| `depth-off-ladder` | error | `data-depth`, `-hover` or `-press` isn't a number from -24 (cut in) to 64. |
 | `stack-too-high` | warning | Nested depths add up to more than 64 px above the page. |
 | `nested-absolute` | warning | A lit child at least as high as its lit parent (4 px or more): probably written as a height above the page, but `data-depth` is relative. |
 | `hover-press-order` | warning | Hover not above the rest height, or press not below it. |
 | `too-many-lights` | warning | More element lights (`data-light`, `data-backlight`) than the 8 drawn at once, after the scene's own: fine down a long page, too many on one screen. |
 | `backlight-cost` | warning | More than `maxBacklights` backlights: roadmap 13.5 measured 7 at +39% GPU time, about +5–6% each. |
 | `text-box-shadow` | warning | Text with a depth casts a rectangle; use `data-depth-shape="text"`, `data-depth-text`, or no depth. Skipped when its inline style gives it a background (a chip). |
-| `field-depth` | info | A raised input, select or textarea; fields sit in the surface. |
+| `field-depth` | info | A raised input, select or textarea; fields sit in the surface, flat or cut in. |
+| `painted-inset` | info | An inset shadow drawn by hand (`shadow-inner`) on a lit page; a `data-depth` below 0 follows the light. |
 | `inline-box-shadow` | warning | An inline `box-shadow` on a lit element doubles its shadow. |
 | `class-shadow` | warning | A shadow class (Tailwind's `shadow-lg`) on a lit element: two shadows, one of which ignores the light. |
 | `unlit-dialog` | warning | A `<dialog>` or popover with lit elements on it and no `data-depth` of its own: they stay unlit. |

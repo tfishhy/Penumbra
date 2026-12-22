@@ -1,6 +1,7 @@
 import { createScene, type LightInput, type SceneOptions } from "penumbra-light";
 // Pages with something to use on them, shown here as they are.
 import tablesPage from "../component.html?raw";
+import radioPage from "../desk.html?raw";
 import barPage from "../switches.html?raw";
 import recordsPage from "../tilt.html?raw";
 import { alpineHTML } from "./gallery-alpine";
@@ -304,6 +305,7 @@ const ROOMS = {
   bar: { source: barPage, wide: [1000, 480], phone: [440, 790] },
   tables: { source: tablesPage, wide: [1000, 480], phone: [440, 1010] },
   records: { source: recordsPage, wide: [1060, 530], phone: [560, 830] },
+  radio: { source: radioPage, wide: [850, 570], phone: [400, 720] },
 } as const;
 
 function mountRoom(fig: HTMLElement, { source, wide, phone }: (typeof ROOMS)[keyof typeof ROOMS]) {

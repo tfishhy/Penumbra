@@ -80,8 +80,9 @@ Light with a source reads as a place. Light without one reads as an effect, and 
 | Element inside a card (chip, thumbnail, inner button) | `2`–`4` | Relative to the card. |
 | Button (primary) | `4`, hover `10`, press `1` | `data-depth-hover="10" data-depth-press="1"`. |
 | Button (secondary, ghost) | `2` or none | A ghost button stays flat. |
-| Text input, select, search field | — | Inputs sit *in* the surface; leave them flat. |
-| Toggle knob, slider thumb | `3`–`6` | Over a flat track. `plastic` or `metal`. |
+| Text input, select, search field | — or `-3` to `-5` | Fields sit *in* the surface: flat, or cut into it, a little darker than their card. All of them the same. |
+| Toggle or slider track, segmented control, tray of keys | `-4` to `-8` | Cut in. What is in it counts from its floor: a knob at `8` in a track at `-6` stands 2 px out. |
+| Toggle knob, slider thumb | `3`–`6` | Over a flat track (a cut-in one: its depth more). `plastic` or `metal`. |
 | Top bar, nav (sticky or fixed) | `6`–`8` | It stands above what scrolls under it by itself, whatever the number. |
 | Floating action button | `14`, hover `20`, press `6` | |
 | Tooltip | `12` | |
@@ -89,6 +90,8 @@ Light with a source reads as a place. Light without one reads as an effect, and 
 | Toast, snackbar | `20` | |
 | Modal, dialog, sheet | `24`–`32` | Its backdrop gets none. |
 | Icon or logo with a shape (`<img>`, `<svg>`) | `2`–`6` + `data-depth-shape="alpha"` | Casts its silhouette. At most 8 per page. |
+
+Below 0 is cut in: walls shade the floor, the far one catches the light. Take any inset `box-shadow` (`shadow-inner`) off, and give the floor a background of its own. Good for things that are used (fields, switches, trays, slots), not for whole sections: a page of holes reads as a form.
 
 Keep it to three or four distinct heights per screen: depth reads as hierarchy, and twelve levels read as noise. Bigger depth = longer, softer shadow; past ~40 px it looks like it is flying.
 
@@ -98,6 +101,7 @@ In a project with design tokens, or more than a page or two, keep them in the st
 :root {
   --raise-panel: 3;  --raise-inner: 3;   --raise-card: 8;
   --raise-button: 4; --raise-button-hover: 10; --raise-button-press: 1;
+  --raise-field: -4;  --raise-track: -6;
   --raise-bar: 7;    --raise-menu: 16;   --raise-toast: 20; --raise-dialog: 28;
 }
 @media (max-width: 640px) { /* a small screen: less room for shadows between things */

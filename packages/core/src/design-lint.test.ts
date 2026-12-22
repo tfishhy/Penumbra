@@ -35,7 +35,8 @@ describe("lint_depth rules", () => {
 
   it("flags heights off the ladder", () => {
     expect(ids(`<div data-depth="80"></div>`)).toEqual(["depth-off-ladder"]);
-    expect(ids(`<div data-depth="-2"></div>`)).toEqual(["depth-off-ladder"]);
+    expect(ids(`<div data-depth="-6"></div>`)).toEqual([]); // cut in
+    expect(ids(`<div data-depth="-40"></div>`)).toEqual(["depth-off-ladder"]);
     expect(ids(`<div data-depth="high"></div>`)).toEqual(["depth-off-ladder"]);
     expect(ids(`<div data-depth="8" data-depth-hover="90" data-depth-press="1"></div>`)).toContain(
       "depth-off-ladder",
@@ -125,6 +126,19 @@ describe("lint_depth rules", () => {
     ]);
     const levels = [2, 4, 8, 12, 16].map((z) => `<div data-depth="${z}"></div>`).join("");
     expect(ids(levels)).toEqual(["too-many-levels"]);
+  });
+
+  it("knows what is cut in, and an inset shadow that could be", () => {
+    expect(ids(`<div data-depth="8"><input data-depth="-4"></div>`)).toEqual([]);
+    expect(ids(`<button data-depth="6" data-depth-press="-3">Go</button>`)).toEqual([]);
+    expect(ids(`<p data-depth="-4">Words</p>`)).toEqual(["text-box-shadow"]);
+    const inner = `<input class="rounded shadow-inner">`;
+    expect(ids(`<div data-depth="8">${inner}</div>`)).toEqual(["painted-inset"]);
+    expect(ids(inner)).toEqual([]); // no lighting on this page
+    expect(
+      ids(`<div data-depth="8"><i style="box-shadow: inset 0 1px 2px #0003"></i></div>`),
+    ).toEqual(["painted-inset"]);
+    expect(ids(`<div data-depth="-4" class="shadow-inner"></div>`)).toEqual(["class-shadow"]);
   });
 
   it("suggests hover and press for raised buttons and links", () => {

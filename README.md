@@ -53,6 +53,10 @@ On the left, the sun comes in low through a window and you can see the frame on 
 |---|---|
 | ![Record sleeves under one lamp: those turned to it are bright, one turned away is dark, and each has the shadow of its tilt](docs/images/readme-records.webp) | ![Three restaurant tables as cards: two with a lit lamp over them, and one that is held and dark](docs/images/readme-tables.webp) |
 
+| Fields, switches and trays cut into the surface | Letters carved into a card |
+|---|---|
+| ![A radio's front with its dial, keys, switches and grille sunk into it, each shaded by its own walls, and the dial lit at night](docs/images/readme-radio.webp) | ![A heading cut into a card: every letter has the shadow of its own edge](docs/images/readme-carved.webp) |
+
 ```html
 <penumbra-scene theme="page" time="6:30 21:30" night="0.6">…</penumbra-scene>
 
@@ -60,7 +64,7 @@ On the left, the sun comes in low through a window and you can see the frame on 
 <penumbra-light temperature="2600" start-up="bulb" switch="#lamp"></penumbra-light>
 ```
 
-The first two pages have no script of their own; in the others CSS turns the cards, and a button works the lamp beside it. Shadows also follow whatever you animate, and elements that fade in bring their shadow along. All four are in the [recipes](docs/recipes.md).
+The first two pages have no script of their own; in the others CSS turns the cards, and a button works the lamp beside it. A `data-depth` below 0 cuts an element in. Shadows also follow whatever you animate, and elements that fade in bring their shadow along. They are in the [recipes](docs/recipes.md).
 
 ## Why
 

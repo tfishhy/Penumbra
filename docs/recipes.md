@@ -1,6 +1,6 @@
 # Recipes
 
-Penumbra has no mood presets to pick from: it has tools (lights, materials, heights, gloss, night) that you compose into the mood your page needs. Here are sixteen, built from those tools, ten of them on the same small page. Run them at `apps/dev/recipes.html?r=<name>` (`pnpm --filter @penumbra/dev dev`); `?r=off` shows the page unlit.
+Penumbra has no mood presets to pick from: it has tools (lights, materials, heights, gloss, night) that you compose into the mood your page needs. Here are seventeen, built from those tools, ten of them on the same small page. Run them at `apps/dev/recipes.html?r=<name>` (`pnpm --filter @penumbra/dev dev`); `?r=off` shows the page unlit.
 
 Positions are in CSS px of the page; adjust them to where your lights should hang. The page's heading is text-shaped throughout (`data-depth-shape="text"`), so it casts and mirrors its letters rather than a box.
 
@@ -351,6 +351,31 @@ A menu card that turns over under a lamp: food on one side, wines on the other. 
 Set `inert` on the face that is away, so that a screen reader doesn't read it and the keyboard doesn't stop on it, and move the focus along. The whole page is `apps/dev/flip.html`.
 
 ![A menu with a back: the food, on its way over, and the wines](images/recipes/menu-card.png)
+
+## A front with things cut into it
+
+A radio: the dial, the tray of keys, the switches and the grille are holes in its face, and each is shaded by its own walls. There is no `box-shadow` on the page, inset or other.
+
+```html
+<section class="radio" data-depth="18">
+  <div class="dial" data-depth="-9" data-light="#ffbf6b" data-light-switch="#dial-light">
+    <div class="needle" data-depth="5"></div>
+    <input type="range" id="tune" …>  <!-- over it, with opacity: 0 -->
+  </div>
+  <div class="keys" data-depth="-8">
+    <button data-depth="13" data-depth-press="4">1</button> …
+  </div>
+  <label>Dial light
+    <span class="track" data-depth="-6">
+      <input type="checkbox" id="dial-light"><i class="knob" data-depth="9"></i>
+    </span>
+  </label>
+</section>
+```
+
+What is in a hole counts from its floor: a key at 13 in a tray at −8 stands 5 px above the face, and at 4, pressed, it is 4 px below. Give each floor a colour a little darker than the face; the shade does the rest. Shallow is enough: 3 to 5 px for a field, 6 for a switch, 9 for something as large as the dial. The controls are the browser's own, so the keyboard works; keep a visible `:focus-visible` outline on what holds them. The whole page is `apps/dev/desk.html`.
+
+![The radio by day, and at night with its dial lit](images/recipes/radio.png)
 
 ## A dialog that dims the room
 

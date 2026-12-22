@@ -67,7 +67,7 @@
   pointer-events: none;
 }
 /* The pages of the gallery to be used, not only looked at. */
-:is(#bar, #tables, #records) iframe {
+:is(#bar, #tables, #records, #radio) iframe {
   pointer-events: auto;
 }
 

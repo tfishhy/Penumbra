@@ -1895,10 +1895,18 @@ Plan: everything the engine lights stands on the page. Half of what an interface
   - **Test:** `cut-in.spec.ts`, "(renderer=css)"; `css-renderer.test.ts`.
 - [x] **67.3 Letters and icons cut in.** With `data-depth-shape`, the opening is the letters. [Image](images/roadmap/67.3-letters.png). With WebGPU only: CSS has no inset text shadow, so there the letters are flat.
   - **Test:** `cut-in.spec.ts`, "letters that are cut in".
-- [ ] **67.4 The checker, the skill and the references know it.** A negative depth is an error to the checker, and the skill says to leave fields flat.
-- [ ] **67.5 A page of it in the gallery, and a recipe.**
+- [x] **67.4 The checker, the skill and the references know it.** Depths from -24 to 64; a raised field is told it can be cut in; an inset shadow drawn by hand on a lit page (`shadow-inner`) is named (`painted-inset`). The skill's ladder has fields, tracks and trays, and two more ideas.
+  - **Test:** `design-lint.test.ts`, "knows what is cut in".
+- [x] **67.5 A page of it.** A table radio ([recipe](recipes.md#a-front-with-things-cut-into-it), [image](images/recipes/radio.png)): dial, keys, switches and grille, with the browser's own controls; live in the gallery and in the README.
+  - decision: its dial is dark by day. Lit, it outshines the sun, and the holes lose the shade that shows them.
+  - **Test:** `gallery.spec.ts`, "the radio's keys".
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 to 63. So is Phase 64. So is Phase 65. So are 66.1 and 66.2. So is 66.3. Next: plan Phase 67. Notes:
+### Checkpoint: Phase 67
+
+- Unit: core 669, MCP 57; lint and types clean. Core and renderer 30.94 KB gzip with WebGPU, 21.84 KB without. Room came from the names given to GPU objects for debugging: pipelines are named by their entry point now, the rest not at all.
+- ADR 0046. HOW_IT_WORKS ("A hole is a shadow turned round"), api.md, recipes.md, REBRIEF and the skill updated.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 to 63. So is Phase 64. So is Phase 65. So are Phases 66 and 67. Next: Phase 68. Notes:
 - Read CI for the last commit on `main` first: the full browser suite has not finished on anything since ac89acd (65.2, a change in the shadow loop). What failed in CI before it is fixed (65.5).
 - `popups.ts` marks what opens over the page and lifts bars over what scrolls under them. When a test finds something lit that it didn't mark, start there. Try a change to it on real libraries: a page for each with esbuild, outside of the repository, takes minutes.
 - `playwright test home` runs everything when the checkout is under `/home`: name files as `e2e/home.spec.ts`.
@@ -1932,6 +1940,8 @@ Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is
 ---
 
 ## Owner checks (needs real hardware or eyes)
+
+- After Phase 67: open `/desk.html` on the PC and the iPhone. Do the dial, the switches and the grille look cut into the radio? Press a key and hold it: does it go down below the face? Turn the daylight off and the dial's light on. And `/letters.html` with `data-depth="-7"` on the heading: carved, or printed?
 
 - **The published site has a dead link in its menu.** "Directions" (`/directions.html`) is a 404 there, in the menu, the docs and the sitemap: `.github/workflows/pages.yml` publishes only `index`, `gallery`, `play` and `record`. To publish it, and the page of lamps, change the line in "Assemble site" to `index.html|gallery.html|play.html|record.html|directions.html|directions-page.html|lamps.html) ;;`. What is published is the owner's decision, so it was left as it is; the gallery links to the lamps in the docs, which are published.
 
@@ -2300,3 +2310,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 66.3 · a recipe: a dialog that dims the room.
 - 2026-12-22 · checkpoint: phase 66.
 - 2026-12-22 · 67.1 to 67.3 · what is cut into the page: a depth below 0, without WebGPU too, and letters.
+- 2026-12-22 · 67.4, 67.5 · the checker and the skill know what is cut in; a radio in the gallery. checkpoint: phase 67.

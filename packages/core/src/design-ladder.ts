@@ -7,6 +7,9 @@
 /** The ladder's range, px: past ~40 an element looks like it is flying, past 64 it reads as lost. */
 export const DEPTH_RANGE = { min: 0, max: 64 } as const;
 
+/** The deepest an element is cut in (data-depth below 0): further down, a hole of a control's size is all shadow. */
+export const DEEPEST = 24;
+
 /** Hover and press heights for things you click (the skill's primary button: 4, hover 10, press 1). */
 export const AUTO_INTERACTION = { hover: 10, press: 1 } as const;
 
