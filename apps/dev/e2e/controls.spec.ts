@@ -67,3 +67,30 @@ test("each control's button copies what the command prints, and the page fits a 
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+
+for (const renderer of ["", "&renderer=css"])
+  test(`the slider's ball follows the pointer and the keys, and its shadow with it${renderer}`, async ({
+    page,
+  }) => {
+    await waitForScene(page, `/controls.html?theme=light${renderer}`);
+    const range = page.getByRole("slider", { name: "Volume" });
+    await range.scrollIntoViewIfNeeded();
+    const rail = await box(page, ".rail");
+    // The card under the slot's lower right, where the ball's shadow falls.
+    const under = async (x: number) => {
+      await quiet(page);
+      return lum((await samplePixels(page, [[x + 4, rail.bottom + 3]]))[0] ?? []);
+    };
+    const to = rail.x + 14 + (rail.right - rail.x - 28) * 0.25;
+    const bare = await under(to);
+    await page.mouse.click(to, rail.cy);
+    await expect(range).toHaveValue("25");
+    await page.mouse.move(to, rail.bottom + 300);
+    const knob = await box(page, ".bead");
+    expect(Math.abs(knob.cx - to)).toBeLessThan(2);
+    await expect.poll(() => under(to)).toBeLessThan(bare * 0.95);
+    await range.press("End");
+    await expect(range).toHaveValue("100");
+    expect(Math.abs((await box(page, ".bead")).right - rail.right)).toBeLessThan(1);
+    await expect.poll(() => under(to)).toBeGreaterThan(bare * 0.98);
+  });

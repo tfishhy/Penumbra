@@ -1,6 +1,6 @@
 # Controls to copy
 
-The parts of a form, cut into the page (`data-depth` below 0) and standing out of it, with round edges (`data-bevel`). They are the browser's own inputs with no script, so the keyboard, a screen reader and a form know them, and they work the same without Penumbra. Each fits a light and a dark theme (`light-dark()` follows the page's `color-scheme`).
+The parts of a form, cut into the page (`data-depth` below 0) and standing out of it, with round edges (`data-bevel`). They are the browser's own inputs with no script (the slider has one line), so the keyboard, a screen reader and a form know them, and they work the same without Penumbra. Each fits a light and a dark theme (`light-dark()` follows the page's `color-scheme`).
 
 They need this once per page:
 
@@ -111,6 +111,71 @@ A ball in a groove. A checkbox lies over it and does the work.
 ```
 
 ![Switch, in a light and a dark theme](images/controls/switch.png)
+
+## Slider
+
+A ball in a slot, over the browser's own range input. HTML can't tell CSS a range's value, so its oninput does, the one line of script here. Start --at and value at the same number.
+
+If the page's security policy bars inline handlers, set `--at` on `.rail` from a script of your own.
+
+```html
+<label class="slider">Volume
+  <span class="rail" style="--at: 60">
+    <i class="slot" data-depth="-4"></i>
+    <i class="bead" data-depth="8" data-bevel="14"></i>
+    <input type="range" min="0" max="100" value="60" autocomplete="off"
+      oninput="this.parentNode.style.setProperty('--at', this.value)">
+  </span>
+</label>
+```
+
+```css
+.slider {
+  display: grid;
+  gap: 8px;
+  font: 600 15px/1.4 system-ui, sans-serif;
+}
+.rail {
+  position: relative;
+  height: 28px;
+  border-radius: 14px;
+}
+.rail:has(:focus-visible) {
+  outline: 2px solid light-dark(#3b5bdb, #9db2ff);
+  outline-offset: 4px;
+}
+.slot {
+  position: absolute;
+  inset: 8px 0;
+  border-radius: 6px;
+  background: light-dark(#cfc9be, #15161a);
+}
+.bead {
+  position: absolute;
+  top: 0;
+  inset-inline-start: calc((100% - 28px) * var(--at) / 100);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: light-dark(#fbf9f5, #c9cad4);
+}
+.rail input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  appearance: none;
+}
+/* As wide as the ball, which so stays under the finger. */
+.rail input::-webkit-slider-thumb { appearance: none; width: 28px; height: 28px; }
+.rail input::-moz-range-thumb { width: 28px; height: 28px; border: 0; }
+```
+
+![Slider, in a light and a dark theme](images/controls/slider.png)
 
 ## One of three
 

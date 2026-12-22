@@ -2093,7 +2093,14 @@ Plan: a design system keeps its heights in the stylesheet and changes them with 
   - Done: 7 leather cards under a candle, a scrolled frame: 0.7 ms → 0.3 ms at the median, 1.3 → 0.5 ms at the 95th percentile.
   - **Test:** `fallback-scroll.spec.ts`, "textures are not worked out again on every scroll frame" (20 style reads in 10 steps without the change, 0 with it).
 
-Handoff (2026-12-22): Phases 29 to 83 are done; nothing is half done. Next: plan Phase 84. Open idea: a slider among the controls to copy. Notes:
+## Phase 84 — A slider to copy
+
+- [x] **84.1 The eighth control:** a ball in a slot over the browser's own range input, in `docs/controls.md`, `npx penumbra-light control slider`, `copy_control` and on `/controls.html`.
+  - decision: one line of script, in the input's `oninput`. CSS can't read a range's value, and the ways around it (scroll-driven animations on the thumb) don't work in every browser. A page whose security policy bars inline handlers has to set `--at` from its own script.
+  - Done: ![](images/controls/slider.png) No change to the engine, so no bench number.
+  - **Test:** `controls.spec.ts`, "the slider's ball follows the pointer and the keys, and its shadow with it", with WebGPU and without.
+
+Handoff (2026-12-22): Phases 29 to 84 are done; nothing is half done. Next: plan Phase 85. Notes:
 - Read CI for the last commit on `main` first. What failed on 2026-12-22 was in the tests and is fixed: fixed waits on a slow machine, and a pointer that Chromium remembers from an earlier test and tells a new page about (the cursor light comes on; see `tutorial-sun.spec.ts`).
 - `popups.ts` marks what opens over the page and lifts bars over what scrolls under them. When a test finds something lit that it didn't mark, start there. Try a change to it on real libraries: a page for each with esbuild, outside of the repository, takes minutes.
 - `playwright test home` runs everything when the checkout is under `/home`: name files as `e2e/home.spec.ts`.
@@ -2519,3 +2526,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 81.1 · letters and icons with round edges without WebGPU. checkpoint: phases 80 and 81.
 - 2026-12-22 · 82.1 · the MCP server's annotate_depth can cut fields in.
 - 2026-12-22 · 83.1 · textures without WebGPU are left alone by a scroll.
+- 2026-12-22 · 84.1 · a slider among the controls to copy. checkpoint: phases 83 and 84 (no ADR: no choice that outlives them).

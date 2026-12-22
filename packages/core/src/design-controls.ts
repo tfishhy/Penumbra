@@ -2,8 +2,8 @@ import { type Lamp, pieceCode } from "./design-lamps.ts";
 
 /**
  * Controls to copy: a form's parts cut into the page and standing out of it
- * (data-depth below 0, data-bevel). The browser's own inputs with no script,
- * so the keyboard and a screen reader know them. The one source for
+ * (data-depth below 0, data-bevel). The browser's own inputs with no script
+ * (a line of it for the slider), so the keyboard and a screen reader know them. The one source for
  * docs/controls.md, `npx penumbra-light control` and the page that shows them
  * (apps/dev/controls.html).
  */
@@ -94,6 +94,62 @@ export const CONTROLS: readonly Lamp[] = [
 @media (prefers-reduced-motion: reduce) {
   .groove, .ball { transition: none; }
 }`,
+  },
+  {
+    id: "slider",
+    title: "Slider",
+    says: "A ball in a slot, over the browser's own range input. HTML can't tell CSS a range's value, so its oninput does, the one line of script here. Start --at and value at the same number.",
+    html: `<label class="slider">Volume
+  <span class="rail" style="--at: 60">
+    <i class="slot" data-depth="-4"></i>
+    <i class="bead" data-depth="8" data-bevel="14"></i>
+    <input type="range" min="0" max="100" value="60" autocomplete="off"
+      oninput="this.parentNode.style.setProperty('--at', this.value)">
+  </span>
+</label>`,
+    css: `.slider {
+  display: grid;
+  gap: 8px;
+  font: 600 15px/1.4 system-ui, sans-serif;
+}
+.rail {
+  position: relative;
+  height: 28px;
+  border-radius: 14px;
+}
+.rail:has(:focus-visible) {
+  outline: 2px solid light-dark(#3b5bdb, #9db2ff);
+  outline-offset: 4px;
+}
+.slot {
+  position: absolute;
+  inset: 8px 0;
+  border-radius: 6px;
+  background: light-dark(#cfc9be, #15161a);
+}
+.bead {
+  position: absolute;
+  top: 0;
+  inset-inline-start: calc((100% - 28px) * var(--at) / 100);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: light-dark(#fbf9f5, #c9cad4);
+}
+.rail input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  appearance: none;
+}
+/* As wide as the ball, which so stays under the finger. */
+.rail input::-webkit-slider-thumb { appearance: none; width: 28px; height: 28px; }
+.rail input::-moz-range-thumb { width: 28px; height: 28px; border: 0; }`,
   },
   {
     id: "choice",
