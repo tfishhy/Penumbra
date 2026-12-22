@@ -704,7 +704,9 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     if (e.glowCap < 1) slab.glowCap = e.glowCap;
     if (frame && frame.angle !== 0) slab.rotation = frame.angle;
     const lit = e.lightMoves ? (lifts?.glow(e.el) ?? 0) : 1;
-    if (e.light && lit > 0) {
+    // (One that is to come on is there from the start, at nothing: what it
+    // needs is compiled by then.)
+    if (e.light && (lit > 0 || e.el.dataset.lightStart !== undefined)) {
       const now = (rgb: [number, number, number]) =>
         (e.lightMoves && lifts?.color(e.el, rgb)) || rgb;
       slab.light = now(e.light);

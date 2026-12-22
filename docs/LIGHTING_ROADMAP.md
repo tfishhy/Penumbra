@@ -1356,8 +1356,9 @@ decision: nothing new on the product page, only truer: the lights it has already
 - [x] **39.1 The playground's lights come on.** Choosing the bulb, the candle, the neon sign or the spotlight switches it on; the sign runs between two colours.
   - **Done:** in `record.ts`; the sign's own face runs from pink to blue too. Found on the way, all older than this phase or in the engine: a start-up began again when its light moved to another place in the list (as it does here when the mood changes); an element that fades out and then turns `visibility: hidden`, as menus and toasts do, kept its shadow and its glow; and the record's title was light ink on a cream sleeve at night.
   - **Test:** `start-up.test.ts`; `robust.spec.ts` for the fade out, which fails without the fix; `home.spec.ts`.
-- [ ] **39.2 Lamps with their code.** `/lamps.html` shows each lamp beside its markup, with a button to copy it, and is linked from the gallery and the docs.
-  - **Check:** what is copied is what `npx penumbra-light lamp` prints; no layout shift; keyboard and phone.
+- [x] **39.2 Lamps with their code.** `/lamps.html` shows each lamp beside its markup, with a button to copy it, and is linked from the gallery and the docs.
+  - **Done:** in the site's own style, with a switch between a light and a dark theme. Found on the way: a light that waits to be seen asked for its shaders only when it was seen, so it could come on without its glow or second colour at first. It asks at once now.
+  - **Test:** `lamps.spec.ts` (what each button copies, a phone's width), `light-start.spec.ts` for the shaders.
 - [ ] **39.3 Types for `<penumbra-light>`.** In React's JSX, Vue templates and Svelte, with its attributes.
   - **Check:** a type test per framework: a right one passes, a wrong start-up is an error.
 
@@ -1690,3 +1691,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · checkpoint: phase 37 · letters that glow. Phase 38 planned: checking the new lights.
 - 2026-12-22 · 38.1 to 38.3 · the new lights checked in a worker, on a changing page and for cost; four faults fixed (worker start-ups and `settled()`, an empty compute pass, needless measuring on scroll).
 - 2026-12-22 · 39.1 · the playground's lights come on; an element that fades out and turns hidden takes its shadow with it; a start-up survives a change of order.
+- 2026-12-22 · 39.2 · the lamps beside their code; lights that wait to be seen fetch their shaders at once.

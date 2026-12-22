@@ -332,7 +332,12 @@ export function createHangers(onMove: (ms: number) => void): Hangers {
           read.set(on, a.y);
         }
         const t = boxOf(target);
-        if (waits(l, at ?? target)) return placeLight(l, null);
+        // Out, but with a trace of its glow and haze: their shaders, and all
+        // else it needs, are there by the time it comes on.
+        if (waits(l, at ?? target)) {
+          const { glare = 0, haze = 0 } = l;
+          return { ...placeLight(l, null), glare, haze: haze * 0.01 } as Light;
+        }
         const placed = placeLight(l, a, t);
         if (a !== null && t !== null) last[i] = [a, t];
         else if ((l as { follow?: number }).follow && last[i]) {

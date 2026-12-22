@@ -100,3 +100,32 @@ test("without WebGPU its face still comes on, and is left alone", async ({ page 
     });
   await expect.poll(face, { timeout: 15_000 }).toEqual(["none", 0]);
 });
+
+test("what a waiting light needs is fetched before anyone gets there", async ({ page }) => {
+  const seen = new Set<string>();
+  page.on("request", (r) => {
+    const m = /\/(glare|ends|haze)[^/]*\.js/.exec(r.url());
+    if (m?.[1]) seen.add(m[1]);
+  });
+  await waitForStillScene(page, "/lab.html?light=sun&theme=dark&haze=0");
+  await page.clock.resume();
+  expect([...seen]).toEqual([]);
+  const under = () => glowOf(page);
+  const before = await under();
+  await page.evaluate(() => {
+    document.querySelector("#toolbar")?.remove();
+    const stage = document.querySelector<HTMLElement>(".stage");
+    if (stage) stage.className = "";
+    if (stage)
+      stage.innerHTML = `<div style="height:3000px"></div>
+        <b data-depth="8" data-light="#ff7a1f #3060ff" data-glare="0.5" data-light-start="neon view" style="position:absolute;left:300px;top:1500px;width:200px;height:80px"></b>
+        <i id="low" style="position:absolute;left:300px;top:2000px;width:20px;height:20px"></i>`;
+    (window as unknown as { penumbra: { setLights(l: object[]): void } }).penumbra.setLights([
+      { type: "point", at: "#low", haze: 0.4, when: "view" },
+      { type: "ambient", strength: 0.3 },
+    ]);
+  });
+  await expect.poll(() => [...seen].sort(), { timeout: 30_000 }).toEqual(["ends", "glare", "haze"]);
+  // And none of it shows.
+  expect(Math.abs((await under()) - before)).toBeLessThan(6);
+});
