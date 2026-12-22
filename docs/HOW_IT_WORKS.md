@@ -504,7 +504,7 @@ A card that is tilted is lit by how far it leans: `n · ℓ − ℓ.z`, what its
 
 **No line where it starts.** The eye is quick to find a place where a slope begins at once, even with no step in brightness (a Mach band). So where a flat top is left, the growth is squared: it starts from nothing.
 
-**Letters.** A glyph has no formula for how far its outline is. But blur the shape over the width of the edge, and it falls from 1 inside to 0 outside; the direction it falls in is the way the edge turns, and how fast it falls is how steep it is. Two reads of the blurred shape on either side of a point, for each axis, give both.
+**Letters.** A glyph has no formula for how far its outline is. But blur the shape over the width of the edge, and it falls from 1 inside to 0 outside; the direction it falls in is the way the edge turns, and how fast it falls is how steep it is. Two reads of the blurred shape on either side of a point, for each axis, give both. (Without WebGPU the same hill is lit by the browser: SVG has a filter for it, `feDiffuseLighting`.)
 
 ## A grain is a slope (Phase 70)
 

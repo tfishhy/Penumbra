@@ -1772,7 +1772,10 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   let cutsLoading = false;
   const paintCuts = () => {
     if (cuts) cuts.paint(lights);
-    else if (!cutsLoading && root.querySelector("[data-depth^='-'][data-depth-shape]")) {
+    else if (
+      !cutsLoading &&
+      root.querySelector("[data-depth-shape]:is([data-depth^='-'], [data-bevel])")
+    ) {
       cutsLoading = true;
       import("./css-cut.ts").then(
         (m) => {

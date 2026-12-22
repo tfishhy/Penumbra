@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { cutFilter, cutLayers } from "./css-cut.ts";
+import { cutFilter, cutLayers, roundLayer } from "./css-cut.ts";
 import { resolveLight } from "./light.ts";
 
 const at = { cx: 300, cy: 100 };
@@ -25,4 +25,15 @@ it("keeps each shade inside of the shape, over what is drawn there", () => {
   expect(text).toContain(
     '<feMergeNode in="SourceGraphic"/><feMergeNode in="s0"/><feMergeNode in="s1"/>',
   );
+});
+
+it("lights a round edge from the light's side, and level ground not at all", () => {
+  const edge = roundLayer(10, [180, 30], 1);
+  expect(edge).toContain('azimuth="180" elevation="30"');
+  expect(edge).toContain('surfaceScale="9"');
+  expect(roundLayer(10, [180, 30], -1)).toContain('surfaceScale="-9"');
+  // Lit as level ground is, sin 30° = 0.5: 0.6 · 0.5 − 0.3 = 0.
+  expect(edge).toContain("0.6 0 0 0 -0.3");
+  expect(edge).toContain("-0.7 0 0 0 0.35");
+  expect(cutFilter("f", [], edge)).toContain('<feMergeNode in="up"/><feMergeNode in="down"/>');
 });

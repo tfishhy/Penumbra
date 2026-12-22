@@ -89,3 +89,35 @@ test("letters and icons are round by their own outline, not by their box", async
     .toBeGreaterThan(12);
   expect((await row(249)) - (await row(294))).toBeGreaterThan(12);
 });
+
+test("without WebGPU a shape has a round edge and its shadow", async ({ page }) => {
+  await put(
+    page,
+    `<svg data-depth="12" data-depth-shape="alpha" data-bevel="20" width="160" height="160" viewBox="0 0 100 100" style="position:absolute;left:100px;top:120px"><circle cx="50" cy="50" r="50" fill="#909090"/></svg>
+     <h1 data-depth="8" data-depth-shape="text" data-bevel="4" style="position:absolute;left:340px;top:120px;margin:0;font:700 90px Georgia;color:#909090">Mark</h1>`,
+    "&renderer=css",
+  );
+  await expect(page.locator("svg[data-bevel]")).toHaveAttribute("data-penumbra-cut", /cut/, {
+    timeout: 30_000,
+  });
+  const [near, middle, far] = await red(page, [
+    [107, 200],
+    [180, 200],
+    [253, 200],
+  ]);
+  expect(near).toBeGreaterThan(middle + 8);
+  expect(far).toBeLessThan(middle - 8);
+  expect(Math.abs(middle - 0x90)).toBeLessThan(4);
+  // Its shadow is on the right, and a word's is from the filter as well: a
+  // text-shadow would be taken for a part of its letters.
+  const [shadow, page_] = await red(page, [
+    [266, 200],
+    [90, 200],
+  ]);
+  expect(shadow).toBeLessThan(page_ - 25);
+  const word = await page.locator("h1[data-bevel]").evaluate((el) => {
+    const { filter, textShadow } = getComputedStyle(el);
+    return `${filter} ${textShadow}`;
+  });
+  expect(word).toMatch(/url\(.*drop-shadow\(.* none$/);
+});

@@ -2070,7 +2070,18 @@ Plan: a design system keeps its heights in the stylesheet and changes them with 
   - decision: a filter in the page for each set of lights and depth, in an `<svg>` of the engine's own; a filter the page has on such an element gives way to it, as it does for a raised shape.
   - **Test:** `cut-in.spec.ts`, "without WebGPU an icon"; `css-cut.test.ts`.
 
-Handoff (2026-12-22): Phases 29 to 80 are done; nothing is half done. Next: plan Phase 81. Open ideas: round edges on letters without WebGPU (`feDiffuseLighting` on the shape, as in `css-cut.ts`); `annotate_depth` cutting fields in; a slider among the controls to copy. Notes:
+## Phase 81 — Round letters without WebGPU
+
+- [x] **81.1 A hill the browser lights.** The shape, blurred over the edge's width, is a hill, and SVG has a light for hills (`feDiffuseLighting`). What it is brighter or darker by than level ground goes over the letters. [Image](images/roadmap/81.1-shapes-without-webgpu.png): without WebGPU above, with it below.
+  - decision: such a shape has its shadow from the filter as well, and only the first light's, as raised icons have there. A `text-shadow` would be taken for a part of the letters.
+  - **Test:** `bevel.spec.ts`, "without WebGPU a shape"; `css-cut.test.ts`.
+
+### Checkpoint: Phases 80 and 81
+
+- Unit: core 726, MCP 60; lint and types clean. Core and renderer 30.88 KB gzip with WebGPU, 22.2 KB without. Every shape of Phases 67 to 78 has its counterpart without WebGPU.
+- No ADR. HOW_IT_WORKS, api.md and compatibility.md updated.
+
+Handoff (2026-12-22): Phases 29 to 81 are done; nothing is half done. Next: plan Phase 82. Open ideas: `annotate_depth` cutting fields in; a slider among the controls to copy. Notes:
 - Read CI for the last commit on `main` first. What failed on 2026-12-22 was in the tests and is fixed: fixed waits on a slow machine, and a pointer that Chromium remembers from an earlier test and tells a new page about (the cursor light comes on; see `tutorial-sun.spec.ts`).
 - `popups.ts` marks what opens over the page and lifts bars over what scrolls under them. When a test finds something lit that it didn't mark, start there. Try a change to it on real libraries: a page for each with esbuild, outside of the repository, takes minutes.
 - `playwright test home` runs everything when the checkout is under `/home`: name files as `e2e/home.spec.ts`.
@@ -2493,3 +2504,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 78.1, 78.2 · a changed depth is eased to; edges and textures from the stylesheet.
 - 2026-12-22 · 79.1, 79.2 · textures and edges follow the reader's contrast and forced colours. checkpoint: phases 78 and 79.
 - 2026-12-22 · 80.1 · letters and icons cut in without WebGPU.
+- 2026-12-22 · 81.1 · letters and icons with round edges without WebGPU. checkpoint: phases 80 and 81.
