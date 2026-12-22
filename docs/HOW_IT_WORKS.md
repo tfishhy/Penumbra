@@ -447,3 +447,5 @@ When less is left, the canvas moves and puts all its spare height in front: 256 
 **Finding those places.** The pass that sorts slabs into 16 × 16-texel tiles also asks, for each quarter of a tile: does an outline pass within reach? A rounded box's signed distance grows with |x| and |y| from its centre. So over a square of points it is smallest at the point nearest the centre and largest at the farthest, and two distances settle it: if even the nearest point is well outside, or even the farthest is well inside, no outline comes near. It may say yes too often, which costs a little; saying no wrongly would leave a hole, so a test checks 400 random slabs texel by texel.
 
 **Texels nobody reads.** The stretch never uses a texel beside an edge, so that texel isn't shaded at all.
+
+**One renderer per page.** The scene (lights, themes, presets) is the core. It asks the browser for a GPU and, at the same moment, for the WebGPU renderer's file: the canvas, the layout reader, the passes and their shaders. Without WebGPU it asks for the CSS fallback instead, and never for the other.

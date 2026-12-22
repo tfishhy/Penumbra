@@ -218,7 +218,7 @@ Glass and frosted elements with a coloured background cast coloured shadows (sta
 | Glass's pale shadows | ✓ | ✓ |
 | Bounce light | ✓ tints neighbours, glow shadows | a coloured glow around the emitter only |
 | Main-thread cost | ~0.3 ms per changed frame, 0 when idle | 0 per frame; a rescan on DOM changes; with lamps, one box read per element on layout changes, and a string per element per cursor frame |
-| Download | in the core bundle | a separate 2.7 KB chunk, fetched only without WebGPU |
+| Download (gzip) | 10 KB core + 20 KB, fetched only with WebGPU | 10 KB core + 9 KB, fetched only without WebGPU |
 
 ### React: `penumbra-light/react`
 

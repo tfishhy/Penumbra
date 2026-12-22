@@ -5,7 +5,7 @@
  * transferred here as an OffscreenCanvas. The main thread sends it slabs,
  * lights and the view; see worker-protocol.ts and worker-renderer.ts.
  */
-import { requestDevice } from "./overlay.ts";
+import { requestDevice } from "./gpu-device.ts";
 import { createShadowPass, type ShadowPass } from "./shadow-pass.ts";
 import type { FromWorker, ToWorker, WorkerView } from "./worker-protocol.ts";
 

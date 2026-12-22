@@ -43,6 +43,11 @@ export function wgslRenames(sources: string[]): Map<string, string> {
       (m) => m[1] ?? "",
     ),
   );
+  // Struct fields and parameters: a name before a colon. Overrides look the
+  // same, but JS names those.
+  const overrides = new Set([...all.matchAll(/\boverride\s+(\w+)/g)].map((m) => m[1]));
+  for (const m of all.matchAll(/(?<![\w@.])([A-Za-z_]\w*):/g))
+    if (m[1] && m[1] !== "default" && !overrides.has(m[1])) declared.add(m[1]);
   const fns = new Set([...all.matchAll(/\bfn\s+(\w+)/g)].map((m) => m[1]));
   const keep = new Set(
     [...all.matchAll(/@(?:vertex|fragment|compute)[^{;]*?\bfn\s+(\w+)/g)].map((m) => m[1]),
@@ -133,6 +138,21 @@ export default defineConfig({
     rollupOptions: {
       // React and Vue come from the app (optional peer dependencies).
       external: ["react", "react-dom", "react/jsx-runtime", "vue"],
+      // The WebGPU renderer in one chunk (webgpu.ts). Left to itself the
+      // bundler puts what the worker's main-thread side also uses (the canvas,
+      // the layout reader) and what the fallback does (anchor.ts) in chunks
+      // of their own: three more requests, and 1 KB more, since small files
+      // compress badly.
+      output: {
+        codeSplitting: {
+          groups: [
+            // A group takes its modules' imports along, so the shared code
+            // is claimed for the core first.
+            { name: "scene", priority: 2, test: /src\/(scene|anchor|light|material)\.ts/ },
+            { name: "webgpu", priority: 1, test: /src\/webgpu\.ts/ },
+          ],
+        },
+      },
     },
   },
 });

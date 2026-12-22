@@ -1,8 +1,10 @@
-// Bundle-size budget (brief §8, "about 30 KB"): the core, i.e. the entry
-// chunk and every chunk it imports statically, must stay within 31 KB gzip.
-// Raised from 30 by the owner in December 2026 at 30.59 KB (async shader
-// compiles and the load fade), before the first release. Chunks loaded
-// with import() (the bounce light) are reported but not counted.
+// Bundle-size budget (brief §8, "about 30 KB"): what a page downloads to be
+// lit must stay within 31 KB gzip. That is the core (the entry chunk and
+// every chunk it imports statically) plus the renderer it uses, which the
+// core loads with import(): the WebGPU one, or the CSS fallback. Raised from
+// 30 by the owner in December 2026 at 30.59 KB (async shader compiles and the
+// load fade), before the first release. Other import()ed chunks (bounce
+// light, night…) are reported but not counted.
 // Run after `pnpm build`.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -42,10 +44,21 @@ async function walk(entry: string) {
 }
 
 const { core, lazy } = await walk("index.js");
-const total = [...core.values()].reduce((a, b) => a + b, 0);
+const sum = (sizes: Map<string, number>) => [...sizes.values()].reduce((a, b) => a + b, 0);
+// Each path: the core and one renderer, a chunk they share counted once.
+const paths = await Promise.all(
+  ["webgpu", "css-renderer"].map(async (name) => {
+    const chunk = [...lazy.keys()].find((k) => k.startsWith(`${name}-`));
+    if (!chunk) throw new Error(`no ${name} chunk in dist: is it loaded with import()?`);
+    const chunks = new Map([...core, ...(await walk(chunk)).core]);
+    return { name, chunks, total: sum(chunks) };
+  }),
+);
 for (const [name, kb] of core) console.log(`  core  ${name.padEnd(28)} ${kb.toFixed(2)} KB gzip`);
 for (const [name, kb] of lazy) console.log(`  lazy  ${name.padEnd(28)} ${kb.toFixed(2)} KB gzip`);
-console.log(`core total: ${total.toFixed(2)} KB gzip (budget ${BUDGET_KB} KB)`);
+console.log(`core alone: ${sum(core).toFixed(2)} KB gzip`);
+for (const { name, total } of paths)
+  console.log(`core + ${name}: ${total.toFixed(2)} KB gzip (budget ${BUDGET_KB} KB)`);
 // --breakdown (roadmap 26.2): each source module's share of the core, from
 // the source maps. Every minified character is charged to the module its
 // mapping segment comes from, and a chunk's gzip size is split in
@@ -53,7 +66,7 @@ console.log(`core total: ${total.toFixed(2)} KB gzip (budget ${BUDGET_KB} KB)`);
 // estimates, good for finding what to move out).
 if (process.argv.includes("--breakdown")) {
   const share = new Map<string, number>();
-  for (const [name, kb] of core) {
+  for (const [name, kb] of paths[0]?.chunks ?? core) {
     const code = await readFile(join(dist, name), "utf8");
     const raw = await readFile(join(dist, `${name}.map`), "utf8").catch(() => null);
     if (!raw) {
@@ -110,7 +123,8 @@ function sourceChars(code: string, map: { sources: string[]; mappings: string })
   return out;
 }
 
-if (total > BUDGET_KB) {
-  console.error(`Over budget by ${(total - BUDGET_KB).toFixed(2)} KB`);
-  process.exit(1);
-}
+for (const { name, total } of paths)
+  if (total > BUDGET_KB) {
+    console.error(`core + ${name} is over budget by ${(total - BUDGET_KB).toFixed(2)} KB`);
+    process.exitCode = 1;
+  }

@@ -46,8 +46,12 @@ let startWorker: () => Worker = () => {
 
 vi.mock("./overlay.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./overlay.ts")>()),
-  createOverlay: async () => ({ device: {}, format: "bgra8unorm", canvas: {} }),
+  createOverlay: () => ({ device: {}, format: "bgra8unorm", canvas: {} }),
   createOverlayCanvas: () => ({ remove() {}, transferControlToOffscreen: () => ({}) }),
+}));
+let deviceDestroyed = false;
+vi.mock("./gpu-device.ts", () => ({
+  requestDevice: async () => ({ destroy: () => (deviceDestroyed = true) }),
 }));
 vi.mock("./gpu-renderer.ts", () => ({
   createGpuRenderer: () => {
@@ -77,6 +81,8 @@ const until = async (check: () => boolean) => {
 
 beforeEach(() => {
   made.length = 0;
+  deviceDestroyed = false;
+  vi.stubGlobal("navigator", { gpu: {} }); // a browser with WebGPU
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -124,6 +130,25 @@ describe("a lost GPU device", () => {
     await new Promise((r) => setTimeout(r, 5));
     expect(scene.mode).toBe("webgpu");
     expect(made).toHaveLength(1);
+  });
+});
+
+describe("a browser without WebGPU", () => {
+  it("uses the CSS renderer without asking for a device", async () => {
+    vi.stubGlobal("navigator", {});
+    const scene = createScene({ root });
+    expect(await scene.ready).toBe("css");
+    expect(made.map((m) => m.calls.kind)).toEqual(["css"]);
+  });
+});
+
+describe("a scene destroyed while it starts", () => {
+  it("gives the device back", async () => {
+    const scene = createScene({ root });
+    scene.destroy();
+    expect(await scene.ready).toBe("none");
+    expect(made).toHaveLength(0);
+    expect(deviceDestroyed).toBe(true);
   });
 });
 

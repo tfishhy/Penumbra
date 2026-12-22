@@ -3,10 +3,14 @@
 // whitespace in ES library builds so that the `@__PURE__` marks survive for
 // the app's own bundler (its minifier drops them with the whitespace), so
 // this only takes what starts a line. Template literals can span lines:
-// those are left as they are. Runs after `vite build`.
+// those are left as they are.
+//
+// Chunks that only import() loads (the renderers, bounce light…) are minified
+// in full instead: they are used whole, so there is nothing in them for the
+// app's bundler to drop. 1 KB off the WebGPU renderer. Runs after `vite build`.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseSync, Visitor } from "vite";
+import { minifySync, parseSync, Visitor } from "vite";
 
 const DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
@@ -84,14 +88,50 @@ export function compact(code: string, mappings = ""): { code: string; mappings: 
   return { code: lines.join("\n"), mappings: moved.join(";") };
 }
 
+/**
+ * The files of a build that some entry point imports statically: `imports`
+ * gives each file's own static imports. An entry is a file without a hash.
+ */
+export function eager(imports: ReadonlyMap<string, readonly string[]>): Set<string> {
+  const reached = new Set<string>();
+  const visit = (name: string) => {
+    if (reached.has(name)) return;
+    reached.add(name);
+    for (const next of imports.get(name) ?? []) visit(next);
+  };
+  for (const name of imports.keys()) if (!/-[\w-]{8}\.js$/.test(name)) visit(name);
+  return reached;
+}
+
 if (import.meta.main) {
   const dist = join(import.meta.dirname, "..", "dist");
-  for (const name of readdirSync(dist)) {
-    if (!name.endsWith(".js")) continue;
+  const files = readdirSync(dist).filter((name) => name.endsWith(".js"));
+  const code = new Map(files.map((name) => [name, readFileSync(join(dist, name), "utf8")]));
+  const used = eager(
+    new Map(
+      [...code].map(([name, source]) => {
+        const { module } = parseSync(name, source);
+        const froms = [
+          ...module.staticImports.map((i) => i.moduleRequest.value),
+          ...module.staticExports.flatMap((e) => e.entries.map((x) => x.moduleRequest?.value)),
+        ];
+        return [name, froms.flatMap((f) => (f?.startsWith("./") ? [f.slice(2)] : []))];
+      }),
+    ),
+  );
+  for (const [name, source] of code) {
     const file = join(dist, name);
     const map = existsSync(`${file}.map`) ? JSON.parse(readFileSync(`${file}.map`, "utf8")) : null;
-    const out = compact(readFileSync(file, "utf8"), map?.mappings);
-    writeFileSync(file, out.code);
-    if (map) writeFileSync(`${file}.map`, JSON.stringify({ ...map, mappings: out.mappings }));
+    if (used.has(name)) {
+      const out = compact(source, map?.mappings);
+      writeFileSync(file, out.code);
+      if (map) writeFileSync(`${file}.map`, JSON.stringify({ ...map, mappings: out.mappings }));
+      continue;
+    }
+    const out = minifySync(name, source, { module: true, sourcemap: true, inputMap: map });
+    if (out.errors.length > 0) throw new Error(`${name}: ${out.errors[0]?.message}`);
+    // Minifying takes the comment that points at the map with the others.
+    writeFileSync(file, map ? `${out.code}\n//# sourceMappingURL=${name}.map` : out.code);
+    if (map && out.map) writeFileSync(`${file}.map`, JSON.stringify(out.map));
   }
 }

@@ -115,14 +115,10 @@ export interface Overlay {
 const TRANSPARENT: GPUColorDict = { r: 0, g: 0, b: 0, a: 0 };
 
 /**
- * Create the overlay, or return `null` if WebGPU is unavailable.
- *
- * Async because acquiring a GPU adapter and device is async in WebGPU.
+ * Create the overlay on `device` (requestDevice in gpu-device.ts), or
+ * release the device and return `null` if the canvas gets no WebGPU context.
  */
-export async function createOverlay(options: OverlayOptions = {}): Promise<Overlay | null> {
-  const device = await requestDevice();
-  if (!device) return null;
-
+export function createOverlay(device: GPUDevice, options: OverlayOptions = {}): Overlay | null {
   const parent = options.parent ?? document.body;
   const maxDpr = options.maxDpr ?? 2;
   const clearColor = options.clearColor ?? TRANSPARENT;
@@ -279,24 +275,6 @@ export async function createOverlay(options: OverlayOptions = {}): Promise<Overl
     },
   };
   return overlay;
-}
-
-/** Feature-detect WebGPU and acquire a device, or return null. Never throws. */
-/** A GPU device (with timestamp queries where available), or null. Works in workers too. */
-export async function requestDevice(): Promise<GPUDevice | null> {
-  if (typeof navigator === "undefined" || !("gpu" in navigator)) return null;
-  try {
-    const adapter = await navigator.gpu.requestAdapter();
-    if (!adapter) return null;
-    // timestamp-query lets the engine time its own GPU passes (stats and
-    // benchmarks). Optional: request it only where the adapter has it.
-    const requiredFeatures: GPUFeatureName[] = adapter.features.has("timestamp-query")
-      ? ["timestamp-query"]
-      : [];
-    return await adapter.requestDevice({ label: "penumbra", requiredFeatures });
-  } catch {
-    return null;
-  }
 }
 
 /**

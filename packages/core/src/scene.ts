@@ -1,5 +1,5 @@
 import { embossShadows, keyShadowDirection } from "./emboss.ts";
-import { createGpuRenderer } from "./gpu-renderer.ts";
+import { requestDevice } from "./gpu-device.ts";
 import {
   aimAtCursor,
   DEFAULT_LIGHT,
@@ -11,7 +11,7 @@ import {
   resolveLight,
   skyShadow,
 } from "./light.ts";
-import { createOverlay, type OverlayOptions } from "./overlay.ts";
+import type { OverlayOptions } from "./overlay.ts";
 import { type PresetName, presetLights } from "./presets.ts";
 import type { Quality } from "./quality.ts";
 import type { FrameStats, Renderer, SceneStats } from "./renderer.ts";
@@ -607,19 +607,36 @@ export function createScene(options: SceneOptions = {}): Scene {
       });
       if (next) nextMode = "webgpu"; // gpu stays null: the device is in the worker
     }
-    if (!next && want !== "css" && !destroyed) {
-      const overlay = await createOverlay(options);
-      if (overlay && destroyed) overlay.destroy();
-      else if (overlay) {
-        next = createGpuRenderer(overlay, {
-          root,
-          ...(slabs && { slabs }),
-          quality,
-          ...(options.onFrameStats && { onFrameStats: options.onFrameStats }),
-        });
-        nextMode = "webgpu";
-        gpu = { device: overlay.device, format: overlay.format, canvas: overlay.canvas };
-      }
+    if (
+      !next &&
+      want !== "css" &&
+      !destroyed &&
+      typeof navigator !== "undefined" &&
+      navigator.gpu
+    ) {
+      // The renderer's code loads while the browser finds a GPU, so a page
+      // with WebGPU waits for the slower of the two, not for both.
+      const [device, code] = await Promise.all([
+        requestDevice(),
+        import("./webgpu.ts").catch((error: unknown) => {
+          // Offline, or the chunk is missing: as without WebGPU.
+          console.warn("penumbra: the WebGPU renderer failed to load", error);
+          return null;
+        }),
+      ]);
+      if (device && code && !destroyed) {
+        const overlay = code.createOverlay(device, options);
+        if (overlay) {
+          next = code.createGpuRenderer(overlay, {
+            root,
+            ...(slabs && { slabs }),
+            quality,
+            ...(options.onFrameStats && { onFrameStats: options.onFrameStats }),
+          });
+          nextMode = "webgpu";
+          gpu = { device, format: overlay.format, canvas: overlay.canvas };
+        }
+      } else device?.destroy();
     }
     if (!next && want !== "webgpu" && !destroyed) {
       next = await startCss();

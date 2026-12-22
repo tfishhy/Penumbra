@@ -91,3 +91,23 @@ test("hover and press load their code with the first lifted element", async ({ p
   await waitForScene(page, "/tutorial.html?step=3");
   await expect.poll(() => seen.has("lift"), { timeout: 45_000 }).toBe(true);
 });
+
+// Roadmap 27.4: the scene loads the renderer it uses, and only that one.
+test("a page on the fallback never downloads the WebGPU renderer", async ({ page }) => {
+  const seen = new Set<string>();
+  page.on("request", (r) => {
+    const m = r.url().match(/\/(webgpu|css-renderer)-[^/]*\.js/);
+    if (m?.[1]) seen.add(m[1]);
+  });
+  await waitForScene(page, "/fixture.html?renderer=css");
+  expect([...seen]).toEqual(["css-renderer"]);
+  seen.clear();
+  await waitForScene(page, "/fixture.html");
+  expect([...seen]).toEqual(["webgpu"]);
+});
+
+test("a WebGPU renderer that fails to load leaves the page to the fallback", async ({ page }) => {
+  await page.route(/\/webgpu-[^/]*\.js/, (route) => route.abort());
+  await waitForScene(page, "/fixture.html");
+  await expect(page.locator("#status")).toHaveAttribute("data-mode", "css");
+});

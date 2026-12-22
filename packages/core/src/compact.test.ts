@@ -1,6 +1,6 @@
 import { SourceMap } from "node:module";
 import { describe, expect, it } from "vitest";
-import { compact } from "../scripts/compact.ts";
+import { compact, eager } from "../scripts/compact.ts";
 
 describe("compact (the published files' indentation)", () => {
   it("takes indentation and region lines, and leaves template literals", () => {
@@ -37,5 +37,24 @@ describe("compact (the published files' indentation)", () => {
     expect(out.code).toBe("f();\nreturn (1);");
     expect(where(out.mappings, 1, 0)).toEqual([1, 4]);
     expect(where(out.mappings, 1, 7)).toEqual([1, 11]);
+  });
+});
+
+describe("eager (which files keep their marks)", () => {
+  it("follows static imports from the entries, and leaves out what only import() loads", () => {
+    const files = new Map([
+      ["index.js", ["scene-Ab12_-9z.js"]],
+      ["react.js", []],
+      ["scene-Ab12_-9z.js", ["shared-00000000.js"]],
+      ["shared-00000000.js", []],
+      ["webgpu-Zz34aaaa.js", ["scene-Ab12_-9z.js", "own-11111111.js"]],
+      ["own-11111111.js", []],
+    ]);
+    expect([...eager(files)].sort()).toEqual([
+      "index.js",
+      "react.js",
+      "scene-Ab12_-9z.js",
+      "shared-00000000.js",
+    ]);
   });
 });
