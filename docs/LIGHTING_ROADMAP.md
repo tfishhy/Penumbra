@@ -1347,7 +1347,20 @@ decision: every fault found gets a test that fails without its fix; a thing that
 - Unit: core 602, MCP 54; lint and types clean. Core and renderer within 31 KB.
 - No ADR. performance.md updated.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 38. Next: plan Phase 39 and start it. Notes:
+## Phase 39 — Meeting the new lights
+
+Plan: the lights of Phases 31 to 37 are in the reference and on test pages, but not where people first look. Show them on the product page (39.1) and on a page of lamps with their code (39.2), and make them pleasant to type (39.3).
+
+decision: nothing new on the product page, only truer: the lights it has already come on like the real thing.
+
+- [ ] **39.1 The playground's lights come on.** Choosing the bulb, the candle, the neon sign or the spotlight switches it on; the sign runs between two colours.
+  - **Check:** looked at in both themes; dragging a light starts nothing over; the scene code beside it says what is drawn.
+- [ ] **39.2 Lamps with their code.** `/lamps.html` shows each lamp beside its markup, with a button to copy it, and is linked from the gallery and the docs.
+  - **Check:** what is copied is what `npx penumbra-light lamp` prints; no layout shift; keyboard and phone.
+- [ ] **39.3 Types for `<penumbra-light>`.** In React's JSX, Vue templates and Svelte, with its attributes.
+  - **Check:** a type test per framework: a right one passes, a wrong start-up is an error.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 38. Next: Phase 39, first open item. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on 5285807; the runs after it failed on one test that counted the wrong file and on a benchmark judged on five frames, both fixed in cbf5907.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `vite preview` refuses a second server for one project: serve another build from a second checkout.
