@@ -145,3 +145,54 @@ test("without WebGPU brass runs from light to dark too", async ({ page }) => {
   await expect.poll(() => fall(100), { timeout: 30_000 }).toBeGreaterThan(12);
   expect(Math.abs(await fall(500))).toBeLessThan(2);
 });
+
+test("the halo of a lamp on a dark card fades all the way, with no plate around it", async ({
+  page,
+}) => {
+  // Roadmap 93.3: held to what the card's text can take, it was cut off flat.
+  await open(
+    page,
+    `<div data-depth="10" style="position:absolute;left:100px;top:60px;width:700px;height:480px;border-radius:14px;
+      background:#23252c;color:#e9e6df">Text on it
+      <i data-depth="8" data-material="emissive" style="position:absolute;left:300px;top:190px;width:90px;height:90px;
+      border-radius:50%;background:#ffd08a"></i></div>`,
+    [{ type: "ambient", strength: 0.25 }],
+    0,
+  );
+  // Out from its left side (400), 12 px apart.
+  const read = async () =>
+    (
+      await samplePixels(
+        page,
+        Array.from({ length: 7 }, (_, i): [number, number] => [390 - 12 * i, 295]),
+      )
+    ).map(luma);
+  await expect.poll(async () => (await read())[0] ?? 0, { timeout: 30_000 }).toBeGreaterThan(60);
+  await quiet(page);
+  const row = await read();
+  test
+    .info()
+    .annotations.push({ type: "row", description: row.map((v) => v.toFixed(1)).join(" ") });
+  for (let i = 1; i < row.length; i++)
+    expect((row[i - 1] ?? 0) - (row[i] ?? 0)).toBeGreaterThan(0.9);
+});
+
+test("what glows stays as bright at night without WebGPU, too", async ({ page }) => {
+  for (const renderer of ["webgpu", "css"]) {
+    await waitForScene(page, `/lab.html?light=sun&theme=dark&haze=0&renderer=${renderer}`);
+    await page.evaluate(() => {
+      document.querySelector("#toolbar")?.remove();
+      const stage = document.querySelector<HTMLElement>(".stage");
+      if (!stage) return;
+      stage.className = "";
+      stage.innerHTML = `<div data-depth="10" data-material="emissive" style="position:absolute;left:300px;top:200px;
+        width:120px;height:120px;border-radius:50%;background:#ffd08a"></div>`;
+      const { penumbra } = window as unknown as { penumbra: { setNight(n: number): void } };
+      penumbra.setNight(1);
+    });
+    const face = async () => (await samplePixels(page, [[360, 260]]))[0]?.[0] ?? 0;
+    await expect.poll(face, { timeout: 30_000 }).toBeGreaterThan(245);
+    await page.waitForTimeout(600);
+    expect(await face(), renderer).toBeGreaterThan(245);
+  }
+});

@@ -257,6 +257,12 @@ const cutPools = (pools: readonly string[]) =>
       ? ` mask-image: linear-gradient(#000, #000), ${pools.join(", ")}; mask-composite: subtract${", add".repeat(pools.length)};`
       : "";
 
+/** An element's box to cut out of a layer: what glows isn't dimmed by it. */
+const hole = (r: ViewRect) => {
+  const { image, position, size } = maskRect(r);
+  return `${image} ${position} / ${size} no-repeat`;
+};
+
 /** An element as the lamps see it: its box (document px) and heights. */
 export interface LampBox {
   cx: number;
@@ -819,7 +825,10 @@ export function fallbackStylesheet(
     // shadow would fall (shadowOpacity).
     const size = round(GLOW_PX * glow);
     const list =
-      glow > 0 ? `0 0 ${size}px ${round(size / 6)}px var(--penumbra-glow, transparent)` : NO_SHADOW;
+      glow > 0
+        ? // Close by, and faint and far, as bounce light spreads.
+          `0 0 ${size}px ${round(size / 6)}px var(--penumbra-glow, transparent), 0 0 ${round(3.6 * size)}px ${round(1.8 * size)}px color-mix(in srgb, var(--penumbra-glow, transparent) ${round(40 * Math.min(glow, 1))}%, transparent)`
+        : NO_SHADOW;
     rules.push(`:where([data-depth][data-material="emissive"]) { box-shadow: ${list}; }`);
     if (shining)
       rules.push(
@@ -862,6 +871,7 @@ export function nightLayer(
   view: LampView,
   pointer: { x: number; y: number } | null,
   frame?: FixedFrame,
+  glowing: readonly ViewRect[] = [],
 ): string {
   if (!(night > 0)) return "";
   // What fills the room without a lamp (E in shadows.wgsl): the sky by its
@@ -885,7 +895,7 @@ export function nightLayer(
   const fixed = cut(shapes.fixed);
   const paint = ` background: rgb(6 8 16 / ${dark});`;
   const split = frame && fixed.length > 0;
-  const rule = `:where(html)::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2147483647;${split ? "" : paint}${cutPools(pools)} }`;
+  const rule = `:where(html)::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2147483647;${split ? "" : paint}${cutPools([...pools, ...glowing.map(hole)])} }`;
   return split
     ? rule + fixedPart('[data-penumbra-layer="night"]', frame, paint + cutPools(fixed))
     : rule;
@@ -1075,6 +1085,7 @@ export function poolLayer(
   dark = 0,
   holes: readonly ViewRect[] = [],
   frame?: FixedFrame,
+  glowing: readonly ViewRect[] = [],
 ): string {
   const scale = 1 - Math.min(Math.max(night, 0), 1);
   if (!(scale > 0)) return "";
@@ -1121,11 +1132,12 @@ export function poolLayer(
   const most = shared + pools.reduce((s, p) => s + shade(p), 0);
   const dim = a3(most * scale);
   if (!(dim > 0)) return "";
-  const cut = (shapes: readonly PoolShape[]) =>
-    cutPools(
+  const cut = (shapes: readonly PoolShape[], bright: readonly ViewRect[] = []) =>
+    cutPools([
+      ...bright.map(hole),
       // (A spotlight takes two pictures: its light grows faint with the way,
       // its shade doesn't. A beam's do so alike.)
-      shapes.flatMap((p) => {
+      ...shapes.flatMap((p) => {
         const part = ((p.i / sum) * shared) / most;
         const beside = shade(p) / most;
         if (p.beam) return [p.make((e) => `rgb(0 0 0 / ${a3((part + beside) * e)})`)];
@@ -1134,11 +1146,11 @@ export function poolLayer(
           p.make((e) => `rgb(0 0 0 / ${a3((part * e) / (1 - beside))})`),
         ];
       }),
-    );
+    ]);
   // In the colour of the beam's shadow, or grey.
   const paint = ` background: rgb(${shadowRgb(pools.find((p) => p.cut)?.cut?.light.shadowColor, null)} / ${dim});`;
   const split = frame && fixed.length > 0;
-  const rule = `:where(html)::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2147483646;${split ? "" : paint}${cut(page)} }`;
+  const rule = `:where(html)::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2147483646;${split ? "" : paint}${cut(page, glowing)} }`;
   return split ? rule + fixedPart(child, frame, paint + cut(fixed)) : rule;
 }
 
@@ -1703,10 +1715,18 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       frame,
       pageDark,
     );
+    // What glows stays bright (with WebGPU neither the night nor the shade
+    // dims it).
+    const bright = [...glowing].slice(0, 24).flatMap((el) => {
+      const r = el.getBoundingClientRect();
+      const radius = cornerRadius(getComputedStyle(el).borderTopLeftRadius, r.width, r.height);
+      const [x, y] = [r.left + page.scrollX - view.scrollX, r.top + page.scrollY - view.scrollY];
+      return r.width && r.height ? [{ x, y, w: r.width, h: r.height, radius }] : [];
+    });
     const place = `position: absolute; left: ${round(area.x - anchor.left)}px; top: ${round(area.y)}px; width: ${round(w)}px; height: ${round(h)}px;`;
     const text = [
-      nightLayer(all, night, view, null, frame),
-      poolLayer(lights, night, view, null, pageDark, holes, frame),
+      nightLayer(all, night, view, null, frame, bright),
+      poolLayer(lights, night, view, null, pageDark, holes, frame, bright),
       tint,
     ]
       .filter(Boolean)

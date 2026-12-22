@@ -36,7 +36,14 @@ fn veil(c: vec4f, p: vec2f, boost: f32, cap: f32) -> vec4f {
   if (peak <= 0.0) {
     return c;
   }
-  let beta = min(1.0 - exp(-u.bounceGain * boost * dot(f, vec3f(0.2126, 0.7152, 0.0722))), cap);
+  var beta = 1.0 - exp(-u.bounceGain * boost * dot(f, vec3f(0.2126, 0.7152, 0.0722)));
+  // Held to `cap` for the sake of the text (glowCap), it eases there from half
+  // of it on, with the same slope. Cut off, the halo of a lamp on a dark card
+  // was a flat plate with an edge.
+  let half = 0.5 * cap;
+  if (cap < 1.0 && beta > half) {
+    beta = half + half * (1.0 - exp((half - beta) / max(half, 1e-3)));
+  }
   return vec4f(f / peak * beta, beta) + c * (1.0 - beta);
 }
 

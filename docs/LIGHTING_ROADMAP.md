@@ -2293,6 +2293,10 @@ Plan: the same page, under each kind of light, with WebGPU and without, side by 
 - [x] **93.2 The lamp itself.** A light's `glare`, the glow where it hangs, was missing: a neon tube lit the page and wasn't there. A white-hot core and a wide halo, as a mask over the light's colour; for a tube a capsule along its length, from one end's colour to the other's. The page beside a tube of two colours has both as well.
   - decision: a panel's and a beam's opening stay without, as do bars, which hang off the screen.
   - **Test:** `css-glow.spec.ts`, "a neon tube without WebGPU"; `css-glare.test.ts`. Image: `93.2-glare-without-webgpu.png` (left with WebGPU, right without).
+- [x] **93.3 What glows, in both.** The six presets side by side; what still differed was the glowing disc on the card.
+  - Without WebGPU it was dimmed by night and by the shade around lamps. It is cut out of both layers now, and its glow reaches as far as bounce light does.
+  - With WebGPU its halo on a dark card was a flat plate with an edge: the veil was cut off where the card's text could take no more of it. It eases to that limit now.
+  - **Test:** `glass-dark.spec.ts`, "the halo of a lamp on a dark card" and "what glows stays as bright". Image: `93.3-halo-on-a-card.png` (above before, below after).
 
 Handoff (2026-12-22): Phases 29 to 91 are done; nothing is half done. Next: plan Phase 92, on the lighting itself (see "Scope" at the top: no more props such as paper or cut-outs). Notes:
 - What found the most on 2026-12-22 was a page of odd but common CSS (a header flush in a rounded card, a mark over two lines, a mask, every material on one shape), looked at in a screenshot. It takes minutes: a page in `apps/dev` served by `vite`, deleted afterwards.
@@ -2762,3 +2766,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 92.9 · light patterns without WebGPU.
 - 2026-12-22 · checkpoint: phase 92.
 - 2026-12-22 · 93.1, 93.2 · spotlights by day, and lamps and neon tubes that glow, without WebGPU.
+- 2026-12-22 · 93.3 · halos fade all the way on cards with text; without WebGPU what glows stays bright, and glows further.
