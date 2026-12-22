@@ -15,6 +15,7 @@ const signatures = (code: string) => code.match(/^fn [^{]+/gm)?.map((s) => s.tri
 const LAZY = [
   "beam",
   "ends",
+  "hue",
   "gobo",
   "grounded",
   "caustics",

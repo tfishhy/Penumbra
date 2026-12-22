@@ -41,6 +41,7 @@ import glareStub from "./shaders/glare-stub.wgsl?raw";
 import goboStub from "./shaders/gobo-stub.wgsl?raw";
 import groundedStub from "./shaders/grounded-stub.wgsl?raw";
 import hazeStub from "./shaders/haze-stub.wgsl?raw";
+import hueStub from "./shaders/hue-stub.wgsl?raw";
 import knobsStub from "./shaders/knobs-stub.wgsl?raw";
 import maskStub from "./shaders/mask-stub.wgsl?raw";
 import matxStub from "./shaders/matx-stub.wgsl?raw";
@@ -353,6 +354,7 @@ export function createShadowPass(
   const extras = {
     gobo: extra(goboStub, () => withPack(import("./shaders/gobo.wgsl?raw"))),
     grounded: extra(groundedStub, () => import("./shaders/grounded.wgsl?raw")),
+    hue: extra(hueStub, () => import("./shaders/hue.wgsl?raw")),
     glass: extra(causticsStub, () => import("./shaders/caustics.wgsl?raw")),
     bloom: extra(bloomStub, () => import("./shaders/bloom.wgsl?raw")),
     haze: extra(hazeStub, () =>

@@ -985,31 +985,10 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   }
   // How dark the page is: 1 on a dark theme's page, 0 on a light one.
   let dark = 1.0 - smoothstep(NIGHT_DARK.x, NIGHT_DARK.y, dot(u.pageColor, vec3f(0.2126, 0.7152, 0.0722)));
-  // The veil's colour is the lights' summed chroma, and its opacity their
-  // combined weight × that sum's saturation. One light gives β = w ×
-  // saturation in its own colour; red, green and blue together sum to white
-  // and tint nothing, as white light wouldn't, while where one of them is
-  // blocked the other two tint the ground their mix (cyan, say).
-  var hue = vec3f(0.0);  // coloured-light veil, premultiplied
-  var hueAlpha = 0.0;    //   and its opacity
+  // The coloured lights' veil over the page (hue.wgsl), premultiplied.
+  var hue = vec4f(0.0);
   if (HUE) {
-    let top = max(hueSum.r, max(hueSum.g, hueSum.b));
-    if (top > 0.0) {
-      let mixed = hueSum / top;
-      // At night the lamps' pools carry their colour already (nightRoom):
-      // the tint fades out, or it would light the dark room evenly.
-      hueAlpha = (1.0 - hueClear) * (1.0 - min(mixed.r, min(mixed.g, mixed.b))) * (1.0 - u.night);
-      hue = mixed * hueAlpha;
-      // That is a white page's: where blue and orange light meet, white is
-      // left as it is. A dark page shows light by being brighter, and there
-      // the same sum left a dark seam between the two, where both shine. So
-      // on it each light adds its own share a, together √Σa² of it: more
-      // than either alone, but no bright patch where they meet, as Σa was.
-      // (Of one light both ways give the same.)
-      let share = sqrt(hueEnergy) * (1.0 - u.night);
-      hueAlpha = mix(hueAlpha, share, dark);
-      hue = mix(hue, hueLit.rgb * (share / max(hueLit.w, 1e-4)), dark);
-    }
+    hue = hueVeil(hueSum, hueClear, hueLit, sqrt(hueEnergy), dark);
   }
   // On dark pages a shadow has almost nothing to darken (the page is L* ~5),
   // but light text in it loses most of its contrast. So there shadows keep
@@ -1073,10 +1052,9 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     veilCap = max(cap - peak, 0.0) / max(1.0 - peak, 1e-3);
   }
   var c = tinted(saturate(k), light);
-  if (HUE && hueAlpha > 0.0 && !(index >= 0 && m.b.w > 0.0)) {
+  if (HUE && !(index >= 0 && m.b.w > 0.0)) {
     // Emitters keep their own colour; elsewhere the veil goes over the rest.
-    let a = min(hueAlpha, TINT_MAX);
-    c = vec4f(hue * (a / hueAlpha), a) + c * (1.0 - a);
+    c = hue + c * (1.0 - hue.a);
   }
   // Emitters are the source of the glow: they aren't veiled by it.
   if (u.bounceGain <= 0.0 || (index >= 0 && m.b.w > 0.0)) {
