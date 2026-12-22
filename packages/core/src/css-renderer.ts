@@ -1525,7 +1525,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     };
     // The viewport, not the layers: they reach past the page's end, clipped,
     // and re-measuring for them would lay the page out every frame.
-    anchor.fit(page.scrollX + page.width, page.scrollY + page.height);
+    anchor.fit(page.scrollX, page.scrollX + page.width, page.scrollY + page.height);
     // On a dark page the pool layer adds the lamps' light instead, around
     // the raised elements on the page (their boxes, in viewport px).
     const holes = pageDark
@@ -1555,7 +1555,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
         : undefined,
       frame,
     );
-    const place = `position: absolute; left: ${round(area.x)}px; top: ${round(area.y)}px; width: ${round(w)}px; height: ${round(h)}px;`;
+    const place = `position: absolute; left: ${round(area.x - anchor.left)}px; top: ${round(area.y)}px; width: ${round(w)}px; height: ${round(h)}px;`;
     const text = [
       nightLayer(lights, night, view, null, frame),
       poolLayer(lights, night, view, null, pageDark, holes, frame),

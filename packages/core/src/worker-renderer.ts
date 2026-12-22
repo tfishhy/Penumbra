@@ -1,3 +1,4 @@
+import { zoomOf } from "./anchor.ts";
 import { createDomSync, type DomSync } from "./dom-sync.ts";
 import { createOverlayCanvas, observeCanvasSize } from "./overlay.ts";
 import type { Quality } from "./quality.ts";
@@ -48,6 +49,7 @@ export async function createWorkerRenderer(
 
   const canvas = createOverlayCanvas();
   (options.parent ?? document.body).append(canvas);
+  canvas.style.zoom = String(1 / zoomOf(canvas.parentElement));
   const offscreen = canvas.transferControlToOffscreen();
   send(
     {

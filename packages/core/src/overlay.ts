@@ -435,7 +435,7 @@ function anchorCanvas(canvas: HTMLCanvasElement) {
         width: html.clientWidth,
         height: html.clientHeight,
       };
-      anchor.fit(view.x + view.width, view.y + view.height);
+      anchor.fit(view.x, view.x + view.width, view.y + view.height);
       const y = placeCanvas(
         at && at.x === view.x ? at.y : null,
         view.y,
@@ -449,7 +449,7 @@ function anchorCanvas(canvas: HTMLCanvasElement) {
       return { originX: view.x, originY: y, view };
     },
     apply(place: Place) {
-      const t = `translate(${place.originX}px, ${place.originY}px)`;
+      const t = `translate(${place.originX - anchor.left}px, ${place.originY}px)`;
       if (t !== placed) canvas.style.transform = t;
       placed = t;
     },

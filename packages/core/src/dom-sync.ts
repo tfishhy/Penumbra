@@ -1,3 +1,4 @@
+import { zoomOf } from "./anchor.ts";
 import { glowCap } from "./contrast.ts";
 import { type MaskImage, type MaskRegistry, wantsMask } from "./mask.ts";
 import { colorsIn, type MaterialKnobs, materialId, parseColor, parseUnit } from "./material.ts";
@@ -70,6 +71,8 @@ interface Entry {
    * bottom-left): a px value, or a percentage of the shorter side.
    */
   radii: CornerRadius[];
+  /** CSS zoom on it (zoomOf). */
+  zoom: number;
   /** Whether the corners differ (then the slab carries all four). */
   uneven: boolean;
   /** Its own 2D rotation and scale (CSS transform / rotate), if any. */
@@ -330,6 +333,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       "class",
       "style",
       "hidden",
+      "open", // a dialog shown modally is fixed from then on
     ],
   });
   // Stylesheets added to <head> at runtime (CSS-in-JS, lazy-loaded routes)
@@ -511,6 +515,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         el,
         z,
         radii,
+        zoom: zoomOf(el),
         uneven: radii.some((r) => r.value !== r0?.value || r.percent !== r0?.percent),
         fixed,
         sticky,
@@ -625,12 +630,13 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     let b = clipBoxes.get(c);
     if (!b) {
       const r = c.getBoundingClientRect();
-      const left = r.left + c.clientLeft;
-      const top = r.top + c.clientTop;
+      const k = zoomOf(c);
+      const left = r.left + c.clientLeft * k;
+      const top = r.top + c.clientTop * k;
       // clientWidth is 0 for inline elements, which don't clip.
       b =
         c.clientWidth > 0 || c.clientHeight > 0
-          ? { left, top, right: left + c.clientWidth, bottom: top + c.clientHeight }
+          ? { left, top, right: left + c.clientWidth * k, bottom: top + c.clientHeight * k }
           : { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
       clipBoxes.set(c, b);
     }
@@ -682,10 +688,10 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       // getBoundingClientRect is the box around the rotated element; its
       // centre is the element's centre, but its size isn't the element's.
       // The layout size times the transform's scale is.
-      width = e.el.offsetWidth * frame.scaleX;
-      height = e.el.offsetHeight * frame.scaleY;
+      width = e.el.offsetWidth * frame.scaleX * e.zoom;
+      height = e.el.offsetHeight * frame.scaleY * e.zoom;
     }
-    const scale = frame ? Math.min(frame.scaleX, frame.scaleY) : 1;
+    const scale = (frame ? Math.min(frame.scaleX, frame.scaleY) : 1) * e.zoom;
     const px = (r: CornerRadius | undefined) =>
       !r ? 0 : r.percent ? (r.value / 100) * Math.min(width, height) : r.value * scale;
     const radius = px(e.radii[0]);

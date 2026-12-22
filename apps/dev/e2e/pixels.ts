@@ -149,11 +149,16 @@ export async function quiet(page: Page): Promise<void> {
         penumbra: { settled(): Promise<void>; stats(): { frames: number } };
       }
     ).penumbra;
-    await scene.settled();
+    // A frame may ask for new shaders, and on a slow machine the next one can
+    // be more than half a second away: wait for two of the browser's own, too.
+    const frame = () => new Promise((r) => requestAnimationFrame(r));
     let last = -1;
     while (last !== scene.stats().frames) {
       last = scene.stats().frames;
+      await scene.settled();
       await new Promise((r) => setTimeout(r, 500));
+      await frame();
+      await frame();
     }
   });
 }

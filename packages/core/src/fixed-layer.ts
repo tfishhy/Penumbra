@@ -11,6 +11,7 @@
 //
 // Loaded with a page's first fixed element. It stands in for the shadow pass
 // (same interface), so the renderer doesn't know which it has.
+import { zoomOf } from "./anchor.ts";
 import { beamPoint } from "./beam.ts";
 import { type Box, influenceBox, type LightReach } from "./influence.ts";
 import {
@@ -350,6 +351,7 @@ export function addFixedLayer(
       placed = place;
       Object.assign(canvas.style, {
         display: "",
+        zoom: String(1 / zoomOf(canvas.parentElement)),
         left: `${box.minX}px`,
         top: `${box.minY}px`,
         width: `${width / k}px`,
