@@ -89,11 +89,18 @@ const HARDWARE_FLAGS = [
 // idle, must not redraw for DOM changes that move nothing lit, and its
 // per-frame main-thread work must stay small.
 const BUDGET_ENGINE_CPU_P50_MS = 1;
+/**
+ * Reading the page after one card turned. Its layout is in there, which the
+ * browser owes the page anyway, and software rendering keeps every core busy:
+ * 2.3 ms for 500 elements here, where a walk over the others came to 12.
+ */
+const BUDGET_TURN_READ_P50_MS = 6;
 
 interface BenchResult {
   env: Record<string, unknown>;
   idle: { engineFrames: number };
   ticker: { ticks: number; drawn: number; skipped: number };
+  turn: { frames: number; cpuMs: { p50: number }; layoutReadMs: { p50: number } };
   scroll: {
     frames: number;
     fps: number;
@@ -201,7 +208,8 @@ async function main() {
           ? ` (${[pass("bin", s.gpuMs.bin), pass("bounce", s.gpuMs.bounce), pass("haze", s.gpuMs.haze), pass("shade", s.gpuMs.shade), pass("composite", s.gpuMs.composite)].join("").trim()})`
           : "") +
         `  idle frames ${r.idle.engineFrames}  ` +
-        `ticker drawn ${r.ticker.drawn}/${r.ticker.ticks}`,
+        `ticker drawn ${r.ticker.drawn}/${r.ticker.ticks}  ` +
+        `turn read p50 ${r.turn.layoutReadMs.p50} ms (${r.turn.frames})`,
     );
     if (software) {
       if (r.idle.engineFrames !== 0)
@@ -209,6 +217,10 @@ async function main() {
       if (r.ticker.drawn !== 0)
         failures.push(
           `${label}: ${r.ticker.drawn} frames drawn for DOM changes that moved nothing lit`,
+        );
+      if (r.turn.layoutReadMs.p50 > BUDGET_TURN_READ_P50_MS)
+        failures.push(
+          `${label}: reading the page took ${r.turn.layoutReadMs.p50} ms after one card turned, > ${BUDGET_TURN_READ_P50_MS} ms`,
         );
       if (s.engineCpuMs.p50 > BUDGET_ENGINE_CPU_P50_MS)
         failures.push(

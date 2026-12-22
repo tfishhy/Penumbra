@@ -27,7 +27,11 @@ fn box_main(@builtin(global_invocation_id) id: vec3u) {
   if (id.x >= u.slabCount) {
     return;
   }
-  slabBoxes[id.x] = influenceBox(slabFrameAt(id.x));
+  var s = slabFrameAt(id.x);
+  if (slabs[id.x].look.z >= 2.0) {
+    s.params.y += 0.5 * max(s.rect.z, s.rect.w); // it leans (tilt.wgsl): its near side is higher
+  }
+  slabBoxes[id.x] = influenceBox(s);
 }
 
 // Which quarters of a tile (bit 0 top left, 1 top right, 2 and 3 below) the

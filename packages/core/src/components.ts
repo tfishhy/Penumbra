@@ -10,6 +10,13 @@ import { parseColor } from "./material.ts";
 /** Elements looked at for the box a component draws itself as. */
 const MAX_PARTS = 60;
 
+/** What changes which elements are found, and in which order. */
+const STRUCTURE: MutationObserverInit = {
+  subtree: true,
+  childList: true,
+  attributeFilter: ["data-depth", "data-light", "data-backlight", "data-light-hover", "slot"],
+};
+
 /** The element above this one on screen: a slot's, for what a component is given to show. */
 const up = (el: Element): Element | null =>
   el.assignedSlot ?? el.parentElement ?? (el.getRootNode() as Partial<ShadowRoot>).host ?? null;
@@ -70,6 +77,8 @@ export interface Components {
   /** Whether a change of this node can change an element `find` found. */
   matters(node: Node): boolean;
   boxOf(el: HTMLElement): HTMLElement;
+  /** Go over the page again at the next `find`. */
+  forget(): void;
   destroy(): void;
 }
 
@@ -83,13 +92,20 @@ export function createComponents(
   onRoot: (root: ShadowRoot) => void,
   reread: (el: Element | null) => void,
 ): Components {
-  const known = new WeakSet<ShadowRoot>();
+  const entered = new WeakSet<ShadowRoot>();
   const roots = new Set<ShadowRoot>();
   const watched = new WeakSet<Element>();
   const awaited = new Set<string>();
   let stopped = false;
   /** All that is above an element that was found, and the element. */
-  let holding = new Set<Node>();
+  const holding = new Set<Node>();
+  // What was found, until something is put in, taken out or marked: going
+  // over a page of 300 components took 10 ms, at every change of a style.
+  const lists = new Map<string, HTMLElement[]>();
+  const structure = new MutationObserver(() => lists.clear());
+  /** Components without a shadow root: some get theirs later, and nothing says so. */
+  let bare: Element[] = [];
+  structure.observe(root, STRUCTURE);
 
   // A component that changes: what it is drawn as may be another box, or
   // have other corners (its size and shape are often attributes).
@@ -119,12 +135,16 @@ export function createComponents(
   return {
     roots,
     find(selector) {
+      if (structure.takeRecords().length || bare.some((el) => el.shadowRoot)) lists.clear();
+      const known = lists.get(selector);
+      if (known) return known;
       const found: HTMLElement[] = [];
       const enter = (inner: ShadowRoot) => {
         roots.add(inner);
         shadowRoots.add(inner);
-        if (known.has(inner)) return;
-        known.add(inner);
+        if (entered.has(inner)) return;
+        entered.add(inner);
+        structure.observe(inner, STRUCTURE);
         onRoot(inner);
       };
       const look = (el: Element) => {
@@ -134,20 +154,29 @@ export function createComponents(
         }
         const { shadowRoot, localName } = el;
         if (shadowRoot) enter(shadowRoot);
-        // One whose code isn't here yet.
+        else if (localName.includes("-")) bare.push(el);
+        // One whose code isn't here yet: it is another box from then on.
         if (localName.includes("-") && !awaited.has(localName) && el.matches(":not(:defined)")) {
           awaited.add(localName);
-          void customElements.whenDefined(localName).then(() => stopped || reread(null));
+          void customElements.whenDefined(localName).then(() => {
+            if (stopped) return;
+            const found = [...lists.values()].flat();
+            lists.clear();
+            for (const el of found) if (el.localName === localName) reread(el);
+            reread(null);
+          });
         }
         for (const child of inside(el)) look(child);
       };
+      if (!lists.size) holding.clear();
+      bare = [];
       roots.clear();
       const home = root.getRootNode(); // the scene may be in one itself
       if (home instanceof ShadowRoot) enter(home);
       look(root);
-      holding = new Set();
       for (const el of found)
         for (let a: Element | null = el; a && !holding.has(a); a = up(a)) holding.add(a);
+      lists.set(selector, found);
       return found;
     },
     above(el, selector) {
@@ -157,14 +186,24 @@ export function createComponents(
     },
     up,
     within(outer, el) {
+      if (outer.getRootNode() === document) {
+        // Out of its shadow roots one by one: a parent at a time took longer
+        // than reading the page.
+        for (let a: Node | undefined = el; a; a = (a.getRootNode() as Partial<ShadowRoot>).host)
+          if (outer.contains(a)) return true;
+        return false;
+      }
+      // (In a shadow root, what is slotted there is in it too.)
       for (let a: Element | null = el; a; a = up(a)) if (a === outer) return true;
       return false;
     },
     matters: (node) => holding.has(node) || hasComponents(node),
     boxOf,
+    forget: () => lists.clear(),
     destroy() {
       stopped = true;
       changes.disconnect();
+      structure.disconnect();
     },
   };
 }

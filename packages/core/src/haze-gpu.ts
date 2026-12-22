@@ -1,7 +1,26 @@
 // What a page's first light with haze loads: the shader (haze.wgsl) and the
 // passes that run it. Haze is marched at low resolution into a texture, blurred
 // into a second, and the shading samples that.
+import { hasDust, type Light } from "./light.ts";
+
 export { default } from "./shaders/haze.wgsl?raw";
+
+/**
+ * The page's dust field: the most `dust` of any hazy light (0..1), and how
+ * far it has drifted (that light's `dustPhase`, seconds). For the uniforms.
+ */
+export function beamDust(lights: readonly Light[]): [dust: number, time: number] {
+  let dust = 0;
+  let time = 0;
+  for (const l of lights) {
+    const d = Math.min(l.dust ?? 0, 1);
+    if (hasDust(l) && d > dust) {
+      dust = d;
+      time = l.dustPhase ?? 0;
+    }
+  }
+  return [dust, time];
+}
 
 /**
  * Haze is marched once per HAZE_CELL × HAZE_CELL CSS px (fs_haze); must
@@ -26,6 +45,7 @@ export interface Haze {
       targets: GPUColorTargetState[],
     ) => Promise<GPURenderPipeline>,
   ): Promise<Pipelines>;
+  dust: typeof beamDust;
   /** The texture the haze ends up in, for a canvas of this size (CSS px). */
   view(width: number, height: number): GPUTextureView;
   /**
@@ -44,6 +64,7 @@ export function createHaze(device: GPUDevice, timing: number): Haze {
   let groups: GPUBindGroup[] = [];
   let built: unknown[] = [];
   return {
+    dust: beamDust,
     compile: (pipeline) =>
       Promise.all([
         pipeline("penumbra haze", "fs_haze", [{ format: FORMAT }]),

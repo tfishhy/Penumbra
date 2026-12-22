@@ -283,3 +283,37 @@ test("a page of components, each with a lamp and the button that works it", asyn
   await page.getByRole("switch").nth(2).click();
   await expect.poll(lit).toBe(2);
 });
+
+test("a component that gets its shadow root later still, as some libraries' do", async ({
+  page,
+}) => {
+  await waitForScene(page, "/lab.html?light=sun&theme=light&haze=0");
+  await page.evaluate(() => {
+    // Defined at once; its own code arrives after, and tells nobody.
+    customElements.define(
+      "x-lazy",
+      class extends HTMLElement {
+        connectedCallback() {
+          setTimeout(() => {
+            this.attachShadow({ mode: "open" }).innerHTML =
+              "<style>:host{display:block} .c{height:100%;background:#fff;border-radius:50px}</style><div class='c'></div>";
+          }, 700);
+        }
+      },
+    );
+  });
+  await put(page, '<x-lazy data-depth="14" style="left:100px"></x-lazy><p id="other">1</p>');
+  await page.waitForTimeout(1000);
+  // Whatever happens next on the page.
+  await page.evaluate(() => {
+    document.querySelector("x-lazy")?.classList.add("hydrated");
+  });
+  await page.waitForTimeout(300);
+  await quiet(page);
+  const [side, corner] = await shade(page, [
+    [266, 260],
+    [264, 204],
+  ]);
+  expect(side).toBeGreaterThan(SHOWN);
+  expect(corner).toBeLessThan(6);
+});

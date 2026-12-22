@@ -1732,10 +1732,29 @@ Plan: again what is new is where few look. And two tests failed in CI today beca
 
 - [x] **58.1 A restaurant and a record shop in the gallery.** The pages of 55.4 and 56.4, to be used where they are shown, and copied whole.
   - **Test:** `gallery.spec.ts`.
-- [ ] **58.2 Tests that don't race.** Those that look for a moment by the clock read the animation, or hold it: found in `switch.spec.ts` and `follow.spec.ts`.
-- [ ] **58.3 The home page shows a card that leans.**
+- [x] **58.2 Tests that don't race.** Those that look for a moment by the clock read the animation, or hold it: `switch.spec.ts` and `follow.spec.ts`. The start-up tests hold the clock already.
+- [x] **58.3 The home page's record leans** under a mouse, in the light of the bulb above it.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 57. Next: Phase 58, first open item (58.2). Notes:
+## Phase 59 — The shadow of a card that leans
+
+Plan: 56 lit a leaning face to its corners and left its shadow a level card's. But a card of 300 px turned by 12° has one side 60 px higher than the other: the shadow is what says so.
+
+- [x] **59.1 Longer on the high side.** Which point of the card shades this one, how high is it, and where does its shadow fall then: asked three times, for each error is under a third of the last.
+  - **Done:** `leanShadow` in `tilt.wgsl`. Closed to the page on the side that is down. What lies on the card leans with it, and casts its shadow along it.
+  - **Test:** `tilt.spec.ts`, "the high side of a leaning card".
+- [x] **59.2 A gate for changes to one element.** 57.3 found by chance that a style change cost all the others. The benchmark turns a card now, and fails when reading the page after it takes over 6 ms (2.3 for 500 elements, software rendering).
+  - The same on a page of 300 web components: 13 ms, for the whole tree was gone over at every change. What was found is kept until something is put in, taken out or marked: 3 ms.
+  - A component whose code came late could keep the shape it had without it (seen in CI), and one that gets its shadow root later still was never looked into.
+  - **Test:** `components.spec.ts`, "components whose code comes later", "a component that gets its shadow root later still".
+- [x] **59.3 Shadows on a card that leans.**
+  - decision: as on a level one. What falls on a card from a card beside it is rare, and off by a few px; what is on it is right (59.1).
+
+### Checkpoint: Phase 59
+
+- Unit: core 658, MCP 57; lint and types clean. Core and renderer 30.99 KB gzip with WebGPU, 21.2 KB without.
+- No ADR. api.md updated.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 59. Next: Phase 60, first open item. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on b3a551c; on 5cd893a all but one, a test that raced (58.2).
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `vite preview` refuses a second server for one project: serve another build from a second checkout.
@@ -2106,3 +2125,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 57.1 · heights from the stylesheet's variables.
 - 2026-12-22 · 57.2, 57.3 · height tokens; a change to one element no longer costs the others.
 - 2026-12-22 · 58.1 · a restaurant and a record shop in the gallery.
+- 2026-12-22 · 58.2, 58.3, 59.1 · steadier tests; the home page's record leans; the shadow of a card that leans.
+- 2026-12-22 · 59.2 · a page of web components read four times as fast; late components take their shape.

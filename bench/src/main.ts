@@ -19,7 +19,10 @@ import { droppedFrames, estimateRefreshMs, round, type Summary, summarize } from
  *   3. ticker: 1 s of a clock element changing its text 10×/s, as dashboards
  *      do. Each tick forces a layout read, but nothing lit moves, so the
  *      engine should draw nothing;
- *   4. scroll: `duration` s of continuous scrolling, one step per frame,
+ *   4. turn: one card turns, a step a frame for TURNS frames, as under a
+ *      pointer. Everything is measured again then, but what the others are
+ *      hasn't changed: what that costs is the engine's to keep small;
+ *   5. scroll: `duration` s of continuous scrolling, one step per frame,
  *      bouncing at the ends, recording every frame; longer on a host so slow
  *      that it draws under MIN_FRAMES in that time (at most MORE_SECONDS
  *      more): the median of three or four frames is luck.
@@ -28,6 +31,7 @@ import { droppedFrames, estimateRefreshMs, round, type Summary, summarize } from
  */
 
 const MIN_FRAMES = 12;
+const TURNS = 24;
 const MORE_SECONDS = 8;
 
 const params = new URLSearchParams(location.search);
@@ -160,6 +164,7 @@ interface Result {
   env: Record<string, unknown>;
   idle: { ms: number; engineFrames: number };
   ticker: { ticks: number; drawn: number; skipped: number; cpuMs: Summary };
+  turn: { frames: number; cpuMs: Summary; layoutReadMs: Summary };
   scroll: {
     frames: number;
     refreshMs: number;
@@ -231,6 +236,22 @@ async function run(scene: Scene, engineFrames: FrameStats[]): Promise<Result> {
   const tickCpu = engineFrames.map((f) => f.cpuMs);
   clock.remove();
 
+  status.textContent = "Turning a card…";
+  const card = $<HTMLElement>(".card:nth-child(3), .card");
+  engineFrames.length = 0;
+  for (let i = 0; i < TURNS; i++) {
+    card.style.transform = `perspective(900px) rotateY(${(8 * Math.sin(i / 4)).toFixed(2)}deg)`;
+    // Two: on a slow GPU the frame that draws it isn't always the next.
+    await nextFrame();
+    await nextFrame();
+  }
+  const turned = engineFrames.filter((f) => f.drawn);
+  const turnCpu = turned.map((f) => f.cpuMs);
+  const turnRead = turned.map((f) => f.readMs);
+  card.style.transform = "";
+  await nextFrame();
+  await nextFrame();
+
   status.textContent = `Scrolling for ${duration} s…`;
   engineFrames.length = 0;
   const frameMs: number[] = [];
@@ -287,6 +308,11 @@ async function run(scene: Scene, engineFrames: FrameStats[]): Promise<Result> {
       drawn: tickEnd.frames - tickStart.frames,
       skipped: tickEnd.skippedFrames - tickStart.skippedFrames,
       cpuMs: roundSummary(summarize(tickCpu)),
+    },
+    turn: {
+      frames: turned.length,
+      cpuMs: roundSummary(summarize(turnCpu)),
+      layoutReadMs: roundSummary(summarize(turnRead)),
     },
     scroll: {
       frames: frameMs.length,

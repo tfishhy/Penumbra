@@ -238,7 +238,7 @@ fn visibility(p: vec2f, z: f32, tile: u32, l: Light, lp: vec2f, owner: i32) -> v
     if (s.params.y <= z || i32(index) == owner) {
       continue; // level with or below the receiver (or the light itself)
     }
-    var sh = castShadow(s, l, z, lp);
+    var sh = leanShadow(index, s, l, z, lp, p, castShadow(s, l, z, lp));
     if (GROUNDED && sh.sigma > 0.0 && !(FRAME && s.mask >= 0)) {
       sh = layerShadow(s, l, z, lp, nearestLayer(s, l, z, lp, p));
     }
@@ -510,19 +510,7 @@ struct NightShade {
 const SKY_UNDERSIDE = 0.6;
 const SKY_SHIFT = 0.3;
 
-// How much of spotlight `index` reaches point (p, z): 1 inside its cone, 0
-// outside, smoothstep across the cone's feathered edge (between the cosines
-// of its outer and inner half-angles). 1 for any other light (spot = 0).
-// The direction is from the lamp's own position, not lightPoint's: a spot
-// is a point lamp. See spotReach() in src/light.ts.
-fn spotReach(l: Light, index: u32, p: vec2f, z: f32) -> f32 {
-  let spot = lightShapes[index].spot;
-  if (spot.z >= 0.0) {
-    return 1.0; // not a spotlight (its axis points down)
-  }
-  let d = normalize(vec3f(p - lightPos(l), z - l.geom.z));
-  return smoothstep(spot.w, lightShapes[index].bar.w, dot(d, spot.xyz));
-}
+// (A spotlight's cone, spotReach, is in spot.wgsl, loaded with the first.)
 
 // Where positioned light `index` shines on p from: its nearest point when
 // some light has extent (SHAPED), else its own position. Unused for other

@@ -579,6 +579,10 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         style.borderBottomLeftRadius,
       ].map(parseRadius);
       const [r0] = radii;
+      const frame = frameOf(el, box, turns);
+      // (On something that leans: it casts its shadow along that.)
+      if (frame?.lean && litParent && nextScanned.get(litParent)?.entry?.frame?.lean)
+        frame.lean = [...frame.lean, 1];
       next.push({
         el,
         box,
@@ -605,7 +609,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         surface: parseColor(style.backgroundColor),
         glowCap: -1,
         opacity: shown,
-        frame: frameOf(el, box, turns),
+        frame,
         lamp: null,
         knobs: knobsOf(el),
         chain: [],
@@ -826,6 +830,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     },
 
     refresh() {
+      parts?.forget();
       maskRegistry?.redraw();
       markRescan();
     },

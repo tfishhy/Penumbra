@@ -1977,7 +1977,10 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
         gpu: null,
       };
     },
-    refresh: scan,
+    refresh() {
+      parts?.forget();
+      scan();
+    },
     destroy() {
       alive = false;
       halos?.destroy();

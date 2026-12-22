@@ -4,7 +4,6 @@ import type { ElementLights } from "./element-light.ts";
 import type { GpuTimer } from "./gpu-timer.ts";
 import type { Haze } from "./haze-gpu.ts";
 import {
-  beamDust,
   chaseOf,
   endOf,
   LIGHT_FLOATS,
@@ -49,6 +48,7 @@ import nightStub from "./shaders/night-stub.wgsl?raw";
 import reflectStub from "./shaders/reflect-stub.wgsl?raw";
 import rimStub from "./shaders/rim-stub.wgsl?raw";
 import shadowSource from "./shaders/shadows.wgsl?raw";
+import spotStub from "./shaders/spot-stub.wgsl?raw";
 import tiltStub from "./shaders/tilt-stub.wgsl?raw";
 import {
   changedRange,
@@ -361,6 +361,7 @@ export function createShadowPass(
     haze: extra(hazeStub, () =>
       import("./haze-gpu.ts").then((m) => {
         haze ??= m.createHaze(device, PASS_HAZE);
+        if (!destroyed) uploadLights(); // its dust
         return m;
       }),
     ),
@@ -376,6 +377,7 @@ export function createShadowPass(
     rim: extra(rimStub, () => import("./shaders/rim.wgsl?raw")),
     night: extra(nightStub, () => import("./shaders/night.wgsl?raw")),
     reflect: extra(reflectStub, () => import("./shaders/reflect.wgsl?raw")),
+    spot: extra(spotStub, () => import("./shaders/spot.wgsl?raw")),
     tilt: extra(tiltStub, () => import("./shaders/tilt.wgsl?raw")),
     ends: extra(endsStub, () => withPack(import("./shaders/ends.wgsl?raw"))),
     mask: extra(maskStub, () => import("./shaders/mask.wgsl?raw")),
@@ -913,9 +915,7 @@ export function createShadowPass(
     // (What any of them needs, so that a scroll compiles nothing.)
     hazeWanted = all.some((l) => (l.haze ?? 0) > 0 && l.type !== "ambient");
     lightsPage = hazeWanted || all.some((l) => l.type !== "ambient" && l.type !== "directional");
-    const dust = beamDust(all);
-    uniformF32[17] = dust.dust;
-    uniformF32[18] = dust.time;
+    [uniformF32[17], uniformF32[18]] = haze?.dust(all) ?? [0, 0];
     selectFeatures({
       haze: hazeWanted && (auto?.haze ?? true),
       hue: all.some((l) => l.type !== "ambient" && (!!endOf(l) || saturation(l) > SATURATED)),

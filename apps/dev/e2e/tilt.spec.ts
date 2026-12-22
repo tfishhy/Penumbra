@@ -155,3 +155,37 @@ test("cards in a slanted row and in a scaled box are lit in their own shape", as
   expect(lum(round)).toBeGreaterThan(250); // the card's own white
   expect(lum(page0) - lum(small)).toBeGreaterThan(40);
 });
+
+test("the high side of a leaning card throws the longer shadow", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=sun&theme=light&haze=0");
+  const box = (x: number, turn: string) =>
+    `<div class="box" data-depth="16" style="left:${x}px;background:#fff;transform:perspective(900px) ${turn}"><i data-depth="4" style="background:#fff"></i></div>`;
+  await put(
+    page,
+    box(60, "rotateY(-12deg)") + box(350, "rotateY(0deg)") + box(640, "rotateY(12deg)"),
+  );
+  await page.waitForTimeout(300);
+  await quiet(page);
+  // The light is on the left: how far each shadow reaches past the right side.
+  const reach = async (x: number, y: number, bare: [number, number], most = 90) => {
+    const row = await samplePixels(page, [
+      bare,
+      ...Array.from({ length: most }, (_, i): [number, number] => [x + i, y]),
+    ]);
+    const [ground = 0, ...at] = row.map(lum);
+    return at.filter((v) => ground - v > 25).length;
+  };
+  const page0: [number, number] = [450, 560];
+  const [high, level, low] = [
+    await reach(222, 230, page0),
+    await reach(512, 230, page0),
+    await reach(802, 230, page0),
+  ];
+  expect(level).toBeGreaterThan(10);
+  expect(high).toBeGreaterThan(level * 1.6);
+  expect(low).toBeLessThan(level * 0.4);
+  // What is on them lies along them: its shadow is the same on all three.
+  const on = [];
+  for (const x of [60, 350, 640]) on.push(await reach(x + 141, 282, [x + 80, 220], 14));
+  for (const n of on) expect(Math.abs(n - (on[1] ?? 0))).toBeLessThanOrEqual(3);
+});

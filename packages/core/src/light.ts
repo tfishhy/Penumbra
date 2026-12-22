@@ -938,23 +938,6 @@ export function hasDust(light: Light): boolean {
   return (light.dust ?? 0) > 0 && (light.haze ?? 0) > 0 && light.type !== "ambient";
 }
 
-/**
- * The page's dust field: the most `dust` of any hazy light (0..1), and how
- * far it has drifted (that light's `dustPhase`, seconds).
- */
-export function beamDust(lights: readonly Light[]): { dust: number; time: number } {
-  let dust = 0;
-  let time = 0;
-  for (const l of lights) {
-    const d = Math.min(l.dust ?? 0, 1);
-    if (hasDust(l) && d > dust) {
-      dust = d;
-      time = l.dustPhase ?? 0;
-    }
-  }
-  return { dust, time };
-}
-
 /** Whether packing this light needs the viewport's size (right or bottom edge). */
 export function needsViewport(light: Light): boolean {
   return light.type === "edge" && (light.side === "right" || light.side === "bottom");

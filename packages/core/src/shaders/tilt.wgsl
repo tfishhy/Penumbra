@@ -27,11 +27,11 @@ fn leanOf(i: i32) -> vec2f {
 fn leanPoint(i: u32, s: Slab, p: vec2f) -> vec2f {
   let k = floor(slabs[i].look.z * 0.5);
   if (k == 0.0) {
-    return p; // level, or what it is on leans
+    return p; // level
   }
   let n = leanOf(i32(i));
   let up = sqrt(max(1.0 - dot(n, n), 1e-4));
-  let bend = (k - 1.0) / 2e5; // 1/d
+  let bend = ((k - 1.0) % 1024.0) / 2e5; // 1/d (+ 1024: what it is on leans)
   let c = slabCenter(s);
   let q = p - c;
   let z = -dot(n, q) / (up - dot(n, q) * bend);
@@ -47,4 +47,33 @@ fn leanPoint(i: u32, s: Slab, p: vec2f) -> vec2f {
 // less n·ℓ for a level one, which is ℓ.z.
 fn leanLight(lean: vec2f, ldir: vec3f) -> f32 {
   return LEAN * (dot(vec3f(lean, sqrt(max(1.0 - dot(lean, lean), 0.0))), ldir) - ldir.z);
+}
+
+// The shadow at p of a slab that leans: its near side is higher than the far
+// one, so it falls further away and softer. The level slab's shadow (sh) says
+// which point of the slab shades p; that point has a height of its own, whose
+// shadow is where it is really cast; and so on. Each round leaves less than a
+// third of the error (the shadow's slide per px of height × the slope), so
+// three are plenty. A side that dips below the receiver touches it.
+const LEAN_STEPS = 3;
+fn leanShadow(i: u32, s: Slab, l: Light, z: f32, lp: vec2f, p: vec2f, level: CastShadow) -> CastShadow {
+  let k = floor(slabs[i].look.z * 0.5);
+  if (k == 0.0 || k > 1024.0) {
+    return level; // or it lies along what it is on, which leans as it does
+  }
+  let n = leanOf(i32(i));
+  let slope = -n / sqrt(max(1.0 - dot(n, n), 1e-4)); // px of height per px
+  let reach = rotatedExtent(s, s.rect.zw);
+  var sh = level;
+  var gap = 0.0;
+  for (var step = 0; step < LEAN_STEPS && sh.sigma > 0.0; step++) {
+    let q = clamp((p - sh.center) / sh.scale, -reach, reach);
+    var part = s;
+    gap = s.params.y + dot(slope, q) - z;
+    part.params.y = z + max(gap, 0.5);
+    sh = castShadow(part, l, z, lp);
+  }
+  // Where it touches, or would go through, nothing is to show around it.
+  sh.halfSize = max(sh.halfSize - 8.0 * (1.0 - smoothstep(0.0, 12.0, gap)), vec2f(0.0));
+  return sh;
 }
