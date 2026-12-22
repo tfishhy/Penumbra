@@ -65,6 +65,8 @@ export interface Slab {
   lean?: number[];
   /** Px of its edge that are round (data-bevel, bevel.wgsl). Default 0: the material's own. */
   bevel?: number;
+  /** Its corners lift off what it is on, so many px, all or those it names (data-curl, tilt-gpu.ts). */
+  curl?: string | undefined;
   /** The grain of its surface (data-texture, texture-gpu.ts): "linen", "fine leather"… */
   texture?: string | undefined;
   /**

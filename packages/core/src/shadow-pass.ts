@@ -984,7 +984,7 @@ export function createShadowPass(
         needs.bloom ||= BLOOMING.has(material) || s.knobs?.roughness !== undefined;
         needs.frame ||= needsFrame(s);
         needs.mask ||= s.mask !== undefined;
-        needs.tilt ||= !!s.lean;
+        needs.tilt ||= !!(s.lean || s.curl);
         needs.bevel ||= !!s.bevel;
         needs.texture ||= !!s.texture;
         needs.well ||= !!s.sunk;

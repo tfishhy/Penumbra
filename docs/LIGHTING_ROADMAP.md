@@ -2162,6 +2162,16 @@ Plan: the cut-outs are the one thing the fallback had nothing for.
 - [x] **87.2 Outlines that move.** A `clip-path` that animates asked for a new outline at every frame and gave the last one up before it was drawn, so its light stood still until the end. One is finished before the next is begun. Without WebGPU the shadow follows its element through transitions and animations.
   - **Test:** `mask-registry.test.ts`, "finished one after the other"; `outlines.spec.ts`, "goes with the element while a transition moves it" (up to 90 px behind before).
 
+## Phase 88 — Paper that isn't flat
+
+Plan: a note, a photo and a receipt are on many pages, and all of them are flat plates here. What makes paper look like paper is that its corners don't lie down.
+
+- [x] **88.1 `data-curl`:** the corners of a sheet lift off the page, all or those named (`"16 bottom right"`). Its shadow is close where it lies and opens under them, and they are lit by the way they face. `/pinboard.html`, [image](images/roadmap/88.1-curl.png).
+  - decision: height by a straight fold across the corner and not by the distance from it. Paper doesn't bend into a dome.
+  - decision: the element's own shape stays as it is. A real corner would look a little shorter from above, but moving pixels of the page is not for this engine.
+  - Its code is a part of what leaning cards load (`tilt.wgsl`); a page without either has none of it. `curl` in React, Vue and Svelte; the rule `curl-value` in the checker.
+  - **Test:** `curl.spec.ts`; `tilt-gpu.test.ts`, "reads which corners are up"; `design-lint.test.ts`.
+
 Handoff (2026-12-22): Phases 29 to 84 are done; nothing is half done. Next: plan Phase 85. Notes:
 - Read CI for the last commit on `main` first. What failed on 2026-12-22 was in the tests and is fixed: fixed waits on a slow machine, and a pointer that Chromium remembers from an earlier test and tells a new page about (the cursor light comes on; see `tutorial-sun.spec.ts`).
 - `popups.ts` marks what opens over the page and lifts bars over what scrolls under them. When a test finds something lit that it didn't mark, start there. Try a change to it on real libraries: a page for each with esbuild, outside of the repository, takes minutes.
@@ -2600,3 +2610,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 86.3 · emissive shapes and backlights glow from the outline, not the box.
 - 2026-12-22 · 87.1 · cut-outs have their shadow without WebGPU too. checkpoint: phase 86.
 - 2026-12-22 · 87.2 · outlines that animate are followed, in both renderers.
+- 2026-12-22 · 88.1 · `data-curl`: paper whose corners lift off the page.

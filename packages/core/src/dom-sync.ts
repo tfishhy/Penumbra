@@ -374,6 +374,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       "data-material",
       "data-bevel",
       "data-texture",
+      "data-curl",
       "data-emission",
       "data-light",
       "data-light-hover",
@@ -824,6 +825,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     if (frame?.lean) slab.lean = frame.lean;
     slab.bevel = e.bevel;
     slab.texture = e.texture;
+    slab.curl = e.el.dataset.curl;
     if (e.lamp) lamps?.lampOn(slab, e.lamp, e.el, lifts);
     if (e.knobs) slab.knobs = e.knobs;
     slab.radii = e.radii.map((c, i) =>

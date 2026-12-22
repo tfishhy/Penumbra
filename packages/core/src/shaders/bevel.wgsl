@@ -23,7 +23,7 @@ fn bevelOf(i: i32) -> f32 {
 }
 
 fn leanAt(i: i32, p: vec2f) -> vec2f {
-  let level = leanOf(i);
+  let level = leanOf(i, p);
   if (i < 0) {
     return level;
   }

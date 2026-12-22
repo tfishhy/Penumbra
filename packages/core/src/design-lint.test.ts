@@ -154,6 +154,9 @@ describe("lint_depth rules", () => {
     expect([...TEXTURE_NAMES]).toEqual([...TEXTURES]);
     expect(ids(`<div data-depth="8" data-texture="fine leather"></div>`)).toEqual([]);
     expect(ids(`<div data-depth="8" data-texture="wood"></div>`)).toEqual(["texture-name"]);
+    expect(ids(`<div data-depth="2" data-curl="14 bottom right"></div>`)).toEqual([]);
+    expect(ids(`<div data-depth="2" data-curl="bottom"></div>`)).toEqual(["curl-value"]);
+    expect(ids(`<div data-depth="2" data-curl="14 top bottom"></div>`)).toEqual(["curl-value"]);
     expect(ids(`<div data-depth="8" data-texture="huge linen"></div>`)).toEqual(["texture-name"]);
   });
 

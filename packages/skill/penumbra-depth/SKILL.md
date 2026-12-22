@@ -135,6 +135,8 @@ The grain: `data-texture="linen"`, `leather`, `hammered`, `ribbed` or `plaster`,
 
 The outline: whatever CSS cuts is lit as it is cut, with nothing to add. A price tag (`clip-path: polygon(…)`), a ticket (`corner-shape: scoop`), a bevelled plate (`corner-shape: bevel`), a squircle. One shape that says what the thing is beats ten plain cards; keep the rest rectangles. Up to 16 different ones on a page. It works without WebGPU too.
 
+Paper: `data-curl="14"` on a note, a photo or a receipt with `data-depth="1"` lifts its corners off the page (`"20 bottom right"` one of them). Two or three on a page, each curled differently, turned by a degree or three (`rotate`), one of them flat. Not on cards of an interface: a settings panel isn't paper.
+
 ## Lights
 
 Start with **no `lights`**: the theme's sun (upper left) and sky fit almost every app. Use `theme: "auto"` to follow the user's dark mode, or `theme: "page"` if the site has a theme switch of its own (a `dark` class on `<html>`, say): it follows what the page shows. Give a light the brand's colour with the variable it already has: `data-light="var(--brand)"`. For a story told down the page, `time: ["6:30", "21:30"]` lets the sun cross it with the scroll; `time: "now"` is the visitor's own hour. Then, only with a reason:

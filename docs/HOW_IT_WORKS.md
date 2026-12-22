@@ -539,3 +539,13 @@ A box is lit by a formula: how far a point is from a rounded rectangle. CSS can 
 **How deep inside.** Some materials glow near their edge, so the shader has to know how far that is. The sharp picture says only "inside". But blurred by σ, a straight edge covers Φ(t/σ) of a point t px inside of it (Φ is the bell curve's running total), and turning that round gives t back: `t ≈ σ · ln(c / (1 − c)) / 1.7`, good to about 3 σ.
 
 **Smooth halos.** A soft shadow is the picture, blurred. Blurred copies exist already, each half the size of the last, and a wide blur reads a very small one. A graphics card fills in between its texels with straight lines, and the eye finds every place where a line bends: the halo looked built of blocks. Weighing 4 × 4 texels by a cubic B-spline has no such bends. The spline blurs by itself (σ = T/√3 for texels T wide, 0.645 T with the texel's own width), so the copy is chosen a little finer: `T = 1.55 σ`.
+
+## Paper that isn't flat (Phase 88)
+
+The engine knows flat things at a height. A note on a board isn't one: it lies on the board, and a corner stands off it. What the eye reads there is the shadow, close along the sheet and opening under the corner.
+
+**A corner's height.** Paper bends in one direction at a time (it can't stretch), so a corner goes up about a straight fold. With `d = |Δx| + |Δy|`, the way from the corner along both sides, and the fold at `R`, the height is `c · (1 − d/R)²`: nothing at the fold, and no crease there, since its slope is nothing as well.
+
+**Its shadow.** Every shadow here is a blurred box whose offset and blur go by its height. Under a curl the height depends on which point of the sheet is in the way, and which point that is depends on how high it is. So it is worked out in rounds: take the flat sheet's answer, look up how high that point is, cast the shadow from there, and look again. Each round leaves a part of the error (the slope times how far a shadow moves per px of height, below 1), and five are enough. A card that leans is done the same way.
+
+**Its face.** The slope of the height says how the corner is turned, and light falls on it by `n · ℓ − ℓ.z` as on a tilted card: paler where it turns to the light, darker where it turns away.
