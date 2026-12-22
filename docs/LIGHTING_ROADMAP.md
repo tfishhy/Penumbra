@@ -1773,8 +1773,16 @@ Plan: the core was 10 bytes under its budget. And the other card that turns, the
 - Unit: core 659, MCP 57; lint and types clean. Core and renderer 30.76 KB gzip with WebGPU, 21.5 KB without.
 - No ADR. recipes.md updated.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. Next: plan Phase 61. Notes:
-- Read CI for the last commit on `main` first. The full browser suite passed on b3a551c; on 5cd893a all but one, a test that raced (58.2).
+## Phase 61 — What is off costs nothing
+
+Plan: 60.3 found one effect that a page went on paying for once it had used it. The others were no different.
+
+- [x] **61.1 A shader of what is on.** The code of an effect stayed in the shader once it had loaded: after a night, every frame by day took 25 % longer, on the home page's own switch too. Each set of effects is compiled from its own code now, with stubs for the rest, and kept.
+  - 383 ms before a night and 404 after it, where it was 508 (software rendering, medians of 7).
+  - Fewer compiles as a page starts, too: what was compiled is no longer thrown away when an effect's code arrives.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. Next: Phase 61, whose first item is done: plan what follows. Notes:
+- Read CI for the last commit on `main` first. The full browser suite passed on b4e20e6.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `vite preview` refuses a second server for one project: serve another build from a second checkout.
 - Tests under a held clock must await `scene.settled()` after a change that needs new code or shaders: those arrive in real time.
@@ -2148,3 +2156,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 59.2 · a page of web components read four times as fast; late components take their shape.
 - 2026-12-22 · 60.1 to 60.3 · room in the core; a card turned over is lit on the face that shows.
 - 2026-12-22 · 60.4 · a recipe: a menu with a back.
+- 2026-12-22 · 61.1 · an effect that is off again costs nothing.

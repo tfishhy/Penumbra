@@ -256,6 +256,7 @@ interface Features {
   mask: boolean;
   /** Some light has two colours: see lightAt. */
   ends: boolean;
+  rim: boolean;
   tilt: boolean;
   /** The page is glossy: raised elements are reflected on it (see reflected). */
   reflect: boolean;
@@ -388,13 +389,14 @@ export function createShadowPass(
     mask: extra(maskStub, () => import("./shaders/mask.wgsl?raw")),
     matx: extra(matxStub, () => import("./shaders/matx.wgsl?raw")),
   };
-  const shadeCode = () =>
+  // The code of what is on, stubs for the rest: an effect's branches cost a
+  // frame a quarter more while it was off, once it had been on (night, by day).
+  const shadeCode = (on: Features) =>
     commonSource +
     shadowSource +
-    Object.values(extras)
-      .map((x) => x.code ?? x.stub)
+    Object.entries(extras)
+      .map(([name, x]) => (on[name as keyof typeof extras] && x.code) || x.stub)
       .join("");
-  let shadeModule = device.createShaderModule({ label: "penumbra shade", code: shadeCode() });
 
   // Every pipeline compiles asynchronously (owner report, 2026-12-12: the
   // page froze while a WebGPU page loaded). A synchronous create blocks the
@@ -459,7 +461,7 @@ export function createShadowPass(
   // its code (see shadows.wgsl).
   const shadingPipelines = async (on: Features) => {
     const constants = Object.fromEntries(OVERRIDES.map((f) => [f.toUpperCase(), +on[f]]));
-    const module = shadeModule;
+    const module = device.createShaderModule({ label: "penumbra shade", code: shadeCode(on) });
     const pipeline = (
       label: string,
       entryPoint: string,
@@ -489,13 +491,10 @@ export function createShadowPass(
     return { direct, lowres, upsample, composite, haze: air };
   };
   type Pipelines = Awaited<ReturnType<typeof shadingPipelines>>;
-  // Compiled variants by feature key. A rebuilt shade
-  // module (an extra's code arrived) starts a new generation: older
-  // compiles are dropped when they finish.
+  // Compiled variants by feature key.
   const variants = new Map<string, Pipelines>();
-  let generation = 0;
   const features = Object.fromEntries(
-    [...OVERRIDES, "night", "reflect", "mask", "ends"].map((f) => [f, false]),
+    [...OVERRIDES, "night", "reflect", "mask", "ends", "rim"].map((f) => [f, false]),
   ) as unknown as Features;
   const featureKey = () => Object.values(features).join();
   let pipelines: Pipelines | null = null;
@@ -519,14 +518,11 @@ export function createShadowPass(
       return;
     }
     busy = true;
-    const gen = generation;
     track(shadingPipelines({ ...features })).then(
       (set) => {
         busy = false;
         if (destroyed) return;
-        // Compiled from an older shader module (an extra's code arrived
-        // meanwhile): not kept.
-        if (gen === generation) variants.set(key, set);
+        variants.set(key, set);
         flush();
       },
       (error: unknown) => {
@@ -541,7 +537,6 @@ export function createShadowPass(
   const selectFeatures = (change: Partial<Features>) => {
     for (const name of Object.keys(extras) as (keyof typeof extras)[]) {
       const extra = extras[name];
-      if (name === "rim") continue; // no override: loaded with bounce
       const on = change[name];
       if (on === undefined) continue;
       extra.wanted = on;
@@ -562,10 +557,7 @@ export function createShadowPass(
     extra.loading = true;
     part(`${name} shader`, extra.load(), (m) => {
       extra.code = m.default;
-      shadeModule = device.createShaderModule({ label: "penumbra shade", code: shadeCode() });
-      generation++;
-      variants.clear();
-      selectFeatures(name === "rim" ? {} : { [name]: extra.wanted });
+      selectFeatures({ [name]: extra.wanted });
       onChange?.();
     });
   };
@@ -744,7 +736,7 @@ export function createShadowPass(
       import("./bounce.ts").then((m) => m.createBounce(device)),
       (created) => {
         bounce = created;
-        loadExtra("rim"); // edges catching the glow
+        selectFeatures({ rim: true }); // edges catching the glow
         onChange?.();
       },
     );
