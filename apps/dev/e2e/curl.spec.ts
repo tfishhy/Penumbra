@@ -7,21 +7,23 @@ const light = (rgb: number[]) => rgb.reduce((a, b) => a + b, 0) / 3;
 const at = async (page: Page, points: [number, number][]) =>
   (await samplePixels(page, points)).map(light) as [number, number, number, number];
 
-test("the shadow opens under the corners that are up, and stays close elsewhere", async ({
-  page,
-}) => {
-  await waitForScene(page, "/pinboard.html");
-  await quiet(page);
-  const list = await box(page, "#list"); // "16 bottom", not turned
-  const [middle, corner, top, far] = await at(page, [
-    [list.cx, list.bottom + 9],
-    [list.right - 6, list.bottom + 9],
-    [list.right + 9, list.y + 30],
-    [list.right + 9, list.bottom - 8],
-  ]);
-  expect(corner).toBeLessThan(middle - 40);
-  expect(far).toBeLessThan(top - 40);
-});
+for (const query of ["", "?renderer=css"])
+  test(`the shadow opens under the corners that are up, and stays close elsewhere${query}`, async ({
+    page,
+  }) => {
+    await waitForScene(page, `/pinboard.html${query}`);
+    if (query) await expect(page.locator("[data-penumbra-cutout]")).toHaveCount(3);
+    else await quiet(page);
+    const list = await box(page, "#list"); // "16 bottom", not turned
+    const [middle, corner, top, far] = await at(page, [
+      [list.cx, list.bottom + 9],
+      [list.right - 6, list.bottom + 9],
+      [list.right + 9, list.y + 30],
+      [list.right + 9, list.bottom - 8],
+    ]);
+    expect(corner).toBeLessThan(middle - 40);
+    expect(far).toBeLessThan(top - 40);
+  });
 
 test("a raised corner is lit by the way it faces", async ({ page }) => {
   await waitForScene(page, "/pinboard.html");

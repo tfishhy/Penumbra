@@ -12,7 +12,8 @@
  * WebGPU), what stands higher and happens to be in the way included.
  */
 import { createDocumentAnchor } from "./anchor.ts";
-import { type CutLayer, cutLayers } from "./css-layers.ts";
+import { type CutLayer, cutLayers, round } from "./css-layers.ts";
+import { CURL_REACH, curlHeight, curlOf } from "./curl.ts";
 import type { Light } from "./light.ts";
 import { outlineOf } from "./mask-outline.ts";
 
@@ -23,6 +24,8 @@ export interface CutOut {
   z: number;
   receiverZ: number;
   opacity: number;
+  /** Its data-curl, or "". */
+  curl: string;
 }
 
 /** The filter that leaves of a shape (w × h px) its shadows, none where it is itself. */
@@ -58,6 +61,65 @@ const MARK = "data-penumbra-cutout";
 const MOVES = ["transitionrun", "transitionend", "animationstart", "animationend"];
 const SVG_NS = "http://www.w3.org/2000/svg";
 
+/**
+ * A curled sheet's shadows (data-curl), as SVG: the sheet's edge, each point
+ * of it moved as far as its height throws it. An SVG blur is the same all
+ * over, so each is drawn twice: close and sharp for where the sheet lies, soft
+ * for the corners that are up, each fading into the other along the fold.
+ */
+export function curlShadows(
+  id: string,
+  curl: readonly [number, number],
+  depth: number,
+  unit: readonly CutLayer[],
+  w: number,
+  h: number,
+): string {
+  const [hw, hh] = [w / 2, h / 2];
+  const steps = 24;
+  const edge: [number, number][] = [];
+  for (let i = 0; i < steps; i++) edge.push([-hw + (w * i) / steps, -hh]);
+  for (let i = 0; i < steps; i++) edge.push([hw, -hh + (h * i) / steps]);
+  for (let i = 0; i < steps; i++) edge.push([hw - (w * i) / steps, hh]);
+  for (let i = 0; i < steps; i++) edge.push([-hw, hh - (h * i) / steps]);
+  const [px, corners] = curl;
+  const fold = Math.min(hw, hh, CURL_REACH);
+  const far = 4 * (px + depth) + 20;
+  // White at the tips of the corners that are up, black from the fold on.
+  const tips = [0, 1, 2, 3]
+    .filter((c) => (corners >> c) & 1)
+    .map((c) => {
+      const [x, y] = [c === 1 || c === 2 ? w : 0, c > 1 ? h : 0];
+      return (
+        `<radialGradient id="${id}-t${c}" gradientUnits="userSpaceOnUse" cx="${x}" cy="${y}" r="${fold}">` +
+        `<stop offset=".25" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>` +
+        `<rect x="${x ? hw : -far}" y="${y ? hh : -far}" width="${hw + far}" height="${hh + far}" fill="url(#${id}-t${c})"/>`
+      );
+    })
+    .join("");
+  const all = `x="${-far}" y="${-far}" width="${w + 2 * far}" height="${h + 2 * far}"`;
+  const mask = (name: string, inside: string) =>
+    `<mask id="${id}-${name}" maskUnits="userSpaceOnUse" ${all}>${inside}</mask>`;
+  const defs =
+    mask("up", tips) +
+    `<filter id="${id}-not" filterUnits="userSpaceOnUse" ${all} color-interpolation-filters="sRGB"><feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 -1 1"/></filter>` +
+    mask("flat", `<g filter="url(#${id}-not)">${tips}</g>`) +
+    `<clipPath id="${id}-out"><path clip-rule="evenodd" d="M${-far} ${-far}h${w + 2 * far}v${h + 2 * far}h${-w - 2 * far}zM0 0h${w}v${h}h${-w}z"/></clipPath>`;
+  const shadows = unit.map((l, i) => {
+    const d = edge
+      .map(([x, y]) => {
+        const up = depth + curlHeight(curl, hw, hh, x, y);
+        return `${round(hw + x + l.dx * up)} ${round(hh + y + l.dy * up)}`;
+      })
+      .join("L");
+    const one = (name: string, up: number) =>
+      `<filter id="${id}-${name}${i}" filterUnits="userSpaceOnUse" ${all}><feGaussianBlur stdDeviation="${Math.max(round(l.sigma * up), 0.4)}"/></filter>` +
+      `<g mask="url(#${id}-${name})"><path d="M${d}Z" fill="rgb(${l.rgb})" fill-opacity="${l.alpha}" filter="url(#${id}-${name}${i})"/></g>`;
+    return one("flat", depth + px * 0.08) + one("up", depth + px * 0.6);
+  });
+  return `<defs>${defs}</defs><g clip-path="url(#${id}-out)">${shadows.join("")}</g>`;
+}
+
 /** `zIndex`: the layers' stacking level (SceneOptions.zIndex). */
 export function createCssOutlines(zIndex = 2147483645) {
   const anchor = createDocumentAnchor();
@@ -81,17 +143,21 @@ export function createCssOutlines(zIndex = 2147483645) {
       const el = e.shown;
       const r = el.getBoundingClientRect();
       if (!(r.width && r.height) || !el.checkVisibility?.({ visibilityProperty: true })) return [];
-      const { path } = outlineOf(el);
-      if (!path) return [];
+      const curl = curlOf(e.curl);
+      const { path = "" } = curl[0] ? {} : outlineOf(el);
+      if (!path && !curl[0]) return [];
       const css = getComputedStyle(el);
       const [w, h] = [el.offsetWidth, el.offsetHeight];
       const at = {
         cx: r.left + r.width / 2 + window.scrollX,
         cy: r.top + r.height / 2 + window.scrollY,
       };
-      const layers = cutLayers(e.z - e.receiverZ, lights, at).map((l) => ({
+      const depth = e.z - e.receiverZ;
+      // (Of a curled sheet, for one px of height: each point has its own.)
+      const layers = cutLayers(curl[0] ? 100 : depth, lights, at).map((l) => ({
         ...l,
         alpha: Math.round(l.alpha * e.opacity * 100) / 100,
+        ...(curl[0] && { dx: l.dx / 100, dy: l.dy / 100, sigma: l.sigma / 100 }),
       }));
       // What of it a scroll box or a card lets be seen, from its own box.
       const cut = [-9999, -9999, -9999, -9999]; // top, right, bottom, left
@@ -114,7 +180,20 @@ export function createCssOutlines(zIndex = 2147483645) {
         (cut.some((v) => v > -9999)
           ? `clip-path:inset(${cut.map((v) => `${v}px`).join(" ")});`
           : "");
-      return [{ el, layers, path, place, w, h, bottom: at.cy + r.height, right: at.cx + r.width }];
+      return [
+        {
+          el,
+          layers,
+          path,
+          curl,
+          depth,
+          place,
+          w,
+          h,
+          bottom: at.cy + r.height,
+          right: at.cx + r.width,
+        },
+      ];
     });
     const now = new Set(next.map((n) => n.el));
     for (const [el, d] of drawn)
@@ -126,7 +205,7 @@ export function createCssOutlines(zIndex = 2147483645) {
       document.head.append(style);
       anchor.mount();
     }
-    for (const { el, layers, path, place, w, h, right, bottom } of next) {
+    for (const { el, layers, path, curl, depth, place, w, h, right, bottom } of next) {
       anchor.fit(0, right, bottom);
       let d = drawn.get(el);
       if (!d) {
@@ -138,7 +217,9 @@ export function createCssOutlines(zIndex = 2147483645) {
         drawn.set(el, d);
       }
       const id = `${d.svg.id}-shade`;
-      const html = `${shadowFilter(id, layers, w, h)}<g filter="url(#${id})">${path}</g>`;
+      const html = curl[0]
+        ? curlShadows(id, curl, depth, layers, w, h)
+        : `${shadowFilter(id, layers, w, h)}<g filter="url(#${id})">${path}</g>`;
       if (html !== d.html) d.svg.innerHTML = d.html = html;
       if (place !== d.place) d.svg.style.cssText = d.place = place;
     }

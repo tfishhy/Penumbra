@@ -1,21 +1,17 @@
 // What a page's first element that leans loads: the shader for it, and how
 // its lean is packed for that.
+import { curlOf } from "./curl.ts";
 import { SLAB_FLOATS, type Slab } from "./slab.ts";
 
 export { default } from "./shaders/tilt.wgsl?raw";
 
 /**
  * `data-curl` as the shader has it (curlAt in tilt.wgsl): 4096 + how many px a
- * corner is up (to 63) + 64 × which, a bit for each from the top left
- * clockwise. "12" is all four, "12 bottom" two, "12 bottom right" one.
+ * corner is up + 64 × which, a bit for each.
  */
 export function curlCode(curl: string): number {
-  const px = Math.round(Math.min(Number.parseFloat(curl) || 0, 63));
-  if (px <= 0) return 0;
-  let corners = 15;
-  for (const [side, bits] of Object.entries({ top: 3, right: 6, bottom: 12, left: 9 }))
-    if (new RegExp(`\\b${side}\\b`, "i").test(curl)) corners &= bits;
-  return 4096 + px + 64 * (corners || 15);
+  const [px, corners] = curlOf(curl);
+  return px && 4096 + px + 64 * corners;
 }
 
 /**

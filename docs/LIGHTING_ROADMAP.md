@@ -2172,11 +2172,23 @@ Plan: a note, a photo and a receipt are on many pages, and all of them are flat 
   - Its code is a part of what leaning cards load (`tilt.wgsl`); a page without either has none of it. `curl` in React, Vue and Svelte; the rule `curl-value` in the checker.
   - **Test:** `curl.spec.ts`; `tilt-gpu.test.ts`, "reads which corners are up"; `design-lint.test.ts`.
 
-Handoff (2026-12-22): Phases 29 to 84 are done; nothing is half done. Next: plan Phase 85. Notes:
+- [x] **88.2 The same without WebGPU,** in the SVG that stands in for a cut-out's shadow (87.1): the sheet's edge with each point moved as far as its height throws it. An SVG blur is the same all over, so it is drawn twice, sharp for the sheet and soft for the corners, and faded from one to the other.
+  - **Test:** `curl.spec.ts`, both ways.
+
+### Checkpoint: Phases 87 and 88
+
+- Core and renderer 30.95 KB gzip with WebGPU, 22.46 KB without.
+- No ADR. HOW_IT_WORKS ("Paper that isn't flat"), api.md, compatibility.md and the skill updated.
+
+Handoff (2026-12-22): Phases 29 to 88 are done; nothing is half done. Next: plan Phase 89. Notes:
+- What found the most on 2026-12-22 was a page of odd but common CSS (a header flush in a rounded card, a mark over two lines, a mask, every material on one shape), looked at in a screenshot. It takes minutes: a page in `apps/dev` served by `vite`, deleted afterwards.
+- The bench's budget of 1 ms failed once on CI for `n=500 high glow 4` (1.3 ms at the median of 6 frames; 0.1 to 0.35 in every other run). If it comes back, it is real.
+- A module that is loaded with `import()` in one place and imported plainly in another brings the bundler's runtime helper into the core (0.1 KB): give what they share a file of its own, as `css-layers.ts`.
+- A shape (letters, icons, cut-outs) costs up to eight texture reads for each light since its halo is smooth: 6 to 20 % more on `/letters.html` in software, nothing on pages without shapes.
 - Read CI for the last commit on `main` first. What failed on 2026-12-22 was in the tests and is fixed: fixed waits on a slow machine, and a pointer that Chromium remembers from an earlier test and tells a new page about (the cursor light comes on; see `tutorial-sun.spec.ts`).
 - `popups.ts` marks what opens over the page and lifts bars over what scrolls under them. When a test finds something lit that it didn't mark, start there. Try a change to it on real libraries: a page for each with esbuild, outside of the repository, takes minutes.
 - `playwright test home` runs everything when the checkout is under `/home`: name files as `e2e/home.spec.ts`.
-- The core has 0.12 KB left under its budget. `packers` in `shadow-pass.ts` writes over packed slab data for parts loaded later (`tilt-gpu.ts`, `well-gpu.ts`, `bevel-gpu.ts`, `texture-gpu.ts`); a new per-element number can ride there.
+- The core has 0.05 KB left under its budget. `packers` in `shadow-pass.ts` writes over packed slab data for parts loaded later (`tilt-gpu.ts`, `well-gpu.ts`, `bevel-gpu.ts`, `texture-gpu.ts`); a new per-element number can ride there.
 - To look at pages from a script, start `vite preview` and wait for its port; a test run that was cut short leaves its server behind (port 4173), which blocks the next.
 - What cost a lot to find on 2026-12-22: in WGSL `select()` runs both sides, so guard costly code with `if`; `gpu` in `stats()` is the last frame drawn, so change something before each reading; a page's canvas is not finished when its frame is counted (`quiet` and `advance` in `e2e/pixels.ts` wait for the GPU).
 - Try new work on real libraries, not only on test pages: Shoelace and Material showed most of the faults of Phases 54 and 62.
@@ -2611,3 +2623,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 87.1 · cut-outs have their shadow without WebGPU too. checkpoint: phase 86.
 - 2026-12-22 · 87.2 · outlines that animate are followed, in both renderers.
 - 2026-12-22 · 88.1 · `data-curl`: paper whose corners lift off the page.
+- 2026-12-22 · 88.2 · curled paper without WebGPU. checkpoint: phases 87 and 88.
