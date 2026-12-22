@@ -2043,11 +2043,21 @@ Plan: `data-bevel` on letters or an icon rounded the edges of their box, which i
 - Core and renderer 30.90 KB gzip with WebGPU, 22.12 KB without.
 - No ADR. HOW_IT_WORKS, api.md, performance.md, troubleshooting.md and the skill updated.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 to 63. So is Phase 64. So is Phase 65. So are Phases 66 to 71. So are Phases 72 to 77. Next: plan Phase 78. Notes:
+## Phase 78 — Keys that stay down, and tokens for the rest
+
+Plan: a design system keeps its heights in the stylesheet and changes them with a state. An edge and a grain should be kept there too, and a change of height should be a movement.
+
+- [x] **78.1 A new depth is gone to.** On an element with a hover or a press depth, a `data-depth` that changes (a toggle that stays down, a tab that is chosen) is eased to in the same 0.2 s, where it jumped. Nothing in the core: the code for hover and press gives the element its old height back as an offset, and lets go.
+  - decision: only for those. An element without either has none of that code, and may be moved by its page in steps of its own.
+  - **Test:** `tokens.spec.ts`, "a key whose depth changes"; `dom-sync.test.ts`.
+- [x] **78.2 `data-bevel="var(--round)"`, `data-texture="var(--grain)"`,** as `data-depth` takes them, in both renderers.
+  - **Test:** `tokens.spec.ts`, "a round edge and a texture from the stylesheet".
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 to 63. So is Phase 64. So is Phase 65. So are Phases 66 to 71. So are Phases 72 to 78. Next: plan Phase 79. Notes:
 - Read CI for the last commit on `main` first: the full browser suite has not finished on anything since ac89acd (65.2, a change in the shadow loop). What failed in CI before it is fixed (65.5).
 - `popups.ts` marks what opens over the page and lifts bars over what scrolls under them. When a test finds something lit that it didn't mark, start there. Try a change to it on real libraries: a page for each with esbuild, outside of the repository, takes minutes.
 - `playwright test home` runs everything when the checkout is under `/home`: name files as `e2e/home.spec.ts`.
-- Nothing is half done. The core has 0.10 KB left under its budget.
+- Nothing is half done. The core has 0.06 KB left under its budget, so room comes first if the phase touches it.
 - What cost a lot to find on 2026-12-22: in WGSL `select()` runs both sides, so guard costly code with `if`; `gpu` in `stats()` is the last frame drawn, so change something before each reading; a page's canvas is not finished when its frame is counted (`quiet` and `advance` in `e2e/pixels.ts` wait for the GPU).
 - Try new work on real libraries, not only on test pages: Shoelace and Material showed most of the faults of Phases 54 and 62.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
@@ -2462,3 +2472,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 75.1 · the page itself takes a texture. checkpoint: phases 74 and 75.
 - 2026-12-22 · 76.1, 76.2 · what goes wrong with holes, edges and textures, in the checker and the docs.
 - 2026-12-22 · 77.1 · letters and icons with round edges of their own. checkpoint: phases 76 and 77.
+- 2026-12-22 · 78.1, 78.2 · a changed depth is eased to; edges and textures from the stylesheet.

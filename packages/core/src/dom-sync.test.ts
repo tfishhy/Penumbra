@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { holdsFixed } from "./dom-sync.ts";
-import { LIFT_TAU, liftTarget, stepLift } from "./lift.ts";
+import { LIFT_TAU, liftTarget, rested, stepLift } from "./lift.ts";
 
 describe("hover and press lifts", () => {
   it("rises to the hover depth, sinks to the press depth, rests otherwise", () => {
@@ -18,6 +18,15 @@ describe("hover and press lifts", () => {
     for (let i = 0; i < 40; i++) stepLift(l, 16, false);
     expect(l.offset).toBe(10);
     expect(stepLift(l, 16, false)).toBe(false);
+  });
+  it("goes to a new depth of its own from where it was", () => {
+    const l = { offset: 0, target: 0 };
+    expect(rested(l, 8)).toBe(false); // as first seen
+    expect(rested(l, -3)).toBe(true);
+    expect(-3 + l.offset).toBe(8); // still where it was…
+    for (let i = 0; i < 40; i++) stepLift(l, 16, false);
+    expect(-3 + l.offset).toBe(-3); // …and then where it should be
+    expect(rested(l, -3)).toBe(false);
   });
   it("jumps straight there under reduced motion", () => {
     const l = { offset: 0, target: -4 };

@@ -1752,6 +1752,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     own: boolean;
     /** Px of its edge that are round (data-bevel). */
     bevel: number;
+    /** Its grain (data-texture). */
+    texture: string;
     /** Glass's colour (for its tinted shadow), else null. */
     albedo: Rgb | null;
     box: LampBox | null;
@@ -1766,7 +1768,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   let floorTexture: string | undefined;
   const paintTextures = () => {
     if (textures) textures.paint(lit, lights, floorTexture);
-    else if (!texturesLoading && (floorTexture || lit.some((e) => e.el.dataset.texture))) {
+    else if (!texturesLoading && (floorTexture || lit.some((e) => e.texture))) {
       texturesLoading = true;
       import("./css-texture.ts").then(
         (m) => {
@@ -1940,7 +1942,12 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       // Glass's colour tints the light through it (a style read).
       const albedo =
         opacity > 0 && opacity < 1 ? parseColor(getComputedStyle(shown).backgroundColor) : null;
-      const bevel = el.dataset.depthShape ? 0 : Number(el.dataset.bevel) || 0;
+      const style = (raw = "") => {
+        if (!isToken(raw)) return raw;
+        watchTokens();
+        return inStyle(raw, getComputedStyle(el)).trim();
+      };
+      const bevel = el.dataset.depthShape ? 0 : Number(style(el.dataset.bevel)) || 0;
       const old = before.get(el);
       before.delete(el);
       lit.push({
@@ -1951,6 +1958,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
         opacity,
         own: token || transmission !== undefined || bevel > 0,
         bevel,
+        texture: style(el.dataset.texture),
         albedo,
         box: null,
         shadow: old?.shadow ?? "",

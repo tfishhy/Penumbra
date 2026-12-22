@@ -73,6 +73,9 @@ interface Entry {
   z: number;
   /** Its own data-depth: below 0 it is cut into what it is on. */
   depth: number;
+  /** data-bevel and data-texture. */
+  bevel: number;
+  texture: string;
   /**
    * Corner radii, CSS order (top-left, top-right, bottom-right,
    * bottom-left): a px value, or a percentage of the shorter side.
@@ -545,7 +548,8 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       const depth = el.dataset.depth ?? "";
       const rise = Number.parseFloat(inStyle(depth, own)) || 0;
       const z = parentZ + rise;
-      if (depth.includes("var(")) tokens = true;
+      const { bevel = "", texture = "" } = el.dataset;
+      if (/var\(/.test(depth + bevel + texture)) tokens = true;
       zOf.set(el, z);
       nextScanned.set(el, { z, entry: null });
 
@@ -603,6 +607,8 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         lifts: el.matches(LIFTS),
         z,
         depth: rise,
+        bevel: Number(inStyle(bevel, own)) || 0,
+        texture: inStyle(texture, own),
         radii,
         zoom: zoomOf(el),
         uneven: radii.some((r) => r.value !== r0?.value || r.percent !== r0?.percent),
@@ -785,8 +791,8 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     if (e.opacity < 1) slab.opacity = e.opacity;
     if (frame && frame.angle !== 0) slab.rotation = frame.angle;
     if (frame?.lean) slab.lean = frame.lean;
-    slab.bevel = Number(e.el.dataset.bevel) || 0;
-    slab.texture = e.el.dataset.texture;
+    slab.bevel = e.bevel;
+    slab.texture = e.texture;
     if (e.lamp) lamps?.lampOn(slab, e.lamp, e.el, lifts);
     if (e.knobs) slab.knobs = e.knobs;
     if (e.uneven || cut.includes(true)) {

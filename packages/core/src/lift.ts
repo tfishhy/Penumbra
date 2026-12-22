@@ -19,6 +19,8 @@ import type { ElementStart } from "./start-up.ts";
 export interface Lift {
   offset: number;
   target: number;
+  /** Its data-depth when last asked: a new one is eased to (see rested). */
+  rest?: number;
   /** How lit it is (data-light-hover), 0..1, eased the same way. */
   glow?: Lift;
   /** How its light comes on (data-light-start). */
@@ -44,6 +46,18 @@ export function liftTarget(
   if (state.pressed && press !== undefined) return press - rest;
   if (state.hovered && hover !== undefined) return hover - rest;
   return 0;
+}
+
+/**
+ * Its own depth has changed: a key that stays down, a tab that is chosen. The
+ * scan has it at the new height at once, so it is given the old one back as an
+ * offset, and goes to the new from there. Whether it did.
+ */
+export function rested(l: Lift, rest: number): boolean {
+  const was = l.rest ?? rest;
+  l.rest = rest;
+  l.offset += was - rest;
+  return was !== rest;
 }
 
 /** One step of the lift ease: exponential toward the target, snapping when close. */
@@ -162,8 +176,10 @@ export function createLifts(onDirty: () => void): Lifts {
     let changed = false;
     let pressed = false;
     for (const [el, l] of lifts) {
+      const rest = depthNumber(el, "depth") ?? 0;
+      if (rested(l, rest)) changed = true;
       const target = liftTarget(
-        depthNumber(el, "depth") ?? 0,
+        rest,
         depthNumber(el, "depthHover"),
         depthNumber(el, "depthPress"),
         { hovered: el.matches(":hover, :focus-visible"), pressed: el.matches(":active") },

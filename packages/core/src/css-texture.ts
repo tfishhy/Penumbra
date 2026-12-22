@@ -98,8 +98,7 @@ export function leanLight([x, y]: Pair, [lx, ly, lz]: readonly number[]): number
 interface Textured {
   el: HTMLElement;
   box: { cx: number; cy: number } | null;
-  /** Default: its data-texture. */
-  texture?: string;
+  texture: string;
 }
 
 /** The unit vector to the light that shows most on an element, and how bright it is; null: only sky. */
@@ -210,7 +209,7 @@ export function createCssTextures() {
       const page: Textured[] = floor
         ? (grounds.length ? grounds : [document.body]).map((el) => ({ el, box, texture: floor }))
         : [];
-      for (const { el, box, texture = el.dataset.texture ?? "" } of [...page, ...all]) {
+      for (const { el, box, texture } of [...page, ...all]) {
         const code = textureCode(texture);
         if (!code || own.has(el)) continue;
         if (!marked.has(el) && getComputedStyle(el).backgroundImage !== "none") {
