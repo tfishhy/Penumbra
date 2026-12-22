@@ -25,6 +25,7 @@ A `box-shadow` can make a card look raised. These need a light. Use **one** per 
 - Letterpress: a sun at 12° to 15°, elements 2 to 5 px high, `paper`. Everything looks printed.
 - A front you could touch: a radio, a till, a thermostat. Dials, slots and trays cut into one body (`data-depth="-6"`), keys standing in them that press below the face (`data-depth-press`). One low light from the side.
 - A cover you want to touch: a notebook, a passport, a menu in leather or linen (`data-texture`), its title carved in or raised, and one lamp that follows the pointer. The grain moves with the light; no picture does that.
+- A thing cut out of card: a ticket with scooped corners, a luggage tag, a sheriff's badge (`corner-shape`, `clip-path`), lying on the page with a shadow of its own outline. Nobody's template has that, and it is one line of CSS.
 - Cast letters: a short, heavy heading in brass or enamel, `data-depth="6" data-depth-shape="text" data-bevel="6" data-material="metal"`, in a colour that reads flat. A badge or a mark the same way, from its SVG (`data-depth-shape="alpha"`).
 - Carved letters: a large heading cut into its card, `data-depth="-7" data-depth-shape="text"`, in the card's own colour a shade darker. It should read flat as well.
 - Things to pick up: cards turned a little under the pointer in CSS (`rotateX`/`rotateY`, 14° at most) catch one lamp by how they lean. Records, tickets, playing cards; in colour, for white has nowhere brighter to go.

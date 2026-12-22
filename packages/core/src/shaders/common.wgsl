@@ -423,14 +423,11 @@ fn lightFalloff(l: Light, p: vec2f, lp: vec2f) -> f32 {
 // by sigma. sigma < 0 means "no shadow".
 // --- Alpha-shaped shadows (mask atlas, see src/mask.ts) ---------------------
 //
-// The atlas holds MASK_SLOTS cells of 256 px, 4 × 2; a shape takes one, or
+// The atlas holds MASK_SLOTS cells of 256 px, 4 × 4; a shape takes one, or
 // for a wide heading two or four side by side (maskSpan). Each has the
 // element's box drawn over its middle 128 px (the rest is room for blur),
-// and a mip chain. A shadow blurred by σ looks like the shape filtered by a
-// kernel about 2σ wide, so we sample the mip level whose texel is 2σ:
-// level L averages 2^L texels. Trilinear filtering blends between levels.
-// Coarse for wide blurs (box filter, not Gaussian), but icons' shadows are
-// soft and small.
+// and a mip chain: level L averages 2^L texels. A shadow blurred by σ is read
+// from the levels that are blurred by as much (maskCover in mask.wgsl).
 
 @group(0) @binding(20) var maskAtlas: texture_2d<f32>;
 @group(0) @binding(21) var maskSampler: sampler; // trilinear, clamp

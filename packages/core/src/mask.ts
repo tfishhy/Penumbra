@@ -13,19 +13,19 @@
  * matching the element's box, with padding around it so the blurred shadow
  * has room to spread. Each slot comes with its mip chain (halvings drawn
  * with smoothing ≈ box filtering), and the shader blurs a shadow by sampling
- * the mip level whose texel matches the shadow's blur (maskCover() in
- * common.wgsl).
+ * the mip levels whose texels match the shadow's blur (maskCover() in
+ * mask.wgsl).
  */
 
 /** How many shapes fit in the atlas. Later ones cast box shadows. */
-export const MASK_SLOTS = 8;
+export const MASK_SLOTS = 16;
 /** One slot, px, at mip 0. */
 export const MASK_SLOT_PX = 256;
 /** The element's box within its slot, px (the rest is blur padding). */
 export const MASK_CONTENT_PX = 128;
-/** Atlas layout: 4 × 2 slots. */
+/** Atlas layout: 4 × 4 slots. */
 export const MASK_COLUMNS = 4;
-export const MASK_ROWS = 2;
+export const MASK_ROWS = 4;
 /** Mip levels: down to 4 px per slot, so no level mixes two slots. */
 export const MASK_MIPS = 7;
 
@@ -66,6 +66,12 @@ export interface MaskRegistry {
    * image without CORS). The first call starts rasterising it.
    */
   slotFor(el: Element): number | undefined;
+  /**
+   * The same for the outline CSS gives a box (clip-path, corner-shape,
+   * elliptical corners: mask-outline.ts), drawn again when that changes. `box`: the part of a component that is seen,
+   * or the element itself.
+   */
+  outlineFor(el: Element, box: Element): number | undefined;
   /** Slots rasterised since the last call, to upload. */
   takeReady(): MaskImage[];
   /** Free the slots of elements no longer in the scene. */

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { maskCode, maskSpan } from "./mask.ts";
+import { MASK_SLOTS, maskCode, maskSpan } from "./mask.ts";
 
 // No DOM in Node: the text rasteriser is mocked (each call returns a promise
 // the test resolves), and OffscreenCanvas is a stub that records nothing.
@@ -98,7 +98,7 @@ describe("text shapes", () => {
 
   it("give back the slot of an element removed while it was still drawing", async () => {
     const reg = createMaskRegistry(() => {});
-    const els = Array.from({ length: 8 }, () => text());
+    const els = Array.from({ length: MASK_SLOTS }, () => text());
     for (const el of els) reg.slotFor(el);
     const late = text();
     expect(reg.slotFor(late)).toBeUndefined(); // atlas full
@@ -122,22 +122,25 @@ describe("wide shapes", () => {
 
   it("get a run of cells in one row, shorter when there's no room", async () => {
     const reg = createMaskRegistry(() => {});
-    const els = [text(), text(900, 160), text(900, 160), text(300, 120)];
+    const wide = () => text(900, 160);
+    const els = [text(), wide(), wide(), wide(), wide(), text(300, 120)];
     for (const el of els) reg.slotFor(el);
     await flush();
     for (const d of draws) d.resolve({});
     await flush();
-    // The icon-sized one in cell 0; the first heading in the whole second
-    // row; the next has two cells left (2 and 3); the last, the one beside.
+    // The icon-sized one in cell 0; three headings in a whole row
+    // each; the next has two cells left (2 and 3); the last, the one beside.
     expect(els.map((el) => reg.slotFor(el))).toEqual([
       maskCode(0, 1),
       maskCode(4, 4),
+      maskCode(8, 4),
+      maskCode(12, 4),
       maskCode(2, 2),
       maskCode(1, 1),
     ]);
     // Freed together, taken together.
-    reg.retain(new Set([els[0] as Element, els[2] as Element, els[3] as Element]));
-    const next = text(900, 160);
+    reg.retain(new Set(els.filter((_, i) => i !== 1)));
+    const next = wide();
     reg.slotFor(next);
     await flush();
     draws.at(-1)?.resolve({});

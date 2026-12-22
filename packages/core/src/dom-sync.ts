@@ -83,8 +83,8 @@ interface Entry {
   radii: CornerRadius[];
   /** CSS zoom on it (zoomOf). */
   zoom: number;
-  /** Whether the corners differ (then the slab carries all four). */
-  uneven: boolean;
+  /** Its outline is no rounded box: clip-path, corner-shape, elliptical corners. */
+  odd: boolean;
   /** Its own 2D rotation and scale (CSS transform / rotate), if any. */
   frame: Frame | null;
   /**
@@ -587,15 +587,29 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       if (shown < FAINT) continue;
 
       const style = box === el ? own : getComputedStyle(box);
-      // Each corner can be "12px", "50%", or elliptical "10px 20px": take
-      // its first value (slab corners are circular).
-      const radii = [
-        style.borderTopLeftRadius,
-        style.borderTopRightRadius,
-        style.borderBottomRightRadius,
-        style.borderBottomLeftRadius,
-      ].map(parseRadius);
-      const [r0] = radii;
+      // What the shape atlas draws for it (mask-outline.ts): a box that is cut,
+      // or has corners no smaller round one comes near.
+      let odd = style.clipPath !== "none";
+      const radii = CORNERS.map((c) => {
+        const css = style as unknown as Record<string, string>;
+        // "12px", "50%", or elliptical "10px 20px" (then its first value).
+        const [r = "", down = r] = (css[`border${c}Radius`] ?? "").split(" ");
+        // `corner-shape`, where the browser has it: superellipse(k), with 1
+        // for round. A squircle's corner is as good as a smaller round one:
+        // with n = 2^k it passes 1 − 2^(−1/n) of the radius from the corner on
+        // each axis, a circle (n = 2) 0.293. A straight or hollow one is not.
+        const bend = css[`corner${c}Shape`];
+        const k = bend ? Number(bend.slice(13, -1).replace("inf", "Inf")) : 1;
+        const value = Number.parseFloat(r) || 0;
+        // (Nor is a large one: 0.011 of a squircle's radius off, at most.)
+        if (value && (k < 0.5 || r !== down || (k < 9 && value * Math.abs(k - 1) > 30))) odd = true;
+        return {
+          // (A little more, so that it is nowhere outside the element: page
+          // left unlit there is a bright line. Hence the power, 1 for a circle.)
+          value: value * ((1 - 2 ** -(2 ** -k)) / 0.2929) ** 0.93,
+          percent: r.endsWith("%"),
+        };
+      });
       const frame = frameOf(el, box, turns);
       // (On something that leans: it casts its shadow along that.)
       if (frame?.lean && litParent && nextScanned.get(litParent)?.entry?.frame?.lean)
@@ -611,7 +625,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         texture: inStyle(texture, own),
         radii,
         zoom: zoomOf(el),
-        uneven: radii.some((r) => r.value !== r0?.value || r.percent !== r0?.percent),
+        odd,
         fixed,
         sticky,
         clippers,
@@ -749,7 +763,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         bottom = Math.min(bottom, b.bottom);
       }
       if (right - left < 0.5 || bottom - top < 0.5) return null;
-      const whole = e.frame !== null || wantsMask(e.el);
+      const whole = e.frame !== null || e.odd || wantsMask(e.el);
       if (!whole) {
         cut = [left > r.left, top > r.top, right < r.right, bottom < r.bottom];
         r = { left, top, right, bottom, width: right - left, height: bottom - top };
@@ -795,14 +809,22 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     slab.texture = e.texture;
     if (e.lamp) lamps?.lampOn(slab, e.lamp, e.el, lifts);
     if (e.knobs) slab.knobs = e.knobs;
-    if (e.uneven || cut.includes(true)) {
-      // (Where it is cut there is no corner: each is between two sides.)
-      const [tl, tr, br, bl] = e.radii.map((c, i) => (cut[i] || cut[(i + 1) % 4] ? 0 : px(c)));
-      slab.radii = [tl ?? 0, tr ?? 0, br ?? 0, bl ?? 0];
-    }
-    if (masks && wantsMask(e.el)) {
-      const slot = shapes()?.slotFor(e.el);
-      if (slot !== undefined) slab.mask = slot;
+    // (Where it is cut there is no corner: each is between two sides.)
+    slab.radii = e.radii.map((c, i) =>
+      cut[i] || cut[(i + 1) % 4] ? 0 : px(c),
+    ) as unknown as NonNullable<Slab["radii"]>;
+    if (masks) {
+      // (A percentage on an oblong is an ellipse.)
+      const oval = e.odd || (e.radii[0]?.percent && Math.abs(width - height) > 4);
+      const slot = wantsMask(e.el)
+        ? shapes()?.slotFor(e.el)
+        : oval
+          ? shapes()?.outlineFor(e.el, e.box)
+          : undefined;
+      if (slot !== undefined) {
+        slab.mask = slot;
+        slab.radii = [0, 0, 0, 0]; // (its corners are in its shape)
+      }
     }
     return slab;
   };
@@ -931,11 +953,7 @@ interface CornerRadius {
   percent: boolean;
 }
 
-/** A computed corner radius ("12px", "50%", or elliptical "10px 20px": the first value). */
-function parseRadius(css: string): CornerRadius {
-  const r = css.split(" ")[0] ?? "0";
-  return { value: Number.parseFloat(r) || 0, percent: r.endsWith("%") };
-}
+const CORNERS = ["TopLeft", "TopRight", "BottomRight", "BottomLeft"];
 
 /** An element's opaque background colour, or null if it has none (or is see-through). */
 function backgroundOf(el: Element | null): [number, number, number] | null {

@@ -37,6 +37,7 @@ export default defineConfig({
         tilt: resolve(import.meta.dirname, "tilt.html"),
         desk: resolve(import.meta.dirname, "desk.html"),
         notebook: resolve(import.meta.dirname, "notebook.html"),
+        outlines: resolve(import.meta.dirname, "outlines.html"),
         flip: resolve(import.meta.dirname, "flip.html"),
         dialog: resolve(import.meta.dirname, "dialog.html"),
         component: resolve(import.meta.dirname, "component.html"),

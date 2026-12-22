@@ -13,6 +13,7 @@ import {
   maskCode,
   maskSpan,
 } from "./mask.ts";
+import { outlineOf } from "./mask-outline.ts";
 
 /**
  * A shape's first cell and how many it takes side by side; `drawn` once its
@@ -47,6 +48,34 @@ export function createMaskRegistry(onReady: () => void): MaskRegistry {
     return span > 1 ? take(span / 2) : null;
   };
   let ready: MaskImage[] = [];
+
+  // Outlines (mask-outline.ts), by the SVG they are drawn from: cards cut
+  // alike share a place. `wants` is what an element's style asks for now;
+  // `has` what is drawn of it, kept until the new one is (it is resized, or
+  // its clip-path moves).
+  const outlines = new Map<string, Shape>();
+  const wants = new Map<Element, string>();
+  const has = new Map<Element, Shape>();
+  const sweep = () => {
+    const wanted = new Set(wants.values());
+    const shown = new Set(has.values());
+    for (const [svg, s] of outlines) {
+      if (wanted.has(svg) || shown.has(s)) continue;
+      outlines.delete(svg);
+      release(s);
+    }
+  };
+  const drawOutline = async (svg: string, s: Shape) => {
+    try {
+      const image = await svgImage(svg);
+      if (outlines.get(svg) !== s) return; // given up meanwhile
+      ready.push({ slot: s.slot, levels: mipChain(image, s.span) });
+      s.drawn = true;
+      onReady();
+    } catch {
+      // It keeps its box's shadow.
+    }
+  };
   const isText = (el: Element) => (el as HTMLElement).dataset.depthShape === "text";
 
   const rasterise = async (el: Element, s: Shape) => {
@@ -96,6 +125,26 @@ export function createMaskRegistry(onReady: () => void): MaskRegistry {
       if (isText(el)) texts.observe(el, { subtree: true, childList: true, characterData: true });
       return undefined;
     },
+    outlineFor(el, box) {
+      if (!(box instanceof HTMLElement)) return undefined; // (an SVG: "alpha")
+      const svg = outlineOf(box);
+      if (wants.get(el) !== svg) {
+        wants.set(el, svg);
+        sweep();
+      }
+      let s = outlines.get(svg);
+      if (!s) {
+        const place = take(maskSpan(box.offsetWidth, box.offsetHeight));
+        if (place) {
+          s = { ...place, drawn: false, ticket: 0 };
+          outlines.set(svg, s);
+          void drawOutline(svg, s);
+        }
+      }
+      if (s?.drawn) has.set(el, s);
+      const shown = has.get(el);
+      return shown && maskCode(shown.slot, shown.span);
+    },
     takeReady() {
       const out = ready;
       ready = [];
@@ -107,6 +156,12 @@ export function createMaskRegistry(onReady: () => void): MaskRegistry {
         shapes.delete(el);
         if (s) release(s);
       }
+      for (const el of wants.keys()) {
+        if (els.has(el)) continue;
+        wants.delete(el);
+        has.delete(el);
+      }
+      sweep();
     },
     redraw,
   };
@@ -133,10 +188,12 @@ async function sourceOf(el: Element): Promise<ImageBitmap> {
   // inside its own image: the clone is drawn at the origin, unstyled.
   clone.removeAttribute("style");
   clone.removeAttribute("class");
-  const blob = new Blob([new XMLSerializer().serializeToString(clone)], {
-    type: "image/svg+xml",
-  });
-  const url = URL.createObjectURL(blob);
+  return svgImage(new XMLSerializer().serializeToString(clone));
+}
+
+/** An SVG, drawn. */
+async function svgImage(svg: string): Promise<ImageBitmap> {
+  const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
   try {
     const img = new Image();
     img.src = url;

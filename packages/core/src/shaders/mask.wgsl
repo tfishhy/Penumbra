@@ -1,14 +1,38 @@
 // Shadows of alpha shapes: appended once a page has one (common.wgsl explains
 // the atlas).
 // A shape takes 1, 2 or 4 cells side by side: `slot` is its first cell
-// + 8·log2(cells) (maskCode in src/mask.ts).
+// + 16·log2(cells) (maskCode in src/mask.ts).
 fn maskCells(slot: i32) -> f32 {
-  return f32(1 << u32(slot / 8));
+  return f32(1 << u32(slot / 16));
 }
 // CSS px per texel of level 0, the coarser way, for a shape of half size
 // `half`.
 fn maskTexel(slot: i32, half: vec2f) -> f32 {
   return max(2.0 * half.x / maskCells(slot), 2.0 * half.y) / 128.0;
+}
+
+// Level `level` of the atlas at uv, smooth: weighed by a cubic B-spline over
+// 4 × 4 texels. Between texels the sampler goes in straight lines, and in the
+// coarse levels, whose texels are as wide as the blur, those showed: a wide
+// halo came out in blocks. Each axis has the weights w0…w3 (they add up to 1);
+// the sampler reads two neighbours at once, in the ratio of their weights,
+// from a point between them, so 2 × 2 reads are enough.
+fn maskSmooth(uv: vec2f, level: f32) -> f32 {
+  let size = vec2f(textureDimensions(maskAtlas, u32(level)));
+  let x = uv * size - 0.5; // in texels, whole at their centres
+  let i = floor(x);
+  let f = x - i;
+  let w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0;
+  let w1 = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0;
+  let w3 = f * f * f / 6.0;
+  let low = w0 + w1;
+  let high = 1.0 - low;
+  let a = (i - 0.5 + w1 / low) / size;
+  let b = (i + 1.5 + w3 / high) / size;
+  return low.y * (low.x * textureSampleLevel(maskAtlas, maskSampler, a, level).a
+      + high.x * textureSampleLevel(maskAtlas, maskSampler, vec2f(b.x, a.y), level).a)
+    + high.y * (low.x * textureSampleLevel(maskAtlas, maskSampler, vec2f(a.x, b.y), level).a
+      + high.x * textureSampleLevel(maskAtlas, maskSampler, b, level).a);
 }
 
 // How much of the shadow of mask `slot` covers `local` (relative to the
@@ -19,11 +43,24 @@ fn maskCover(slot: i32, local: vec2f, half: vec2f, sigma: f32) -> f32 {
     return 0.0; // past the slot's padding
   }
   let cells = maskCells(slot);
-  let first = slot % 8;
+  let first = slot % 16;
   let inSlot = (0.5 + 0.5 * t) * vec2f(cells, 1.0); // the box covers its middle half
-  let uv = (vec2f(f32(first % 4), f32(first / 4)) + inSlot) * vec2f(0.25, 0.5);
-  let lod = clamp(log2(max(2.0 * sigma / maskTexel(slot, half), 1.0)), 0.0, 6.0);
-  return textureSampleLevel(maskAtlas, maskSampler, uv, lod).a;
+  let uv = (vec2f(f32(first % 4), f32(first / 4)) + inSlot) * 0.25;
+  // Which level blurs by sigma: one with texels T wide is averaged over them
+  // (a box, σ = T/√12) and then by the spline (σ = T/√3), 0.645 T in all, so
+  // T = 1.55 sigma. Between two levels, a mix of both.
+  let lod = min(log2(max(1.55 * sigma / maskTexel(slot, half), 1.0)), 6.0);
+  if (lod <= 0.0) {
+    return textureSampleLevel(maskAtlas, maskSampler, uv, 0.0).a; // as sharp as it is
+  }
+  let level = min(floor(lod), 5.0);
+  var fine: f32;
+  if (level == 0.0) {
+    fine = textureSampleLevel(maskAtlas, maskSampler, uv, 0.0).a;
+  } else {
+    fine = maskSmooth(uv, level);
+  }
+  return mix(fine, maskSmooth(uv, level + 1.0), lod - level);
 }
 
 // The signed distance to an alpha-shaped slab's outline at `local`, where its

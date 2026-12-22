@@ -2103,6 +2103,19 @@ Plan: a design system keeps its heights in the stylesheet and changes them with 
 - [x] **84.2 Controls that read from the right.** With `dir="rtl"` the key of "One of three" lay under the wrong choice; the switch now turns round too.
   - **Test:** `controls.spec.ts`, "in a page that reads from the right they run from the right".
 
+## Phase 85 — The outline CSS gives a box
+
+Plan: `clip-path` was ignored (1.7), and browsers have `corner-shape` now. A tag or a ticket got the shadow of the box it was cut from, and a blob or an oval that of a pill.
+
+- [x] **85.1 Lit as it is cut.** `clip-path` in every form, `corner-shape`, elliptical corners. Such an element is a shape in the atlas, as letters and icons are, drawn from an SVG path that carries the element's own `clip-path`. On `/outlines.html`. [Before](images/roadmap/85.1-before.png), [after](images/roadmap/85.1-outlines.png).
+  - decision: without an attribute. The CSS says it already, and a box's shadow is never right for such an element.
+  - decision: a small squircle stays a box, with the round corner that comes nearest (within 1 % of its radius); so it keeps its rim and takes no place in the atlas.
+  - decision: 16 places instead of 8 (5.6 MB, only on pages with a shape), shared by elements cut alike.
+  - decision: nothing for `clip-path` without WebGPU. It cuts off every shadow an element can have, and a filter on its parent would change the layout of what is fixed in there.
+  - **Test:** `outlines.spec.ts`, "a shadow follows the outline" and "goes with a clip-path that changes"; `mask-outline.test.ts`.
+- [x] **85.2 Smooth halos.** The wide shadows of all shapes, letters and icons too, came out in faint blocks: the coarse copies they are read from are smoothed by a cubic B-spline now.
+  - **Test:** `outlines.spec.ts`, "a wide halo round a shape is smooth" (its slope changed by 2.3 levels at a texel's edge, now 0.7).
+
 Handoff (2026-12-22): Phases 29 to 84 are done; nothing is half done. Next: plan Phase 85. Notes:
 - Read CI for the last commit on `main` first. What failed on 2026-12-22 was in the tests and is fixed: fixed waits on a slow machine, and a pointer that Chromium remembers from an earlier test and tells a new page about (the cursor light comes on; see `tutorial-sun.spec.ts`).
 - `popups.ts` marks what opens over the page and lifts bars over what scrolls under them. When a test finds something lit that it didn't mark, start there. Try a change to it on real libraries: a page for each with esbuild, outside of the repository, takes minutes.
@@ -2531,3 +2544,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 83.1 · textures without WebGPU are left alone by a scroll.
 - 2026-12-22 · 84.1 · a slider among the controls to copy. checkpoint: phases 83 and 84 (no ADR: no choice that outlives them).
 - 2026-12-22 · 84.2 · the switch and the choice work in right-to-left pages.
+- 2026-12-22 · 85.1, 85.2 · elements are lit by the outline CSS cuts; the wide shadows of shapes are smooth.

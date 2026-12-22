@@ -1,0 +1,72 @@
+import { expect, type Page, test } from "@playwright/test";
+import { box, drawn, quiet, samplePixels, waitForScene } from "./pixels.ts";
+
+// Roadmap 85: the outlines CSS gives a box (clip-path, corner-shape,
+// elliptical corners) are what is lit and what casts the shadow.
+test.use({ viewport: { width: 1000, height: 820 } });
+
+const light = (rgb: number[] | undefined) => (rgb ?? []).reduce((a, b) => a + b, 0) / 3;
+const at = async (page: Page, points: [number, number][]) =>
+  (await samplePixels(page, points)).map(light) as [number, number, number, number];
+
+test("a shadow follows the outline CSS cuts", async ({ page }) => {
+  await waitForScene(page, "/outlines.html");
+  await quiet(page);
+  const open = 212; // the page, where nothing shades it
+  const badge = await box(page, "#badge");
+  const tag = await box(page, "#tag");
+  const oval = await box(page, "#oval");
+  const chamfer = await box(page, "#chamfer");
+  const ticket = await box(page, "#ticket");
+  const [beside, corner, tip, end] = await at(page, [
+    [badge.cx + 40, badge.bottom - 6], // under the slanted side: in its shadow
+    [badge.right + 4, badge.bottom + 4], // the box's corner, which isn't there
+    [tag.x + 4, tag.bottom + 4],
+    [oval.right + 3, oval.bottom + 3],
+  ]);
+  expect(beside).toBeLessThan(open - 60);
+  expect(corner).toBeGreaterThan(open - 12);
+  expect(tip).toBeGreaterThan(open - 12);
+  expect(end).toBeGreaterThan(open - 12);
+  // Lit right into its own corners, where the page is in the corner's shade.
+  const [face, cut, paper, scooped] = await at(page, [
+    [chamfer.right - 20, chamfer.bottom - 12],
+    [chamfer.right - 5, chamfer.bottom - 5],
+    [ticket.right - 34, ticket.bottom - 4],
+    [ticket.right - 10, ticket.bottom - 10],
+  ]);
+  expect(face).toBeGreaterThan(248);
+  expect(cut).toBeLessThan(open - 60);
+  expect(paper).toBeGreaterThan(230);
+  expect(scooped).toBeLessThan(open - 60);
+});
+
+test("the light goes with a clip-path that changes", async ({ page }) => {
+  await waitForScene(page, "/outlines.html");
+  await quiet(page);
+  const b = await box(page, "#badge");
+  const under: [number, number][] = [[b.cx + 40, b.bottom - 6]];
+  expect((await at(page, under))[0]).toBeLessThan(150);
+  await drawn(page, () =>
+    page.evaluate(() => {
+      const el = document.querySelector<HTMLElement>("#badge");
+      if (el) el.style.clipPath = "circle(30%)";
+    }),
+  );
+  expect((await at(page, under))[0]).toBeGreaterThan(195);
+});
+
+test("a wide halo round a shape is smooth", async ({ page }) => {
+  await waitForScene(page, "/outlines.html");
+  await quiet(page);
+  // Along the shoulder of the blob, on the side away from the shadow: how
+  // much the slope changes from one px to the next. Read straight from the
+  // coarse texels it changes at each one's edge (2.3; now 0.7).
+  const b = await box(page, "#blob");
+  const row = await at(
+    page,
+    Array.from({ length: 60 }, (_, i): [number, number] => [b.x - 6 + i, b.y + 52 - i]),
+  );
+  const bends = row.slice(8).map((v, i) => Math.abs(v - 2 * (row[i + 4] ?? 0) + (row[i] ?? 0)) / 4);
+  expect(Math.max(...bends)).toBeLessThan(1.3);
+});
