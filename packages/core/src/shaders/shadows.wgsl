@@ -731,6 +731,8 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   var through = vec3f(0.0); // translucent glow, all lights (MATX; capped below)
   var hueSum = vec3f(0.0); // Σ w·chroma over the coloured lights (see below)
   var hueClear = 1.0;      // Π (1 − w): how little of the page they tint
+  var hueLit = vec4f(0.0); // for a dark page: Σ a·chroma, and Σ a, a = w·saturation
+  var hueEnergy = 0.0;     //   and Σ a²
   var lamps = vec3f(0.0);  // night: Σ colour × intensity × pool × visibility
   var fill = vec3f(0.0);   // night: the sky's share of lamps, and a setting sun's (not added on dark pages)
   var glint = vec3f(0.0);  // small, sharp highlights: not held by the text cap
@@ -899,6 +901,9 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
         // channel), each weighted by how strongly it tints here.
         hueSum += l.color.rgb / peak * w;
         hueClear *= 1.0 - w;
+        let a = w * saturation;
+        hueLit += vec4f(l.color.rgb / peak, 1.0) * a;
+        hueEnergy += a * a;
       }
     }
     // Highlights use the brightest channel: a rim lit through red glass is
@@ -978,6 +983,8 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     // Translucency (capped), subsurface, edge glow, velvet (matx.wgsl).
     glow += materialGlow(direct, through, look, m, sd, surf.steepness);
   }
+  // How dark the page is: 1 on a dark theme's page, 0 on a light one.
+  let dark = 1.0 - smoothstep(NIGHT_DARK.x, NIGHT_DARK.y, dot(u.pageColor, vec3f(0.2126, 0.7152, 0.0722)));
   // The veil's colour is the lights' summed chroma, and its opacity their
   // combined weight × that sum's saturation. One light gives β = w ×
   // saturation in its own colour; red, green and blue together sum to white
@@ -993,6 +1000,15 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       // the tint fades out, or it would light the dark room evenly.
       hueAlpha = (1.0 - hueClear) * (1.0 - min(mixed.r, min(mixed.g, mixed.b))) * (1.0 - u.night);
       hue = mixed * hueAlpha;
+      // That is a white page's: where blue and orange light meet, white is
+      // left as it is. A dark page shows light by being brighter, and there
+      // the same sum left a dark seam between the two, where both shine. So
+      // on it each light adds its own share a, together √Σa² of it: more
+      // than either alone, but no bright patch where they meet, as Σa was.
+      // (Of one light both ways give the same.)
+      let share = sqrt(hueEnergy) * (1.0 - u.night);
+      hueAlpha = mix(hueAlpha, share, dark);
+      hue = mix(hue, hueLit.rgb * (share / max(hueLit.w, 1e-4)), dark);
     }
   }
   // On dark pages a shadow has almost nothing to darken (the page is L* ~5),
@@ -1011,8 +1027,6 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   let kDay = (1.0 - lost / (1.0 + weights)) * dim;
   let rest = occlusion * rimK * inner;
   var k = max(kDay * rest, vec3f(u.shadowFloor));
-  // How dark the page is: 1 on a dark theme's page, 0 on a light one.
-  let dark = 1.0 - smoothstep(NIGHT_DARK.x, NIGHT_DARK.y, dot(u.pageColor, vec3f(0.2126, 0.7152, 0.0722)));
   // Emitters are light sources: the dark room doesn't dim them.
   if (u.night > 0.0 && !(index >= 0 && m.b.w > 0.0)) {
     let n = nightShade(lamps, fill, kDay, rest, dark);
