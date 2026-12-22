@@ -1523,6 +1523,7 @@ const WATCHED: MutationObserverInit = {
   attributes: true,
   attributeFilter: [
     "data-depth",
+    "data-depth-shape",
     "data-material",
     "data-bevel",
     "data-texture",
@@ -1766,7 +1767,25 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   let textures: ReturnType<typeof import("./css-texture.ts").createCssTextures> | null = null;
   let texturesLoading = false;
   let floorTexture: string | undefined;
+  // Letters and icons cut in (css-cut.ts), the same.
+  let cuts: ReturnType<typeof import("./css-cut.ts").createCssCut> | null = null;
+  let cutsLoading = false;
+  const paintCuts = () => {
+    if (cuts) cuts.paint(lights);
+    else if (!cutsLoading && root.querySelector("[data-depth^='-'][data-depth-shape]")) {
+      cutsLoading = true;
+      import("./css-cut.ts").then(
+        (m) => {
+          if (!alive) return;
+          cuts = m.createCssCut(root);
+          paintCuts();
+        },
+        (error: unknown) => console.warn("penumbra: cut letters failed to load", error),
+      );
+    }
+  };
   const paintTextures = () => {
+    paintCuts();
     if (textures) textures.paint(lit, lights, floorTexture);
     else if (!texturesLoading && (floorTexture || lit.some((e) => e.texture))) {
       texturesLoading = true;
@@ -2119,6 +2138,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       alive = false;
       halos?.destroy();
       textures?.destroy();
+      cuts?.destroy();
       observer.disconnect();
       parts?.destroy();
       componentStyles?.destroy();

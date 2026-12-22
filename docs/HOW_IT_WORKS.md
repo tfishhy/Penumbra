@@ -494,7 +494,7 @@ What goes on it? Not the header's shadow: shadows under several lights aren't se
 
 **What is around isn't above.** The floor is lower than the card the hole is in, so by the usual rule the card, which covers it, would shade all of it. Whatever comes before the hole in the page and is no higher than its rim is what it is cut into, and is passed over. What comes after it is in it, or on top.
 
-**Without WebGPU** an inset `box-shadow` is the same thing: the browser draws it outside of a blurred and moved copy of the box. The offsets and the blur are the engine's own numbers.
+**Without WebGPU** an inset `box-shadow` is the same thing: the browser draws it outside of a blurred and moved copy of the box. The offsets and the blur are the engine's own numbers. Letters have no inset shadow in CSS, so an SVG filter makes one: fill everything that isn't the glyph with shade, move and blur it, and keep what falls inside of the glyph.
 
 ## A round edge is a top that leans (Phase 68)
 

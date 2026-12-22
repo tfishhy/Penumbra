@@ -174,3 +174,27 @@ test("what glows in a hole isn't dimmed by its walls, and lights what is around 
   const [wall, middle] = await at(page, points);
   expect(Math.abs(wall - middle)).toBeLessThan(6);
 });
+
+test("without WebGPU an icon is cut in by its own outline", async ({ page }) => {
+  // A disc: the corners of its box are the card.
+  await put(
+    page,
+    `<div class="box" style="left:80px" data-depth="20"><svg data-depth="-12" data-depth-shape="alpha" viewBox="0 0 100 100" width="160" height="160" style="position:absolute;left:60px;top:20px;background:none"><circle cx="50" cy="50" r="50" fill="#c8c8c8"/></svg></div>`,
+    [sun],
+    "&renderer=css",
+  );
+  const icon = page.locator(".box svg");
+  await expect(icon).toHaveAttribute("data-penumbra-cut", /cut/, { timeout: 30_000 });
+  const [wall, floor, far, corner] = await at(page, [
+    [145, 200],
+    [220, 200],
+    [294, 200],
+    [146, 126],
+  ]);
+  expect(wall).toBeLessThan(floor * 0.7); // the light is on the left
+  expect(Math.abs(far - floor)).toBeLessThan(4);
+  expect(Math.abs(corner - floor)).toBeLessThan(4);
+  // Raised again, it is a shape like any.
+  await icon.evaluate((el) => el.setAttribute("data-depth", "4"));
+  await expect(icon).not.toHaveAttribute("data-penumbra-cut", /./);
+});

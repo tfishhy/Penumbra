@@ -27,7 +27,7 @@ console.log("Initial renderer", await scene.ready);
 | Feature | WebGPU | CSS |
 | --- | --- | --- |
 | Elevation and shadows | Shadows can land on other raised surfaces | Layered element shadows approximate the direction and blur |
-| Holes, round edges, textures | Lit at every point, letters and icons too | Inset shadows and a tiled background; letters stay flat |
+| Holes, round edges, textures | Lit at every point, letters and icons too | Inset shadows, a tiled background, a filter for letters cut in; round edges on boxes only |
 | Coloured lights | Per-pixel lighting | Gradient layers with approximate masking |
 | Emissive surfaces | Light spreads to nearby surfaces with occlusion | Local glow |
 | Animated light changes | Interpolated with a duration | Switch immediately |

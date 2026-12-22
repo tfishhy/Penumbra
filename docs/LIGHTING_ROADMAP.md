@@ -1893,7 +1893,7 @@ Plan: everything the engine lights stands on the page. Half of what an interface
   - **Test:** `cut-in.spec.ts`; `well-gpu.test.ts`.
 - [x] **67.2 The same without WebGPU.** An inset `box-shadow` is a blurred opening too: the same numbers, from the sun, the sky and every lamp.
   - **Test:** `cut-in.spec.ts`, "(renderer=css)"; `css-renderer.test.ts`.
-- [x] **67.3 Letters and icons cut in.** With `data-depth-shape`, the opening is the letters. [Image](images/roadmap/67.3-letters.png). With WebGPU only: CSS has no inset text shadow, so there the letters are flat.
+- [x] **67.3 Letters and icons cut in.** With `data-depth-shape`, the opening is the letters. [Image](images/roadmap/67.3-letters.png). With WebGPU only at first (80.1 has the rest).
   - **Test:** `cut-in.spec.ts`, "letters that are cut in".
 - [x] **67.4 The checker, the skill and the references know it.** Depths from -24 to 64; a raised field is told it can be cut in; an inset shadow drawn by hand on a lit page (`shadow-inner`) is named (`painted-inset`). The skill's ladder has fields, tracks and trays, and two more ideas.
   - **Test:** `design-lint.test.ts`, "knows what is cut in".
@@ -2064,7 +2064,13 @@ Plan: a design system keeps its heights in the stylesheet and changes them with 
   - **Test:** `texture.spec.ts`, "a reader's settings".
 - [x] **79.2 The two tables of what each renderer does** (api.md, compatibility.md) have the new shapes.
 
-Handoff (2026-12-22): Phases 29 to 79 are done; nothing is half done. Next: plan Phase 80. Open ideas: letters cut in without WebGPU; `annotate_depth` cutting fields in; a slider among the controls to copy. Notes:
+## Phase 80 — Letters cut in without WebGPU
+
+- [x] **80.1 By an SVG filter.** 67.3 left letters and icons flat there, since CSS has no inset text shadow. A filter makes one of any shape: what isn't the glyph is filled with shade, moved and blurred as each light throws it, and kept where the glyph is.
+  - decision: a filter in the page for each set of lights and depth, in an `<svg>` of the engine's own; a filter the page has on such an element gives way to it, as it does for a raised shape.
+  - **Test:** `cut-in.spec.ts`, "without WebGPU an icon"; `css-cut.test.ts`.
+
+Handoff (2026-12-22): Phases 29 to 80 are done; nothing is half done. Next: plan Phase 81. Open ideas: round edges on letters without WebGPU (`feDiffuseLighting` on the shape, as in `css-cut.ts`); `annotate_depth` cutting fields in; a slider among the controls to copy. Notes:
 - Read CI for the last commit on `main` first. What failed on 2026-12-22 was in the tests and is fixed: fixed waits on a slow machine, and a pointer that Chromium remembers from an earlier test and tells a new page about (the cursor light comes on; see `tutorial-sun.spec.ts`).
 - `popups.ts` marks what opens over the page and lifts bars over what scrolls under them. When a test finds something lit that it didn't mark, start there. Try a change to it on real libraries: a page for each with esbuild, outside of the repository, takes minutes.
 - `playwright test home` runs everything when the checkout is under `/home`: name files as `e2e/home.spec.ts`.
@@ -2486,3 +2492,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 77.1 · letters and icons with round edges of their own. checkpoint: phases 76 and 77.
 - 2026-12-22 · 78.1, 78.2 · a changed depth is eased to; edges and textures from the stylesheet.
 - 2026-12-22 · 79.1, 79.2 · textures and edges follow the reader's contrast and forced colours. checkpoint: phases 78 and 79.
+- 2026-12-22 · 80.1 · letters and icons cut in without WebGPU.
