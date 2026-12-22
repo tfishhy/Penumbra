@@ -31,7 +31,7 @@ Full recipes: `docs/frameworks.md` in the repo.
 |---|---|
 | "Add depth", an app screen, a dashboard, a settings page | **Quiet work.** Follow *Steps* below with no `lights`: the theme's sun and sky. Most of the job is restraint. |
 | A landing page, a launch, a portfolio, "make it memorable" | **Find the light first**, below, then *Steps*. |
-| A lamp, a neon sign, a glowing button, "something that lights up" | `npx penumbra-light lamp` lists seven finished ones; `lamp sign` prints one. Restyle it to the page and keep its light. One or two on a page. |
+| A lamp, a neon sign, a glowing button, "something that lights up" | `npx penumbra-light lamp` lists eight finished ones; `lamp sign` prints one. Restyle it to the page and keep its light. One or two on a page. |
 | "Bolder", "calmer", "warmer", "softer", "darker", "too much" | A **move**: [reference/moves.md](reference/moves.md). Change the lights, not the layout. |
 | "Does this look good?", "critique", "review", "polish" | [reference/critique.md](reference/critique.md): score it, rank what to fix, fix the top one. |
 | "Something creative", "surprise me" | [reference/ideas.md](reference/ideas.md): things only real lighting can do. |
@@ -115,7 +115,7 @@ Start with **no `lights`**: the theme's sun (upper left) and sky fit almost ever
 - Playful, interactive: a `cursor` light (off under reduced motion automatically).
 - Light that comes from somewhere on the page (a door, a lamp's shade, a slot): `beam`, from an opening, spreading along the page. `shape` cuts it to a ray, a half circle, a ring, a rectangle, or `outline` to an SVG path. On a dark page give it `haze: 0.2` to be seen.
 - A light that belongs to something on the page: `at: "#lamp"` (with `from: "bottom"` for an edge) instead of page coordinates, and `target: "#hero"` on a `spot` or `beam`. Prefer these to `x` and `y`: they survive a reflow and a phone.
-- The same in markup, in any framework: `<penumbra-light type="beam" from="bottom" spread="60">` inside the element it hangs from (`import "penumbra-light/element"`). Attributes are the light's fields, with dashes.
+- The same in markup, in any framework: `<penumbra-light type="beam" from="bottom" spread="60">` inside the element it hangs from (`import "penumbra-light/element"`). Attributes are the light's fields, with dashes. `switch="#lamp"` lets a real checkbox, toggle button or range input on the page turn it on or dim it.
 - An entrance: `startUp: "bulb"` for a lamp, `"neon"` for a sign, `"fade"` for the rest, with `delay` to stagger two or three. Further down the page add `when: "view"`, so it happens when someone gets there. Once per light; not on a screen people open all day.
 - A stage or spotlight moment: `spot` with `target: "cursor"`.
 - A dim, moody screen: `night: 0.7` with lamps placed where the light should be.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lightFrom } from "./light-element.ts";
+import { dimmed, levelOf, lightFrom } from "./light-element.ts";
 
 const attributes = (o: Record<string, string>) =>
   Object.entries(o).map(([name, value]) => ({ name, value }));
@@ -43,5 +43,32 @@ describe("<penumbra-light>'s attributes", () => {
     });
     expect(lightFrom(attributes({ type: "ambient" }), lamp)).toEqual({ type: "ambient" });
     expect(lightFrom(attributes({ type: "beam", off: "" }), lamp)).toBeNull();
+  });
+});
+
+describe("a light's switch", () => {
+  const control = (props: object, aria: Record<string, string> = {}) =>
+    ({ type: "", getAttribute: (n: string) => aria[n] ?? null, ...props }) as unknown as Element;
+
+  it("is a checkbox, a pressed button, something open, or nothing", () => {
+    expect(levelOf(control({ type: "checkbox", checked: false }))).toBe(0);
+    expect(levelOf(control({ type: "checkbox", checked: true }))).toBe(1);
+    expect(levelOf(control({ type: "button" }, { "aria-pressed": "false" }))).toBe(0);
+    expect(levelOf(control({ type: "button" }, { "aria-pressed": "true" }))).toBe(1);
+    expect(levelOf(control({ open: false }))).toBe(0);
+    expect(levelOf(control({}))).toBe(1);
+  });
+
+  it("can be a dimmer", () => {
+    const range = (value: string, min = "", max = "") =>
+      levelOf(control({ type: "range", value, min, max }));
+    expect(range("25")).toBe(0.25);
+    expect(range("3", "1", "5")).toBe(0.5);
+    expect(range("9", "1", "5")).toBe(1);
+    const lamp = { type: "point", glare: 0.4 } as const;
+    expect(dimmed(lamp, 1)).toBe(lamp);
+    const half = dimmed(lamp, 0.5) as { glare: number; intensity: number };
+    expect(half.glare).toBeCloseTo(0.2);
+    expect(half.intensity).toBeGreaterThan(0);
   });
 });

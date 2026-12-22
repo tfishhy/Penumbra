@@ -132,6 +132,37 @@ export const LAMPS: readonly Lamp[] = [
 }`,
   },
   {
+    id: "desk-lamp",
+    title: "Lamp with a switch",
+    says: "A lamp its visitor turns on and dims, with a plain checkbox and a plain slider. No script.",
+    html: `<div class="desk" data-depth="10">
+  <penumbra-light from="top" y="-44" switch="#lamp-on, #lamp-dim" start-up="bulb"
+    temperature="2700" height="110" size="22" radius="560" glare="0.6"></penumbra-light>
+  <label><input type="checkbox" role="switch" id="lamp-on" checked> Lamp</label>
+  <label>Dim <input type="range" id="lamp-dim" min="0" max="100" value="85"></label>
+</div>`,
+    css: `.desk {
+  display: flex;
+  gap: 32px;
+  width: fit-content;
+  height: fit-content;
+  margin: 80px auto 0;
+  padding: 18px 26px;
+  border-radius: 16px;
+  background: light-dark(#fff, #24242d);
+  color: light-dark(#23232b, #ececf2);
+  font: 600 16px/1.4 system-ui, sans-serif;
+}
+.desk label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.desk input {
+  accent-color: light-dark(#b8650f, #ffb46b);
+}`,
+  },
+  {
     id: "lit-cards",
     title: "Cards that light up",
     says: "A row of choices. The one you are on, with the pointer or the keyboard, lights its neighbours.",

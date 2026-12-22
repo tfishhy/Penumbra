@@ -1503,9 +1503,29 @@ Plan: the engine was tried on its own pages, whose colours are hex, whose theme 
   - **Test:** `colours.spec.ts`: a sign and a lamp in a variable are what they are in its colour, and after a class on `<html>` in the other one, with WebGPU and without.
 - [x] **46.5 The theme the page is in.** `theme: "page"`, beside `"auto"`, which follows the system: dark while the page's background is, whatever switches it.
   - **Test:** `page-theme.spec.ts`: a class with a transition; the system's theme on a page that follows it; a page that stays light in a dark system.
-- [ ] **46.6 A Tailwind page, start to finish.** Its utilities (`shadow-lg`, `ring`, `backdrop-blur`, `dark:`) beside the engine's shadows: what doubles up, and what the guide should say.
+- [x] **46.6 A Tailwind page, start to finish.** Its utilities (`shadow-lg`, `ring`, `backdrop-blur`, `dark:`) beside the engine's shadows: what doubles up, and what the guide should say.
+  - **Done:** a pricing page with Tailwind 4 from the published build, in both themes: right with WebGPU. Without, a `ring` was gone: the utilities are in a cascade layer, which rules outside of all layers beat, so the page's own shadow did not win as the docs say. The fallback's rules are now in the lowest layer. A section in [Frameworks](frameworks.md). [Image](images/roadmap/46.6-tailwind.png): with WebGPU above, without below.
+  - **Test:** `css-glow.spec.ts`: a layered shadow of the page's own stays.
+- [x] **46.7 Room again.** Quality "auto" is loaded beside the first frames, which are drawn at medium either way: 30.99 to 30.75 KB.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 45. Next: Phase 46, first open item. Notes:
+### Checkpoint: Phase 46
+
+- Unit: core 637, MCP 57; lint and types clean. Core and renderer 30.75 KB gzip with WebGPU.
+- No ADR. api.md, frameworks.md (Tailwind), performance.md and the skill updated.
+
+## Phase 47 — Lights with a switch
+
+Plan: the lamps come on by themselves, or by hovering, but a visitor can't turn one off. A lamp with a switch asks for a script today: find the element, set `off`, keep both in step. The page has the control already, a checkbox or a slider, with its state, its label and its keyboard handling.
+
+decision: the light names the control, not the other way round, so nothing about the control changes. No switch of the engine's own to draw or to make accessible.
+
+- [x] **47.1 `switch` on `<penumbra-light>`.** On while a checkbox is checked, a button is pressed or a `<details>` is open; dimmed by a slider; several in a row.
+  - **Done:** all of it with the element, nothing in the core. "Lamp with a switch" is the eighth [lamp to copy](lamps.md). The checker takes a `<label>` round its control for the panel it is.
+  - **Test:** `switch.spec.ts`: checkbox and slider with WebGPU and without, a button, a `<details>`, one that comes after its lamp, and no frame while nobody touches it. `light-element.test.ts`.
+- [ ] **47.2 Elements too.** `data-light-switch="#open"` for a sign that is a light itself: its face goes dark with it, and strikes again.
+- [ ] **47.3 The room's own light.** A control for the scene's `night`, so that a page can have a main switch: room light out, lamp on.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 46. Next: Phase 47, first open item. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on 5285807; the runs after it failed on one test that counted the wrong file and on a benchmark judged on five frames, both fixed in cbf5907.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `vite preview` refuses a second server for one project: serve another build from a second checkout.
@@ -1853,3 +1873,6 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 45.3, 45.4 · pages at rest counted; dialogs in the worker.
 - 2026-12-22 · 46.1 to 46.3 · colours in any notation, themes in a class, and lights of two colours in the published build, where they had never worked.
 - 2026-12-22 · 46.4, 46.5 · lights in the page's own variables, and `theme: "page"`.
+- 2026-12-22 · 46.6, 46.7 · a Tailwind page: a page's own shadow wins from a cascade layer too.
+- 2026-12-22 · 47.1 · `switch`: a lamp turned on and dimmed by the page's own checkbox and slider.
+- 2026-12-22 · CI · the paper test compared coloured edges of letters, which only the CI machines' fonts have: text is smoothed in grey in all browser tests now.

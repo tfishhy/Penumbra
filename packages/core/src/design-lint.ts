@@ -325,6 +325,8 @@ export const RULES: readonly LintRule[] = [
             depth(el) > 0 &&
             // A knob, a bulb, an avatar: a shape that happens to be a span.
             (el.text !== "" || el.children.length > 0) &&
+            // A label round its control is a row with a face, not a word.
+            !(el.tag === "label" && el.children.some((c) => FIELD_TAGS.has(c.tag))) &&
             !el.attrs.has("data-depth-shape") &&
             el.attrs.get("role") !== "button" &&
             !hasInlineBackground(el) &&
