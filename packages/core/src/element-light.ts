@@ -29,7 +29,14 @@ export function elementLight(s: Slab): AreaLight {
   // box shrunk by the corner radius, with the radius added to the reach:
   // distance to that inner box, less the radius, is distance to the
   // rounded outline, so a round element gets a round halo.
-  const corner = s.lightBehind ? Math.min(Math.max(s.radius, 0), s.width / 2, s.height / 2) : 0;
+  // A shape (an icon, a badge cut out of a box) is taken for a rounded one: its
+  // corners are mostly empty, and a halo round those was a square behind it.
+  const half = Math.min(s.width, s.height) / 2;
+  const corner = !s.lightBehind
+    ? 0
+    : s.mask === undefined
+      ? Math.min(Math.max(s.radius, 0), half)
+      : 0.8 * half;
   return {
     ...DEFAULT_AREA_LIGHT,
     x: s.x + s.width / 2,
@@ -91,7 +98,7 @@ export function elementLights(slabs: readonly Slab[], before: string): ElementLi
   let key = "";
   slabs.forEach((s, i) => {
     if (s.light)
-      key += `${i},${s.x},${s.y},${s.width},${s.height},${s.z},${s.rotation ?? 0},${s.fixed ?? false},${s.light},${s.lightEnd ?? 0},${s.lightBehind ?? false},${s.lightAmount ?? 1},${s.lightGlare ?? 0},${s.lightWarmth ?? 0},${s.lightRun ?? 0};`;
+      key += `${i},${s.x},${s.y},${s.width},${s.height},${s.z},${s.rotation ?? 0},${s.fixed ?? false},${s.light},${s.lightEnd ?? 0},${s.lightBehind ? `${s.radius} ${s.mask}` : ""},${s.lightAmount ?? 1},${s.lightGlare ?? 0},${s.lightWarmth ?? 0},${s.lightRun ?? 0};`;
   });
   if (key === before) return null;
   const lights: Light[] = [];

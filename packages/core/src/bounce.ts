@@ -1,6 +1,7 @@
 import { bounceSpacing, type Cascade, cascade, cascadeCount, gridSize } from "./cascades.ts";
 import bounceSource from "./shaders/bounce.wgsl?raw";
 import commonSource from "./shaders/common.wgsl?raw";
+import maskSource from "./shaders/mask.wgsl?raw";
 
 /**
  * Bounce light: the GPU side of the radiance cascades in shaders/bounce.wgsl.
@@ -69,7 +70,7 @@ const SCENE_FORMAT: GPUTextureFormat = "rgba16float";
 export async function createBounce(device: GPUDevice): Promise<Bounce> {
   const module = device.createShaderModule({
     label: "penumbra bounce",
-    code: commonSource + bounceSource,
+    code: commonSource + maskSource + bounceSource,
   });
   const pipeline = (entryPoint: string) =>
     device.createComputePipelineAsync({
@@ -208,7 +209,7 @@ export async function createBounce(device: GPUDevice): Promise<Bounce> {
       device.createBindGroup({ label, layout: p.getBindGroupLayout(0), entries });
     groups = {
       scene: group("penumbra gi_scene", scenePipeline, [
-        ...byBinding([0, 1, 2, 3, 7]),
+        ...byBinding([0, 1, 2, 3, 7, 20, 21]),
         gi(0),
         { binding: 11, resource: scene },
       ]),

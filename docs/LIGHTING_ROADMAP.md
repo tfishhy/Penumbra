@@ -2141,6 +2141,11 @@ Plan: the outlines of Phase 85 are most use to someone who doesn't know how a ma
 - [x] **86.2 How deep inside a shape.** The stamp came out pale: a shape knew only that a point was inside, not how far, so `paper` and `acrylic` glowed all over it as they do at an edge, icons and letters too. The depth is worked out from the blurred shape now.
   - **Test:** `cut-outs.spec.ts`, "a shape of paper glows at its edge".
 
+- [x] **86.3 Shapes that glow.** An `emissive` hexagon, icon or word threw the light of its box; the light is worked out from its shape now. A `data-backlight` behind a shape is a round halo, where it was a square.
+  - decision: a backlight stays a panel with round corners. A halo that hugs any outline would need the distance to it from outside, which the atlas doesn't have that far out.
+  - decision: an ancestor's `clip-path` stays unread. It is mostly a slanted section with a dozen cards in it, and each of them would become a shape and lose its rim, for a cut that touches none.
+  - **Test:** `outlines.spec.ts`, "an emissive shape glows from its outline"; `element-light.test.ts`.
+
 Handoff (2026-12-22): Phases 29 to 84 are done; nothing is half done. Next: plan Phase 85. Notes:
 - Read CI for the last commit on `main` first. What failed on 2026-12-22 was in the tests and is fixed: fixed waits on a slow machine, and a pointer that Chromium remembers from an earlier test and tells a new page about (the cursor light comes on; see `tutorial-sun.spec.ts`).
 - `popups.ts` marks what opens over the page and lifts bars over what scrolls under them. When a test finds something lit that it didn't mark, start there. Try a change to it on real libraries: a page for each with esbuild, outside of the repository, takes minutes.
@@ -2576,3 +2581,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 85.4 · what fills a rounded clip's corner is as round as it; core 31.00 KB. A read of 500 elements in 25 scroll boxes: 1.85 ms a scrolled frame (1.6 before), a full scan 16 ms as before.
 - 2026-12-22 · 85.5 · masks of gradients cut the light too; core 30.91 KB. checkpoint: phase 85.
 - 2026-12-22 · 86.1, 86.2 · six cut-outs to copy; paper and acrylic shapes glow at their edges only.
+- 2026-12-22 · 86.3 · emissive shapes and backlights glow from the outline, not the box.

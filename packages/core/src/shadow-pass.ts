@@ -843,7 +843,7 @@ export function createShadowPass(
     const group = (pipeline: GPUPipelineBase, list: GPUBindGroupEntry[]) =>
       device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: list });
     bindGroups ??= {
-      shared,
+      shared: shading, // the bounce pass picks from it
       // "auto" layouts: the box pass reads the slabs and lights, the bin
       // pass the boxes, the tile lists and the lights (which ones each
       // tile needs, roadmap 17.4).

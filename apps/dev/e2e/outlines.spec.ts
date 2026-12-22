@@ -129,3 +129,28 @@ test("a mask of gradients cuts the shadow too", async ({ page }) => {
   );
   for (const hole of holes) expect(hole).toBeLessThan(185);
 });
+
+test("an emissive shape glows from its outline", async ({ page }) => {
+  await waitForScene(page, "/outlines.html");
+  await drawn(page, () =>
+    page.evaluate(() => {
+      const badge = document.querySelector<HTMLElement>("#badge");
+      if (!badge) return;
+      document.querySelector("main")?.replaceChildren(badge);
+      for (const light of document.querySelectorAll("penumbra-light")) light.remove();
+      badge.style.background = "#ff5a8a";
+      badge.dataset.material = "emissive";
+    }),
+  );
+  const b = await box(page, "#badge");
+  // How pink the page is beside its flat right side, and at the corner of the
+  // box it is cut from, 21 px off.
+  const [side = 0, corner = 0] = (
+    await samplePixels(page, [
+      [b.x + b.width * 0.93 + 5, b.cy],
+      [b.right - 3, b.y + 3],
+    ])
+  ).map(([r, g]) => r - g);
+  expect(side).toBeGreaterThan(40);
+  expect(corner).toBeLessThan(side * 0.7);
+});
