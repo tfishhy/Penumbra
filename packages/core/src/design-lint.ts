@@ -500,6 +500,15 @@ export const RULES: readonly LintRule[] = [
       lit.flatMap((el) => {
         const own = classesOf(el).find((c) => SHADOW_CLASS.test(c));
         const prop = isComponent(doc.source, el) && ownElevation(el);
+        const unasked =
+          isComponent(doc.source, el) && depth(el) > 0 && muiElevation(doc.source, el);
+        if (unasked)
+          return [
+            at(
+              el,
+              `Material UI draws a shadow of its own on it unless told not to, beside the one its data-depth casts. Add ${unasked}.`,
+            ),
+          ];
         if (prop && depth(el) > 0)
           return [
             at(
@@ -589,6 +598,21 @@ const ownElevation = (el: HtmlElement) => {
   if (Number(elevation) > 0) return `elevation={${elevation}}`;
   const shadow = el.attrs.get("shadow");
   return shadow && /^(xs|sm|md|lg|xl)$/.test(shadow) ? `shadow="${shadow}"` : null;
+};
+/**
+ * What takes off the shadow Material UI draws unasked: on its papers, cards
+ * and bars (elevation 1 to 4), and on contained buttons. Told by the import.
+ */
+const muiElevation = (source: string, el: HtmlElement) => {
+  if (!/from\s*["']@mui\/material/.test(source)) return null;
+  const has = (name: string) => el.attrs.has(name);
+  if (/^(card|paper|appbar|accordion)$/.test(el.tag))
+    return has("elevation") || el.attrs.get("variant") === "outlined" ? null : "elevation={0}";
+  if (el.tag === "button")
+    return el.attrs.get("variant") === "contained" && !has("disableelevation")
+      ? "disableElevation"
+      : null;
+  return null;
 };
 /** shadow, shadow-lg, dark:shadow-xl…; not a shadow's colour, nor shadow-none. */
 const SHADOW_CLASS = /^([\w-]+:)*shadow(-(2xs|xs|sm|md|lg|xl|2xl|inner))?$/;

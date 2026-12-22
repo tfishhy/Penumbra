@@ -161,6 +161,21 @@ describe("lint_depth rules", () => {
     expect(ids(`<Card data-depth="8" elevation={3}>a</Card>`)).toEqual(["class-shadow"]);
     expect(ids(`<Card data-depth="8" shadow="sm">a</Card>`)).toEqual(["class-shadow"]);
     expect(ids(`<Card data-depth="8" elevation={0}>a</Card>`)).toEqual([]);
+    // Material UI's have one unasked.
+    const mui = (jsx: string) =>
+      ids(readableMarkup(`import { Card, Button } from "@mui/material";\nconst A = () => ${jsx};`));
+    const hover = `data-depth-hover="10" data-depth-press="1"`;
+    expect(mui(`<Card data-depth="8">a</Card>`)).toEqual(["class-shadow"]);
+    expect(mui(`<Button variant="contained" data-depth="4" ${hover}>a</Button>`)).toEqual([
+      "class-shadow",
+    ]);
+    expect(mui(`<Card elevation={0} data-depth="8">a</Card>`)).toEqual([]);
+    expect(mui(`<Card variant="outlined" data-depth="8">a</Card>`)).toEqual([]);
+    expect(
+      mui(`<Button variant="contained" disableElevation data-depth="4" ${hover}>a</Button>`),
+    ).toEqual([]);
+    expect(mui(`<Card>not lit</Card>`)).toEqual([]);
+    expect(ids(`<Card data-depth="8">another library's</Card>`)).toEqual([]);
     expect(ids(`<div data-depth="8" style="box-shadow: none">a</div>`)).toEqual([]);
   });
 
