@@ -64,6 +64,8 @@ describe("<Depth>", () => {
           animated: true,
           hover: 20,
           press: 2,
+          bevel: 6,
+          texture: "leather",
           shape: "alpha",
           light: true,
           backlight: "#ff3ea5",
@@ -73,7 +75,7 @@ describe("<Depth>", () => {
       ),
     );
     expect(html).toBe(
-      '<button data-depth="4" data-material="emissive" data-emission="#7c5cff" data-depth-animated data-depth-hover="20" data-depth-press="2" data-depth-shape="alpha" data-light data-backlight="#ff3ea5" type="button">Buy</button>',
+      '<button data-depth="4" data-material="emissive" data-emission="#7c5cff" data-depth-animated data-depth-hover="20" data-depth-press="2" data-bevel="6" data-texture="leather" data-depth-shape="alpha" data-light data-backlight="#ff3ea5" type="button">Buy</button>',
     );
   });
 

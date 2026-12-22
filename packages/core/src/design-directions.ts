@@ -546,6 +546,87 @@ export const DIRECTIONS: readonly Direction[] = [
       ],
     }),
   },
+  {
+    id: "bookbinder",
+    name: "Bookbinder's bench",
+    motive: "One low lamp at the end of the bench, close enough to show the grain of the leather.",
+    suits: "Journals, archives, craft, whisky, a members' page, one thing with a cover.",
+    page: "dark",
+    elements: {
+      hero: {
+        "data-depth": "16",
+        "data-material": "plastic",
+        "data-texture": "fine leather",
+        "data-bevel": "6",
+      },
+      card: { "data-depth": "5" },
+      button: {
+        "data-depth": "5",
+        "data-depth-hover": "9",
+        "data-depth-press": "-1",
+        "data-bevel": "5",
+      },
+    },
+    avoid: "A second texture, or a paragraph on the leather. What is read goes on the cards.",
+    compose: (f) => {
+      const { h, diagonal } = measure(f);
+      return {
+        theme: "dark",
+        night: 0.25,
+        lights: [
+          {
+            type: "point",
+            // Beyond the hero's upper left corner, so its light comes along it.
+            x: Math.round(Math.max(h.x - 40, 0)),
+            y: Math.round(Math.max(h.y - 70, 0)),
+            height: 190,
+            size: 24,
+            radius: Math.round(diagonal * 0.95),
+            temperature: 2800,
+            strength: 0.55,
+            intensity: 1.15,
+            warmth: 0.3,
+          },
+          sky(0.34, { color: "#ffe0bd" }),
+        ],
+      };
+    },
+  },
+  {
+    id: "instrument-panel",
+    name: "Instrument panel",
+    motive: "Daylight from the side, across a machine's front with everything let into it.",
+    suits: "Audio, tools, dashboards with few numbers, settings, anything with switches.",
+    page: "light",
+    elements: {
+      hero: { "data-depth": "14", "data-material": "plastic", "data-bevel": "12" },
+      card: { "data-depth": "-7" },
+      field: { "data-depth": "-5" },
+      button: {
+        "data-depth": "8",
+        "data-depth-hover": "10",
+        "data-depth-press": "-2",
+        "data-bevel": "8",
+      },
+    },
+    avoid:
+      "Cutting whole sections in. Holes are for readouts and controls; a page of them is a sieve.",
+    compose: () => ({
+      theme: "light",
+      lights: [
+        {
+          type: "directional",
+          angle: 120,
+          elevation: 34,
+          softness: 0.3,
+          strength: 0.42,
+          intensity: 1.1,
+          temperature: 5000,
+        },
+        sky(0.32),
+      ],
+    }),
+  },
 ];
 
 export const DIRECTION_IDS: readonly string[] = DIRECTIONS.map((d) => d.id);

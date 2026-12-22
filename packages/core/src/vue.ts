@@ -212,6 +212,10 @@ export interface DepthProps {
   light?: boolean | string;
   /** A light hidden under the element, in this colour or bare for its own (data-backlight). */
   backlight?: boolean | string;
+  /** Px of its edge that are round (data-bevel). */
+  bevel?: number;
+  /** The grain of its surface: "linen", "leather", "hammered", "ribbed" or "plaster", with "fine" or "coarse" (data-texture). */
+  texture?: string;
   /** It shines only while hovered, focused or pressed: true for its own colour, or a colour (data-light-hover). */
   lightHover?: boolean | string;
   /** How its light comes on: "fade", "bulb" or "neon", with a delay in ms and `view` to wait until it is on screen (data-light-start). */
@@ -240,6 +244,8 @@ export const Depth = defineComponent({
     animated: Boolean,
     hover: Number,
     press: Number,
+    bevel: Number,
+    texture: String,
     shape: String as PropType<"alpha" | "text">,
     light: flag as { type: PropType<boolean | string>; default: undefined },
     backlight: flag as { type: PropType<boolean | string>; default: undefined },
@@ -260,6 +266,8 @@ export const Depth = defineComponent({
           "data-depth-animated": props.animated ? "" : undefined,
           "data-depth-hover": props.hover,
           "data-depth-press": props.press,
+          "data-bevel": props.bevel,
+          "data-texture": props.texture,
           "data-depth-shape": props.shape,
           "data-light": bare(props.light),
           "data-backlight": bare(props.backlight),

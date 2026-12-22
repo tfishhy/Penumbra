@@ -169,6 +169,10 @@ type DepthOwnProps<T extends ElementType> = {
   light?: boolean | string;
   /** A light hidden under it, a halo round its edges (data-backlight): true or a CSS colour. */
   backlight?: boolean | string;
+  /** Px of its edge that are round (data-bevel). */
+  bevel?: number;
+  /** The grain of its surface: "linen", "leather", "hammered", "ribbed" or "plaster", with "fine" or "coarse" (data-texture). */
+  texture?: string;
   /** It shines only while hovered, focused or pressed: true for its own colour, or a colour (data-light-hover). */
   lightHover?: boolean | string;
   /** How its light comes on: "fade", "bulb" or "neon", with a delay in ms and `view` to wait until it is on screen (data-light-start). */
@@ -195,6 +199,8 @@ export function Depth<T extends ElementType = "div">({
   animated,
   hover,
   press,
+  bevel,
+  texture,
   shape,
   light,
   backlight,
@@ -215,6 +221,8 @@ export function Depth<T extends ElementType = "div">({
     "data-depth-animated": animated ? "" : undefined,
     "data-depth-hover": hover,
     "data-depth-press": press,
+    "data-bevel": bevel,
+    "data-texture": texture,
     "data-depth-shape": shape === "box" ? undefined : shape,
     "data-light": flag(light),
     "data-backlight": flag(backlight),

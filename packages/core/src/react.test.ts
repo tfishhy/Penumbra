@@ -38,12 +38,22 @@ describe("<Depth> with the newer attributes", () => {
     const html = renderToString(
       createElement(
         Depth<"h1">,
-        { as: "h1", z: 6, hover: 12, press: 2, shape: "text", light: "#ffb347", backlight: true },
+        {
+          as: "h1",
+          z: 6,
+          hover: 12,
+          press: 2,
+          bevel: 6,
+          texture: "fine linen",
+          shape: "text",
+          light: "#ffb347",
+          backlight: true,
+        },
         "Studio",
       ),
     );
     expect(html).toBe(
-      '<h1 data-depth="6" data-depth-hover="12" data-depth-press="2" data-depth-shape="text" data-light="#ffb347" data-backlight="">Studio</h1>',
+      '<h1 data-depth="6" data-depth-hover="12" data-depth-press="2" data-bevel="6" data-texture="fine linen" data-depth-shape="text" data-light="#ffb347" data-backlight="">Studio</h1>',
     );
   });
 

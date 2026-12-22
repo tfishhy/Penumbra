@@ -48,11 +48,11 @@ test("moves change the scene, show in the code and the link, and start over", as
   await expect.poll(strength).toBeCloseTo(before);
   // One tab stop; the arrows choose.
   await page.getByRole("radio", { name: "Raking light" }).focus();
-  await page.keyboard.press("ArrowDown");
-  await expect(page.getByRole("radio", { name: "Morning window" })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
+  // Down to the last, and round to the first.
+  for (const name of ["Bookbinder's bench", "Instrument panel", "Morning window"]) {
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByRole("radio", { name })).toHaveAttribute("aria-checked", "true");
+  }
   expect(errors).toEqual([]);
 });
 

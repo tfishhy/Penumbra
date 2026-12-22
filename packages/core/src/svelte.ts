@@ -114,6 +114,10 @@ export interface DepthActionOptions {
   light?: boolean | string;
   /** A light hidden under it: true for its own colour, or a colour (data-backlight). */
   backlight?: boolean | string;
+  /** Px of its edge that are round (data-bevel). */
+  bevel?: number;
+  /** The grain of its surface: "linen", "leather", "hammered", "ribbed" or "plaster", with "fine" or "coarse" (data-texture). */
+  texture?: string;
   /** It shines only while hovered, focused or pressed: true for its own colour, or a colour (data-light-hover). */
   lightHover?: boolean | string;
   /** How its light comes on: "fade", "bulb" or "neon", with a delay in ms and `view` to wait until it is on screen (data-light-start). */
@@ -134,6 +138,8 @@ const ATTRIBUTES: Record<keyof DepthActionOptions, string> = {
   animated: "data-depth-animated",
   hover: "data-depth-hover",
   press: "data-depth-press",
+  bevel: "data-bevel",
+  texture: "data-texture",
   shape: "data-depth-shape",
   light: "data-light",
   backlight: "data-backlight",

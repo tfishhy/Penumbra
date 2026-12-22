@@ -167,6 +167,28 @@ const LOOKS: Record<string, Look> = {
     ],
     colors: ["#38352f", "#efe9dc", "#d8cbb0", "#2b2418", "#444038", "#b08d4c", "#1d1608"],
   },
+  bookbinder: {
+    title: "Fifty copies",
+    body: "Sewn by hand, bound in calf, and never printed again.",
+    cta: "Put my name down",
+    cards: [
+      ["Paper", "Cotton, 160 g"],
+      ["Thread", "Waxed linen"],
+      ["Ready", "In November"],
+    ],
+    colors: ["#40372f", "#f3eadc", "#6f3a20", "#fff3e2", "#57483b", "#d9b77a", "#2c1a0c"],
+  },
+  "instrument-panel": {
+    title: "Four voices, one oscillator each",
+    body: "A synthesiser with a knob for everything it does and no menu for what it doesn't.",
+    cta: "Hear it",
+    cards: [
+      ["Range", "Five octaves"],
+      ["Filter", "24 dB, ladder"],
+      ["Weight", "3.1 kg"],
+    ],
+    colors: ["#cfcac0", "#24221e", "#efeae0", "#24221e", "#bdb7aa", "#b04220", "#fff"],
+  },
   "raking-light": {
     title: "Set by hand",
     body: "Two hundred sheets of cotton paper, one colour, one pull each. You can feel every letter.",
