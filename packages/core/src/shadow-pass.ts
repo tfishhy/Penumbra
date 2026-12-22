@@ -471,10 +471,9 @@ export function createShadowPass(
   // Premultiplied "over": out = src + dst × (1 − srcAlpha). Composites the
   // shadows over whatever the canvas was cleared to (transparent, or the
   // debug tint).
-  const over: GPUBlendState = {
-    color: { dstFactor: "one-minus-src-alpha" }, // (src × 1, the default)
-    alpha: { dstFactor: "one-minus-src-alpha" },
-  };
+  // (Written in full: Chrome warns of a default left out.)
+  const both: GPUBlendComponent = { srcFactor: "one", dstFactor: "one-minus-src-alpha" };
+  const over: GPUBlendState = { color: both, alpha: both };
   // The shading pipelines come in variants, one per set of optional
   // features (haze, coloured glass, rotated slabs or uneven corners,
   // coloured lights), each compiled only once a page needs it. The shader's
