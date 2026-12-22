@@ -152,3 +152,36 @@ export async function dimLabelsInPage(input: {
   }
   return [...worst.values()].sort((a, b) => a.after - b.after);
 }
+
+export interface OwnShadow {
+  /** The element, as a selector says it. */
+  element: string;
+  /** Its own `box-shadow`, as computed. */
+  shadow: string;
+}
+
+/**
+ * Lit elements with a soft shadow of their own from some stylesheet, one of
+ * each kind: beside the one their data-depth casts it is a second, which
+ * ignores the light. Run it without the engine's own stylesheets. (A ring,
+ * which has no blur, and an inset shadow are something else.)
+ */
+export function ownShadowsInPage(): OwnShadow[] {
+  const found = new Map<string, OwnShadow>();
+  for (const el of document.querySelectorAll<HTMLElement>("[data-depth]")) {
+    if (!(Number.parseFloat(el.dataset.depth ?? "") > 0)) continue;
+    // "rgba(0, 0, 0, 0.1) 0px 10px 15px -3px, …": the colour, x, y, blur, spread.
+    const soft = getComputedStyle(el)
+      .boxShadow.split(/,(?![^(]*\))/)
+      .find((layer) => {
+        const blur = layer.match(/-?[\d.]+px/g)?.[2];
+        const clear = /rgba\([^)]*, 0\)|\/ 0\)/.test(layer);
+        return Number.parseFloat(blur ?? "0") > 0 && !clear && !layer.includes("inset");
+      });
+    if (!soft) continue;
+    const names = [...el.classList].slice(0, 3).map((c) => `.${c}`);
+    const element = el.tagName.toLowerCase() + (el.id ? `#${el.id}` : names.join(""));
+    if (!found.has(element)) found.set(element, { element, shadow: soft.trim() });
+  }
+  return [...found.values()];
+}

@@ -27,5 +27,12 @@ export {
   readableMarkup,
   type Severity,
 } from "./design-lint.ts";
-export { type DimLabel, dimLabelsInPage, type Label, labelsInPage } from "./design-look.ts";
+export {
+  type DimLabel,
+  dimLabelsInPage,
+  type Label,
+  labelsInPage,
+  type OwnShadow,
+  ownShadowsInPage,
+} from "./design-look.ts";
 export { applyMoves, MOVE_IDS, MOVES, type Move } from "./design-moves.ts";

@@ -187,7 +187,7 @@ async function openBrowser() {
 }
 
 async function checkPage(url) {
-  const { dimLabelsInPage, labelsInPage } = await design();
+  const { dimLabelsInPage, labelsInPage, ownShadowsInPage } = await design();
   const [width, height] = numbers(flags.page ?? "1280x800", 2, "page");
   const browser = await openBrowser();
   try {
@@ -212,14 +212,19 @@ async function checkPage(url) {
       [LIGHTING, SHEETS],
     );
     const plain = await shot();
+    const shadows = await page.evaluate(ownShadowsInPage);
     // Read on a page of its own: the site's CSP might not allow it there.
     const desk = await browser.newPage();
     const dim = await desk.evaluate(dimLabelsInPage, { before: plain, after: lit, labels });
-    if (flags.json) console.log(JSON.stringify(dim, null, 2));
+    if (flags.json) console.log(JSON.stringify([...dim, ...shadows], null, 2));
     else {
       for (const d of dim)
         console.log(
           `"${d.text}"  at ${d.x},${d.y}\n    contrast ${d.before}:1 as designed, ${d.after}:1 lit`,
+        );
+      for (const s of shadows)
+        console.log(
+          `${s.element}\n    has a shadow of its own (${s.shadow}) beside the one its data-depth casts: take it off.`,
         );
       console.log(
         `${labels.length} line(s) of text checked, ${
