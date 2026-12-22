@@ -1876,8 +1876,13 @@ Plan: the engine is right with component libraries now (Phases 63 to 65). What t
   - decision: this rather than a library's page in the gallery, which would need the library as a dependency to show what a picture in the docs already does.
   - **Test:** `dialog-room.spec.ts`.
 
+### Checkpoint: Phase 66
+
+- Unit: core 663, MCP 57; lint and types clean. Core and renderer 30.93 KB gzip with WebGPU, 21.70 KB without.
+- No ADR. recipes.md, frameworks.md and the skill updated.
+
 Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 to 63. So is Phase 64. So is Phase 65. So are 66.1 and 66.2. So is 66.3. Next: plan Phase 67. Notes:
-- Read CI for the last commit on `main` first.
+- Read CI for the last commit on `main` first: the full browser suite has not finished on anything since ac89acd (65.2, a change in the shadow loop). What failed in CI before it is fixed (65.5).
 - `popups.ts` marks what opens over the page and lifts bars over what scrolls under them. When a test finds something lit that it didn't mark, start there. Try a change to it on real libraries: a page for each with esbuild, outside of the repository, takes minutes.
 - `playwright test home` runs everything when the checkout is under `/home`: name files as `e2e/home.spec.ts`.
 - Nothing is half done. The core has 0.08 KB left under its budget, so room comes first if the phase touches it.
@@ -2276,3 +2281,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 66.1 · a reference for component libraries in the skill.
 - 2026-12-22 · 66.2 · the checker names Material UI's own shadows.
 - 2026-12-22 · 66.3 · a recipe: a dialog that dims the room.
+- 2026-12-22 · checkpoint: phase 66.
