@@ -35,6 +35,7 @@ import type { Quality } from "./quality.ts";
 import type { FrameStats, Renderer } from "./renderer.ts";
 import { lampPool, lightPoint, POOL_SHARE, pointShadow } from "./shadow.ts";
 import type { BounceSettings } from "./shadow-pass.ts";
+import { METAL_FACE } from "./texture-names.ts";
 import { PLAIN } from "./theme.ts";
 
 /**
@@ -2010,7 +2011,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
         opacity,
         own: token || transmission !== undefined || bevel > 0,
         bevel,
-        texture: style(el.dataset.texture),
+        // (A metal without one bows a little, and is drawn with them.)
+        texture: style(el.dataset.texture) || ((known?.metal ?? 0) > 0.5 ? METAL_FACE : ""),
         albedo,
         box: null,
         shadow: old?.shadow ?? "",

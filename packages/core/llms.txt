@@ -55,7 +55,7 @@ Every light, material and effect. Details follow in the sections below. For how 
 | --- | --- |
 | `matte` | The default: a faint rim, no glint. |
 | `gloss` | A crisp rim and a sheen that follows the light. |
-| `metal` | Highlights in the element's own colour. |
+| `metal` | Highlights in the element's own colour, and a face that runs from light to dark along the light. |
 | `brushed` | Glints stretched into streaks along the grain. |
 | `paper` | Matte, with edges that glow where light seeps through. |
 | `plastic` | Satin: a broad, soft highlight. |

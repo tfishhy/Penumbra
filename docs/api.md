@@ -45,7 +45,7 @@ Every light, material and effect, each with a picture rendered by the engine (cl
 |---|---|---|
 | `matte` | The default: a faint rim, no glint. | <a href="images/showcase-sun-light.png"><img src="images/showcase-sun-light.png" alt="matte" width="240"></a> |
 | `gloss` | A crisp rim and a sheen that follows the light. | <a href="images/closeup-lit.png"><img src="images/closeup-lit.png" alt="gloss" width="240"></a> |
-| `metal` | Highlights in the element's own colour. | <a href="images/roadmap/1.16-metal-brushed.png"><img src="images/roadmap/1.16-metal-brushed.png" alt="metal" width="240"></a> |
+| `metal` | Highlights in the element's own colour, and a face that runs from light to dark along the light. | <a href="images/roadmap/1.16-metal-brushed.png"><img src="images/roadmap/1.16-metal-brushed.png" alt="metal" width="240"></a> |
 | `brushed` | Glints stretched into streaks along the grain. | <a href="images/roadmap/3.3-brushed.png"><img src="images/roadmap/3.3-brushed.png" alt="brushed" width="240"></a> |
 | `paper` | Matte, with edges that glow where light seeps through. | <a href="images/roadmap/3.1-paper.png"><img src="images/roadmap/3.1-paper.png" alt="paper" width="240"></a> |
 | `plastic` | Satin: a broad, soft highlight. | <a href="images/roadmap/3.2-plastic.png"><img src="images/roadmap/3.2-plastic.png" alt="plastic" width="240"></a> |

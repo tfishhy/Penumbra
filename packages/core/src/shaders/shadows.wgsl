@@ -332,7 +332,7 @@ struct Glare {
 // + CAUSTIC_WIDTH: a ring CAUSTIC_WIDTH px wide just inside the shadow's
 // edge. It is sharper than the penumbra (σ × CAUSTIC_SHARP), since a lens
 // focuses, and it carries the glass's transmission and colour. The returned
-// light is added to the receiver like a highlight. Only glass pages run it
+// light is added to the receiver, as much as its colour gives back. Only glass pages run it
 // (GLASS), and only glass slabs above the receiver pay for the two covers.
 // The code (causticAt) is in caustics.wgsl, loaded the first time a page
 // has glass; caustics-stub.wgsl stands in until then.
@@ -447,7 +447,7 @@ override KNOBS: bool = false;
 // The extended materials' terms (paper, acrylic, velvet, iridescent,
 // translucent) are in matx.wgsl, loaded the first time a page uses one.
 
-// How far inside an outline the per-slab glow cap starts (roadmap 9.1):
+// How far inside an outline the per-slab glow cap is in full (roadmap 9.1):
 // past the bevel and edge glows, where a label's padding begins.
 const GLOW_CAP_INSET = 6.0;
 // Highlights at least this sharp (shininess: polished metal, chrome, sharp
@@ -714,6 +714,14 @@ fn rollOff(g: vec3f) -> vec3f {
   return min(g, vec3f(KNEE)) + (1.0 - KNEE) * (1.0 - exp(-over / (1.0 - KNEE)));
 }
 
+// Sheet metal is never quite flat: its normal leans out by BOW at the middle of
+// each side, and evenly in between, as on a very shallow dome (a radius of
+// about three times its width). Flat, all of it stood the same to a sun, and
+// brass was a plain yellow; bowed, it runs from light to dark along the light,
+// and its sheen lies on the side towards it. By the square of how much of a metal it is:
+// chrome, a mirror (0.15), stays flat, or a lamp's reflection would leave its place.
+const BOW = 0.18;
+
 fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   var lost = vec3f(0.0); // Σ w·(1 − v)·(1 − C): direct light blocked, per channel
   var weights = 0.0;     // Σ w: all the direct lights' light
@@ -749,6 +757,7 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       at = leanPoint(u32(index), s, p);
     }
     surf = surfaceAt(at, s, m, sd);
+    surf.normal = normalize(surf.normal + vec3f(toWorld(s, toLocal(s, at - slabCenter(s)) / s.rect.zw * (BOW * m.b.x * m.b.x)), 0.0));
     if (s.params.w < 0.0) {
       surf.normal = vec3f(-surf.normal.xy, surf.normal.z); // a hole's walls face inward
     }
@@ -847,7 +856,7 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       // Caustics: light the glass above focuses here (added, like a glint).
       // Only light that gets there: before 17.3 a glass card outside a
       // spotlight's cone still drew its bright ring on a dark page.
-      glint += l.color.rgb * (l.color.w * reach * beam) * causticAt(p, z, tile, l, lp);
+      glint += l.color.rgb * (l.color.w * reach * beam) * causticAt(p, z, tile, l, lp, select(u.pageColor, look.rgb, index >= 0));
     }
     if (lamp) {
       // Outside its pool, or in its shadow, the lamp's share is missing.
@@ -1053,21 +1062,26 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   // The veil (below) screens more light on top, so it shares the same cap:
   // light L then veil β lighten by 1 − (1 − L)(1 − β), which stays ≤ cap
   // while β ≤ (cap − L) / (1 − L).
-  // Glints are added on top: the cap takes away only the broad glow's excess
-  // (rollOff is increasing, so rollOff(glow + glint) ≥ rollOff(glow) and the
-  // result stays ≥ 0).
+  // Glints aren't held: the broad glow is made less, in its own hue, and they
+  // are screened over what is left, g + b (1 − g). (Its excess taken off the sum
+  // of both, a white glare on brass turned grey-green: the sum was white by
+  // then, and what came off was yellow.)
   var light = rollOff(glow + glint);
   var veilCap = 1.0;
+  // It sets in from the edge on, `held` from 0 to 1: all at once, a glossy card
+  // near a lamp at night had a frame in it, brighter by all that was held back.
   // (One that leans, or a shape, whose sd says only that p is inside: to its edge.)
-  if (index >= 0 && (leans || sd < -GLOW_CAP_INSET || (FRAME && slab(u32(index)).mask >= 0))) {
+  if (index >= 0) {
+    let held = select(smoothstep(0.0, GLOW_CAP_INSET, -sd), 1.0, leans || (FRAME && slab(u32(index)).mask >= 0));
     let cap = slabGlowCap(slab(u32(index)));
     let broad = rollOff(glow);
     var peak = max(broad.r, max(broad.g, broad.b));
     if (peak > cap) {
-      light -= broad * (1.0 - cap / peak);
+      let less = broad * mix(1.0, cap / peak, held);
+      light = less + rollOff(glint) * (1.0 - less);
       peak = cap;
     }
-    veilCap = max(cap - peak, 0.0) / max(1.0 - peak, 1e-3);
+    veilCap = mix(1.0, max(cap - peak, 0.0) / max(1.0 - peak, 1e-3), held);
   }
   var c = tinted(saturate(k), light);
   if (HUE && !(index >= 0 && m.b.w > 0.0)) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { grain, leanLight, lightOn } from "./css-texture.ts";
+import { grain, leanLight, lightOn, metalFace } from "./css-texture.ts";
 import { resolveLight } from "./light.ts";
 import { TEXTURES } from "./texture-names.ts";
 
@@ -40,5 +40,23 @@ describe("textures without WebGPU", () => {
     expect(leanLight([-0.3, 0], [x, y, z])).toBeGreaterThan(0.1);
     expect(leanLight([0.3, 0], [x, y, z])).toBeLessThan(-0.1);
     expect(leanLight([0, 0], [x, y, z])).toBeCloseTo(0);
+  });
+});
+
+describe("a metal's face", () => {
+  const angle = (css: string) => Number(/\((-?\d+)deg/.exec(css)?.[1]);
+  const alphas = (css: string) => [...css.matchAll(/\/ ([\d.]+)\)/g)].map((m) => Number(m[1]));
+  it("runs away from the light, on a square along it", () => {
+    // From the top left: down to the right.
+    expect(angle(metalFace([-0.5, -0.5, 0.7, 1], {}))).toBe(135);
+    expect(angle(metalFace([0, -0.7, 0.7, 1], {}))).toBe(180);
+    // On a wide plate it runs more nearly down: as far across is less of it.
+    expect(angle(metalFace([-0.5, -0.5, 0.7, 1], { halfW: 4, halfH: 1 }))).toBeGreaterThan(160);
+  });
+  it("is light, then dark, and level under a light straight above", () => {
+    const [light = 0, , , dark = 0] = alphas(metalFace([-0.6, -0.6, 0.5, 1], {}));
+    expect(light).toBeGreaterThan(0.05);
+    expect(dark).toBeGreaterThan(0.04);
+    expect(Math.max(...alphas(metalFace([0, 0, 1, 1], {})))).toBe(0);
   });
 });

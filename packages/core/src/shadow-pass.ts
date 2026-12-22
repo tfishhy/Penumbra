@@ -452,15 +452,13 @@ export function createShadowPass(
   // each tile's list from those boxes (bin_main).
   let boxPipeline: GPUComputePipeline | null = null;
   let binPipeline: GPUComputePipeline | null = null;
-  const compute = (label: string, entryPoint: string) =>
+  const compute = (entryPoint: string) =>
     device.createComputePipelineAsync({
-      label,
+      label: entryPoint,
       layout: "auto",
       compute: { module: binModule, entryPoint },
     });
-  track(
-    Promise.all([compute("penumbra boxes", "box_main"), compute("penumbra bin", "bin_main")]),
-  ).then(
+  track(Promise.all([compute("box_main"), compute("bin_main")])).then(
     ([box, bin]) => {
       boxPipeline = box;
       binPipeline = bin;
@@ -474,8 +472,8 @@ export function createShadowPass(
   // shadows over whatever the canvas was cleared to (transparent, or the
   // debug tint).
   const over: GPUBlendState = {
-    color: { srcFactor: "one", dstFactor: "one-minus-src-alpha" },
-    alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" },
+    color: { dstFactor: "one-minus-src-alpha" }, // (src × 1, the default)
+    alpha: { dstFactor: "one-minus-src-alpha" },
   };
   // The shading pipelines come in variants, one per set of optional
   // features (haze, coloured glass, rotated slabs or uneven corners,
@@ -492,7 +490,6 @@ export function createShadowPass(
         layout: "auto",
         vertex: { module, entryPoint: vertex },
         fragment: { module, entryPoint, targets, constants },
-        primitive: { topology: "triangle-list" },
       });
     const [direct, lowres, upsample, composite, air] = await Promise.all([
       pipeline("fs_main", [{ format, blend: over }]),
@@ -659,14 +656,13 @@ export function createShadowPass(
   let tileCapacity = 0;
   let lightingTexture: GPUTexture | null = null;
   let surfaceTexture: GPUTexture | null = null;
-  // Bilinear filtering for the composite's upsample. Clamp so the screen
-  // border reads the edge texel instead of wrapping to the opposite side.
+  // Bilinear filtering for the composite's upsample. It clamps (WebGPU's
+  // default), so the screen border reads the edge texel instead of wrapping to
+  // the opposite side.
   const lightingSampler = device.createSampler({
     magFilter: "linear",
     minFilter: "linear",
     mipmapFilter: "linear", // the masks have smaller copies
-    addressModeU: "clamp-to-edge",
-    addressModeV: "clamp-to-edge",
   });
   let bindGroups: {
     shared: GPUBindGroupEntry[];
@@ -814,24 +810,22 @@ export function createShadowPass(
     return { color: lightingTexture, surface: surfaceTexture };
   };
 
-  const getBindGroups = () => {
-    const set = pipelines;
-    if (!set || !boxPipeline || !binPipeline) throw new Error("penumbra: not ready");
-    if (!slabBuffer || !boxBuffer || !tileCountsBuffer || !tileSlabsBuffer) {
-      throw new Error("penumbra: not ready");
-    }
+  // (Asked for once the pipelines are there and every buffer is large enough:
+  // encode.)
+  const getBindGroups = (set: Pipelines, box: GPUComputePipeline, bin: GPUComputePipeline) => {
+    const whole = (buffer: GPUBuffer | null) => ({ buffer: buffer as GPUBuffer });
     // "auto" layouts contain exactly the bindings each pipeline's shaders
     // use, and a bind group must match its layout: the bin pass doesn't
     // read materials, and only the composite reads the lighting textures.
     const entries: GPUBindGroupEntry[] = [
-      { binding: 0, resource: { buffer: uniformBuffer } },
-      { binding: 1, resource: { buffer: slabBuffer } },
-      { binding: 2, resource: { buffer: tileCountsBuffer } },
-      { binding: 3, resource: { buffer: tileSlabsBuffer } },
-      { binding: 6, resource: { buffer: lightsBuffer } },
-      { binding: 12, resource: { buffer: lightShapesBuffer } },
+      { binding: 0, resource: whole(uniformBuffer) },
+      { binding: 1, resource: whole(slabBuffer) },
+      { binding: 2, resource: whole(tileCountsBuffer) },
+      { binding: 3, resource: whole(tileSlabsBuffer) },
+      { binding: 6, resource: whole(lightsBuffer) },
+      { binding: 12, resource: whole(lightShapesBuffer) },
     ];
-    const shared = [...entries, { binding: 7, resource: { buffer: materialsBuffer } }];
+    const shared = [...entries, { binding: 7, resource: whole(materialsBuffer) }];
     const shading = [
       ...shared,
       { binding: 5, resource: lightingSampler },
@@ -847,11 +841,11 @@ export function createShadowPass(
       // "auto" layouts: the box pass reads the slabs and lights, the bin
       // pass the boxes, the tile lists and the lights (which ones each
       // tile needs, roadmap 17.4).
-      boxes: group(boxPipeline, [
+      boxes: group(box, [
         ...entries.filter((e) => e.binding !== 2 && e.binding !== 3),
-        { binding: 4, resource: { buffer: boxBuffer } },
+        { binding: 4, resource: whole(boxBuffer) },
       ]),
-      bin: group(binPipeline, [...shared, { binding: 4, resource: { buffer: boxBuffer } }]),
+      bin: group(bin, [...shared, { binding: 4, resource: whole(boxBuffer) }]),
       direct: group(set.direct, shading),
       lowres: group(set.lowres, shading),
       upsample: null,
@@ -1191,8 +1185,8 @@ export function createShadowPass(
       // every pass sees these values.
       device.queue.writeBuffer(uniformBuffer, 0, uniformData);
 
-      const groups = getBindGroups();
-      const cp = encoder.beginComputePass({ label: "penumbra bin", ...timer?.writes(PASS_BIN) });
+      const groups = getBindGroups(set, box, bin);
+      const cp = encoder.beginComputePass({ ...timer?.writes(PASS_BIN) });
       // Boxes first: each dispatch sees the storage writes of the one before.
       cp.setPipeline(box);
       cp.setBindGroup(0, groups.boxes);
@@ -1235,9 +1229,9 @@ export function createShadowPass(
         strip(frame.pxPerCss * scale, lh),
         lw,
       );
-      const composite = groups.composite;
-      const upsample = groups.upsample;
-      if (!composite || !upsample) throw new Error("penumbra: not ready");
+      // (There with the lighting textures.)
+      const composite = groups.composite as GPUBindGroup;
+      const upsample = groups.upsample as GPUBindGroup;
       fullScreenPass(
         [canvas],
         { pipeline: set.upsample, group: upsample, timing: PASS_COMPOSITE },

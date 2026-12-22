@@ -2249,6 +2249,15 @@ Plan: the light itself, on whatever a page is made of. A page of odd but common 
   - decision: `--lit-` in front. `--depth` and `--light` are names pages have.
   - Done: with 1,000 cards and 4,000 other rules, 23 ms at the start and 0.1 to 0.4 ms for a hover, a class or a new element (4.5 and 2.7 ms before it asked only what can have changed).
   - **Test:** `stylesheet.spec.ts`, `css.test.ts`. Page: `/stylesheet.html`.
+- [x] **92.4 Four faults on dark pages and metal,** found on one page with every material on it, under a lamp, a tube and a sun, by day and at night:
+  - *A frame inside glossy and metal cards near a lamp at night,* with stairs for corners. The limit that keeps text readable (9.1) began 6 px in, all at once; it sets in over those 6 px now.
+  - *A lamp's glare turned grey-green on brass.* That limit took yellow off a sum that was white by then. The broad glow is made less first, and the glare laid over it.
+  - *Two thin outlines round the shadow of a pane on a dark page.* A caustic comes back in the colour of what it falls on now; from a middling grey up it is as it was.
+  - *Brass under a sun was a plain yellow.* Metals bow a little (`BOW`), as sheets do, and run from light to dark along the light.
+  - decision: metals change on existing pages. They looked like paint, which is not what the word says.
+  - Room for it in the core: checks that could never fail, debug labels and WebGPU's own defaults written out. 30.98 KB.
+  - Without WebGPU a metal's face is a gradient behind its content, worked out from the same bow (`metalFace` in `css-texture.ts`).
+  - **Test:** `glass-dark.spec.ts`, all four. Image: `92.4-metal.png`.
 
 Handoff (2026-12-22): Phases 29 to 91 are done; nothing is half done. Next: plan Phase 92, on the lighting itself (see "Scope" at the top: no more props such as paper or cut-outs). Notes:
 - What found the most on 2026-12-22 was a page of odd but common CSS (a header flush in a rounded card, a mark over two lines, a mask, every material on one shape), looked at in a screenshot. It takes minutes: a page in `apps/dev` served by `vite`, deleted afterwards.
@@ -2710,3 +2719,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 92.1 · a faded card casts a card's shadow with glass on the page too. (Its first push left pages with haze unlit for six minutes: a test near the change that is cut short by a rebuild says nothing, run it again before pushing.)
 - 2026-12-22 · 92.2 · `data-depth-shape="frame"`: a border's shadow.
 - 2026-12-22 · 92.3 · lighting in the stylesheet, `penumbra-light/css`.
+- 2026-12-22 · 92.4 · dark pages and metal: no frame inside cards at night, no outline round glass shadows, glare that keeps its colour, brass that looks like brass.

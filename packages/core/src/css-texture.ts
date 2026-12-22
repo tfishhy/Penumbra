@@ -10,7 +10,7 @@
  */
 import type { Light } from "./light.ts";
 import { shadowStep } from "./light.ts";
-import { TEXTURES, textureCode } from "./texture-names.ts";
+import { METAL_FACE, TEXTURES, textureCode } from "./texture-names.ts";
 
 type Pair = readonly [number, number];
 
@@ -97,7 +97,7 @@ export function leanLight([x, y]: Pair, [lx, ly, lz]: readonly number[]): number
 
 interface Textured {
   el: HTMLElement;
-  box: { cx: number; cy: number } | null;
+  box: { cx: number; cy: number; halfW?: number; halfH?: number } | null;
   texture: string;
 }
 
@@ -122,6 +122,34 @@ export function lightOn(lights: readonly Light[], box: Textured["box"]): number[
     best = [...to, Math.min(l.intensity, 1.5)];
   }
   return best;
+}
+
+/** BOW in shadows.wgsl: how far metal leans out at the middle of each side. */
+const BOW = 0.18;
+/** A metal's rim (MATERIALS), and RIM_SHADE of it. */
+const METAL_LIGHT = 0.8;
+const METAL_SHADE = 0.8 * 0.35;
+
+/**
+ * A metal's face, light on the side of the light and dark on the other, as a
+ * gradient (roadmap 92.5). With the normal leaning out evenly, BOW · (x / half
+ * the width, y / half the height), a light from (lx, ly) gives BOW · (lx x/w +
+ * ly y/h) more: the same along straight lines, and most and least at two
+ * corners, which is where a CSS gradient of that angle starts and ends.
+ */
+export function metalFace(
+  [lx = 0, ly = 0, , bright = 1]: readonly number[],
+  { halfW = 1, halfH = 1 }: { halfW?: number; halfH?: number },
+): string {
+  const most = BOW * (Math.abs(lx) + Math.abs(ly));
+  // The gradient runs away from the light. (Its angles go clockwise from up.)
+  const to = (Math.atan2(-lx / halfW, ly / halfH) * 180) / Math.PI;
+  // (In steps, so that like ones share a rule.)
+  const angle = (Math.round(to / 5) * 5 + 360) % 360;
+  const share = (v: number) => Math.round(v * 200) / 200;
+  const light = share(most * METAL_LIGHT * bright * 0.6); // (white, not the metal's own hue)
+  const shade = share(most * METAL_SHADE * Math.min(1.25 * bright, 1));
+  return `linear-gradient(${angle}deg, rgb(255 255 255 / ${light}), rgb(255 255 255 / 0) 50%, rgb(0 0 0 / 0) 50%, rgb(0 0 0 / ${shade}))`;
 }
 
 /** Dots to a cell, at most: a dent of 26 px needs no more of them than a pebble. */
@@ -212,13 +240,14 @@ export function createCssTextures() {
         : [];
       for (const { el, box, texture } of [...page, ...all]) {
         const code = textureCode(texture);
-        if (!code || own.has(el)) continue;
+        const metal = texture === METAL_FACE;
+        if (!(code || metal) || own.has(el)) continue;
         if (!marked.has(el) && getComputedStyle(el).backgroundImage !== "none") {
           own.add(el);
           continue;
         }
         const light = lightOn(lights, box);
-        const image = light && tile(code, light);
+        const image = light && (metal ? metalFace(light, box ?? {}) : tile(code, light));
         if (!image) continue;
         if (!rules.has(image)) rules.set(image, rules.size);
         const id = String(rules.get(image));
@@ -231,8 +260,10 @@ export function createCssTextures() {
       // of the page's that names a colour alone and so clears the image.
       const text = [...rules]
         .map(([image, id]) => {
-          const [url, rest = ""] = image.split(") ");
-          return `[${MARK}="${id}"] { background-image: ${url}) !important; background-size: ${rest.split("/ ")[1]} !important; background-repeat: repeat !important; }`;
+          const [url, rest] = image.split(/(?<=\)) (?=0 0 \/)/);
+          // (A metal's covers it once: all that isn't said is the default.)
+          const size = rest ? rest.split("/ ")[1] : "auto";
+          return `[${MARK}="${id}"] { background-image: ${url} !important; background-size: ${size} !important; background-repeat: repeat !important; }`;
         })
         .join("\n");
       const wrote =

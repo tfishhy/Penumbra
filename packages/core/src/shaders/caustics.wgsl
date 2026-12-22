@@ -5,7 +5,9 @@ const CAUSTIC_WIDTH = 3.0;
 const CAUSTIC_SHARP = 0.35;
 const CAUSTIC_GAIN = 0.5; // 0.7 at 4.1; several lights drew outline-like rings
 
-fn causticAt(p: vec2f, z: f32, tile: u32, l: Light, lp: vec2f) -> vec3f {
+const CAUSTIC_GROUND = 2.2;
+
+fn causticAt(p: vec2f, z: f32, tile: u32, l: Light, lp: vec2f, ground: vec3f) -> vec3f {
   var sum = vec3f(0.0);
   let count = tileCounts[tile] & 0xffffu; // the high bits: lights (bin.wgsl)
   for (var i = 0u; i < count; i++) {
@@ -37,7 +39,11 @@ fn causticAt(p: vec2f, z: f32, tile: u32, l: Light, lp: vec2f) -> vec3f {
       sum += f.rgb * (ring * f.w * opacity / (1.0 - f.w) * CAUSTIC_GAIN);
     }
   }
-  return sum;
+  // What it falls on gives back its own colour of it: a dark page next to
+  // nothing. (Added in full, as at first, a dark page had two thin outlines
+  // round each pane's shadow.) From a middling grey up, all of it: a caustic
+  // is far brighter than a screen's white.
+  return sum * min(ground * CAUSTIC_GROUND, vec3f(1.0));
 }
 
 // The outline's direction and falloff near a glass slab's edge.
