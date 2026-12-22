@@ -135,6 +135,14 @@ export async function drawn(page: Page, change: () => Promise<unknown>): Promise
   const since = await framesDrawn(page);
   await change();
   await waitForFrames(page, since);
+  await quiet(page);
+}
+
+/**
+ * Wait until the page has finished drawing: no shader compiling, and no new
+ * frame for half a second. Only for pages that hold still.
+ */
+export async function quiet(page: Page): Promise<void> {
   await page.evaluate(async () => {
     const scene = (
       window as unknown as {

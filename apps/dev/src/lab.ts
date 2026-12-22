@@ -8,7 +8,7 @@ import {
 } from "penumbra-light";
 
 // Light lab: the newest lighting effects on one page.
-// URL (also &parallax=0..1 with sun, &materials=1, &lift=1): ?light=cursor|lamp|area|spot|tube|element|sky|backlight|screen|time|candle|rgb|sun|overhead|edge&side=left|right|top|bottom&haze=0..1&theme=dark|light&gradient=0..1 (sky mode) (the toolbar edits them).
+// URL (also &parallax=0..1 with sun, &materials=1, &lift=1): ?light=cursor|lamp|area|spot|tube|beam|element|sky|backlight|screen|time|candle|rgb|sun|overhead|edge&side=left|right|top|bottom&haze=0..1&theme=dark|light&gradient=0..1 (sky mode) (the toolbar edits them).
 
 type Mode =
   | "cursor"
@@ -16,6 +16,7 @@ type Mode =
   | "area"
   | "spot"
   | "tube"
+  | "beam"
   | "element"
   | "backlight"
   | "screen"
@@ -32,6 +33,7 @@ let mode = (params.get("light") ?? "cursor") as Mode;
 let haze = Number(params.get("haze") ?? 0.6);
 const side = (params.get("side") ?? "left") as "left" | "right" | "top" | "bottom";
 let theme = (params.get("theme") ?? "dark") as Theme;
+let lampMoved = false;
 let lamp = { x: innerWidth * 0.36, y: innerHeight * 0.42 };
 
 // ?glare=0..1 (roadmap 9.3): every lamp glows where it hangs.
@@ -87,6 +89,22 @@ function modeLights(): LightInput[] {
           strength: 0.6,
           pulse: Number(params.get("pulse") ?? 0),
           haze,
+        },
+        sky,
+      ];
+    case "beam":
+      // Light leaving an opening near the top and spreading down the page
+      // (click to move it). ?beam={"spread":30,…} sets any of its fields.
+      return [
+        {
+          type: "beam",
+          ...(lampMoved ? lamp : { x: innerWidth * 0.5, y: innerHeight * 0.1 }),
+          opening: 130,
+          spread: 60,
+          radius: 800,
+          temperature: 3200,
+          haze,
+          ...JSON.parse(params.get("beam") ?? "{}"),
         },
         sky,
       ];
@@ -346,10 +364,11 @@ if (form) {
 
 addEventListener("click", (e) => {
   if (
-    (mode !== "lamp" && mode !== "area" && mode !== "spot" && mode !== "candle") ||
+    !["lamp", "area", "spot", "candle", "beam"].includes(mode) ||
     (e.target as Element).closest("form")
   )
     return;
   lamp = { x: e.pageX, y: e.pageY };
+  lampMoved = true;
   update();
 });

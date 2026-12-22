@@ -136,7 +136,9 @@ const MAX_MATERIALS = 16u;
 // shadows.wgsl).
 // bar: xy = direction × half length, z = half width, w = a spotlight's
 // cos(inner angle). spot: xyz = a spotlight's unit axis, w = cos(outer
-// half-angle); all 0 for other lights. See packLights() in src/light.ts.
+// half-angle); all 0 for other lights. A beam (beamPoint below): bar.xy =
+// across its opening × half its width; spot = (tan of half its spread, its
+// reach, 1, its feather): a spotlight points down, so its z is negative. See packLights() in src/light.ts.
 struct LightShape {
   bar: vec4f,
   spot: vec4f,
@@ -366,6 +368,18 @@ fn lightPoint(l: Light, index: u32, p: vec2f) -> vec2f {
     return c; // a point light
   }
   let d = p - c;
+  let spot = lightShapes[index].spot;
+  if (spot.z > 0.0) {
+    // A beam: its rays fan out from the opening, and the one that reaches p
+    // left it at the same share of its width as p is across the beam. At a
+    // px along it, the beam is H + a·tan to each side (H = half the
+    // opening), so p at b across came from the share b / (H + a·tan). That
+    // is the ray from the point where the two edges would meet behind the
+    // opening, without dividing by a spread that may be 0. beam.ts.
+    let h = sqrt(len2);
+    let a = dot(d, vec2f(-along.y, along.x)) / h;
+    return c + along * clamp(dot(d, along) / (h * (h + max(a, 0.0) * spot.x)), -1.0, 1.0);
+  }
   var q = c + along * clamp(dot(d, along) / len2, -1.0, 1.0);
   if (shape.z > 0.0) {
     // A panel: also clamp across, within ± its half width.

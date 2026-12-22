@@ -41,6 +41,11 @@ export function keyShadowDirection(
       d = [x, y];
       break;
     }
+    case "beam": {
+      const a = (key.angle * Math.PI) / 180;
+      d = [Math.sin(a), -Math.cos(a)];
+      break;
+    }
     case "overhead":
       d = [0, 1];
       break;

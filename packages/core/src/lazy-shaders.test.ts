@@ -13,6 +13,7 @@ const code = (src: string) => src.replace(/\/\/.*$/gm, "");
 const signatures = (code: string) => code.match(/^fn [^{]+/gm)?.map((s) => s.trim()) ?? [];
 
 const LAZY = [
+  "beam",
   "gobo",
   "grounded",
   "caustics",

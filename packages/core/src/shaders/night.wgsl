@@ -30,12 +30,18 @@ fn litBounce(l: Light, index: u32, p: vec2f) -> vec3f {
   var centre = lightPos(l);
   var r0 = h;
   let spot = lightShapes[index].spot;
-  if (SPOT && (spot.w != 0.0 || spot.z != 0.0)) {
+  if (SPOT && spot.z < 0.0) {
     // A spotlight's pool is where its axis meets the page, as wide as its
     // cone there (h / cos × sin: the outer half-angle's tangent × the slant).
     let down = max(-spot.z, 0.2);
     centre += spot.xy * (h / down);
     r0 = (h / down) * sqrt(max(1.0 - spot.w * spot.w, 0.0)) / max(spot.w, 0.2);
+  }
+  if (isBeam(index) && spot.y > 0.0) {
+    // A beam's is the bright start of it, a quarter of its reach along.
+    let along = lightShapes[index].bar.xy;
+    r0 = 0.25 * spot.y;
+    centre += normalize(vec2f(-along.y, along.x)) * r0;
   }
   let d = p - centre;
   let r = BOUNCE_SPREAD * r0;

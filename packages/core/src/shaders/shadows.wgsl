@@ -423,6 +423,9 @@ override GLASS: bool = false;
 // True while some light is a spotlight: only then is the cone (spotReach)
 // evaluated in the light loops.
 override SPOT: bool = false;
+// True while some light is a beam (light along the page from an opening):
+// only then are beams told from other lights in the loops.
+override BEAM: bool = false;
 // True while the sky has a gradient (AmbientLight.gradient): only then are
 // bottom bevels shaded by it.
 override SKY: bool = false;
@@ -533,8 +536,8 @@ const SKY_SHIFT = 0.3;
 // is a point lamp. See spotReach() in src/light.ts.
 fn spotReach(l: Light, index: u32, p: vec2f, z: f32) -> f32 {
   let spot = lightShapes[index].spot;
-  if (spot.w == 0.0 && spot.z == 0.0) {
-    return 1.0; // not a spotlight
+  if (spot.z >= 0.0) {
+    return 1.0; // not a spotlight (its axis points down)
   }
   let d = normalize(vec3f(p - lightPos(l), z - l.geom.z));
   return smoothstep(spot.w, lightShapes[index].bar.w, dot(d, spot.xyz));
@@ -582,6 +585,14 @@ fn shinesFrom(l: Light, index: u32, p: vec2f) -> vec2f {
     return lightPoint(l, index, p);
   }
   return lightPos(l);
+}
+
+// How much of beam `index`'s light lands at p (beamReach) is in beam.wgsl,
+// loaded the first time a page has a beam. Its fading along the page is all
+// in there, so the laws of a lamp's distance (dayPool, nightPool) are left
+// out for it.
+fn isBeam(index: u32) -> bool {
+  return BEAM && lightShapes[index].spot.z > 0.0;
 }
 
 fn slab(i: u32) -> Slab {
@@ -789,7 +800,7 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     // still a sun, so no pool.
     let lamp = lightKind(l) == KIND_POSITIONED && fract(l.params.x) < 0.1 && lightOwner(li) < 0;
     if (lamp) {
-      pool = reach * select(dayPool(l, p, z, lp), 1.0, l.params.w > 0.0);
+      pool = reach * select(dayPool(l, p, z, lp), 1.0, l.params.w > 0.0 || isBeam(li));
     }
     if (reach <= 0.0) {
       // Out of this light's range: no shadow, no highlight, but by day its
@@ -826,6 +837,12 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       // light is everything the cone leaves unshadowed.
       beam = spotReach(l, li, p, z);
     }
+    if (isBeam(li)) {
+      // As outside a spotlight's cone, the page beside a beam is in its
+      // shadow; further along it, more and more so.
+      beam = beamReach(li, p, lp);
+    }
+    let thrown = beam; // of its full light, what gets this far
     if (GOBO && lightKind(l) != KIND_AMBIENT) {
       beam *= goboAt(l, li, p, z, lp);
     }
@@ -846,8 +863,13 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     }
     if (u.night > 0.0) {
       if (lightKind(l) == KIND_POSITIONED) {
-        let e = reach * nightPool(l, p, z, lp);
-        lamps += warmFade(l.color.rgb, lightWarmth(l), e) * (l.color.w * e) * vc;
+        var e = reach * nightPool(l, p, z, lp);
+        var warm = e;
+        if (isBeam(li)) {
+          e = 1.0; // vc has the beam's own fading
+          warm = thrown;
+        }
+        lamps += warmFade(l.color.rgb, lightWarmth(l), warm) * (l.color.w * e) * vc;
       } else if (lightKind(l) == KIND_DIRECTIONAL) {
         // Moonlight (or a sun at night's edge): even light from one
         // direction, its colour × intensity, where nothing blocks it.

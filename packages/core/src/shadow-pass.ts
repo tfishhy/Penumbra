@@ -31,6 +31,7 @@ import {
   type Quality,
   type QualityLevel,
 } from "./quality.ts";
+import beamStub from "./shaders/beam-stub.wgsl?raw";
 import binSource from "./shaders/bin.wgsl?raw";
 import bloomStub from "./shaders/bloom-stub.wgsl?raw";
 import causticsStub from "./shaders/caustics-stub.wgsl?raw";
@@ -232,6 +233,8 @@ interface Features {
   glass: boolean;
   /** Some light is a spotlight: its cone is evaluated (see spotReach). */
   spot: boolean;
+  /** Some light is a beam: light along the page from an opening (see beamReach). */
+  beam: boolean;
   /** The sky has a gradient: bottom bevels are shaded. */
   sky: boolean;
   /** Some slab uses an extended material (paper, acrylic…; see isExtended). */
@@ -265,6 +268,7 @@ export const OVERRIDES = [
   "glass",
   "shaped",
   "spot",
+  "beam",
   "sky",
   "matx",
   "knobs",
@@ -338,7 +342,7 @@ export function createShadowPass(
   // Optional effects whose shader code is loaded only once a page uses
   // them (patterns: gobo.wgsl; grounded shadows: grounded.wgsl; glass
   // caustics: caustics.wgsl; highlight bloom: bloom.wgsl; haze's passes:
-  // haze.wgsl; material knobs: knobs.wgsl; glare: glare.wgsl; edges
+  // haze.wgsl; material knobs: knobs.wgsl; glare: glare.wgsl; beams: beam.wgsl; edges
   // catching a glow: rim.wgsl, with bounce light; night: night.wgsl; a glossy page's reflections: reflect.wgsl; the extended
   // materials: matx.wgsl), so they
   // don't add to every page's download; until then a stub stands in.
@@ -357,6 +361,7 @@ export function createShadowPass(
     bloom: extra(bloomStub, () => import("./shaders/bloom.wgsl?raw")),
     haze: extra(hazeStub, () => import("./shaders/haze.wgsl?raw")),
     knobs: extra(knobsStub, () => import("./shaders/knobs.wgsl?raw")),
+    beam: extra(beamStub, () => import("./shaders/beam.wgsl?raw")),
     glare: extra(glareStub, () => import("./shaders/glare.wgsl?raw")),
     rim: extra(rimStub, () => import("./shaders/rim.wgsl?raw")),
     night: extra(nightStub, () => import("./shaders/night.wgsl?raw")),
@@ -591,6 +596,8 @@ export function createShadowPass(
   let lightCount = 0;
   const warnDropped = dropWarner();
   let slabCount = 0;
+  // Some light shows on a page with nothing raised: a lamp's pool, or haze.
+  let lightsPage = false;
   // What the GPU buffer currently holds, and a scratch array for the next
   // version. They swap after each upload, so nothing is allocated per frame.
   let current = new Float32Array(0);
@@ -891,6 +898,7 @@ export function createShadowPass(
     warnDropped(packed.dropped);
     device.queue.writeBuffer(lightsBuffer, 0, lightData);
     hazeWanted = lights.some((l) => (l.haze ?? 0) > 0 && l.type !== "ambient");
+    lightsPage = hazeWanted || lights.some((l) => l.type !== "ambient" && l.type !== "directional");
     const dust = beamDust(lights);
     uniformF32[17] = dust.dust;
     uniformF32[18] = dust.time;
@@ -901,6 +909,7 @@ export function createShadowPass(
       // in the rest.
       shaped: packed.shapes.some((v, i) => v !== 0 && i % LIGHT_SHAPE_FLOATS < 3),
       spot: lights.some((l) => l.type === "spot"),
+      beam: lights.some((l) => l.type === "beam"),
       sky: lights.some((l) => l.type === "ambient" && (l.gradient ?? 0) > 0),
       glare: lights.some(
         (l) => (l.glare ?? 0) > 0 && l.type !== "ambient" && l.type !== "directional",
@@ -1091,7 +1100,10 @@ export function createShadowPass(
       const set = pipelines;
       const box = boxPipeline;
       const bin = binPipeline;
-      if (!set || !box || !bin || slabCount === 0 || (lightCount === 0 && !bounceActive())) {
+      // With nothing raised there are no shadows, but a lamp still lights
+      // the page, haze still shows, and a night is still dark.
+      const bare = slabCount === 0 && !lightsPage && !((uniformF32[16] ?? 0) > 0);
+      if (!set || !box || !bin || bare || (lightCount === 0 && !bounceActive())) {
         fullScreenPass("penumbra clear", [canvas]); // nothing to light (yet)
         return false;
       }

@@ -18,6 +18,9 @@
  *  - area: a rectangular panel (a softbox, a skylight) at a position in the
  *    document. Soft light with a broad, flat highlight; shadows sharpen for
  *    elements close to the surface below them and soften for high ones.
+ *  - beam: light that leaves an opening and spreads along the page, a wedge
+ *    (a lamp shade's mouth, a door left ajar). Shadows run away from the
+ *    opening, along the beam. See beam.ts.
  *  - ambient: light from the whole sky. Anything above a surface hides part
  *    of the sky, so the surface just around and under an element darkens:
  *    ambient occlusion, or "contact shadows".
@@ -326,7 +329,31 @@ export interface TubeLight extends PositionedLight {
   y2: number;
 }
 
+/**
+ * Light that leaves an opening and spreads along the page: bright at the
+ * opening, fading with distance, its edges sharp near it and softer further
+ * away. Unlike a `spot`, which shines down onto the page from a point and
+ * draws an oval pool, a beam runs across it, so elements in it cast their
+ * shadows away from the opening. Nothing behind the opening is lit.
+ * `radius` is how far it reaches; the maths is in beam.ts.
+ */
+export interface BeamLight extends PositionedLight {
+  type: "beam";
+  /** The middle of the opening, document CSS px. */
+  x: number;
+  y: number;
+  /** Where the light goes, CSS degrees (0 = up, 90 = right, 180 = down). */
+  angle: number;
+  /** The opening's width, CSS px. */
+  opening: number;
+  /** How far the light spreads: the angle between its two edges, degrees (0–170; 0 = a straight beam). */
+  spread: number;
+  /** How soft its edges get with distance, 0..1. */
+  feather: number;
+}
+
 export type Light =
+  | BeamLight
   | AreaLight
   | TubeLight
   | SpotLight
@@ -347,6 +374,7 @@ export type LightInput =
   | (Partial<AreaLight> & { type: "area" })
   | (Partial<SpotLight> & { type: "spot" })
   | (Partial<TubeLight> & { type: "tube" })
+  | (Partial<BeamLight> & { type: "beam" })
   | (Partial<AmbientLight> & { type: "ambient" });
 
 export const DEFAULT_LIGHT: DirectionalLight = {
@@ -447,6 +475,22 @@ export const DEFAULT_TUBE_LIGHT: TubeLight = {
   color: "#ff4fd8",
 };
 
+export const DEFAULT_BEAM_LIGHT: BeamLight = {
+  type: "beam",
+  x: 0,
+  y: 0,
+  angle: 180,
+  opening: 120,
+  spread: 50,
+  feather: 0.3,
+  height: 120,
+  size: 12,
+  radius: 700,
+  strength: 0.35,
+  intensity: 1,
+  color: "#ffffff",
+};
+
 export const DEFAULT_AMBIENT_LIGHT: AmbientLight = {
   type: "ambient",
   spread: 1,
@@ -496,6 +540,7 @@ const DEFAULTS: Record<Light["type"], Light> = {
   area: DEFAULT_AREA_LIGHT,
   spot: DEFAULT_SPOT_LIGHT,
   tube: DEFAULT_TUBE_LIGHT,
+  beam: DEFAULT_BEAM_LIGHT,
   ambient: DEFAULT_AMBIENT_LIGHT,
 };
 
@@ -611,6 +656,10 @@ export function warmFade(
  *           for an element light −(its slab index + 1).
  *   spot    xyz = a spotlight's unit axis, w = cos(outer half-angle); all
  *           0 for other lights (no cone).
+ *           A beam (BeamLight) uses both: bar.xy = across the opening ×
+ *           half its width; spot = tan(half its spread), its reach, 1 (a
+ *           spotlight's z is negative: it points down), its feather. Its
+ *           params.w stays 0: it fades along the beam, not from a centre.
  *   gobo    the light's pattern (packPattern); all 0 for none.
  */
 export const LIGHT_FLOATS = 16;
@@ -646,6 +695,27 @@ export function tubeShape(light: TubeLight): LightShape {
     c: [(light.x1 + light.x2) / 2, (light.y1 + light.y2) / 2],
     along: dx === 0 && dy === 0 ? [0.01, 0] : [dx, dy],
     halfWidth: 0,
+  };
+}
+
+/**
+ * A beam as the shader has it (BeamLight): `along` = across its opening ×
+ * half the opening's width (turned so that (-y, x) of it is the way the
+ * light goes), the tangent of half its spread, its reach (0: no end) and feather.
+ */
+export function beamShape(light: BeamLight): {
+  along: [number, number];
+  tan: number;
+  reach: number;
+  feather: number;
+} {
+  const a = (light.angle * Math.PI) / 180;
+  const half = Math.max(light.opening, 1) / 2;
+  return {
+    along: [-Math.cos(a) * half, -Math.sin(a) * half],
+    tan: Math.tan((Math.min(Math.max(light.spread, 0), 170) * Math.PI) / 360),
+    reach: Math.max(light.radius, 0),
+    feather: Math.min(Math.max(light.feather, 0), 1),
   };
 }
 
@@ -979,6 +1049,22 @@ export function packLights(
         o,
       );
       shapes.set([shape.along[0], shape.along[1], shape.halfWidth, 0], n * LIGHT_SHAPE_FLOATS);
+    } else if (light.type === "beam") {
+      const { along, tan, reach, feather } = beamShape(light);
+      out.set(
+        [
+          light.x,
+          light.y,
+          Math.max(light.height, 1),
+          0,
+          LIGHT_KIND.positioned,
+          strength,
+          Math.max(light.size, 0),
+          0,
+        ],
+        o,
+      );
+      shapes.set([...along, 0, 0, tan, reach, 1, feather], n * LIGHT_SHAPE_FLOATS);
     } else if (light.type === "spot") {
       const { axis, cosOuter, cosInner } = spotCone(light);
       out.set(

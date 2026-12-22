@@ -5,9 +5,11 @@ export { EMBOSS_STEP, embossShadows, keyShadowDirection } from "./emboss.ts";
 export {
   type AmbientLight,
   type AreaLight,
+  type BeamLight,
   type CursorLight,
   DEFAULT_AMBIENT_LIGHT,
   DEFAULT_AREA_LIGHT,
+  DEFAULT_BEAM_LIGHT,
   DEFAULT_CURSOR_LIGHT,
   DEFAULT_EDGE_LIGHT,
   DEFAULT_LIGHT,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { animateLight, FLICKER_JITTER } from "./animate-light.ts";
+import { beamPoint, beamReach } from "./beam.ts";
 import {
   type AreaLight,
   areaShape,
@@ -7,7 +8,9 @@ import {
   BACKLIGHT_HEIGHT,
   BACKLIGHT_REACH,
   BAR_HALF_LENGTH,
+  type BeamLight,
   DEFAULT_AREA_LIGHT,
+  DEFAULT_BEAM_LIGHT,
   DEFAULT_LIGHT,
   DEFAULT_SPOT_LIGHT,
   DEFAULT_TUBE_LIGHT,
@@ -613,5 +616,76 @@ describe("resolveLight's defaults", () => {
     expect(resolveLight({ type: "spot", x: 5 })).toEqual({ ...DEFAULT_SPOT_LIGHT, x: 5 });
     expect(resolveLight({})).toEqual(DEFAULT_LIGHT);
     expect(resolveLight({ type: "moon" as "point" })).toEqual(DEFAULT_LIGHT);
+  });
+});
+
+describe("beam light", () => {
+  const down: BeamLight = {
+    ...DEFAULT_BEAM_LIGHT,
+    x: 500,
+    y: 100,
+    opening: 100,
+    spread: 60,
+    radius: 800,
+  };
+  // The lit width at `d` px from the opening: between the points at half
+  // the brightness of the middle.
+  const width = (l: BeamLight, d: number) => {
+    const mid = beamReach(l, 500, 100 + d);
+    let w = 0;
+    for (let x = 0; x <= 1000; x += 0.5) if (beamReach(l, x, 100 + d) > mid / 2) w += 0.5;
+    return w;
+  };
+
+  it("is as wide as its opening plus its spread", () => {
+    for (const feather of [0, 0.3])
+      for (const d of [20, 150, 300]) {
+        const want = 100 + 2 * d * Math.tan(Math.PI / 6);
+        // The rays at the edges come further, so they are a little dimmer.
+        expect(Math.abs(width({ ...down, feather }, d) - want) / want).toBeLessThan(0.08);
+      }
+  });
+
+  it("goes the way of its angle, and lights nothing behind the opening", () => {
+    for (const [angle, dx, dy] of [
+      [0, 0, -1],
+      [90, 1, 0],
+      [180, 0, 1],
+      [270, -1, 0],
+    ] as const) {
+      const l = { ...down, angle };
+      expect(beamReach(l, 500 + dx * 100, 100 + dy * 100)).toBeGreaterThan(0.7);
+      for (const side of [0, 30, 300])
+        expect(beamReach(l, 500 - dx * 5 + dy * side, 100 - dy * 5 + dx * side)).toBe(0);
+    }
+  });
+
+  it("fades from the opening to nothing at its reach", () => {
+    const at = [2, 200, 400, 600, 800].map((d) => beamReach(down, 500, 100 + d));
+    expect(at[0]).toBeGreaterThan(0.98);
+    expect(at[2]).toBeCloseTo(0.25, 1);
+    expect(at[4]).toBe(0);
+    expect(at).toEqual([...at].sort((a, b) => b - a));
+  });
+
+  it("shines along rays from where its edges would meet", () => {
+    // Edges at 30° to each side of a 100 px opening meet 86.6 px behind it.
+    const apex = [500, 100 - 50 / Math.tan(Math.PI / 6)] as const;
+    const p = [620, 400] as const;
+    const [qx, qy] = beamPoint(down, ...p);
+    expect(qy).toBeCloseTo(100);
+    expect((qx - apex[0]) / (qy - apex[1])).toBeCloseTo((p[0] - apex[0]) / (p[1] - apex[1]));
+    // Straight: straight back to the opening.
+    expect(beamPoint({ ...down, spread: 0 }, 530, 400)[0]).toBeCloseTo(530);
+  });
+
+  it("packs apart from a spotlight, with no lamp's falloff", () => {
+    const { data, shapes } = packLights([down], null);
+    expect(data[7]).toBe(0);
+    expect([...shapes.slice(4, 8)].map((v) => Math.round(v * 100) / 100)).toEqual([
+      0.58, 800, 1, 0.3,
+    ]);
+    const spot = packLights([{ ...DEFAULT_SPOT_LIGHT, target: { x: 1e5, y: 0 } }], null);
+    expect(spot.shapes[6]).toBeLessThan(0); // points down: how the shader tells them apart
   });
 });

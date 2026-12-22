@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { type Rgb, samplePixels, waitForScene } from "./pixels.ts";
+import { quiet, type Rgb, samplePixels, waitForScene } from "./pixels.ts";
 
 // Roadmap 16.1: a lamp reads as a local light on a light page. The
 // tutorial's step 5 with the default sun kept (?sun=1): a warm lamp 220 px
@@ -16,7 +16,9 @@ const SHADOW: [number, number] = [400, 146]; // above the Profile card: the lamp
 async function sample(page: import("@playwright/test").Page, path: string) {
   await waitForScene(page, path);
   // No pointer move: the page's cursor light stays off (16.2 tests it).
-  await page.waitForTimeout(800);
+  // The lamp's colour compiles after the first frames: on a slow host a
+  // fixed wait sampled the page before it.
+  await quiet(page);
   return (await samplePixels(page, [POOL, FAR, SHADOW])) as [Rgb, Rgb, Rgb];
 }
 

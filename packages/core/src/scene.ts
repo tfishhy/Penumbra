@@ -46,7 +46,7 @@ export interface TransitionOptions {
 
 export interface SceneOptions extends OverlayOptions {
   /**
-   * The lights: directional, point, cursor, spot, area, tube, overhead,
+   * The lights: directional, point, cursor, spot, area, tube, beam, overhead,
    * edge and ambient (see light.ts). Missing fields take each type's
    * defaults. At most 8 (MAX_LIGHTS) are drawn, counting data-light and
    * data-backlight elements after these; the rest are dropped with a

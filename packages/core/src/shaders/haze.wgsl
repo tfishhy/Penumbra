@@ -114,6 +114,13 @@ fn fs_haze(@builtin(position) frag: vec4f) -> @location(0) vec4f {
       // up, would widen toward the lamp; this keeps one evaluation a cell).
       reach *= spotReach(l, li, p, z);
     }
+    if (isBeam(li)) {
+      // The beam seen in the air: as bright as where it lands. airLight's
+      // fading from a lamp's height is undone, since beamReach has a
+      // beam's own.
+      let h2 = l.geom.z * l.geom.z;
+      reach *= beamReach(li, p, lp) * (h2 + dot(p - lp, p - lp)) / h2;
+    }
     if (reach > 0.0) {
       air += airLight(p, z, l, lp, reach, noise);
     }
