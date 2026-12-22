@@ -176,3 +176,37 @@ test("a beam cut to an outline, and its glow, are the same in the worker", async
     expect(maxDiff(main, await grid(page, ".card"))).toBeLessThanOrEqual(2);
   }).toPass({ timeout: 45_000 });
 });
+
+// Roadmap 85 to 88: outlines are drawn on the page and sent over; curls are
+// worked out in the worker's shaders.
+test("cut-outs, glowing shapes and curled paper are the same in the worker", async ({ page }) => {
+  const shot = async (query: string) => {
+    await waitForScene(page, `/fixture.html?theme=light${query}`);
+    await page.evaluate(() => {
+      const stage = document.createElement("div");
+      stage.id = "odd";
+      stage.style.cssText =
+        "position:absolute;inset:0;background:#e6e0d4;display:grid;grid-template-columns:repeat(3,150px);gap:60px;padding:50px;z-index:9";
+      stage.innerHTML = `
+        <div data-depth="12" style="height:120px;background:#fff;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)"></div>
+        <div data-depth="12" style="height:120px;background:#fff;mask:radial-gradient(circle,#000 50px,#0000 51px)"></div>
+        <div data-depth="12" data-material="emissive" style="height:120px;background:#ff5a8a;clip-path:circle(40%)"></div>
+        <div data-depth="1" data-curl="22 bottom right" style="height:120px;background:#fff"></div>
+        <div data-depth="2" data-curl="14" style="height:120px;background:#fff"></div>
+        <div data-depth="12" style="height:90px;background:#fff;border-radius:50%"></div>`;
+      document.body.append(stage);
+    });
+    return page.evaluate(
+      () => (window as unknown as { penumbra: { gpu: unknown } }).penumbra.gpu !== null,
+    );
+  };
+  expect(await shot("")).toBe(true);
+  await quiet(page);
+  const main = await grid(page, "#odd");
+  // (There is something to compare: page, faces, shade and glow.)
+  expect(new Set(main.map(String)).size).toBeGreaterThan(200);
+  expect(await shot("&worker")).toBe(false); // the device is in the worker
+  await expect(async () => {
+    expect(maxDiff(main, await grid(page, "#odd"))).toBeLessThanOrEqual(3);
+  }).toPass({ timeout: 45_000 });
+});
