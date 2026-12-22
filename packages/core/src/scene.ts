@@ -152,6 +152,11 @@ export interface FloorOptions {
    * WebGPU only; costs nothing at 0.
    */
   gloss?: number;
+  /**
+   * The page's own grain, as `data-texture` gives an element one: "linen",
+   * "leather", "hammered", "ribbed" or "plaster", with "fine" or "coarse".
+   */
+  texture?: string;
 }
 
 export interface BounceOptions {
@@ -280,9 +285,7 @@ export function createScene(options: SceneOptions = {}): Scene {
   let dusk = options.time === undefined ? 1 : 0;
   let night = darkest * dusk;
   let grounded = options.grounded ?? false;
-  const glossOf = (floor: FloorOptions | undefined) =>
-    Math.min(Math.max(floor?.gloss ?? 0, 0), 1) || 0;
-  let gloss = glossOf(options.floor);
+  let floor: FloorOptions = options.floor ?? {};
   const loadPreset = (name: PresetName) => {
     const view =
       typeof window === "undefined"
@@ -757,7 +760,7 @@ export function createScene(options: SceneOptions = {}): Scene {
     renderer?.setBounce(bounce);
     renderer?.setNight(night);
     renderer?.setGrounded(grounded);
-    renderer?.setGloss(gloss);
+    renderer?.setFloor(floor);
     applyLights();
     // A GPU device lost in use (driver reset, GPU process crash): go on
     // with the CSS fallback, as without WebGPU, keeping every setting
@@ -833,8 +836,8 @@ export function createScene(options: SceneOptions = {}): Scene {
       renderer?.setGrounded(next);
     },
     setFloor(next) {
-      gloss = glossOf(next);
-      renderer?.setGloss(gloss);
+      floor = next ?? {};
+      renderer?.setFloor(floor);
     },
     setNight(next, options) {
       darkest = next;

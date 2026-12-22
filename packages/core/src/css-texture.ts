@@ -98,6 +98,8 @@ export function leanLight([x, y]: Pair, [lx, ly, lz]: readonly number[]): number
 interface Textured {
   el: HTMLElement;
   box: { cx: number; cy: number } | null;
+  /** Default: its data-texture. */
+  texture?: string;
 }
 
 /** The unit vector to the light that shows most on an element, and how bright it is; null: only sky. */
@@ -193,11 +195,23 @@ export function createCssTextures() {
   let marked = new Set<HTMLElement>();
   return {
     /** Draws every element's texture for the lights as they are. */
-    paint(all: readonly Textured[], lights: readonly Light[]) {
+    paint(all: readonly Textured[], lights: readonly Light[], floor?: string) {
       const rules = new Map<string, number>();
       const now = new Set<HTMLElement>();
-      for (const { el, box } of all) {
-        const code = textureCode(el.dataset.texture ?? "");
+      // The page's own (SceneOptions.floor) goes where its colour is: on
+      // <html> and <body>, each if it has one, else on the body, whose
+      // background the browser then paints over the whole page. A lamp is
+      // taken to be seen from the page's middle.
+      const html = document.documentElement;
+      const coloured = (el: HTMLElement) =>
+        !/, 0\)|transparent/.test(getComputedStyle(el).backgroundColor);
+      const grounds = [html, document.body].filter(coloured);
+      const box = { cx: html.scrollWidth / 2, cy: html.scrollHeight / 2 };
+      const page: Textured[] = floor
+        ? (grounds.length ? grounds : [document.body]).map((el) => ({ el, box, texture: floor }))
+        : [];
+      for (const { el, box, texture = el.dataset.texture ?? "" } of [...page, ...all]) {
+        const code = textureCode(texture);
         if (!code || own.has(el)) continue;
         if (!marked.has(el) && getComputedStyle(el).backgroundImage !== "none") {
           own.add(el);

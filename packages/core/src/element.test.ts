@@ -167,6 +167,10 @@ describe("attribute changes → scene setters", () => {
     expect(scene.setQuality).toHaveBeenCalledWith("low");
     expect(scene.setPreset).toHaveBeenCalledWith("gallery", { duration: 0 });
     expect(scene.setFloor).toHaveBeenCalledWith({ gloss: 0.25 });
+    el.setAttribute("texture", "linen");
+    expect(scene.setFloor).toHaveBeenLastCalledWith({ gloss: 0.25, texture: "linen" });
+    el.removeAttribute("texture");
+    expect(scene.setFloor).toHaveBeenLastCalledWith({ gloss: 0.25 });
     expect(scene.setNight).toHaveBeenCalledWith(1, { duration: 0 });
   });
 

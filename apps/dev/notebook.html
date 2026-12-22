@@ -12,7 +12,7 @@
       :root { color-scheme: dark; }
       * { box-sizing: border-box; }
       body { margin: 0; background: #39463f; color: #f0e8da; font: 16px/1.5 Georgia, serif; }
-      .cloth { min-height: 100vh; padding: 56px 32px; background: #39463f; display: grid; place-items: center; }
+      .cloth { min-height: 100vh; padding: 56px 32px; display: grid; place-items: center; }
       .desk { display: grid; grid-template-columns: 380px 300px; gap: 72px; align-items: center; }
       .cover { position: relative; height: 500px; padding: 44px 40px; border-radius: 8px 22px 22px 8px; background: #7b3f22; }
       h1 { margin: 0; width: max-content; font-size: 68px; line-height: 1; letter-spacing: 0.02em; color: #4d2411; }
@@ -39,9 +39,9 @@
     </style>
   </head>
   <body>
-    <penumbra-scene theme="dark" night="0.35">
+    <penumbra-scene theme="dark" night="0.35" texture="linen">
       <penumbra-light type="ambient" strength="0.3"></penumbra-light>
-      <main class="cloth" data-depth="1" data-texture="linen">
+      <main class="cloth">
         <div class="desk">
           <article class="cover" data-depth="20" data-bevel="8" data-material="plastic" data-texture="leather">
             <penumbra-light from="top" x="250" y="-10" temperature="2900" height="230" size="26" radius="1100"

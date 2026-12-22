@@ -14,6 +14,7 @@
  *
  *   theme       "light" | "dark" | "auto" | "page"   → setTheme
  *   quality     "low" | "medium" | "high" | "auto"   → setQuality
+ *   texture     "linen", "fine leather"…: the page's own grain
  *   night       0..1 (present but empty: 1)          → setNight (eased)
  *   time        "17:30", "now", or "7 20" (the day passes with the scroll)
  *                                                    → setTime
@@ -84,6 +85,7 @@ export class PenumbraSceneElement extends Base {
     "time",
     "preset",
     "gloss",
+    "texture",
     "transition",
   ];
 
@@ -118,6 +120,12 @@ export class PenumbraSceneElement extends Base {
     return { duration: Number.isFinite(ms) && ms > 0 ? ms : 0 };
   }
 
+  /** The page as a surface: this gloss, and the grain in `texture`. */
+  #floor(gloss: number) {
+    const texture = this.getAttribute("texture");
+    return texture ? { gloss, texture } : { gloss };
+  }
+
   /** `night` as it is now: less the light its switch lets in. Null: not given. */
   #night(): number | null {
     const by = this.getAttribute("night-switch");
@@ -147,7 +155,7 @@ export class PenumbraSceneElement extends Base {
     const p = preset(this.getAttribute("preset"));
     if (p) options.preset = p;
     const g = unit(this.getAttribute("gloss"), 1);
-    if (g !== null) options.floor = { gloss: g };
+    if (g !== null || this.getAttribute("texture")) options.floor = this.#floor(g ?? 0);
     if (this.#lights) options.lights = this.#lights;
     // fade-in="0" (or "false") shows the lighting at once; a number is the
     // fade's ms. Read when the scene starts (the fade only happens then).
@@ -216,9 +224,11 @@ export class PenumbraSceneElement extends Base {
         if (p) scene.setPreset(p, this.#ease());
         break;
       }
-      case "gloss": {
-        const g = value === null ? 0 : unit(value, 1);
-        if (g !== null) scene.setFloor({ gloss: g });
+      case "gloss":
+      case "texture": {
+        const raw = this.getAttribute("gloss");
+        const g = raw === null ? 0 : unit(raw, 1);
+        if (g !== null) scene.setFloor(this.#floor(g));
         break;
       }
       // "transition" is read when a change arrives: changing it eases nothing.

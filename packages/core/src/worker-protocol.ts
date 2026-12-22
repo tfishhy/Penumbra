@@ -1,6 +1,7 @@
 import type { Light } from "./light.ts";
 import type { MaskImage } from "./mask.ts";
 import type { Quality, QualityLevel } from "./quality.ts";
+import type { FloorOptions } from "./scene.ts";
 import type { BounceSettings, GpuTimings } from "./shadow-pass.ts";
 import type { Slab } from "./slab.ts";
 
@@ -41,7 +42,7 @@ export type ToWorker =
   | { type: "bounce"; bounce: BounceSettings | null }
   | { type: "night"; night: number }
   | { type: "grounded"; grounded: boolean }
-  | { type: "gloss"; gloss: number }
+  | { type: "floor"; floor: FloorOptions }
   /** Answer with `settled` once every shader asked for so far is compiled. */
   | { type: "settle" }
   | { type: "destroy" };

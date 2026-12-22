@@ -32,6 +32,7 @@ import {
 import type { FrameInfo } from "./overlay.ts";
 import type { PickView } from "./pick-lights.ts";
 import { lightingScale, lightingSize, type Quality, type QualityLevel } from "./quality.ts";
+import type { FloorOptions } from "./scene.ts";
 import beamStub from "./shaders/beam-stub.wgsl?raw";
 import bevelStub from "./shaders/bevel-stub.wgsl?raw";
 import binSource from "./shaders/bin.wgsl?raw";
@@ -102,8 +103,8 @@ export interface ShadowPass {
   setFade(fade: number): void;
   /** Elements as solid blocks (attached, contact-hardening shadows) or floating plates. */
   setGrounded(grounded: boolean): void;
-  /** How glossy the page is, 0..1: reflections of raised elements (see reflected). */
-  setGloss(gloss: number): void;
+  /** The page as a surface: how glossy (see reflected), and its grain (texture.wgsl). */
+  setFloor(floor: FloorOptions): void;
   /** The page's background colour (0..1 RGB), for coloured shadows. Default white. */
   setPageColor(rgb: readonly [number, number, number]): void;
   /** Upload one alpha mask (all its mip levels) into its atlas slot. */
@@ -361,8 +362,11 @@ export function createShadowPass(
   let packBeam: PackBeam | null = null; // with the beams' shader
   let packExtras: PackExtras | null = null;
   // What some slabs need written over their packed data, with its shader.
-  const packers: typeof import("./tilt-gpu.ts").pack[] = [];
-  const withSlabs = async (code: Promise<typeof import("./tilt-gpu.ts")>) => {
+  // (One may return the page's own grain, for the uniforms.)
+  type Packer = (slabs: readonly Slab[], data: Float32Array, floor?: string) => number | void;
+  const packers: Packer[] = [];
+  let floorTexture: string | undefined;
+  const withSlabs = async (code: Promise<{ default: string; pack: Packer }>) => {
     const m = await code;
     packers.push(m.pack);
     if (!destroyed) pass.setSlabs(lastSlabs);
@@ -950,7 +954,8 @@ export function createShadowPass(
       const grew = !slabBuffer || slabs.length > slabCapacity;
       ensureSlabCapacity(slabs.length);
       scratch = packSlabs(slabs, scratch);
-      for (const pack of packers) pack(slabs, scratch);
+      for (const pack of packers)
+        uniformF32[11] = pack(slabs, scratch, floorTexture) ?? uniformF32[11] ?? 0;
       // Element lights: re-packed only when one appears, moves or changes.
       lastSlabs = slabs;
       const lightsChanged = readElements();
@@ -967,7 +972,7 @@ export function createShadowPass(
         tilt: false,
         well: false,
         bevel: false,
-        texture: false,
+        texture: !!floorTexture,
       };
       hasEmitters = anyFixed = false;
       for (const s of slabs) {
@@ -1023,8 +1028,12 @@ export function createShadowPass(
       selectFeatures({ grounded });
     },
 
-    setGloss(gloss) {
+    setFloor({ gloss = 0, texture }) {
       uniformF32[19] = Math.min(Math.max(gloss, 0), 1);
+      if (texture !== floorTexture) {
+        floorTexture = texture;
+        pass.setSlabs(lastSlabs);
+      }
       selectFeatures({ reflect: gloss > 0 });
     },
 
@@ -1122,7 +1131,7 @@ export function createShadowPass(
       const bin = binPipeline;
       // With nothing raised there are no shadows, but a lamp still lights
       // the page, haze still shows, and a night is still dark.
-      const bare = slabCount === 0 && !lightsPage && !((uniformF32[16] ?? 0) > 0);
+      const bare = slabCount === 0 && !lightsPage && !floorTexture && !((uniformF32[16] ?? 0) > 0);
       if (!set || !box || !bin || bare || (lightCount === 0 && !bounceActive())) {
         fullScreenPass([canvas]); // nothing to light (yet)
         return false;

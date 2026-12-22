@@ -117,3 +117,31 @@ test("without WebGPU a texture is behind the text, lit from where the light is",
   await expect(cover).not.toHaveAttribute("data-penumbra-grain", /./);
   expect(await image()).toBe("none");
 });
+
+for (const query of ["", "&renderer=css"])
+  test(`the page itself takes a grain, and gives it back${query}`, async ({ page }) => {
+    await waitForScene(page, `/lab.html?light=sun&theme=light&haze=0${query}`);
+    const floor = (texture?: string) =>
+      page.evaluate((texture) => {
+        document.querySelector(".stage")?.replaceChildren(); // nothing raised: the page alone
+        document.querySelector("#toolbar")?.remove();
+        (
+          window as unknown as { penumbra: { setFloor(f: { texture?: string }): void } }
+        ).penumbra.setFloor(texture ? { texture } : {});
+      }, texture);
+    const row = async () =>
+      spread(
+        (
+          await samplePixels(
+            page,
+            Array.from({ length: 160 }, (_, k): [number, number] => [300 + k, 300]),
+          )
+        ).map(([r]) => r),
+      );
+    await floor();
+    await expect.poll(row).toBeLessThan(1);
+    await floor("coarse linen");
+    await expect.poll(row, { timeout: 30_000 }).toBeGreaterThan(1.5);
+    await floor();
+    await expect.poll(row, { timeout: 30_000 }).toBeLessThan(1);
+  });

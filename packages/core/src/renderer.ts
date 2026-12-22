@@ -1,5 +1,6 @@
 import type { Light } from "./light.ts";
 import type { Quality, QualityLevel } from "./quality.ts";
+import type { FloorOptions } from "./scene.ts";
 import type { BounceSettings, GpuTimings } from "./shadow-pass.ts";
 import type { Slab } from "./slab.ts";
 
@@ -81,8 +82,8 @@ export interface Renderer {
   setNight(night: number): void;
   /** Elements as solid blocks or floating plates (SceneOptions.grounded). */
   setGrounded(grounded: boolean): void;
-  /** How glossy the page is, 0..1 (SceneOptions.floor.gloss). */
-  setGloss(gloss: number): void;
+  /** The page as a surface (SceneOptions.floor). */
+  setFloor(floor: FloorOptions): void;
   /** Manual mode: replace all slabs. */
   setSlabs(slabs: readonly Slab[]): void;
   stats(): SceneStats;

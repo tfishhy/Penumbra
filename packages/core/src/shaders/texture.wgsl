@@ -49,17 +49,21 @@ fn grainSlope(q: vec2f) -> vec2f {
 }
 
 fn grainAt(i: i32, p: vec2f) -> vec2f {
-  if (i < 0) {
-    return vec2f(0.0);
+  // The page's own (i = −1), or the slab's.
+  var code = u32(u.ground);
+  var at = p;
+  var s: Slab;
+  s.rot = vec2f(1.0, 0.0);
+  if (i >= 0) {
+    code = u32(slabs[i].params.z / 1048576.0);
+    s = slab(u32(i));
+    at = toLocal(s, p - slabCenter(s));
   }
-  let code = u32(slabs[i].params.z / 1048576.0);
   if (code == 0u) {
     return vec2f(0.0);
   }
   let kind = (code - 1u) % 5u;
   let size = array<f32, 3>(1.0, 0.6, 1.8)[(code - 1u) / 5u];
-  let s = slab(u32(i));
-  let at = toLocal(s, p - slabCenter(s));
   // How many px one thread, pebble or dent takes, and how steep it is.
   let px = size * array<f32, 5>(5.0, 10.0, 26.0, 9.0, 16.0)[kind];
   let q = at / px;

@@ -1763,9 +1763,10 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   // Surfaces with a grain (css-texture.ts), loaded with the page's first.
   let textures: ReturnType<typeof import("./css-texture.ts").createCssTextures> | null = null;
   let texturesLoading = false;
+  let floorTexture: string | undefined;
   const paintTextures = () => {
-    if (textures) textures.paint(lit, lights);
-    else if (!texturesLoading && lit.some((e) => e.el.dataset.texture)) {
+    if (textures) textures.paint(lit, lights, floorTexture);
+    else if (!texturesLoading && (floorTexture || lit.some((e) => e.el.dataset.texture))) {
       texturesLoading = true;
       import("./css-texture.ts").then(
         (m) => {
@@ -2072,9 +2073,11 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     setGrounded() {
       // CSS box-shadows stay plates.
     },
-    setGloss(next) {
+    setFloor(next) {
       const was = gloss;
-      gloss = Math.min(Math.max(next, 0), 1) || 0;
+      gloss = Math.min(Math.max(next.gloss ?? 0, 0), 1) || 0;
+      floorTexture = next.texture;
+      paintTextures();
       if (gloss === was) return;
       scan(); // sets or clears each element's reflection
       write();

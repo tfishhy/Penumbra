@@ -130,7 +130,7 @@ Fine control, each 0..1: `data-roughness`, `data-metalness`, `data-transmission`
 
 The edge: `data-bevel="8"` rounds it over that many px. A key or a chunky button takes 6 to 12; a knob, half its width (then it is a ball); a cut-in tray or slot becomes a bowl. For things you press or hold, not for cards of text: the label has to stay on the flat part. One kind of round edge on a page.
 
-The grain: `data-texture="linen"`, `leather`, `hammered`, `ribbed` or `plaster`, with `fine` or `coarse`. It is relief, not a picture: light from the side shows it, light from above doesn't, so give it a low sun (30° to 40°) or a lamp beside it. One texture on a page, on the thing the page is about or the ground everything lies on, and with a reason: a notebook is leather, a menu is linen. Short labels on it, no paragraphs. Give the element a plain colour, not a gradient: without WebGPU the grain takes the place of a background image.
+The grain: `data-texture="linen"`, `leather`, `hammered`, `ribbed` or `plaster`, with `fine` or `coarse`. It is relief, not a picture: light from the side shows it, light from above doesn't, so give it a low sun (30° to 40°) or a lamp beside it. One texture on a page, on the thing the page is about or the ground everything lies on, and with a reason: a notebook is leather, a menu is linen. Short labels on it, no paragraphs. For the ground everything lies on: `texture="linen"` on `<penumbra-scene>`, or `floor: { texture: "linen" }`. Give the element a plain colour, not a gradient: without WebGPU the grain takes the place of a background image.
 
 ## Lights
 

@@ -240,8 +240,8 @@ export async function createWorkerRenderer(
       send({ type: "grounded", grounded });
       invalidate();
     },
-    setGloss(gloss) {
-      send({ type: "gloss", gloss });
+    setFloor(floor) {
+      send({ type: "floor", floor });
       invalidate();
     },
     setSlabs(slabs) {

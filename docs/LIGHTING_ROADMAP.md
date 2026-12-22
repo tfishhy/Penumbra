@@ -2009,11 +2009,24 @@ Plan: what Phases 67 to 73 made, tried where it wasn't made for.
 - [x] **74.2 In a worker, and on a scroll.** All of it drawn in a worker is within 3 levels in 255 of the page's own. A textured card at five places of a scroll is the same to 1 level: the grain holds still.
 - [x] **74.3 Nothing changed for pages without them.** Four pages (a lamp, the materials, a dark page, a glow) before Phase 67 and now: the same to the last pixel.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 to 63. So is Phase 64. So is Phase 65. So are Phases 66 to 71. So are Phases 72 to 74. Next: plan Phase 75. Notes:
+## Phase 75 — The ground itself
+
+Plan: the notebook of 70.4 lay on a cloth that had to be an element as large as the page. The page is a surface already (`floor: { gloss }`): let it have a grain.
+
+- [x] **75.1 `floor: { texture }`,** and `texture` on `<penumbra-scene>`; the bindings take it as they take `gloss`. In both renderers. Under a lamp the relief runs out from it on all sides.
+  - decision: one value for the page, in a uniform that was padding. The page is lit for it only while it has one.
+  - **Test:** `texture.spec.ts`, "the page itself takes a grain"; `element.test.ts`; `texture-gpu.test.ts`.
+
+### Checkpoint: Phases 74 and 75
+
+- Unit: core 719, MCP 58; lint and types clean. Core and renderer 30.90 KB gzip with WebGPU, 22.12 KB without.
+- No ADR. api.md, frameworks.md, recipes.md and the skill updated.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 to 63. So is Phase 64. So is Phase 65. So are Phases 66 to 71. So are Phases 72 to 75. Next: plan Phase 76. Notes:
 - Read CI for the last commit on `main` first: the full browser suite has not finished on anything since ac89acd (65.2, a change in the shadow loop). What failed in CI before it is fixed (65.5).
 - `popups.ts` marks what opens over the page and lifts bars over what scrolls under them. When a test finds something lit that it didn't mark, start there. Try a change to it on real libraries: a page for each with esbuild, outside of the repository, takes minutes.
 - `playwright test home` runs everything when the checkout is under `/home`: name files as `e2e/home.spec.ts`.
-- Nothing is half done. The core has 0.15 KB left under its budget.
+- Nothing is half done. The core has 0.10 KB left under its budget.
 - What cost a lot to find on 2026-12-22: in WGSL `select()` runs both sides, so guard costly code with `if`; `gpu` in `stats()` is the last frame drawn, so change something before each reading; a page's canvas is not finished when its frame is counted (`quiet` and `advance` in `e2e/pixels.ts` wait for the GPU).
 - Try new work on real libraries, not only on test pages: Shoelace and Material showed most of the faults of Phases 54 and 62.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
@@ -2425,3 +2438,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 72.1, 72.2 · two directions with the new shapes; bevel and texture in the bindings.
 - 2026-12-22 · 73.1 · textures without WebGPU. checkpoint: phases 72 and 73.
 - 2026-12-22 · 74.1 to 74.3 · the new shapes on component libraries, in a worker, on a scroll; pages without them are the same pixel by pixel.
+- 2026-12-22 · 75.1 · the page itself takes a texture. checkpoint: phases 74 and 75.

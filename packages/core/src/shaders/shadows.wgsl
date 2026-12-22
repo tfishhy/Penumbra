@@ -772,7 +772,7 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   if (leans) {
     surf.normal = normalize(surf.normal + vec3f(lean, 0.0));
   }
-  let highlights = index >= 0 && (surf.steepness > 0.0 || m.a.z > 0.0 || leans);
+  let highlights = leans || (index >= 0 && (surf.steepness > 0.0 || m.a.z > 0.0));
   // Only the lights this tile needs (tileLights in bin.wgsl), one loop
   // trip each: the lowest set bit is the next light, then it is cleared.
   var visit = (tileCounts[tile] >> 16u) & 0xffu;

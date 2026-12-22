@@ -149,8 +149,8 @@ addEventListener("message", (event: MessageEvent<ToWorker>) => {
         shadows?.setGrounded(message.grounded);
         dirty = true;
         return;
-      case "gloss":
-        shadows?.setGloss(message.gloss);
+      case "floor":
+        shadows?.setFloor(message.floor);
         dirty = true;
         return;
       case "settle":

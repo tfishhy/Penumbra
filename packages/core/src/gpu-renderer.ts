@@ -264,8 +264,8 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
       tell("setGrounded", grounded);
       changed();
     },
-    setGloss(gloss) {
-      tell("setGloss", gloss);
+    setFloor(floor) {
+      tell("setFloor", floor);
       changed();
     },
     setSlabs(slabs) {

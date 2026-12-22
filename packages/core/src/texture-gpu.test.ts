@@ -23,7 +23,8 @@ it("packs it over the flag, the glow cap and the floor, which stay exact", () =>
   };
   const slabs = [{ ...slab, floor: 5000, texture: "coarse plaster" }];
   const data = packSlabs(slabs);
-  pack(slabs, data);
+  expect(pack(slabs, data)).toBe(0);
+  expect(pack([], data, "fine linen")).toBe(6); // the page's own
   const z = data[6] ?? 0;
   expect(Math.floor(z / 2 ** 20)).toBe(15);
   expect(Math.floor(z / 512) % 2048).toBe(2047);

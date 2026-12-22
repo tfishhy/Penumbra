@@ -34,6 +34,8 @@ struct Uniforms {
   // the fluence texture; bounceGain = veil strength, 0 when off.
   bounceScale: vec2f,
   bounceGain: f32,
+  // The page's own grain (texture.wgsl): a code as a slab's, 0 for none.
+  ground: f32,
   // The page's background colour (0..1 RGB; white if unknown): coloured
   // shadows are made exact for it (see tinted() in shadows.wgsl).
   pageColor: vec3f,

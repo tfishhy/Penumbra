@@ -26,7 +26,7 @@ function fakeRenderer(kind: string) {
     setQuality: () => {},
     setBounce: () => {},
     setGrounded: () => {},
-    setGloss: () => {},
+    setFloor: () => {},
     setSlabs: () => {},
     stats: () => {
       throw new Error("unused");
