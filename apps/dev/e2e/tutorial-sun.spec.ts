@@ -14,7 +14,17 @@ const FAR: [number, number] = [100, 680]; // the page's bottom-left corner
 
 async function sample(page: import("@playwright/test").Page, path: string) {
   await waitForScene(page, path);
-  await page.waitForTimeout(800); // no pointer move: the cursor stays off
+  // (No pointer move: the cursor stays off.) The lamp comes on when its code
+  // is there, which on a slow machine takes longer than any fixed wait.
+  await expect
+    .poll(
+      async () => {
+        const [pool, far] = await samplePixels(page, [POOL, FAR]);
+        return luma(pool ?? [0, 0, 0]) - luma(far ?? [0, 0, 0]);
+      },
+      { timeout: 30_000 },
+    )
+    .toBeGreaterThan(6);
   // Just below the first card's bottom edge, near its right end: under the
   // sun's shadow (it falls toward 135°, down and right), clear of the lamp's.
   const below = await page.evaluate(() => {

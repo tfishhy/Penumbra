@@ -16,6 +16,18 @@ A library's components take `data-depth` like any element: write it on the compo
 | Bootstrap | `<div class="card" data-depth="8">` | `<button class="btn btn-primary" data-depth="4">` | None, without the class `shadow`. |
 | Shoelace, Material Web, Ionic | `<sl-card data-depth="8">` | `<md-filled-button data-depth="4">` | In the shadow root: `sl-card::part(base) { box-shadow: none }`, `--md-fab-container-elevation: 0`. |
 
+**Controls.** A library's slider, switch and tabs are made of real elements, so they can be cut in and stand out, which a plain `<input type="range">` can't. Tried on Radix (the same parts as shadcn/ui's) and Material UI:
+
+| | Radix | Material UI |
+|---|---|---|
+| Slider | `<Slider.Track data-depth="-5">`, `<Slider.Thumb data-depth="6" data-bevel="14">` | `<Slider slotProps={{ rail: { "data-depth": -5 }, thumb: { "data-depth": 6, "data-bevel": 14 } }}>`, and `"&::before": { boxShadow: "none" }` on its thumb |
+| Switch | `<Switch.Root data-depth="-6">`, `<Switch.Thumb data-depth="9" data-bevel="13">` | `<Switch slotProps={{ track: { "data-depth": -6 }, thumb: { "data-depth": 3, "data-bevel": 13 } }}>`, and `boxShadow: "none"` on its thumb |
+| Tabs, toggles | `<Tabs.List data-depth="-5">`, `<Tabs.Trigger data-depth={active ? 8 : undefined} data-bevel={5}>` | `<ToggleButtonGroup data-depth="-5">`, `<ToggleButton data-depth={active ? 8 : undefined} data-bevel={5}>` |
+| Field | `data-depth="-4"` on the input | `<TextField variant="filled" slotProps={{ input: { disableUnderline: true, "data-depth": -4 } }}>` |
+| Progress | `<Progress.Root data-depth="-6">` | `<LinearProgress data-depth="-5">` |
+
+A thumb counts from what it is *in*. Radix's switch has it in the track, 6 px down, so it takes 9 to stand 3 out; Material UI's lies beside its track, and takes 3. The bevel is half its width, for a ball. Give the track an opaque colour darker than the card.
+
 **In React,** put `<DepthProvider>` once round the app, beside the library's own provider, not inside a page or a dialog.
 
 **A height of your own for a menu or a dialog** goes on its panel: `<Menu slotProps={{ paper: { "data-depth": 16 } }}>` in Material UI, `<DropdownMenu.Content data-depth="16">` in Radix.

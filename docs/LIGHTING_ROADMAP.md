@@ -2001,7 +2001,15 @@ Plan: the fallback has the holes and the round edges, and every surface in it is
 - Core and renderer 30.85 KB gzip with WebGPU, 22.11 KB without.
 - No ADR. HOW_IT_WORKS, api.md, recipes.md, REBRIEF and the skill updated.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 to 63. So is Phase 64. So is Phase 65. So are Phases 66 to 71. So are Phases 72 and 73. Next: plan Phase 74. Notes:
+## Phase 74 — The new shapes in other people's pages
+
+Plan: what Phases 67 to 73 made, tried where it wasn't made for.
+
+- [x] **74.1 Controls of component libraries.** Sliders, switches, tabs, fields, progress bars and checkboxes of Radix and Material UI, with and without WebGPU: right with nothing changed in the engine. What to write for each is in the skill's [libraries.md](../packages/skill/penumbra-depth/reference/libraries.md), with a [picture](images/roadmap/74.1-library-controls.png) in frameworks.md.
+- [x] **74.2 In a worker, and on a scroll.** All of it drawn in a worker is within 3 levels in 255 of the page's own. A textured card at five places of a scroll is the same to 1 level: the grain holds still.
+- [x] **74.3 Nothing changed for pages without them.** Four pages (a lamp, the materials, a dark page, a glow) before Phase 67 and now: the same to the last pixel.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 to 63. So is Phase 64. So is Phase 65. So are Phases 66 to 71. So are Phases 72 to 74. Next: plan Phase 75. Notes:
 - Read CI for the last commit on `main` first: the full browser suite has not finished on anything since ac89acd (65.2, a change in the shadow loop). What failed in CI before it is fixed (65.5).
 - `popups.ts` marks what opens over the page and lifts bars over what scrolls under them. When a test finds something lit that it didn't mark, start there. Try a change to it on real libraries: a page for each with esbuild, outside of the repository, takes minutes.
 - `playwright test home` runs everything when the checkout is under `/home`: name files as `e2e/home.spec.ts`.
@@ -2416,3 +2424,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 71.1 · seven controls to copy. checkpoint: phase 71.
 - 2026-12-22 · 72.1, 72.2 · two directions with the new shapes; bevel and texture in the bindings.
 - 2026-12-22 · 73.1 · textures without WebGPU. checkpoint: phases 72 and 73.
+- 2026-12-22 · 74.1 to 74.3 · the new shapes on component libraries, in a worker, on a scroll; pages without them are the same pixel by pixel.

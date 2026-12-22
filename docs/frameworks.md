@@ -183,6 +183,10 @@ Menus, selects, date pickers, dialogs, drawers and toasts need nothing. Librarie
 - **The library's own shadow** stays under the light, a second one. Take it off if it shows: `elevation={0}`, `shadow="none"`, or `box-shadow: none`.
 - **To leave one alone,** put `data-unlit` on it, or on something it is in.
 
+**Their controls** can be cut in and stand out: a slider's track and thumb, a switch, tabs, a field take `data-depth` below 0 and `data-bevel` like any element, and stay as they are for the keyboard and a screen reader.
+
+![Radix and Material UI: a slider, a switch, tabs, a progress bar and a field, cut into their cards](images/roadmap/74.1-library-controls.png)
+
 What to write for each library, and how to take its own shadow off, is in [a table for the assistants](https://github.com/tfishhy/Penumbra/blob/main/packages/skill/penumbra-depth/reference/libraries.md), and good for people too.
 
 ## Web components and design systems
