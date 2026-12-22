@@ -37,12 +37,12 @@ describe("tiled light culling", () => {
   const read = (name: string) => readFileSync(new URL(name, shaders), "utf8");
   it("bins each tile's lights above its slab count", () => {
     expect(body("bin_main")).toMatch(
-      /tileCounts\[tile\] = count \| \(tileLights\(lo, hi\) << 16u\)/,
+      /tileCounts\[tile\] = count \| \(tileLights\(lo, hi\) << 16u\) \| \(edges << 24u\)/,
     );
   });
   it("shades only the tile's lights, one loop trip each", () => {
     const shade = read("shadows.wgsl");
-    expect(shade).toMatch(/var visit = tileCounts\[tile\] >> 16u;/);
+    expect(shade).toMatch(/var visit = \(tileCounts\[tile\] >> 16u\) & 0xffu;/);
     expect(shade).toMatch(/let li = firstTrailingBit\(visit\);/);
     expect(shade).not.toMatch(
       /for \(var li = 0u; li < u\.lightCount; li\+\+\) \{\n {4}let l = lights\[li\];\n {4}let lp = shinesFrom/,
@@ -60,5 +60,25 @@ describe("tiled light culling", () => {
       expect(src, name).not.toMatch(/let count = tileCounts\[tile\];/);
       expect(src, name).toMatch(/tileCounts\[tile\] & 0xffffu/);
     }
+  });
+});
+
+// Roadmap 27.2, 27.3: no pixel pays for shading it doesn't show.
+describe("shading only what is shown", () => {
+  const shade = readFileSync(new URL("shaders/shadows.wgsl", import.meta.url), "utf8");
+  const entry = (name: string) => {
+    const start = shade.indexOf(`fn ${name}(`);
+    return shade.slice(start, shade.indexOf("\n}\n", start));
+  };
+  it("interpolates in a shader that carries none of the shading", () => {
+    expect(entry("fs_upsample")).toMatch(/upsampled\(uv\)/);
+    expect(entry("fs_upsample")).not.toMatch(/shade|receiverAt/);
+  });
+  it("leaves out texels that are never read, before shading them", () => {
+    const lowres = entry("fs_lowres");
+    const skip = lowres.indexOf("vec4f(MIXED");
+    expect(skip).toBeGreaterThan(0);
+    expect(lowres.indexOf("shade(p")).toBeGreaterThan(skip);
+    expect(lowres).not.toMatch(/shadeExact\(/);
   });
 });

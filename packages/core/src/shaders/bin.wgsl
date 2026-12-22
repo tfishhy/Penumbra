@@ -30,6 +30,40 @@ fn box_main(@builtin(global_invocation_id) id: vec3u) {
   slabBoxes[id.x] = influenceBox(slabFrameAt(id.x));
 }
 
+// Which quarters of a tile (bit 0 top left, 1 top right, 2 and 3 below) the
+// outline of slab s passes near enough for fs_lowres to mark a texel MIXED
+// that one of the quarter's pixels interpolates: only there does the
+// composite have to shade (fs_composite). It may say yes too often, never
+// too rarely. See edgeCells() in src/tiles.ts.
+//
+// A texel is MIXED within 1 lighting px + the bevel of an outline, and a
+// pixel reads texels up to 1 px away along each axis: so take the quarter
+// grown by a texel, and ask whether any point of it is that close. A rounded
+// box's distance grows with |x| and |y| from its centre, so over a box of
+// points it is least at the point nearest the centre along both axes, and
+// most at the farthest: the outline is near unless even the nearest point is
+// outside by more than the reach, or even the farthest is inside by more.
+fn edgeCells(s: Slab, lo: vec2f, size: f32, texel: f32, bevel: f32) -> u32 {
+  let reach = texel + bevel;
+  let half = rotatedExtent(s, vec2f(0.25 * size + texel));
+  var cells = 0u;
+  for (var q = 0u; q < 4u; q++) {
+    let mid = lo + size * (vec2f(0.25) + 0.5 * vec2f(f32(q & 1u), f32(q >> 1u)));
+    let local = toLocal(s, mid - slabCenter(s));
+    let near = max(abs(local) - half, vec2f(0.0));
+    let far = abs(local) + half;
+    // Uneven corners: the sharpest reaches furthest out, the roundest leaves
+    // the most outside.
+    let sharp = min(min(s.corners.x, s.corners.y), min(s.corners.z, s.corners.w));
+    let round = max(max(s.corners.x, s.corners.y), max(s.corners.z, s.corners.w));
+    // An alpha shape's outline can be anywhere in its box.
+    if (sdRoundedBox(near, s.rect.zw, sharp) < reach && (s.mask >= 0 || sdRoundedBox(far, s.rect.zw, round) > -reach)) {
+      cells |= 1u << q;
+    }
+  }
+  return cells;
+}
+
 // Pass 2: one invocation per tile, reading the boxes.
 
 @compute @workgroup_size(8, 8)
@@ -44,15 +78,28 @@ fn bin_main(@builtin(global_invocation_id) id: vec3u) {
   let lo = vec2f(id.xy) * size + u.scroll;
   let hi = lo + size;
 
+  let texel = 1.0 / u.pxPerCss;
+  var bevel = 0.0; // the widest among the tile's slabs (it widens MIXED)
   var count = 0u;
   for (var i = 0u; i < u.slabCount && count < MAX_PER_TILE; i++) {
     let b = slabBoxes[i];
     if (b.x <= hi.x && lo.x <= b.z && b.y <= hi.y && lo.y <= b.w) {
       tileSlabs[tile * MAX_PER_TILE + count] = i;
       count++;
+      bevel = max(bevel, materialOf(lookOf(i)).a.y);
     }
   }
-  tileCounts[tile] = count | (tileLights(lo, hi) << 16u);
+  // The outlines near each quarter of the tile, for the composite. Needs the
+  // widest bevel, so after the list; two texels wider than the tile, since
+  // that is how far outside it an outline can matter (edgeCells).
+  var edges = 0u;
+  for (var i = 0u; i < u.slabCount; i++) {
+    let b = slabBoxes[i];
+    if (b.x <= hi.x + 2.0 * texel && lo.x - 2.0 * texel <= b.z && b.y <= hi.y + 2.0 * texel && lo.y - 2.0 * texel <= b.w) {
+      edges |= edgeCells(slabFrameAt(i), lo, size, texel, bevel);
+    }
+  }
+  tileCounts[tile] = count | (tileLights(lo, hi) << 16u) | (edges << 24u);
 }
 
 // Tiled light culling (roadmap 17.4): which lights the tile's pixels need

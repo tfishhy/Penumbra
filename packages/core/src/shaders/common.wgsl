@@ -54,6 +54,8 @@ struct Uniforms {
   // How much of the lighting is shown, 0..1: the load fade (SceneOptions
   // .fadeIn) ramps it up once; 1 otherwise. Applied in dither().
   fade: f32,
+  // The canvas's size in its own pixels (vs_edges).
+  canvas: vec2f,
 }
 
 // One light; see LIGHT_FLOATS in src/light.ts for the packing.

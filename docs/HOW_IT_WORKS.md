@@ -439,3 +439,11 @@ When less is left, the canvas moves and puts all its spare height in front: 256 
 **What "bolder" means.** Lighting people talk about key and fill: the main light, and what softens its shadows. Here the key is the strongest light that isn't the sky, and the sky is the fill. Most of what people call dramatic or calm is the ratio of the two, so `bolder` strengthens and lowers the key (lower means longer shadows) and takes fill away, and `quieter` does the opposite. At night the fill never drops below 0.24, where muted text can still be read.
 
 **When a pattern stops being one.** Window panes hang d px above the page and blur like any shadow from there: σ = softness · d under a sun, size · d / (h − d) under a lamp at h. Past a quarter of a cell the shapes run together, so the critique reports σ / cell > 0.25, and `softer` stops there.
+
+## Only the shading that shows (Phase 27)
+
+**Two draws for the composite.** At medium and low quality, light is worked out on a ½- or ¼-size texture and stretched back over the page. Away from edges a pixel only blends the four texels around it; at an edge that would smear one surface's light onto another, so the pixel is shaded from scratch. Both used to be one shader with an early exit, but a GPU sets aside room for the whole shader whichever way a pixel goes. Now a shader of a few lines covers the canvas, and the full one is drawn only where an outline is near.
+
+**Finding those places.** The pass that sorts slabs into 16 × 16-texel tiles also asks, for each quarter of a tile: does an outline pass within reach? A rounded box's signed distance grows with |x| and |y| from its centre. So over a square of points it is smallest at the point nearest the centre and largest at the farthest, and two distances settle it: if even the nearest point is well outside, or even the farthest is well inside, no outline comes near. It may say yes too often, which costs a little; saying no wrongly would leave a hole, so a test checks 400 random slabs texel by texel.
+
+**Texels nobody reads.** The stretch never uses a texel beside an edge, so that texel isn't shaded at all.

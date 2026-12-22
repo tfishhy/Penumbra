@@ -9,6 +9,7 @@
  */
 
 import { MAX_SHADOW_SCALE } from "./light.ts";
+import { sdRoundedBox } from "./sdf.ts";
 
 /** Tile edge length, in lighting-buffer pixels. */
 export const TILE_SIZE = 16;
@@ -152,4 +153,31 @@ export function tileLightMask(tile: Box, lights: readonly TileLight[], night: nu
     mask |= 1 << i;
   }
   return mask;
+}
+
+/**
+ * Which quarters of a tile (bit 0 top left, 1 top right, 2 and 3 below) the
+ * outline of an unrotated slab passes near enough for the composite to shade
+ * some of their pixels itself (edgeCells in bin.wgsl, which explains it).
+ * `texel`: CSS px per lighting px; `bevel`: the widest bevel in the tile.
+ */
+export function edgeCells(
+  slab: { cx: number; cy: number; halfW: number; halfH: number; radius: number },
+  tile: Box,
+  texel: number,
+  bevel: number,
+): number {
+  const size = tile.maxX - tile.minX;
+  const reach = texel + bevel;
+  const half = size / 4 + texel;
+  let cells = 0;
+  for (let q = 0; q < 4; q++) {
+    const x = Math.abs(tile.minX + size * (0.25 + 0.5 * (q & 1)) - slab.cx);
+    const y = Math.abs(tile.minY + size * (0.25 + 0.5 * (q >> 1)) - slab.cy);
+    const sd = (px: number, py: number) =>
+      sdRoundedBox(px, py, slab.halfW, slab.halfH, slab.radius);
+    if (sd(Math.max(x - half, 0), Math.max(y - half, 0)) < reach && sd(x + half, y + half) > -reach)
+      cells |= 1 << q;
+  }
+  return cells;
 }

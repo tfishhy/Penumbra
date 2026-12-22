@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { boxesOverlap, influenceBox, tileBox, tileLightMask } from "./tiles.ts";
+import { sdRoundedBox } from "./sdf.ts";
+import { boxesOverlap, edgeCells, influenceBox, tileBox, tileLightMask } from "./tiles.ts";
 
 describe("influenceBox", () => {
   // 100x50 slab at (100..200, 100..150), z = 10.
@@ -95,5 +96,62 @@ describe("tileLightMask (roadmap 17.4: tiled light culling)", () => {
     expect(tileLightMask(tile, [backlight(far)], 0.5)).toBe(1);
     expect(tileLightMask(tile, [{ ...backlight(far), glare: 0.3 }], 0)).toBe(1);
     expect(tileLightMask(tile, [{ ...backlight(far), radius: 0 }], 0)).toBe(1);
+  });
+});
+
+describe("edgeCells", () => {
+  // A small seeded generator, so a failure can be repeated.
+  const random = (seed: number) => () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+
+  it("marks every quarter with a pixel that has to be shaded exactly", () => {
+    const rnd = random(27);
+    let marked = 0;
+    let needed = 0;
+    for (let n = 0; n < 400; n++) {
+      const texel = [0.5, 1, 2, 4][n % 4] ?? 1; // CSS px per lighting px
+      const bevel = [0, 1.5, 8][n % 3] ?? 0;
+      const slab = {
+        cx: rnd() * 60 * texel,
+        cy: rnd() * 60 * texel,
+        halfW: (1 + rnd() * 40) * texel,
+        halfH: (1 + rnd() * 40) * texel,
+        radius: rnd() * 30 * texel,
+      };
+      const cells = edgeCells(slab, tileBox(1, 1, 1 / texel, 0, 0), texel, bevel);
+      const mixed = (i: number, j: number) =>
+        Math.abs(
+          sdRoundedBox(
+            (i + 0.5) * texel - slab.cx,
+            (j + 0.5) * texel - slab.cy,
+            slab.halfW,
+            slab.halfH,
+            slab.radius,
+          ),
+        ) <
+        texel + bevel;
+      for (let q = 0; q < 4; q++) {
+        // The texels its pixels interpolate: its own 8 × 8 and one around.
+        const x = 16 + 8 * (q & 1);
+        const y = 16 + 8 * (q >> 1);
+        let edge = false;
+        for (let j = -1; j <= 8; j++) for (let i = -1; i <= 8; i++) edge ||= mixed(x + i, y + j);
+        const bit = ((cells >> q) & 1) === 1;
+        if (edge) expect(bit, `case ${n}, quarter ${q}`).toBe(true);
+        marked += +bit;
+        needed += +edge;
+      }
+    }
+    // And few that don't need it, or the composite shades for nothing.
+    expect(needed).toBeGreaterThan(100);
+    expect(marked / needed).toBeLessThan(1.15);
+  });
+
+  it("leaves the middle of a card and the open page unmarked", () => {
+    const card = { cx: 200, cy: 200, halfW: 150, halfH: 150, radius: 12 };
+    expect(edgeCells(card, tileBox(6, 6, 0.5, 0, 0), 2, 1.5)).toBe(0);
+    expect(edgeCells(card, tileBox(12, 12, 0.5, 0, 0), 2, 1.5)).toBe(0);
   });
 });

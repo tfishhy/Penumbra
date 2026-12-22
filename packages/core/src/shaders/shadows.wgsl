@@ -102,7 +102,12 @@ fn receiverAt(p: vec2f, tile: u32, pxPerCss: f32) -> Receiver {
       let texelCss = maskTexel(s.mask, s.rect.zw);
       let width = max(texelCss, 2.0 / pxPerCss);
       let inward = min(0.35 * texelCss, 0.5 / pxPerCss);
-      sdCss = (0.5 - maskCover(s.mask, local, s.rect.zw, 0.0)) * width + inward;
+      let shape = (0.5 - maskCover(s.mask, local, s.rect.zw, 0.0)) * width + inward;
+      // Outside the element's box the shape is at least as far as the box.
+      // The mask alone says half its width however far away it is, which
+      // marked every texel of a bevelled card with an icon on it MIXED, and
+      // edgeCells (bin.wgsl) counts on distances being real.
+      sdCss = select(shape, max(shape, sdCss), sdCss > 0.0);
     }
     let sd = sdCss * pxPerCss;
     r.edgeDist = min(r.edgeDist, abs(sd));
@@ -759,7 +764,7 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   let highlights = index >= 0 && (surf.steepness > 0.0 || m.a.z > 0.0);
   // Only the lights this tile needs (tileLights in bin.wgsl), one loop
   // trip each: the lowest set bit is the next light, then it is cleared.
-  var visit = tileCounts[tile] >> 16u;
+  var visit = (tileCounts[tile] >> 16u) & 0xffu;
   loop {
     if (visit == 0u) {
       break;
@@ -1284,8 +1289,15 @@ fn fs_lowres(@builtin(position) frag: vec4f) -> LowresOut {
     bevel = materialOf(lookOf(u32(r.top))).a.y;
   }
   let band = 1.0 + bevel * u.pxPerCss; // in lighting px
-  let z = select(r.topZ, MIXED, r.edgeDist < band);
-  return LowresOut(shadeExact(p, tile, r), vec4f(z, 0.0, 0.0, 1.0));
+  if (r.edgeDist < band) {
+    // Never read (fs_upsample and fs_composite use a texel only when it and
+    // its neighbours aren't MIXED), so not worth shading.
+    return LowresOut(vec4f(0.0), vec4f(MIXED, 0.0, 0.0, 1.0));
+  }
+  // At least a lighting px from every outline, so the pixel is on one surface
+  // only: no blend with the one below, as in shadeExact.
+  let c = shade(p, tile, r.topZ, r.top, r.topSd);
+  return LowresOut(reflected(c, p, tile, r), vec4f(r.topZ, 0.0, 0.0, 1.0));
 }
 
 // --- Entry point 3: edge-aware upsample to the canvas ----------------------
@@ -1312,14 +1324,50 @@ fn fs_lowres(@builtin(position) frag: vec4f) -> LowresOut {
 // MIXED, −1), one hardware-filtered sample gives the bilinear colour. Only
 // pixels in a thin band around edges fall back to working out their surface
 // and shading exactly at full resolution.
+//
+// Two draws, so that the many pay nothing for the few. fs_upsample covers
+// the canvas and is a handful of instructions; fs_composite carries all of
+// shade(), and is drawn only over the quarter tiles an outline passes near
+// (vs_edges, from the bits edgeCells left in bin.wgsl). One shader with both
+// kept the big one's registers for every pixel, and a software rasteriser
+// ran it for every pixel. Each pixel asks the same question in both, and
+// the one it isn't for adds nothing (0 over the canvas).
+fn upsampled(uv: vec2f) -> bool {
+  // The same 2×2 footprint that bilinear filtering uses.
+  let z4 = textureGather(0, surfaces, lightingSampler, uv);
+  return z4.x >= 0.0 && all(abs(z4 - z4.x) < vec4f(0.25));
+}
+
+@fragment
+fn fs_upsample(@builtin(position) frag: vec4f) -> @location(0) vec4f {
+  let uv = frag.xy * u.scale / vec2f(textureDimensions(lighting));
+  if (!upsampled(uv)) {
+    return vec4f(0.0);
+  }
+  return dither(textureSampleLevel(lighting, lightingSampler, uv, 0.0), frag.xy);
+}
+
+// Six vertices (two triangles) per quarter tile, 24 per instance (a tile).
+// A quarter with no edge near collapses to a point: nothing is drawn.
+@vertex
+fn vs_edges(@builtin(vertex_index) v: u32, @builtin(instance_index) tile: u32) -> @builtin(position) vec4f {
+  let q = v / 6u;
+  if (((tileCounts[tile] >> (24u + q)) & 1u) == 0u) {
+    return vec4f(0.0, 0.0, 0.0, 1.0);
+  }
+  var corners = array<u32, 6>(0u, 1u, 2u, 2u, 1u, 3u); // x = bit 0, y = bit 1
+  let corner = corners[v % 6u];
+  let cell = 2u * vec2u(tile % u.tilesX, tile / u.tilesX) + vec2u(q & 1u, q >> 1u);
+  let px = vec2f(cell + vec2u(corner & 1u, corner >> 1u)) * f32(TILE_SIZE / 2u) / u.scale; // canvas px
+  return vec4f(px / u.canvas * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0), 0.0, 1.0);
+}
+
 @fragment
 fn fs_composite(@builtin(position) frag: vec4f) -> @location(0) vec4f {
   let lxy = frag.xy * u.scale; // this pixel's position in lighting pixels
   let uv = lxy / vec2f(textureDimensions(lighting));
-  // The same 2×2 footprint that bilinear filtering uses.
-  let z4 = textureGather(0, surfaces, lightingSampler, uv);
-  if (z4.x >= 0.0 && all(abs(z4 - z4.x) < vec4f(0.25))) {
-    return dither(textureSampleLevel(lighting, lightingSampler, uv, 0.0), frag.xy);
+  if (upsampled(uv)) {
+    return vec4f(0.0); // fs_upsample drew it
   }
 
   // Near an edge: find this pixel's surface and shade it exactly.

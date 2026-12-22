@@ -41,6 +41,37 @@ test("medium and low quality match full resolution closely", async ({ page }) =>
   expect(Math.min(...high.map((p) => p[1] ?? 255))).toBeLessThan(200);
 });
 
+test("an icon on a bevelled card leaves no gap in the lighting around it", async ({ page }) => {
+  // The composite shades only the quarter tiles an outline passes near. An
+  // icon's mask gave no real distance away from it, so the whole of a card
+  // with a wide bevel (translucent: 8 px) counted as edge, but its tiles
+  // didn't: the lighting was missing there in blocks (53 levels off).
+  const grid: [number, number][] = [];
+  for (let y = 104; y < 396; y += 4) for (let x = 104; x < 596; x += 4) grid.push([x, y]);
+  const shot = async (quality: string) => {
+    await waitForScene(page, `/fixture.html?quality=${quality}`);
+    await page.evaluate(async () => {
+      document.querySelector("main")?.remove();
+      const card = document.createElement("div");
+      card.dataset.depth = "6";
+      card.dataset.material = "translucent";
+      card.style.cssText =
+        "position:absolute;left:100px;top:100px;width:500px;height:300px;background:#ddd;border-radius:16px";
+      card.innerHTML = `<svg data-depth="40" data-depth-shape="alpha" width="64" height="64"
+        viewBox="0 0 64 64" style="position:absolute;left:200px;top:100px"
+        ><circle cx="32" cy="32" r="28" fill="#36c"/></svg>`;
+      document.body.append(card);
+    });
+    // The icon's shadow, down and to the right of it: drawn once its mask is.
+    await expect
+      .poll(async () => (await samplePixels(page, [[355, 260]]))[0]?.[0] ?? 255)
+      .toBeLessThan(205);
+    return samplePixels(page, grid);
+  };
+  const high = await shot("high");
+  expect(maxDiff(high, await shot("medium"))).toBeLessThanOrEqual(8);
+});
+
 test("auto measures GPU time and picks the resolution", async ({ page }) => {
   // SwiftShader's frames take hundreds of ms, far over the 4 ms budget, so
   // auto must step down from medium to low after a window of drawn frames.
