@@ -94,3 +94,26 @@ for (const renderer of ["", "&renderer=css"])
     expect(Math.abs((await box(page, ".bead")).right - rail.right)).toBeLessThan(1);
     await expect.poll(() => under(to)).toBeGreaterThan(bare * 0.98);
   });
+
+test("in a page that reads from the right they run from the right", async ({ page }) => {
+  await waitForScene(page, "/controls.html?theme=light");
+  await page.evaluate(() => {
+    document.documentElement.dir = "rtl";
+  });
+  const off = async (a: string, b: string) => {
+    const [p, q] = [await box(page, a), await box(page, b)];
+    return Math.abs(p.cx - q.cx);
+  };
+  for (const [n, name] of ["Daily", "Weekly", "Never"].entries()) {
+    await page.getByRole("radio", { name }).press("Space");
+    await expect.poll(() => off(".chosen", `.choice label:nth-of-type(${n + 1})`)).toBeLessThan(2);
+  }
+  // On is at the end of the line, here the left.
+  const ball = await box(page, ".ball");
+  expect(ball.cx).toBeLessThan((await box(page, ".groove")).cx - 10);
+  const range = page.getByRole("slider", { name: "Volume" });
+  await range.press("Home");
+  expect(
+    Math.abs((await box(page, ".bead")).right - (await box(page, ".rail")).right),
+  ).toBeLessThan(1);
+});

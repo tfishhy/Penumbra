@@ -2100,6 +2100,9 @@ Plan: a design system keeps its heights in the stylesheet and changes them with 
   - Done: ![](images/controls/slider.png) No change to the engine, so no bench number.
   - **Test:** `controls.spec.ts`, "the slider's ball follows the pointer and the keys, and its shadow with it", with WebGPU and without.
 
+- [x] **84.2 Controls that read from the right.** With `dir="rtl"` the key of "One of three" lay under the wrong choice; the switch now turns round too.
+  - **Test:** `controls.spec.ts`, "in a page that reads from the right they run from the right".
+
 Handoff (2026-12-22): Phases 29 to 84 are done; nothing is half done. Next: plan Phase 85. Notes:
 - Read CI for the last commit on `main` first. What failed on 2026-12-22 was in the tests and is fixed: fixed waits on a slow machine, and a pointer that Chromium remembers from an earlier test and tells a new page about (the cursor light comes on; see `tutorial-sun.spec.ts`).
 - `popups.ts` marks what opens over the page and lifts bars over what scrolls under them. When a test finds something lit that it didn't mark, start there. Try a change to it on real libraries: a page for each with esbuild, outside of the repository, takes minutes.
@@ -2527,3 +2530,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 82.1 · the MCP server's annotate_depth can cut fields in.
 - 2026-12-22 · 83.1 · textures without WebGPU are left alone by a scroll.
 - 2026-12-22 · 84.1 · a slider among the controls to copy. checkpoint: phases 83 and 84 (no ADR: no choice that outlives them).
+- 2026-12-22 · 84.2 · the switch and the choice work in right-to-left pages.

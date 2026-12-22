@@ -95,7 +95,7 @@ A ball in a groove. A checkbox lies over it and does the work.
 .ball {
   position: absolute;
   top: 5px;
-  left: 5px;
+  inset-inline-start: 5px;
   width: 26px;
   height: 26px;
   border-radius: 50%;
@@ -104,6 +104,9 @@ A ball in a groove. A checkbox lies over it and does the work.
 }
 :checked + .ball {
   translate: 30px 0;
+}
+:checked + .ball:dir(rtl) {
+  translate: -30px 0;
 }
 @media (prefers-reduced-motion: reduce) {
   .groove, .ball { transition: none; }
@@ -206,14 +209,15 @@ A tray with a key that slides to what is chosen. Radio buttons underneath.
   position: absolute;
   top: 6px;
   bottom: 6px;
-  left: 6px;
+  inset-inline-start: 6px;
   width: calc((100% - 12px) / 3);
   border-radius: 9px;
   background: light-dark(#fbf9f5, #353743);
   transition: translate 0.25s ease-out;
 }
-.choice:has(label:nth-of-type(2) :checked) .chosen { translate: 100% 0; }
-.choice:has(label:nth-of-type(3) :checked) .chosen { translate: 200% 0; }
+.choice:has(label:nth-of-type(2) :checked) .chosen { translate: calc(100% * var(--way, 1)) 0; }
+.choice:has(label:nth-of-type(3) :checked) .chosen { translate: calc(200% * var(--way, 1)) 0; }
+.chosen:dir(rtl) { --way: -1; }
 .choice label {
   position: relative;
   padding: 12px 4px;
