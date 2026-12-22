@@ -1,6 +1,7 @@
 import type { Bounce } from "./bounce.ts";
 import type { ElementLights } from "./element-light.ts";
 import type { GpuTimer } from "./gpu-timer.ts";
+import type { Haze } from "./haze-gpu.ts";
 import {
   beamDust,
   chaseOf,
@@ -15,7 +16,7 @@ import {
   type PackExtras,
   packLights,
 } from "./light.ts";
-import { MASK_COLUMNS, MASK_MIPS, MASK_ROWS, MASK_SLOT_PX, type MaskImage } from "./mask.ts";
+import type { MaskImage } from "./mask.ts";
 import {
   BLOOM_MIN,
   bloomOf,
@@ -175,15 +176,9 @@ const PASS_BIN = 0;
 const PASS_SHADE = 1;
 const PASS_COMPOSITE = 2;
 const PASS_BOUNCE = 3;
+// Haze's: its two passes (haze-gpu.ts).
 const PASS_HAZE = 4;
 const PASS_HAZE_BLUR = 5;
-
-/**
- * Haze is marched once per HAZE_CELL × HAZE_CELL CSS px (fs_haze); must
- * match HAZE_CELL in shadows.wgsl.
- */
-export const HAZE_CELL = 4;
-const HAZE_FORMAT: GPUTextureFormat = "rgba16float";
 
 /**
  * Uniform block layout, mirroring `struct Uniforms` in common.wgsl. WGSL
@@ -367,6 +362,7 @@ export function createShadowPass(
   });
   let packBeam: PackBeam | null = null; // with the beams' shader
   let packExtras: PackExtras | null = null;
+  let haze: Haze | null = null; // with its shader
   const withPack = (code: Promise<{ default: string }>) =>
     Promise.all([code, import("./pack-extras.ts")]).then(([shader, m]) => {
       packExtras = m.packExtras;
@@ -378,7 +374,12 @@ export function createShadowPass(
     grounded: extra(groundedStub, () => import("./shaders/grounded.wgsl?raw")),
     glass: extra(causticsStub, () => import("./shaders/caustics.wgsl?raw")),
     bloom: extra(bloomStub, () => import("./shaders/bloom.wgsl?raw")),
-    haze: extra(hazeStub, () => import("./shaders/haze.wgsl?raw")),
+    haze: extra(hazeStub, () =>
+      import("./haze-gpu.ts").then((m) => {
+        haze ??= m.createHaze(device, PASS_HAZE);
+        return m;
+      }),
+    ),
     knobs: extra(knobsStub, () => import("./shaders/knobs.wgsl?raw")),
     beam: extra(beamStub, () =>
       import("./beam-gpu.ts").then((m) => {
@@ -474,7 +475,7 @@ export function createShadowPass(
         fragment: { module, entryPoint, targets, constants },
         primitive: { topology: "triangle-list" },
       });
-    const [direct, lowres, upsample, composite, hazePipeline, hazeBlur] = await Promise.all([
+    const [direct, lowres, upsample, composite, air] = await Promise.all([
       pipeline("penumbra shade (direct)", "fs_main", [{ format, blend: over }]),
       // Two render targets, written (not blended): colour, and surface height.
       pipeline("penumbra shade (low-res)", "fs_lowres", [
@@ -485,10 +486,9 @@ export function createShadowPass(
       pipeline("penumbra upsample", "fs_upsample", [{ format, blend: over }]),
       pipeline("penumbra composite", "fs_composite", [{ format, blend: over }], "vs_edges"),
       // Only pages with haze compile the haze pass.
-      on.haze ? pipeline("penumbra haze", "fs_haze", [{ format: HAZE_FORMAT }]) : null,
-      on.haze ? pipeline("penumbra haze blur", "fs_haze_blur", [{ format: HAZE_FORMAT }]) : null,
+      on.haze && haze ? haze.compile(pipeline) : null,
     ]);
-    return { direct, lowres, upsample, composite, haze: hazePipeline, hazeBlur };
+    return { direct, lowres, upsample, composite, haze: air };
   };
   type Pipelines = Awaited<ReturnType<typeof shadingPipelines>>;
   // Compiled variants by feature key. A rebuilt shade
@@ -681,8 +681,7 @@ export function createShadowPass(
     lowres: GPUBindGroup;
     upsample: GPUBindGroup | null;
     composite: GPUBindGroup | null;
-    haze: GPUBindGroup | null;
-    hazeBlur: GPUBindGroup | null;
+    haze: GPUBindGroupEntry[];
   } | null = null;
   let currentLightingSize: [number, number] = [0, 0];
   // GPU pass timings (gpu-timer.ts): loaded on first use, and only where
@@ -748,27 +747,18 @@ export function createShadowPass(
   });
   const blankView = blankFluence.createView();
   let boundFluence = blankView;
-  // The haze texture (fs_haze writes it, shading reads it), or the blank
-  // texture while no light has haze.
-  let hazeTexture: GPUTexture | null = null;
+  // The haze texture (haze-gpu.ts), or the blank one while no light has haze.
   let boundHaze = blankView;
-  let hazeTextureView: GPUTextureView | null = null;
-  // fs_haze writes here; fs_haze_blur reads it into hazeTexture.
-  let hazeRawTexture: GPUTexture | null = null;
-  let hazeRawView: GPUTextureView | null = null;
 
-  // Alpha masks (data-depth-shape="alpha"): one atlas of 8 slots, each a
-  // 128 px square with its own mip chain, so a wide penumbra can read a
-  // pre-blurred level instead of many texels. Until the first mask arrives
-  // shading binds a 1×1 stand-in (the shaders always declare the binding).
+  // Alpha masks (data-depth-shape="alpha"): a 1×1 stand-in until the first
+  // arrives (the shaders always declare the binding), then mask-atlas.ts's.
   const blankMask = device.createTexture({
     label: "penumbra masks (none)",
     size: [1, 1],
     format: "rgba8unorm",
     usage: GPUTextureUsage.TEXTURE_BINDING,
   });
-  let maskAtlas: GPUTexture | null = null;
-  let boundMask = blankMask.createView();
+  let maskAtlas = blankMask;
   const maskSampler = device.createSampler({
     label: "penumbra masks",
     magFilter: "linear",
@@ -880,7 +870,7 @@ export function createShadowPass(
       { binding: 5, resource: lightingSampler },
       { binding: 9, resource: boundFluence },
       { binding: 10, resource: boundHaze },
-      { binding: 20, resource: boundMask },
+      { binding: 20, resource: maskAtlas.createView() },
       { binding: 21, resource: maskSampler },
     ];
     const group = (label: string, pipeline: GPUPipelineBase, list: GPUBindGroupEntry[]) =>
@@ -903,17 +893,11 @@ export function createShadowPass(
       upsample: null,
       composite: null,
       // fs_haze reads the slabs, tiles, lights and masks; not the materials.
-      haze: set.haze
-        ? group("penumbra haze", set.haze, [
-            ...entries,
-            { binding: 20, resource: boundMask },
-            { binding: 21, resource: maskSampler },
-          ])
-        : null,
-      hazeBlur:
-        set.hazeBlur && hazeRawView
-          ? group("penumbra haze blur", set.hazeBlur, [{ binding: 11, resource: hazeRawView }])
-          : null,
+      haze: [
+        ...entries,
+        { binding: 20, resource: maskAtlas.createView() },
+        { binding: 21, resource: maskSampler },
+      ],
     };
     if (!bindGroups.composite && lightingTexture && surfaceTexture) {
       const lit = [
@@ -1038,30 +1022,18 @@ export function createShadowPass(
     },
 
     setMask(mask) {
-      if (!maskAtlas) {
-        maskAtlas = device.createTexture({
-          label: "penumbra masks",
-          size: [MASK_SLOT_PX * MASK_COLUMNS, MASK_SLOT_PX * MASK_ROWS],
-          format: "rgba8unorm",
-          mipLevelCount: MASK_MIPS,
-          usage:
-            GPUTextureUsage.TEXTURE_BINDING |
-            GPUTextureUsage.COPY_DST |
-            GPUTextureUsage.RENDER_ATTACHMENT,
-        });
-        boundMask = maskAtlas.createView();
-        bindGroups = null;
-      }
-      const column = mask.slot % MASK_COLUMNS;
-      const row = Math.floor(mask.slot / MASK_COLUMNS);
-      mask.levels.forEach((level, mipLevel) => {
-        const size = MASK_SLOT_PX >> mipLevel;
-        device.queue.copyExternalImageToTexture(
-          { source: level },
-          { texture: maskAtlas as GPUTexture, mipLevel, origin: [column * size, row * size] },
-          [level.width, level.height],
-        );
-      });
+      track(import("./mask-atlas.ts")).then(
+        (m) => {
+          if (destroyed) return;
+          if (maskAtlas === blankMask) {
+            maskAtlas = m.createMaskAtlas(device);
+            bindGroups = null;
+          }
+          m.putMask(device, maskAtlas, mask);
+          onChange?.();
+        },
+        (error: unknown) => console.warn("penumbra: masks failed to load", error),
+      );
     },
 
     setLights(lights, pointer) {
@@ -1185,29 +1157,9 @@ export function createShadowPass(
         boundFluence = fluence;
         bindGroups = null; // the shading groups bind the fluence texture
       }
-      // Haze: one texel per HAZE_CELL² CSS px of the viewport.
-      let hazeView = blankView;
-      if (set.haze) {
-        const hw = Math.max(1, Math.ceil(frame.width / frame.pxPerCss / HAZE_CELL));
-        const hh = Math.max(1, Math.ceil(frame.height / frame.pxPerCss / HAZE_CELL));
-        if (!hazeTexture || hazeTexture.width !== hw || hazeTexture.height !== hh) {
-          hazeTexture?.destroy();
-          hazeRawTexture?.destroy();
-          const texture = (label: string) =>
-            device.createTexture({
-              label,
-              size: [hw, hh],
-              format: HAZE_FORMAT,
-              usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-            });
-          hazeTexture = texture("penumbra haze");
-          hazeTextureView = hazeTexture.createView();
-          hazeRawTexture = texture("penumbra haze (raw)");
-          hazeRawView = hazeRawTexture.createView();
-          bindGroups = null; // the blur group binds the raw texture
-        }
-        hazeView = hazeTextureView ?? blankView;
-      }
+      const hazeView =
+        (set.haze && haze?.view(frame.width / frame.pxPerCss, frame.height / frame.pxPerCss)) ||
+        blankView;
       if (hazeView !== boundHaze) {
         boundHaze = hazeView;
         bindGroups = null; // the shading groups bind the haze texture
@@ -1230,20 +1182,7 @@ export function createShadowPass(
       cp.dispatchWorkgroups(Math.ceil(tilesX / 8), Math.ceil(tilesY / 8)); // 8×8 tiles per group
       cp.end();
       glow?.encode(encoder, groups.shared, timer?.writes(PASS_BOUNCE).timestampWrites);
-      if (set.haze && set.hazeBlur && groups.haze && groups.hazeBlur) {
-        const none = { r: 0, g: 0, b: 0, a: 0 };
-        if (!hazeRawView || !hazeTextureView) throw new Error("haze textures missing");
-        fullScreenPass("penumbra haze", [{ view: hazeRawView, clearValue: none }], {
-          pipeline: set.haze,
-          group: groups.haze,
-          timing: PASS_HAZE,
-        });
-        fullScreenPass("penumbra haze blur", [{ view: hazeTextureView, clearValue: none }], {
-          pipeline: set.hazeBlur,
-          group: groups.hazeBlur,
-          timing: PASS_HAZE_BLUR,
-        });
-      }
+      if (set.haze) haze?.encode(set.haze, groups.haze, fullScreenPass);
 
       if (!textures) {
         fullScreenPass("penumbra shade (direct)", [canvas], {
@@ -1373,10 +1312,9 @@ export function createShadowPass(
       lightsBuffer.destroy();
       lightShapesBuffer.destroy();
       blankFluence.destroy();
-      hazeTexture?.destroy();
-      hazeRawTexture?.destroy();
+      haze?.destroy();
       blankMask.destroy();
-      maskAtlas?.destroy();
+      maskAtlas.destroy();
       bounce?.destroy();
       destroyed = true;
     },

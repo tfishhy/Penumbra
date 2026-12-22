@@ -1475,6 +1475,9 @@ decision: the lighting follows a dialog into the top layer (as a manual popover:
   - **Test:** `idle.spec.ts`: no frame in two seconds once the lights are on (61 before). `light-churn.spec.ts` had timed out on it in CI.
 - [ ] **45.3 At rest everywhere.** Count the frames each page of the site draws while nothing on it moves, with WebGPU and without, and the CPU time of the ones that never rest by design.
 - [ ] **45.4 Dialogs without WebGPU, and in the worker.** Their faces have shadows but no pools of light. See what can follow them there: the fallback's layers blend with the page, which the top layer doesn't allow.
+- [x] **45.5 Room in the core.** Zoom, right to left and dialogs had taken it to 30.99 KB of 31.
+  - **Done:** the haze passes (`haze-gpu.ts`) and the masks' atlas (`mask-atlas.ts`) load with their shaders: 30.70 KB.
+  - **Test:** four pages with haze and icons, before and after: no pixel differs.
 
 Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 44. Next: Phase 45, first open item. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on 5285807; the runs after it failed on one test that counted the wrong file and on a benchmark judged on five frames, both fixed in cbf5907.
@@ -1820,3 +1823,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 44.2 · zoomed pages, and pages read right to left: shadows on their elements.
 - 2026-12-22 · 45.1 · lit dialogs and popovers: the lighting follows them into the top layer.
 - 2026-12-22 · 45.2 · a page with a start-up never came to rest; found by a test that timed out in CI. `quiet` in the tests now waits for frames that ask for new shaders.
+- 2026-12-22 · 45.5 · room in the core: 30.99 to 30.70 KB.
