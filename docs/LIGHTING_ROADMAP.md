@@ -2198,7 +2198,13 @@ Plan: whoever designs with the directions should meet the paper there.
 - Unit: core 763, MCP 61; lint and types clean. Core and renderer 30.96 KB gzip with WebGPU, 22.45 KB without.
 - No ADR. api.md, recipes.md, agents.md and the skill updated.
 
-Handoff (2026-12-22): Phases 29 to 89 are done; nothing is half done. Next: plan Phase 90. Notes:
+## Phase 90 — Cut-outs beside boxes
+
+- [x] **90.1 A rim for what is cut.** A chamfered card next to a plain one looked duller, on dark pages above all: a box has a thin bright edge towards the light, and a shape had none. It gets a round edge 1 px wide by default.
+  - decision: not for letters and icons, which are mostly thinner than two such edges.
+  - **Test:** `outlines.spec.ts`, "a bright rim towards the light".
+
+Handoff (2026-12-22): Phases 29 to 89 and 90.1 are done; nothing is half done. Next: go on with Phase 90 (cut-outs beside boxes), or plan the next. Notes:
 - What found the most on 2026-12-22 was a page of odd but common CSS (a header flush in a rounded card, a mark over two lines, a mask, every material on one shape), looked at in a screenshot. It takes minutes: a page in `apps/dev` served by `vite`, deleted afterwards.
 - The bench's budget of 1 ms failed once on CI for `n=500 high glow 4` (1.3 ms at the median of 6 frames; 0.1 to 0.35 in every other run). If it comes back, it is real.
 - A module that is loaded with `import()` in one place and imported plainly in another brings the bundler's runtime helper into the core (0.1 KB): give what they share a file of its own, as `css-layers.ts`.
@@ -2645,3 +2651,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 89.1 · a direction for paper: `noticeboard`.
 - 2026-12-22 · 89.2 · a corner comes up under the pointer.
 - 2026-12-22 · 89.3 · a recipe, a rule and a worker test for paper and cut-outs. checkpoint: phase 89.
+- 2026-12-22 · 90.1 · cut shapes have the bright rim of a box.

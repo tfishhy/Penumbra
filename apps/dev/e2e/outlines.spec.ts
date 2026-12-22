@@ -155,6 +155,20 @@ test("an emissive shape glows from its outline", async ({ page }) => {
   expect(corner).toBeLessThan(side * 0.7);
 });
 
+test("a cut shape has a bright rim towards the light, as a box has", async ({ page }) => {
+  await waitForScene(page, "/outlines.html");
+  await quiet(page);
+  // The tag's upper side, and its face below it.
+  const t = await box(page, "#tag");
+  const rims = await at(page, [
+    [t.cx, t.y + 0.5],
+    [t.cx, t.y + 12],
+    [t.cx, t.bottom - 0.5],
+  ]);
+  expect(rims[0]).toBeGreaterThan(rims[1] + 3);
+  expect(rims[2]).toBeLessThan(rims[1] - 3);
+});
+
 test.describe("without WebGPU", () => {
   const shade = "[data-penumbra-cutout]";
   const under = async (page: Page) => {

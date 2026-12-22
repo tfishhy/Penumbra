@@ -25,7 +25,7 @@ A small squircle stays a box, with the round corner that comes nearest: it keeps
 
 ## Consequences
 
-- Such an element is lit like an icon: flat, without the thin rim of a box, unless `data-bevel` rounds it.
+- Such an element is lit like an icon. The thin rim of a box is a part of the box's formula; a shape has a round edge 1 px wide in its place (bevel.wgsl), which is about as bright.
 - 16 shapes on a page (8 before), 5.6 MB of texture on pages that have one. Elements cut alike in the same size share a place.
 - A shape that changes at every frame is drawn again at every frame. Fine for one, not for ten.
 - An image in a mask isn't followed, nor what an ancestor cuts, other than by `overflow`.

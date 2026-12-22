@@ -15,6 +15,7 @@ import {
   wantsMask,
 } from "./mask.ts";
 import { outlineOf } from "./mask-outline.ts";
+import { EMISSIVE } from "./material.ts";
 import type { Slab } from "./slab.ts";
 
 type Corners = NonNullable<Slab["radii"]>;
@@ -171,8 +172,13 @@ export function createMaskRegistry(onReady: () => void): MaskRegistry {
       if (wantsMask(el)) slot = slotFor(el);
       else if (box instanceof HTMLElement) {
         const outline = outlineOf(box);
-        if (outline.svg) slot = outlineFor(el, outline.svg, box.offsetWidth, box.offsetHeight);
-        else if (slab.radii) {
+        if (outline.svg) {
+          slot = outlineFor(el, outline.svg, box.offsetWidth, box.offsetHeight);
+          // The bright rim a box has comes from its formula. A shape gets
+          // one from the code for round edges, 1 px wide: about as bright.
+          if (slot !== undefined && !slab.bevel && !slab.sunk && slab.material !== EMISSIVE)
+            slab.bevel = 1;
+        } else if (slab.radii) {
           // Small squircles: a box with the round corners that come nearest.
           const { round } = outline;
           slab.radii = slab.radii.map((r, i) => r * (round[i] ?? 1)) as unknown as Corners;
