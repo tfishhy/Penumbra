@@ -1807,7 +1807,9 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   // sit in viewport px under a fixed tint layer).
   let tracking = false;
   let frame = 0;
+  let moved = true; // an element or a lamp, since the last paint
   const measure = () => {
+    moved = true;
     const x = window.scrollX;
     const y = window.scrollY;
     const rects = lit.map((e) => e.shown.getBoundingClientRect()); // reads, then no writes
@@ -1840,7 +1842,10 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     const t0 = performance.now();
     const view = viewNow();
     if (night > 0 || tracking || nightStyle.textContent) writeNight(view);
-    if (lampsOn) paintTextures(); // by where each element is from the lamp
+    // By where each element is from the lamp: not again for a scroll, which
+    // moves both.
+    if (lampsOn && moved) paintTextures();
+    moved = false;
     const at = pointer ? ([pointer.x + view.scrollX, pointer.y + view.scrollY] as const) : null;
     for (const e of lit) {
       const box = e.box && e.albedo ? { ...e.box, ...shadeOf(e) } : e.box;
@@ -2083,6 +2088,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       const hadLamps = lampsOn;
       const wasTracking = tracking;
       lights = next.map(oneColor);
+      moved = true;
       pointer = nextPointer;
       lampsOn = lights.some(isLamp);
       tracking = lampsOn || lights.some((l) => l.type === "directional" && tints(l));

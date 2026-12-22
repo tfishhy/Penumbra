@@ -47,3 +47,34 @@ for (const [name, query] of [
     expect(cost.median).toBeLessThanOrEqual(1);
   });
 }
+
+// A texture is drawn by where its element is from the lamp, and a scroll
+// moves neither on the page: nothing has to be read or drawn again.
+test("textures are not worked out again on every scroll frame under a lamp", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=candle&flicker=0&haze=0&renderer=css");
+  const reads = await page.evaluate(async () => {
+    document.body.style.minHeight = "3000px";
+    for (const el of document.querySelectorAll("[data-depth]"))
+      el.setAttribute("data-texture", "leather");
+    document.documentElement.style.backgroundColor = "#ddd";
+    await new Promise((r) => setTimeout(r, 1000)); // the texture code loads
+    const styled = document.querySelectorAll("[data-penumbra-grain]").length;
+    let count = 0;
+    const real = window.getComputedStyle;
+    window.getComputedStyle = (...args) => {
+      count++;
+      return real(...args);
+    };
+    const frame = () => new Promise((r) => requestAnimationFrame(() => r(null)));
+    for (let i = 1; i <= 10; i++) {
+      window.scrollTo(0, i * 12);
+      await frame();
+      await frame();
+    }
+    window.getComputedStyle = real;
+    return { styled, count, y: window.scrollY };
+  });
+  expect(reads.styled).toBeGreaterThan(0);
+  expect(reads.y).toBe(120);
+  expect(reads.count).toBe(0);
+});

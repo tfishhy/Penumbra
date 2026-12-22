@@ -2087,7 +2087,13 @@ Plan: a design system keeps its heights in the stylesheet and changes them with 
   - decision: not by default. A field cut in needs a floor darker than its card, which is in the page's CSS, where the tool doesn't look.
   - **Test:** `annotate-html.test.ts`, "cuts fields in when asked".
 
-Handoff (2026-12-22): Phases 29 to 82 are done; nothing is half done. Next: plan Phase 83. Open idea: a slider among the controls to copy. Notes:
+## Phase 83 — Textures and scrolling, without WebGPU
+
+- [x] **83.1 A scroll leaves textures alone.** Under a lamp, the fallback worked out every texture again on each frame of a scroll, though a scroll moves neither the element nor the lamp on the page. Now only when one of them has moved, or changed.
+  - Done: 7 leather cards under a candle, a scrolled frame: 0.7 ms → 0.3 ms at the median, 1.3 → 0.5 ms at the 95th percentile.
+  - **Test:** `fallback-scroll.spec.ts`, "textures are not worked out again on every scroll frame" (20 style reads in 10 steps without the change, 0 with it).
+
+Handoff (2026-12-22): Phases 29 to 83 are done; nothing is half done. Next: plan Phase 84. Open idea: a slider among the controls to copy. Notes:
 - Read CI for the last commit on `main` first. What failed on 2026-12-22 was in the tests and is fixed: fixed waits on a slow machine, and a pointer that Chromium remembers from an earlier test and tells a new page about (the cursor light comes on; see `tutorial-sun.spec.ts`).
 - `popups.ts` marks what opens over the page and lifts bars over what scrolls under them. When a test finds something lit that it didn't mark, start there. Try a change to it on real libraries: a page for each with esbuild, outside of the repository, takes minutes.
 - `playwright test home` runs everything when the checkout is under `/home`: name files as `e2e/home.spec.ts`.
@@ -2512,3 +2518,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 80.1 · letters and icons cut in without WebGPU.
 - 2026-12-22 · 81.1 · letters and icons with round edges without WebGPU. checkpoint: phases 80 and 81.
 - 2026-12-22 · 82.1 · the MCP server's annotate_depth can cut fields in.
+- 2026-12-22 · 83.1 · textures without WebGPU are left alone by a scroll.
