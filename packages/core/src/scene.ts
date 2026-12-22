@@ -6,6 +6,7 @@ import {
   type DirectionalLight,
   followsCursor,
   isAnimated,
+  isHung,
   type Light,
   type LightInput,
   resolveLight,
@@ -566,12 +567,34 @@ export function createScene(options: SceneOptions = {}): Scene {
 
   // fromPointer: a cursor move, which doesn't re-check the page for
   // embossed text (light, theme and preference changes do).
+  // Lights that belong to elements (hang.ts), loaded with the first one;
+  // until then they are out.
+  let hangers: import("./hang.ts").Hangers | null = null;
+  let hanging = false;
+  const hang = (lights: Light[]): Light[] => {
+    if (!lights.some(isHung) || typeof document === "undefined") {
+      hangers?.destroy();
+      hangers = null;
+      hanging = false;
+      return lights;
+    }
+    if (!hanging) {
+      hanging = true;
+      void import("./hang.ts").then((m) => {
+        if (destroyed) return;
+        hangers = m.createHangers(() => applyLights(true));
+        applyLights(true);
+      });
+    }
+    return hangers ? hangers.place(lights) : lights.filter((l) => !isHung(l));
+  };
+
   function applyLights(fromPointer = false) {
     const adapted = adaptLights(configuredLights(), prefs.current);
     const spots = adapted.some(followsCursor);
     const rest = resting() ? restPoint() : null;
     const lights = aimAtCursor(
-      adapted,
+      hang(adapted),
       aim ?? (rest && { x: rest.x + window.scrollX, y: rest.y + window.scrollY }),
     );
     if (emboss) {
@@ -852,6 +875,7 @@ export function createScene(options: SceneOptions = {}): Scene {
       trackScroll(false);
       runAnimation(false);
       emboss?.destroy();
+      hangers?.destroy();
       prefs.stop();
       renderer?.destroy();
       renderer = null;

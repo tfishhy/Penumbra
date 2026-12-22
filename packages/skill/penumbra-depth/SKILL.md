@@ -113,6 +113,7 @@ Start with **no `lights`**: the theme's sun (upper left) and sky fit almost ever
 - A hero or product shot: one `point` lamp near it (`{ type: "point", x, y, height: 300 }`, document px).
 - Playful, interactive: a `cursor` light (off under reduced motion automatically).
 - Light that comes from somewhere on the page (a door, a lamp's shade, a slot): `beam`, from an opening, spreading along the page. `shape` cuts it to a ray, a half circle, a ring, a rectangle, or `outline` to an SVG path. On a dark page give it `haze: 0.2` to be seen.
+- A light that belongs to something on the page: `at: "#lamp"` (with `from: "bottom"` for an edge) instead of page coordinates, and `target: "#hero"` on a `spot` or `beam`. Prefer these to `x` and `y`: they survive a reflow and a phone.
 - A stage or spotlight moment: `spot` with `target: "cursor"`.
 - A dim, moody screen: `night: 0.7` with lamps placed where the light should be.
 - A lamp or sign that should look switched on: `glare: 0.6` (white at its core, its colour around it); on an element, `data-light data-glare="0.6 80 3"`. Keep text out of the core.

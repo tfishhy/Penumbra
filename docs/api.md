@@ -185,6 +185,20 @@ Every field is optional; the defaults are `DEFAULT_LIGHT`, `DEFAULT_POINT_LIGHT`
 | `tube` (neon) | a tube of light from (`x1`, `y1`) to (`x2`, `y2`) in the document (default 200 px long), `height` 120, `size` 8, `radius` 600, `color` `#ff4fd8`. Each point is lit from the tube's nearest point: shadows fall straight away from it on either side, and its colour tints the page around it. |
 | `ambient` (sky) | `spread` 1: contact shadows whose blur grows with height. `lift` (0..1): how much lighter raised surfaces come out, more the higher they are; default from the theme (dark 1, light 0), also for your own `lights`. `gradient` (0..1, default 0): a sky brighter toward the top of the screen, as in a room lit from above; its shadows slide down (0.3 px per px of height at 1, also in the CSS fallback) and the bottom bevels of raised elements are shaded |
 
+**Lights that belong to elements:** a `point`, `spot`, `area`, `tube` or `beam` light takes `at`, a CSS selector (its first match) or an element. It then hangs from that element: `x` and `y` are px from its middle (default 0), or from the middle of one of its edges with `from: "bottom"` (`"top"`, `"left"`, `"right"`). It moves with the element through a reflow, a resize, a scroll or a CSS transition, a frame behind at most. A `spot` or a `beam` can also take an element as its `target` and turns to face it. While the element isn't on the page the light is out. Any element will do: it needs no `data-depth`.
+
+```ts
+scene.setLights([
+  { type: "beam", at: "#lamp", from: "bottom", opening: 120, spread: 60, haze: 0.3 },
+  { type: "spot", x: 600, y: 0, target: "#step-1" },
+  { type: "ambient", strength: 0.3 },
+]);
+// Later: the spotlight swings to the next step.
+scene.setLights([/* … */ { type: "spot", x: 600, y: 0, target: "#step-2" }], { duration: 600 });
+```
+
+Elements are measured when something could have moved them, never while the page holds still. Two things aren't seen: a change of `top` or `left` made in a stylesheet by script, and an element drawn elsewhere by a shader or a canvas; call `setLights` again after those.
+
 **Beam shapes:** a `beam` takes a `shape`, with all the same settings:
 
 | `shape` | |

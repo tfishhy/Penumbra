@@ -1,6 +1,7 @@
 import { createDocumentAnchor } from "./anchor.ts";
 import {
   type AreaLight,
+  aimOf,
   areaShape,
   areaSize,
   type BeamLight,
@@ -768,7 +769,7 @@ export function nightLayer(
     }
     if (l.type === "point") [x, y, r] = [l.x, l.y, l.height * 1.3];
     else if (l.type === "spot") {
-      const t = typeof l.target === "object" ? l.target : { x: l.x, y: l.y };
+      const t = aimOf(l);
       [x, y, r] = [t.x, t.y, l.height * Math.tan((Math.min(l.cone, 80) * Math.PI) / 180) * 1.2];
     } else if (l.type === "area") [x, y, r] = [l.x, l.y, (l.width + l.depth) / 2 + l.height * 0.6];
     else if (l.type === "tube")
@@ -871,7 +872,7 @@ function poolShapes(
     } else if (l.type === "spot") {
       // Centred on its aim; E is the lamp's law times the cone's reach,
       // averaged over four directions from the aim.
-      const t = typeof l.target === "object" ? l.target : { x: l.x, y: l.y };
+      const t = aimOf(l);
       const r = Math.min(
         outer(l),
         l.height * Math.tan((Math.min(l.cone, 80) * Math.PI) / 180) * 1.5,
