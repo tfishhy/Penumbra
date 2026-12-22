@@ -269,6 +269,66 @@ Let the text change colour quickly, and between two sections, or it can't be rea
 
 ![A day that passes: morning, forenoon, evening and night](images/recipes/a-day.png)
 
+## A lamp in a component
+
+A restaurant's tables for tonight, with a lamp lit over each that is still free. Every table is a web component that brings its card, its button and its lamp in its shadow root; the page only says which tables there are. Hold one, and its lamp goes out.
+
+```html
+<penumbra-scene theme="dark" night="0.6">
+  <free-table seats="2">By the window</free-table>
+  <free-table seats="6">The long table</free-table>
+  <free-table seats="4" held>Under the stairs</free-table>
+</penumbra-scene>
+```
+
+In the component's shadow root:
+
+```html
+<div class="card" data-depth="14">
+  <penumbra-light from="top" y="-40" temperature="2500" height="120" size="22"
+                  radius="460" glare="0.55" start-up="bulb" switch="button"></penumbra-light>
+  <h2><slot></slot></h2>
+  <button type="button" role="switch" aria-label="Free" aria-checked="true" data-depth="5">…</button>
+</div>
+```
+
+`switch="button"` finds the button beside it, not every button of the page, so each table works its own lamp. The same goes for a list of rooms, seats or machines: let the light say what is on. Eight lamps shine at a time, those nearest to the screen. The whole page is `apps/dev/component.html`.
+
+![A lamp in a component: two tables with their lamps lit, one held and dark](images/recipes/a-lamp-each.png)
+
+## Records under a lamp
+
+Record sleeves that turn under the pointer. The page turns them, with a plain CSS transform; the lamp does the rest. What leans to it brightens, what leans away goes dark, and a sheen runs over the plastic.
+
+```html
+<div class="records">
+  <penumbra-light from="top" y="-40" temperature="2800" height="190" size="30" radius="900" glare="0.5"></penumbra-light>
+  <a href="…" data-depth="14" data-material="plastic" style="background: #7a3325">Brick House</a>
+  …
+</div>
+```
+
+```css
+.records a {
+  --x: 0; --y: 0; /* where the pointer is on it, −1 to 1 */
+  transform: perspective(900px) rotateX(calc(var(--y) * -14deg)) rotateY(calc(var(--x) * 14deg));
+  transition: transform 0.25s ease-out;
+}
+@media (prefers-reduced-motion: reduce) { .records a { transform: none; } }
+```
+
+```js
+el.addEventListener("pointermove", (e) => {
+  const r = el.getBoundingClientRect();
+  el.style.setProperty("--x", ((e.clientX - r.left) / r.width) * 2 - 1);
+  el.style.setProperty("--y", ((e.clientY - r.top) / r.height) * 2 - 1);
+});
+```
+
+Fourteen degrees is plenty: past twenty a face that turns away gets hard to read. Colour shows the light best; a white card has nowhere brighter to go. The whole page is `apps/dev/tilt.html`.
+
+![Records under a lamp: one turned to it, one level, one turned away](images/recipes/records.png)
+
 ## Making your own
 
 - Start from the light, not the effect: where is it, how high, how big, what colour? A high, large light gives soft, short shadows; a low, small one long, crisp ones.

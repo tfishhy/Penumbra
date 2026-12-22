@@ -96,7 +96,10 @@ fn bin_main(@builtin(global_invocation_id) id: vec3u) {
   for (var i = 0u; i < u.slabCount; i++) {
     let b = slabBoxes[i];
     if (b.x <= hi.x + 2.0 * texel && lo.x - 2.0 * texel <= b.z && b.y <= hi.y + 2.0 * texel && lo.y - 2.0 * texel <= b.w) {
-      edges |= edgeCells(slabFrameAt(i), lo, size, texel, bevel);
+      // One that leans is a little off its box, seen in perspective (tilt.wgsl).
+      let half = slabs[i].rect.zw;
+      let off = select(0.0, 0.1 * max(half.x, half.y), slabs[i].look.z >= 2.0);
+      edges |= edgeCells(slabFrameAt(i), lo, size, texel, bevel + off);
     }
   }
   tileCounts[tile] = count | (tileLights(lo, hi) << 16u) | (edges << 24u);

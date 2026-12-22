@@ -1,6 +1,7 @@
 import { zoomOf } from "./anchor.ts";
 import type { Components } from "./components.ts";
 import { glowCap } from "./contrast.ts";
+import type { Frame } from "./frame.ts";
 import type { Lamp } from "./lamp-attributes.ts";
 import { type MaskImage, type MaskRegistry, wantsMask } from "./mask.ts";
 import { inStyle, type MaterialKnobs, materialId, parseColor, parseUnit } from "./material.ts";
@@ -177,6 +178,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
   // hidden). Reused for elements outside the touched subtrees.
   let scanned = new Map<Element, { z: number; entry: Entry | null }>();
   let needsRead = true;
+  let tokens = false;
   let scrollDirty = false;
   let innerScrollDirty = false;
   let animatedCount = 0;
@@ -221,19 +223,50 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
   let lamps: typeof import("./lamp-attributes.ts") | null = null;
   let media: MediaWatcher | undefined;
   let loaded: Promise<unknown> | undefined;
-  let lampsLoading = false;
-  const loadLamps = () => {
-    if (lampsLoading) return;
-    lampsLoading = true;
-    const code = import("./lamp-attributes.ts").then((m) => {
-      lamps = m;
-      markRescan();
+  const asked = new Set<unknown>();
+  const load = <T>(what: () => Promise<T>, then: (code: T) => void) => {
+    if (asked.has(what)) return;
+    asked.add(what);
+    loaded = Promise.all([
+      loaded,
+      what().then((code) => {
+        then(code);
+        markRescan();
+      }),
+    ]);
+  };
+  const lampCode = () => import("./lamp-attributes.ts");
+
+  // How elements are turned (frame.ts), loaded with the first that is.
+  let frames: typeof import("./frame.ts") | null = null;
+  const frameCode = () => import("./frame.ts");
+  const matrixOf = (style: CSSStyleDeclaration, within?: boolean): DOMMatrix | null => {
+    const { transform, rotate, scale, perspective } = style;
+    // ("none", all of them, as a rule.)
+    if (!/\d/.test(transform + rotate + scale + (within ? perspective : ""))) return null;
+    if (frames) return frames.matrixOf(style, within);
+    load(frameCode, (m) => {
+      frames = m;
     });
-    loaded = Promise.all([loaded, code]);
+    return null;
   };
 
   // Web components (components.ts), loaded by follow.ts with the first.
   let parts: Components | undefined;
+  const up = (a: Element) => (parts ? parts.up(a) : a.parentElement);
+  /** How an element is turned: by itself, and by all that it is in. */
+  const frameOf = (
+    el: HTMLElement,
+    box: HTMLElement,
+    turns: (a: Element) => DOMMatrix | null = (a) => matrixOf(getComputedStyle(a), true),
+  ): Frame | null => {
+    let m = matrixOf(getComputedStyle(el));
+    for (let a = up(el); a; a = up(a)) {
+      const turn = turns(a);
+      if (turn) m = m ? turn.multiply(m) : turn;
+    }
+    return (m && frames?.frameOf(m, box)) ?? null;
+  };
   const above = (el: Element, selector = SELECTOR) =>
     parts ? parts.above(el, selector) : (el.parentElement?.closest<HTMLElement>(selector) ?? null);
 
@@ -366,7 +399,9 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
   // finishing loading can restyle lit elements, so it rescans.
   const ended = new AbortController();
   const capture = { capture: true, passive: true, signal: ended.signal };
-  window.addEventListener("resize", markDirty, capture);
+  // (A media query may have changed a height that is a CSS variable.)
+  const onResize = () => (tokens ? markRescan() : markDirty());
+  window.addEventListener("resize", onResize, capture);
   // A font arriving late also reshapes the letters of text shapes.
   const onFonts = () => {
     maskRegistry?.redraw();
@@ -456,6 +491,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     };
     const position = once((s) => s.position);
     const opacity = once((s) => Number(s.opacity));
+    const turns = once((s) => matrixOf(s, true));
     const skips = once((s) => s.contentVisibility === "auto");
     // Overflow, folded to one value: "visible" unless either axis clips;
     // "auto"/"scroll" if either scrolls.
@@ -489,12 +525,14 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       // already been processed and its z is known.
       const litParent = above(el);
       const parentZ = litParent ? (zOf.get(litParent) ?? 0) : 0;
-      const z = parentZ + (Number.parseFloat(el.dataset.depth ?? "") || 0);
+      const own = getComputedStyle(el);
+      const depth = el.dataset.depth ?? "";
+      const z = parentZ + (Number.parseFloat(inStyle(depth, own)) || 0);
+      if (depth.includes("var(")) tokens = true;
       zOf.set(el, z);
       nextScanned.set(el, { z, entry: null });
 
       const box = parts?.boxOf(el) ?? el;
-      const own = getComputedStyle(el);
       if (own.display === "none" || own.visibility === "hidden") continue;
 
       let fixed = false;
@@ -503,11 +541,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       let scrolls = false;
       let skipped = false;
       let shown = 1;
-      for (
-        let a: Element | null = box;
-        a && a !== document.documentElement;
-        a = parts ? parts.up(a) : a.parentElement
-      ) {
+      for (let a: Element | null = box; a && a !== document.documentElement; a = up(a)) {
         // A transformed (filtered, contained…) ancestor of a fixed element
         // is its containing block: it then scrolls (and clips) with that
         // ancestor, as any element in it does.
@@ -565,7 +599,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         surface: parseColor(style.backgroundColor),
         glowCap: -1,
         opacity: shown,
-        frame: frameOf(own),
+        frame: frameOf(el, box, turns),
         lamp: null,
         knobs: knobsOf(el),
         chain: [],
@@ -574,7 +608,10 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       nextScanned.set(el, { z, entry });
       if (el.matches(LAMPS)) {
         if (lamps) entry.lamp = lamps.readLamp(el, style, entry.albedo);
-        else loadLamps();
+        else
+          load(lampCode, (m) => {
+            lamps = m;
+          });
       }
     }
 
@@ -696,7 +733,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     const sx = fixed ? 0 : scrollX;
     const sy = fixed ? 0 : scrollY;
     // An animated element's transform can change every frame: re-read it.
-    const frame = e.animated ? frameOf(getComputedStyle(e.el)) : e.frame;
+    const frame = e.animated ? frameOf(e.el, e.box) : e.frame;
     let width = r.width;
     let height = r.height;
     if (frame && e.box instanceof HTMLElement) {
@@ -711,8 +748,8 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       !r ? 0 : r.percent ? (r.value / 100) * Math.min(width, height) : r.value * scale;
     const radius = px(e.radii[0]);
     const slab: Slab = {
-      x: r.left + r.width / 2 - width / 2 + sx,
-      y: r.top + r.height / 2 - height / 2 + sy,
+      x: r.left + r.width / 2 - width / 2 + sx + (frame?.offset[0] ?? 0),
+      y: r.top + r.height / 2 - height / 2 + sy + (frame?.offset[1] ?? 0),
       width,
       height,
       radius,
@@ -724,6 +761,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     if (e.glowCap < 1) slab.glowCap = e.glowCap;
     if (e.opacity < 1) slab.opacity = e.opacity;
     if (frame && frame.angle !== 0) slab.rotation = frame.angle;
+    if (frame?.lean) slab.lean = frame.lean;
     if (e.lamp) lamps?.lampOn(slab, e.lamp, e.el, lifts);
     if (e.knobs) slab.knobs = e.knobs;
     if (e.uneven) {
@@ -853,48 +891,6 @@ export function holdsFixed(
     /transform|perspective|filter|translate|rotate|scale/.test(s.willChange ?? "") ||
     (s.containerType ?? "normal") !== "normal"
   );
-}
-
-/** An element's own 2D rotation (radians, clockwise on screen) and scale. */
-interface Frame {
-  angle: number;
-  scaleX: number;
-  scaleY: number;
-}
-
-/**
- * The rotation and scale of an element's own CSS transform: `transform`
- * (resolved by the browser to `matrix(a, b, c, d, e, f)`) and the separate
- * `rotate` and `scale` properties. Null when there is none, the common case.
- * Skew and 3D transforms are approximated by their 2D rotation and scale.
- * Ancestors' transforms aren't followed: a rotated *container* still lights
- * its children as unrotated boxes (a known limit, see docs/api.md).
- */
-function frameOf(style: CSSStyleDeclaration): Frame | null {
-  let angle = 0;
-  let scaleX = 1;
-  let scaleY = 1;
-  const t = style.transform;
-  if (t && t !== "none") {
-    const { a, b, c, d } = new DOMMatrix(t);
-    angle = Math.atan2(b, a);
-    scaleX = Math.hypot(a, b);
-    scaleY = Math.hypot(c, d);
-  }
-  // `rotate: 30deg` and `scale: 1.2` apply on top of `transform`.
-  const rotate = style.rotate;
-  if (rotate && rotate !== "none") {
-    const deg = rotate.match(/(-?[\d.]+)deg\s*$/);
-    if (deg?.[1]) angle += (Number.parseFloat(deg[1]) * Math.PI) / 180;
-  }
-  const scale = style.scale;
-  if (scale && scale !== "none") {
-    const [sx = 1, sy = sx] = scale.split(/\s+/).map(Number.parseFloat);
-    scaleX *= sx;
-    scaleY *= sy;
-  }
-  if (Math.abs(angle) < 1e-4 && scaleX === 1 && scaleY === 1) return null;
-  return { angle: Math.abs(angle) < 1e-4 ? 0 : angle, scaleX, scaleY };
 }
 
 interface CornerRadius {

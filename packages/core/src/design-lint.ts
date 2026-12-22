@@ -156,7 +156,8 @@ export const RULES: readonly LintRule[] = [
       for (const el of doc.elements) {
         for (const name of ["data-depth", "data-depth-hover", "data-depth-press"]) {
           const raw = el.attrs.get(name);
-          if (raw === undefined) continue;
+          // (One from the stylesheet, var(--raise), can't be read here.)
+          if (raw === undefined || raw.includes("var(")) continue;
           const z = num(raw);
           if (!inLadder(z)) {
             out.push(

@@ -1679,9 +1679,48 @@ Plan: the core is 10 bytes under its budget: the next feature that touches it ne
   - **Test:** `components.spec.ts`, "a light in a component's shadow root".
 - [x] **55.3 Dialogs, and the checker.** A component's dialog is a `<dialog>` in its shadow root: it is lit there. `penumbra-light check` on a running page reads the text in shadow roots and names components with a shadow of their own; on files it knows a design system's buttons, fields and dialogs by their names.
   - **Test:** `top-layer.spec.ts`, "a web component's dialog"; `check-page.spec.ts`; `design-lint.test.ts`.
-- [ ] **55.4 A recipe with a design system.**
+- [x] **55.4 A lamp in a component.** A [recipe](recipes.md#a-lamp-in-a-component), [image](images/recipes/a-lamp-each.png): a restaurant's tables, each a component with its own lamp, lit while it is free.
+  - decision: components of its own, not a design system's: nothing to install, and it shows the shadow root, where the lamp is.
+  - **Test:** `components.spec.ts`, "a page of components".
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 54. Next: Phase 55, first open item. Notes:
+### Checkpoint: Phase 55
+
+- Unit: core 657, MCP 57; lint and types clean. Core and renderer 30.71 KB gzip with WebGPU, 21.12 KB without.
+- No ADR. recipes.md, frameworks.md and the skill updated.
+
+## Phase 56 — Cards that turn
+
+Plan: a card that leans under the pointer is on every other page made today, and it is a change of light that makes it look real. The lighting took each for a level, foreshortened rectangle: the same light on every face, and up to 8 px off at its corners.
+
+decision: nothing to declare, and nothing that moves: the page turns its elements in CSS, as it does today, and the lighting reads how.
+
+- [x] **56.1 Light on a face that leans.** Lambert's law for the whole top, half of it: all of it made white cards look dirty. Its text stays within the contrast limit (9.1) to its very edge.
+  - **Done:** `tilt.wgsl`, loaded with the first that leans; how it leans rides on its colour, in the record there is.
+  - **Test:** `tilt.spec.ts`: to the light, level and away, and a button on each.
+- [x] **56.2 To its corners.** Each pixel is taken back to the card's own plane, through the perspective it is seen in.
+  - **Test:** `tilt.spec.ts`, "the light ends where a turned card does": 5 px in and out of each corner.
+- [x] **56.3 In a turned container.** A slanted row, a wrapper that leans, a preview at half its size: a limit since Phase 1. Their matrices are multiplied (`frame.ts`, loaded with the first turned element).
+- [x] **56.4 Something to turn.** A [recipe](recipes.md#records-under-a-lamp), [image](images/recipes/records.png): records under a lamp.
+- [x] **56.5 The fallback.** Without WebGPU a card leans in an even light.
+  - decision: left so. An inset shadow could shade the face, but it would have to be written again at every frame of the turn, on the thread that turns it; the fallback's promise is that it costs a page nothing.
+
+### Checkpoint: Phase 56
+
+- Unit: core 658, MCP 57; lint and types clean. Core and renderer 30.97 KB gzip with WebGPU, 21.12 KB without.
+- No ADR: a record's spare digits and two functions. api.md, recipes.md, troubleshooting.md and the skill updated.
+
+## Phase 57 — Lighting in the stylesheet
+
+Plan: a design system keeps its colours, its radii and its spacing in variables, in one place. The lights' colours could be there since Phase 46; the heights couldn't, so a page with forty cards had forty times `data-depth="12"`, and the same on a phone.
+
+decision: a variable in the attribute, `data-depth="var(--raise-card)"`, as for colours, not a property the engine looks for on every element (`--depth`): what is lit stays marked in the markup, and a page that uses none pays nothing.
+
+- [x] **57.1 Heights from variables.** Also on hover and pressed. They follow a class, a theme and a media query, with WebGPU and without.
+  - **Test:** `tokens.spec.ts`.
+- [ ] **57.2 A set of tokens to start from.** The heights the skill gives by role, as variables, for a phone too; from the assistants' tools, and in the docs.
+- [ ] **57.3 What a turning card costs.** Measured on a page of 200 cards while one follows the pointer; within the budget of 1 ms.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 56. Next: Phase 57, first open item (57.2). Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on e2fba12.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `vite preview` refuses a second server for one project: serve another build from a second checkout.
@@ -2047,3 +2086,6 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 54.1 to 54.3 · web components: their own shape, marks and scenes in shadow roots, their switches.
 - 2026-12-22 · 54.4, 54.5 · shadows on the way in a view transition; `content-visibility` costs nothing.
 - 2026-12-22 · 55.1 to 55.3 · room in the core; lamps and dialogs that are components; the checker looks into them.
+- 2026-12-22 · 55.4 · a recipe: a lamp in a component.
+- 2026-12-22 · 56.1 to 56.4 · cards that lean catch the light, to their corners; turned containers.
+- 2026-12-22 · 57.1 · heights from the stylesheet's variables.

@@ -1,0 +1,10 @@
+// Stands in for tilt.wgsl: every top is level.
+fn leanOf(i: i32) -> vec2f {
+  return vec2f(0.0);
+}
+fn leanLight(lean: vec2f, ldir: vec3f) -> f32 {
+  return 0.0;
+}
+fn leanPoint(i: u32, s: Slab, p: vec2f) -> vec2f {
+  return p;
+}

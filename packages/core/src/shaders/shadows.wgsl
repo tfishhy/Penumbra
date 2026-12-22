@@ -85,29 +85,10 @@ fn receiverAt(p: vec2f, tile: u32, pxPerCss: f32) -> Receiver {
   for (var i = 0u; i < count; i++) {
     let index = tileSlabs[tile * MAX_PER_TILE + i];
     let s = slab(index);
-    let local = toLocal(s, p - slabCenter(s));
+    let local = toLocal(s, leanPoint(index, s, p) - slabCenter(s));
     var sdCss = sdRoundedBox(local, s.rect.zw, cornerRadius(s, local));
     if (FRAME && s.mask >= 0) {
-      // An alpha-shaped slab (an icon) is a surface only where its shape
-      // is. Sharp mask texels (lod 0) blend over about one texel, so
-      // (0.5 − alpha) × width is a signed distance good to a texel: enough
-      // for coverage and the edge-aware composite. The width is at least
-      // 2 device px so a fully covered texel reads as fully inside
-      // (coverage = 0.5 − sd·pxPerCss reaches 1).
-      // The mask's edge is softer than the element's own, so the blend band
-      // is moved inward (by at most ½ device px, keeping the inside fully
-      // covered): the page's shading, often a shadow, then reaches right up
-      // to the icon's edge. Outward, the band would show the unshaded page
-      // between the icon and its shadow: a light seam.
-      let texelCss = maskTexel(s.mask, s.rect.zw);
-      let width = max(texelCss, 2.0 / pxPerCss);
-      let inward = min(0.35 * texelCss, 0.5 / pxPerCss);
-      let shape = (0.5 - maskCover(s.mask, local, s.rect.zw, 0.0)) * width + inward;
-      // Outside the element's box the shape is at least as far as the box.
-      // The mask alone says half its width however far away it is, which
-      // marked every texel of a bevelled card with an icon on it MIXED, and
-      // edgeCells (bin.wgsl) counts on distances being real.
-      sdCss = select(shape, max(shape, sdCss), sdCss > 0.0);
+      sdCss = maskDistance(s, local, sdCss, pxPerCss); // an icon: its shape's
     }
     let sd = sdCss * pxPerCss;
     r.edgeDist = min(r.edgeDist, abs(sd));
@@ -749,7 +730,8 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     if (KNOBS && look.w >= 16.0) {
       m = withKnobs(m, u32(look.w) / 16u);
     }
-    surf = surfaceAt(p, slab(u32(index)), m, sd);
+    let s = slab(u32(index));
+    surf = surfaceAt(leanPoint(u32(index), s, p), s, m, sd);
   }
   // Glass and frosted glass (m.b.y = transmission), not alpha-shaped slabs.
   var glass = GlassEdge(vec2f(0.0), 0.0);
@@ -762,7 +744,13 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   // On a flat top n = up, so n·ℓ − ℓ.z = 0: no rim light or shade, and the
   // only highlight left is the sheen. Most pixels of a matte page (all of
   // them but the bevels) therefore skip the highlight maths entirely.
-  let highlights = index >= 0 && (surf.steepness > 0.0 || m.a.z > 0.0);
+  // (A top that leans is lit unevenly all over: tilt.wgsl.)
+  let lean = leanOf(index);
+  let leans = any(lean != vec2f(0.0));
+  if (leans) {
+    surf.normal = normalize(surf.normal + vec3f(lean, 0.0));
+  }
+  let highlights = index >= 0 && (surf.steepness > 0.0 || m.a.z > 0.0 || leans);
   // Only the lights this tile needs (tileLights in bin.wgsl), one loop
   // trip each: the lowest set bit is the next light, then it is cleared.
   var visit = (tileCounts[tile] >> 16u) & 0xffu;
@@ -933,8 +921,9 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       through += throughGlow(c, look, m, ldir); // translucent (matx.wgsl)
     }
     let diffuse = dot(surf.normal, ldir) - ldir.z;
-    glow += c * tint * (m.a.x * max(diffuse, 0.0));
-    rimK *= 1.0 - RIM_SHADE * m.a.x * reach * v * max(-diffuse, 0.0);
+    let turned = leanLight(lean, ldir);
+    glow += c * tint * (m.a.x * max(diffuse, 0.0) + max(turned, 0.0));
+    rimK *= 1.0 - reach * v * (RIM_SHADE * m.a.x * max(-diffuse, 0.0) + max(-turned, 0.0));
     var h = normalize(ldir + vec3f(0.0, 0.0, 1.0));
     if (m.c.x > 0.0) {
       // Brushed (anisotropic): the surface's micro-grooves run along x, so
@@ -1041,7 +1030,7 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   // result stays ≥ 0).
   var light = rollOff(glow + glint);
   var veilCap = 1.0;
-  if (index >= 0 && sd < -GLOW_CAP_INSET) {
+  if (index >= 0 && (leans || sd < -GLOW_CAP_INSET)) { // (one that leans, to its edge)
     let cap = slabGlowCap(slab(u32(index)));
     let broad = rollOff(glow);
     var peak = max(broad.r, max(broad.g, broad.b));

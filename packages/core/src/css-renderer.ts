@@ -25,6 +25,7 @@ import {
   tubeShape,
 } from "./light.ts";
 import {
+  inStyle,
   lightThrough,
   MATERIAL_NAMES,
   MATERIALS,
@@ -633,8 +634,11 @@ function stretchedLayers(
 
 /** A depth value as written in the attribute, if it is a plain number. */
 const NUMBER = /^-?(\d+\.?\d*|\.\d+)$/;
+/** A height in the page's stylesheet: `var(--raise)`. */
+const isToken = (depth: string | null) => !!depth?.includes("var(");
 const depthOf = (el: Element) => {
-  const raw = (el.getAttribute("data-depth") ?? "").trim();
+  let raw = (el.getAttribute("data-depth") ?? "").trim();
+  if (isToken(raw)) raw = inStyle(raw, getComputedStyle(el)).trim();
   return NUMBER.test(raw) ? raw : null;
 };
 
@@ -1713,6 +1717,17 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   const schedule = () => {
     if (!frame) frame = requestAnimationFrame(paint);
   };
+  // Heights in the stylesheet change with a class, a theme or a media query.
+  let tokens: MutationObserver | null = null;
+  const watchTokens = () => {
+    if (tokens) return;
+    tokens = new MutationObserver(() => scan());
+    tokens.observe(document.documentElement, { subtree: true, attributeFilter: ["class"] });
+  };
+  const onResize = () => {
+    if (tokens) scan();
+    relayout();
+  };
   const relayout = () => {
     if (!tracking) return;
     measure();
@@ -1725,7 +1740,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   };
   const resizes = new ResizeObserver(relayout);
   resizes.observe(root);
-  window.addEventListener("resize", relayout, { passive: true });
+  window.addEventListener("resize", onResize, { passive: true });
   window.addEventListener("scroll", onScroll, { passive: true });
 
   let alive = true;
@@ -1778,7 +1793,10 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       const depth = depthOf(el);
       if (depth === null) continue;
       const material = el.getAttribute("data-material") ?? "";
-      next.set(`${depth}|${material}`, [depth, material]);
+      // One from the stylesheet is no use as a selector: it has a rule of its own.
+      const token = isToken(el.getAttribute("data-depth"));
+      if (token) watchTokens();
+      else next.set(`${depth}|${material}`, [depth, material]);
       if (!(el instanceof HTMLElement)) continue;
       // Document order: a lit ancestor's height is known before its children's.
       const parent = parts
@@ -1809,7 +1827,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
         z,
         receiverZ,
         opacity,
-        own: transmission !== undefined,
+        own: token || transmission !== undefined,
         albedo,
         box: null,
         shadow: old?.shadow ?? "",
@@ -1969,7 +1987,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       themes.disconnect();
       document.removeEventListener("transitionend", onTheme);
       resizes.disconnect();
-      window.removeEventListener("resize", relayout);
+      tokens?.disconnect();
+      window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", onScroll);
       if (frame) cancelAnimationFrame(frame);
       style.remove();

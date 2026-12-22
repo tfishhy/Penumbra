@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A lamp in a component | Penumbra</title>
+    <meta name="description" content="A restaurant's tables for tonight, each a web component with a lamp of its own: lit while it is free." />
+    <link rel="icon" type="image/svg+xml" href="./penumbra.svg" />
+    <!-- Roadmap 55.4: each table brings its card, its button and its lamp in
+         its shadow root. The page only says which tables there are. -->
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; background: #1a1512; color: #f1e7da;
+        font: 16px/1.5 system-ui, sans-serif; }
+      main { max-width: 1040px; margin: 0 auto; padding: 64px 32px; }
+      h1 { margin: 0 0 8px; font: 600 48px/1.05 Georgia, serif; letter-spacing: -0.02em; }
+      .lead { margin: 0 0 84px; max-width: 44ch; font-size: 18px; }
+      .tables { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; }
+      @media (max-width: 760px) { .tables { grid-template-columns: 1fr; gap: 72px; } }
+    </style>
+  </head>
+  <body>
+    <penumbra-scene theme="dark" night="0.6">
+      <main>
+        <h1>Tables for tonight</h1>
+        <p class="lead">A lamp is lit over every table that is still free. Hold one, and its lamp goes out.</p>
+        <div class="tables">
+          <free-table seats="2">By the window</free-table>
+          <free-table seats="6">The long table</free-table>
+          <free-table seats="4" held>Under the stairs</free-table>
+        </div>
+      </main>
+    </penumbra-scene>
+    <output id="status" style="position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; overflow: hidden"></output>
+    <script>
+      customElements.define("free-table", class extends HTMLElement {
+        connectedCallback() {
+          if (this.shadowRoot) return;
+          const held = this.hasAttribute("held");
+          this.attachShadow({ mode: "open" }).innerHTML = `
+            <style>
+              :host { display: block; }
+              .card { padding: 26px 26px 24px; border-radius: 18px; background: #2e251e; }
+              h2 { margin: 0; font: 600 24px/1.2 Georgia, serif; }
+              p { margin: 4px 0 26px; }
+              button { width: 100%; padding: 11px 16px; border: 0; border-radius: 10px;
+                background: #46382d; color: inherit; font: 600 16px/1.4 system-ui, sans-serif; cursor: pointer; }
+              button:focus-visible { outline: 2px solid #ffb877; outline-offset: 3px; }
+              [aria-checked="false"] .free, [aria-checked="true"] .held { display: none; }
+            </style>
+            <div class="card" data-depth="14">
+              <penumbra-light from="top" y="-40" temperature="2500" height="120" size="22"
+                radius="460" glare="0.55" start-up="bulb" switch="button"></penumbra-light>
+              <h2><slot></slot></h2>
+              <p>${this.getAttribute("seats")} seats</p>
+              <button type="button" role="switch" aria-label="Free" aria-checked="${!held}"
+                data-depth="5" data-depth-hover="9" data-depth-press="1">
+                <span class="free">Hold this table</span><span class="held">Held. Let it go</span>
+              </button>
+            </div>`;
+          const button = this.shadowRoot.querySelector("button");
+          button.addEventListener("click", () =>
+            button.setAttribute("aria-checked", button.getAttribute("aria-checked") !== "true"));
+        }
+      });
+    </script>
+    <script type="module">
+      import "penumbra-light/element";
+
+      // For the tests: the scene, and when it is ready.
+      window.penumbra = document.querySelector("penumbra-scene").scene;
+      await window.penumbra.ready;
+      document.querySelector("#status").dataset.state = "ready";
+    </script>
+  </body>
+</html>

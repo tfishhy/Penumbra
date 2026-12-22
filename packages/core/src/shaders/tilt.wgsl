@@ -1,0 +1,50 @@
+// Faces that lean (roadmap 56): an element turned in 3D (rotateX, rotateY),
+// as cards do under a pointer. Its top is no longer level, so it catches
+// more of a light it leans to, and less of one it turns away from.
+
+// How much of the difference is shown. All of it (1) made a white card in a
+// tilt of 15° look dirty; its text is to be read at any angle.
+const LEAN = 0.5;
+
+// The level part of its top's normal: how far it leans to the right and down
+// the screen, as sines. Packed over its colour (packSlabs in slab.ts).
+fn leanOf(i: i32) -> vec2f {
+  if (i < 0) {
+    return vec2f(0.0);
+  }
+  let k = floor(slabs[i].look.xy * 0.5);
+  return select((k - 1024.0) / 1000.0, vec2f(0.0), k.x == 0.0);
+}
+
+// Where on its plane a point p of the screen is, for the tests against its
+// outline, given back as a point of its level, foreshortened box (rect,
+// turned by rot): the box itself is seen in perspective, its near side larger
+// and, turned about both axes, its corners not square.
+//
+// From its middle, a point q of the screen is q·(1 − z/d) in space at height
+// z, seen from d away, and there n · (that, z) = 0: so z. The turn that takes
+// n upright then lays it level, still turned in its own plane by rot.
+fn leanPoint(i: u32, s: Slab, p: vec2f) -> vec2f {
+  let k = floor(slabs[i].look.z * 0.5);
+  if (k == 0.0) {
+    return p; // level, or what it is on leans
+  }
+  let n = leanOf(i32(i));
+  let up = sqrt(max(1.0 - dot(n, n), 1e-4));
+  let bend = (k - 1.0) / 2e5; // 1/d
+  let c = slabCenter(s);
+  let q = p - c;
+  let z = -dot(n, q) / (up - dot(n, q) * bend);
+  let flat = q * (1.0 - z * bend) - n * (z / (1.0 + up));
+  // Its sides as they are, and as rect has them: foreshortened.
+  let ex = s.rot;
+  let ey = vec2f(-ex.y, ex.x);
+  let seen = vec2f(length(ex - n * (dot(n, ex) / (1.0 + up))), length(ey - n * (dot(n, ey) / (1.0 + up))));
+  return c + ex * (dot(flat, ex) * seen.x) + ey * (dot(flat, ey) * seen.y);
+}
+
+// What leaning changes of a light's share (Lambert): n·ℓ for the leaning top
+// less n·ℓ for a level one, which is ℓ.z.
+fn leanLight(lean: vec2f, ldir: vec3f) -> f32 {
+  return LEAN * (dot(vec3f(lean, sqrt(max(1.0 - dot(lean, lean), 0.0))), ldir) - ldir.z);
+}

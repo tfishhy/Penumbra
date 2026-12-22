@@ -157,18 +157,29 @@ test("a card a view transition takes to its place has its shadow on the way", as
   await page.waitForTimeout(400);
   await quiet(page);
   const full = await shadowAt(page, 260);
-  await page.evaluate(() => {
-    document.startViewTransition(() => document.querySelector(".box")?.classList.add("there"));
+  // Held (nearly) still well on its way, where the new state has faded in by
+  // more than half: a slow machine draws the shadow a frame behind the card.
+  await page.evaluate(async () => {
+    const change = () => document.querySelector(".box")?.classList.add("there");
+    await document.startViewTransition(change).ready;
+    for (const a of document.getAnimations()) {
+      a.currentTime = 3600;
+      a.playbackRate = 0.001;
+    }
   });
-  // Well on its way (the new state fades in as it goes), and not there yet.
-  await page.waitForTimeout(3500);
-  const way = await moving(page);
-  expect(way.right).toBeGreaterThan(400);
-  expect(way.right).toBeLessThan(740);
-  expect(way.shadow).toBeGreaterThan(full * 0.3);
+  await page.waitForTimeout(500);
+  await expect
+    .poll(async () => (await moving(page)).shadow, { timeout: 15_000 })
+    .toBeGreaterThan(full * 0.3);
+  const { right } = await moving(page);
+  expect(right).toBeGreaterThan(400);
+  expect(right).toBeLessThan(740);
   // And nothing waiting for it at its end.
   expect(await shadowAt(page, 760)).toBeLessThan(6);
-  await page.waitForTimeout(3500);
+  await page.evaluate(() => {
+    for (const a of document.getAnimations()) a.finish();
+  });
+  await page.waitForTimeout(500);
   await quiet(page);
   expect(await shadowAt(page, 760)).toBeGreaterThan(full * 0.9);
 });

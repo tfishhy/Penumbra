@@ -65,7 +65,7 @@ Light with a source reads as a place. Light without one reads as an effect, and 
 1. **Read the UI and name each element's role.** Only things that sit *on* the page get a depth: surfaces, controls, overlays. Text, inline icons, table rows and layout wrappers don't.
 2. **Give each role its height** from the table below. `data-depth` is in CSS px **above the nearest lit ancestor**, so a button inside a card at 8 gets `data-depth="4"` (it ends up 12 above the page), not 12.
 3. **Pick a material** only where it says something (default `matte` is right for most surfaces).
-4. **Add hover and press** to things you click: `data-depth-hover` rises, `data-depth-press` sinks.
+4. **Add hover and press** to things you click: `data-depth-hover` rises, `data-depth-press` sinks. A card that turns under the pointer (`rotateX`/`rotateY` in CSS, 14° at most) catches the light by itself: give it colour and a lamp near it, not a white card under a sun.
 5. **Choose the lights** (often: none, the theme's sun and sky). Add a light only when the design has a reason for one.
 6. **Check:** run `npx penumbra-light check src/`, fix every error and warning (or say why it stays), and look at the page. If it runs somewhere and the project has Playwright, `npx penumbra-light check http://localhost:3000` measures the text's contrast with the light on and off. Text must be readable in its darkest spot and under any pattern.
 

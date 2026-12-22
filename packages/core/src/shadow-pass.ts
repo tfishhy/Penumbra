@@ -49,6 +49,7 @@ import nightStub from "./shaders/night-stub.wgsl?raw";
 import reflectStub from "./shaders/reflect-stub.wgsl?raw";
 import rimStub from "./shaders/rim-stub.wgsl?raw";
 import shadowSource from "./shaders/shadows.wgsl?raw";
+import tiltStub from "./shaders/tilt-stub.wgsl?raw";
 import {
   changedRange,
   hasSlabKnobs,
@@ -253,6 +254,7 @@ interface Features {
   mask: boolean;
   /** Some light has two colours: see lightAt. */
   ends: boolean;
+  tilt: boolean;
   /** The page is glossy: raised elements are reflected on it (see reflected). */
   reflect: boolean;
 }
@@ -260,7 +262,7 @@ interface Features {
 /**
  * The features that are override constants in the shaders (HAZE, TINT…,
  * their names in capitals), then the ones that aren't: `night`, `reflect`,
- * `mask` and `ends` swap a stub for their code instead.
+ * `mask`, `ends` and `tilt` swap a stub for their code instead.
  */
 export const OVERRIDES = [
   "haze",
@@ -374,6 +376,7 @@ export function createShadowPass(
     rim: extra(rimStub, () => import("./shaders/rim.wgsl?raw")),
     night: extra(nightStub, () => import("./shaders/night.wgsl?raw")),
     reflect: extra(reflectStub, () => import("./shaders/reflect.wgsl?raw")),
+    tilt: extra(tiltStub, () => import("./shaders/tilt.wgsl?raw")),
     ends: extra(endsStub, () => withPack(import("./shaders/ends.wgsl?raw"))),
     mask: extra(maskStub, () => import("./shaders/mask.wgsl?raw")),
     matx: extra(matxStub, () => import("./shaders/matx.wgsl?raw")),
@@ -485,7 +488,7 @@ export function createShadowPass(
   const variants = new Map<string, Pipelines>();
   let generation = 0;
   const features = Object.fromEntries(
-    [...OVERRIDES, "night", "reflect", "mask", "ends"].map((f) => [f, false]),
+    [...OVERRIDES, "night", "reflect", "mask", "ends", "tilt"].map((f) => [f, false]),
   ) as unknown as Features;
   const featureKey = () => Object.values(features).join();
   let pipelines: Pipelines | null = null;
@@ -947,6 +950,7 @@ export function createShadowPass(
         bloom: slabs.some((s) => BLOOMING.has(s.material ?? 0) || s.knobs?.roughness !== undefined),
         frame: slabs.some(needsFrame),
         mask: slabs.some((x) => x.mask !== undefined),
+        tilt: slabs.some((s) => s.lean),
       });
       // A re-created buffer is empty: everything must be uploaded.
       const range = grew

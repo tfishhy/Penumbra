@@ -267,3 +267,19 @@ test("a light in a component's shadow root, and the switch beside it", async ({ 
   await page.locator("#two").evaluate((el) => el.remove());
   await expect.poll(points).toEqual(["one"]);
 });
+
+test("a page of components, each with a lamp and the button that works it", async ({ page }) => {
+  await waitForScene(page, "/component.html");
+  const lit = () =>
+    page.evaluate(
+      () =>
+        (window as unknown as { penumbra: { lights: { type: string }[] } }).penumbra.lights.filter(
+          (l) => l.type === "point",
+        ).length,
+    );
+  await expect.poll(lit).toBe(2);
+  await page.getByRole("switch").nth(1).click();
+  await expect.poll(lit).toBe(1);
+  await page.getByRole("switch").nth(2).click();
+  await expect.poll(lit).toBe(2);
+});

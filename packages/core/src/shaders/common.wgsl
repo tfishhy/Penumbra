@@ -232,7 +232,9 @@ fn slabGlowCap(s: Slab) -> f32 {
 }
 
 fn lookOf(i: u32) -> Look {
-  return slabs[i].look;
+  // (Over 2: how its top leans, tilt.wgsl.)
+  let k = slabs[i].look;
+  return vec4f(fract(k.rgb * 0.5) * 2.0, k.w);
 }
 
 // The colour filter of glass slab i: its colour's hue, scaled so the
@@ -241,7 +243,7 @@ fn lookOf(i: u32) -> Look {
 // (a dark "glass" button) stays neutral, and red glass passes all of the
 // red and less of the rest.
 fn glassFilter(i: u32) -> vec3f {
-  let c = slabs[i].look.rgb;
+  let c = lookOf(i).rgb;
   return c / max(max(c.r, max(c.g, c.b)), 1e-3);
 }
 

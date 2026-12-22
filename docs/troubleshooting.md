@@ -58,7 +58,6 @@ Without a `worker-src` directive, browsers use `script-src` (then `default-src`)
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| A child of a rotated or scaled container casts a straight, oversized box | Only an element's **own** transform counts (`frameOf` in `dom-sync.ts`). Children of a transformed container are lit as unrotated boxes, sized to their on-screen bounding box. | Put the `data-depth` on the transformed element itself, or rotate the children rather than the container. |
 | Shadows longer than expected | Heights add up: `data-depth` is relative to the nearest lit ancestor. A `data-depth="12"` inside a `data-depth="12"` stands 24 px above the page. | Use smaller heights for nested elements (buttons 4 on cards 8, and so on). |
 | A dropdown paints over a card but the card's shadow lands on it | `z-index` and stacking contexts are ignored. Heights come from `data-depth` only. | Give the element on top the greater depth, or make it a `popover`: those are put above what they cover (`top-layer.ts`). |
 | A dialog's buttons have no shadow | The dialog is in the browser's top layer, above the lighting, which follows only dialogs and popovers with `data-depth` of their own, and none whose `::backdrop` has a `backdrop-filter`. | Put `data-depth` on the `<dialog>`; dim the backdrop with a colour instead of a blur. |

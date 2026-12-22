@@ -118,6 +118,7 @@ describe("lint_depth rules", () => {
 
   it("notes raised fields, inline box-shadows and too many levels", () => {
     expect(ids(`<input data-depth="4">`)).toEqual(["field-depth"]);
+    expect(ids(`<div data-depth="var(--raise)">A</div>`)).toEqual([]);
     expect(ids(`<sl-input data-depth="4"></sl-input>`)).toEqual(["field-depth"]);
     expect(ids(`<div data-depth="4" style="box-shadow: 0 1px 2px #0003"></div>`)).toEqual([
       "inline-box-shadow",

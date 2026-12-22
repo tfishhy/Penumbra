@@ -12,6 +12,7 @@
  * reduced motion it jumps.
  */
 
+import { inStyle } from "./material.ts";
 import type { ElementStart } from "./start-up.ts";
 
 /** A hover/press lift's state: the offset from its resting depth, eased toward target. */
@@ -53,8 +54,10 @@ export function stepLift(l: Lift, dt: number, instant: boolean): boolean {
   return true;
 }
 
-const depthNumber = (raw: string | undefined) => {
-  const v = Number.parseFloat(raw ?? "");
+const depthNumber = (el: HTMLElement, name: "depth" | "depthHover" | "depthPress") => {
+  const raw = el.dataset[name] ?? "";
+  // (Its style is asked for only if the height is in it.)
+  const v = Number.parseFloat(raw.includes("var(") ? inStyle(raw, getComputedStyle(el)) : raw);
   return Number.isFinite(v) ? v : undefined;
 };
 
@@ -160,9 +163,9 @@ export function createLifts(onDirty: () => void): Lifts {
     let pressed = false;
     for (const [el, l] of lifts) {
       const target = liftTarget(
-        depthNumber(el.dataset.depth) ?? 0,
-        depthNumber(el.dataset.depthHover),
-        depthNumber(el.dataset.depthPress),
+        depthNumber(el, "depth") ?? 0,
+        depthNumber(el, "depthHover"),
+        depthNumber(el, "depthPress"),
         { hovered: el.matches(":hover, :focus-visible"), pressed: el.matches(":active") },
       );
       pressed ||= el.matches(":active");

@@ -204,6 +204,7 @@ Nothing to set up: the attributes go beside the classes, and Tailwind's colours 
 createScene({ theme: "page" }); // light or dark with your `dark` class
 ```
 
+- **Heights as tokens**: `@theme { --raise-card: 8; --raise-button: 4; }` and `data-depth="var(--raise-card)"`: one place to change them, and a smaller screen can have its own.
 - **`shadow-*`**: take it off what has `data-depth`, or there are two shadows, and only one of them follows the light.
 - **`ring-*`** is a `box-shadow` too. With WebGPU it stays. Without, it replaces the engine's shadow, like every shadow of your own: use `border` or `outline` on lit elements to have both.
 - **`transition`**, `animate-*` and libraries that fade or slide things in need nothing: shadows and lights follow.
