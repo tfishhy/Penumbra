@@ -1,8 +1,9 @@
 import { createDomSync, type DomSync } from "./dom-sync.ts";
+import type { MaskImage } from "./mask.ts";
 import type { Overlay } from "./overlay.ts";
 import type { Quality } from "./quality.ts";
 import type { FrameStats, Renderer } from "./renderer.ts";
-import { createShadowPass } from "./shadow-pass.ts";
+import { createShadowPass, type ShadowPass } from "./shadow-pass.ts";
 import type { Slab } from "./slab.ts";
 
 /** Frames closer together than this (ms) are an animation. */
@@ -41,7 +42,32 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
   };
 
   // onChange: the bounce chunk arrived, draw the glow.
-  const shadows = createShadowPass(overlay.device, overlay.format, options.quality, changed);
+  let shadows = createShadowPass(overlay.device, overlay.format, options.quality, changed);
+  // What the pass was told, for the layer of fixed elements (fixed-layer.ts),
+  // which loads with the page's first and needs a pass of its own.
+  const said = new Map<string, [keyof ShadowPass, ...unknown[]]>();
+  const tell = <K extends keyof ShadowPass>(
+    name: K,
+    ...args: ShadowPass[K] extends (...a: infer A) => unknown ? A : never
+  ) => {
+    said.set(name + ((args[0] as MaskImage | null)?.slot ?? ""), [name, ...args]);
+    return (shadows[name] as (...a: unknown[]) => unknown)(...args) as number;
+  };
+  let layered = false;
+  const layer = (slabs: readonly Slab[]) => {
+    // (In a parent of the app's own the canvas is fixed already.)
+    if (layered || overlay.canvas.style.position === "fixed" || !slabs.some((s) => s.fixed)) return;
+    layered = true;
+    void import("./fixed-layer.ts").then(
+      (m) => {
+        if (stopped) return;
+        shadows = m.addFixedLayer(overlay, shadows, said.values(), changed, createShadowPass);
+        changed();
+      },
+      (error: unknown) => console.warn("penumbra: the fixed layer failed to load", error),
+    );
+  };
+  let stopped = false;
   let quality = options.quality;
   let slabCount = 0;
   let lastFrame: FrameStats | null = null;
@@ -60,7 +86,7 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
 
   let sync: DomSync | null = null;
   if (options.slabs) {
-    shadows.setSlabs(options.slabs);
+    tell("setSlabs", options.slabs);
     slabCount = options.slabs.length;
   } else {
     sync = createDomSync(options.root, () => overlay.invalidate(), true);
@@ -90,12 +116,13 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
       // Shapes rasterised since last frame go up before the slabs that
       // point at them are drawn.
       for (const mask of sync.takeMasks()) {
-        shadows.setMask(mask);
+        tell("setMask", mask);
         sceneDirty = true;
       }
       if (slabs) {
-        shadows.setPageColor(sync.pageColor);
-        uploaded = shadows.setSlabs(slabs);
+        tell("setPageColor", sync.pageColor);
+        uploaded = tell("setSlabs", slabs);
+        layer(slabs);
         // Removing the last slab changes the count without uploading anything.
         if (uploaded > 0 || slabs.length !== slabCount) sceneDirty = true;
         slabCount = slabs.length;
@@ -184,7 +211,7 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
     surface: overlay.canvas,
     lost: overlay.lost,
     setFade(fade) {
-      shadows.setFade(fade);
+      tell("setFade", fade);
       changed();
     },
     gpuDone: () => overlay.device.queue.onSubmittedWorkDone(),
@@ -196,7 +223,7 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
       await shadows.settled();
     },
     setLights(lights, pointer) {
-      shadows.setLights(lights, pointer);
+      tell("setLights", lights, pointer);
       changed();
     },
     beforeFrame(step) {
@@ -204,27 +231,27 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
     },
     setQuality(next) {
       quality = next;
-      shadows.setQuality(next);
+      tell("setQuality", next);
       changed();
     },
     setBounce(bounce) {
-      shadows.setBounce(bounce);
+      tell("setBounce", bounce);
       changed();
     },
     setNight(night) {
-      shadows.setNight(night);
+      tell("setNight", night);
       changed();
     },
     setGrounded(grounded) {
-      shadows.setGrounded(grounded);
+      tell("setGrounded", grounded);
       changed();
     },
     setGloss(gloss) {
-      shadows.setGloss(gloss);
+      tell("setGloss", gloss);
       changed();
     },
     setSlabs(slabs) {
-      shadows.setSlabs(slabs);
+      tell("setSlabs", slabs);
       slabCount = slabs.length;
       changed();
     },
@@ -246,6 +273,7 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
       sync?.refresh();
     },
     destroy() {
+      stopped = true;
       clearTimeout(settle);
       document.removeEventListener("scroll", onScroll, { capture: true });
       sync?.destroy();

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { influenceBox } from "./influence.ts";
 import { sdRoundedBox } from "./sdf.ts";
-import { boxesOverlap, edgeCells, influenceBox, tileBox, tileLightMask } from "./tiles.ts";
+import { boxesOverlap, edgeCells, tileBox, tileLightMask } from "./tiles.ts";
 
 describe("influenceBox", () => {
   // 100x50 slab at (100..200, 100..150), z = 10.

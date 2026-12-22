@@ -54,7 +54,7 @@ type Ref = string | Element;
 type Listener = [EventTarget, string, (e: Event) => void];
 /** What the engine itself puts on a page. */
 const OWN =
-  "[data-penumbra-overlay-anchor], [data-penumbra-layers], [data-penumbra-layer], [data-penumbra-tint], [data-penumbra-fallback], [data-penumbra-night]";
+  "[data-penumbra-overlay-anchor], [data-penumbra-fixed], [data-penumbra-layers], [data-penumbra-layer], [data-penumbra-tint], [data-penumbra-fallback], [data-penumbra-night]";
 /** Keyframe entries that move nothing. */
 const STILL =
   /^(offset|computedOffset|easing|composite|opacity|color|filter|backdropFilter|\w+Color|boxShadow|textShadow|fill|stroke)$/;

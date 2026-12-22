@@ -463,3 +463,11 @@ When less is left, the canvas moves and puts all its spare height in front: 256 
 **A glow like a photo's.** A lamp is thousands of times brighter than what is around it, so on film or in the eye it overexposes every colour, not only its own: a red neon tube is nearly white inside a red glow. So the core adds white to the light's colour and lets the exposure curve clip it. The halo around it is light scattered in the lens. It falls by a power of the distance, and its colour is raised to a power that grows as it thins: `(1, 0.3, 0.6)²` is `(1, 0.09, 0.36)`, the same hue but deeper. Both parts only ever fall with distance, so there can be no ring.
 
 **The same without WebGPU.** The function is also written in TypeScript, for the tests. The fallback runs it over a grid of up to 256 × 256 cells, stores the result as the alpha of a small picture, and lets the browser stretch it. Moving the light only moves the picture.
+
+## A header that keeps its shadow (Phase 32)
+
+The page's canvas scrolls with the page. That is right for cards and wrong for a header that is fixed to the screen: until the next frame, its shadow leaves with the page. So fixed elements get a second canvas that is fixed too.
+
+What goes on it? Not the header's shadow: shadows under several lights aren't separate layers. The canvas below has already made of the page `P` the colour `P·(1 − aₐ) + Lₐ`. It should be `P·(1 − a_f) + L_f`. A layer with colour C and opacity b on top gives `C + (1 − b)·(P·(1 − aₐ) + Lₐ)`. For that to be right whatever P is, the parts with P and the parts without must match separately: `1 − b = (1 − a_f)/(1 − aₐ)`, and `C = L_f − (1 − b)·Lₐ`. An element only takes light from what is below it, so the ratio never passes 1.
+
+**Lights that belong to elements.** `at` and `target` name an element. Asking the browser where it is costs a layout, so it is asked only when something could have moved it: a size changed, markup or a style changed, a font arrived, the page scrolled under something fixed. A CSS transition moves an element with no such sign, so while one runs over it, and only then, it is asked every frame.

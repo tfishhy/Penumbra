@@ -1,0 +1,84 @@
+import { expect, type Page, test } from "@playwright/test";
+import { drawn, type Rgb, samplePixels, waitForScene } from "./pixels.ts";
+
+// Roadmap 29.2: what is fixed to the screen is drawn on a canvas of its own,
+// fixed too, so its shadow doesn't slide off it between two frames of a scroll.
+test.use({ viewport: { width: 1000, height: 640 } });
+
+const luma = ([r, g, b]: Rgb) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+/** Cards on a long page under a rounded bar that is `position` (fixed, or absolute). */
+async function open(page: Page, position: string, theme: string, lights: object[]) {
+  await waitForScene(page, `/lab.html?light=spot&theme=${theme}&haze=0`);
+  await drawn(page, () =>
+    page.evaluate(
+      ({ position, lights }) => {
+        document.querySelector("#toolbar")?.remove();
+        const stage = document.querySelector<HTMLElement>(".stage");
+        if (!stage) return;
+        stage.className = "";
+        const card = (x: number, y: number, z: number) =>
+          `<div data-depth="${z}" style="position:absolute;left:${x}px;top:${y}px;width:200px;height:120px;border-radius:14px;background:var(--card)"></div>`;
+        stage.innerHTML = `<div style="height:3000px"></div>
+          ${card(60, 60, 20)}${card(380, 20, 8)}${card(700, 90, 34)}${card(420, 330, 12)}
+          <div id="bar" data-depth="26" style="position:${position};left:40px;top:24px;width:900px;height:64px;border-radius:18px;background:var(--card)"></div>`;
+        const { penumbra } = window as unknown as { penumbra: { setLights(l: object[]): void } };
+        penumbra.setLights(lights);
+      },
+      { position, lights },
+    ),
+  );
+}
+const grid = Array.from({ length: 200 * 100 }, (_, i): [number, number] => [
+  2 + 5 * (i % 200),
+  2 + 4 * Math.floor(i / 200),
+]);
+const SUN = { type: "directional", angle: 160, elevation: 45, softness: 0.3, strength: 0.5 };
+const SKY = { type: "ambient", strength: 0.3 };
+const LAMP = { type: "point", x: 300, y: 380, height: 420, size: 40, radius: 1200, strength: 0.6 };
+const layer = (page: Page) => page.locator("canvas[data-penumbra-fixed]:visible");
+
+for (const [name, theme, lights] of [
+  ["a sun and a sky", "light", [SUN, SKY]],
+  ["a lamp on a dark page", "dark", [LAMP, SKY]],
+] as const)
+  test(`at rest the two canvases make the picture one would: ${name}`, async ({ page }) => {
+    await open(page, "absolute", theme, [...lights]);
+    await expect(layer(page)).toHaveCount(0);
+    const one = await samplePixels(page, grid);
+    await open(page, "fixed", theme, [...lights]);
+    await expect(layer(page)).toHaveCount(1);
+    const two = await samplePixels(page, grid);
+    const off = two.map((c, i) => Math.max(...c.map((v, k) => Math.abs(v - (one[i]?.[k] ?? 0)))));
+    const worst = off.indexOf(Math.max(...off));
+    const over = off.filter((v) => v > 2).length;
+    test.info().annotations.push({
+      type: "difference",
+      description: `most ${off[worst]} at ${grid[worst]}: ${one[worst]} → ${two[worst]}; ${over} of ${off.length} over 2`,
+    });
+    console.log(test.info().annotations.at(-1)?.description);
+    // Outlines fall between lighting pixels differently in the two: a few
+    // points on one may differ by more.
+    expect(over / off.length).toBeLessThan(0.002);
+    expect(off[worst]).toBeLessThan(16);
+  });
+
+test("a fixed bar's shadow stays with it before the page's next frame", async ({ page }) => {
+  await open(page, "fixed", "light", [SUN, SKY]);
+  // Down a line of open page under the bar: where its shadow is half gone.
+  const edge = async () => {
+    const line = Array.from({ length: 90 }, (_, i): [number, number] => [340, 90 + i]);
+    const v = (await samplePixels(page, line)).map(luma);
+    const [dark, light] = [Math.min(...v), v.at(-1) ?? 0];
+    expect(light - dark).toBeGreaterThan(25);
+    return v.length - 1 - [...v].reverse().findIndex((l) => l < (dark + light) / 2);
+  };
+  const before = await edge();
+  // The page scrolls ahead of its frames, as it does on its own thread:
+  // here none runs until the picture is taken.
+  await page.evaluate(() => {
+    window.requestAnimationFrame = () => 0;
+    window.scrollTo(0, 14);
+  });
+  expect(Math.abs((await edge()) - before)).toBeLessThanOrEqual(1);
+});
