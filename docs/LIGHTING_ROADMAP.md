@@ -2207,6 +2207,15 @@ Plan: whoever designs with the directions should meet the paper there.
 - [x] **90.2 A fieldset with a legend.** Its box starts at the top of the legend, and the browser draws it from the middle of that down; the light started where the box does.
   - **Test:** `outlines.spec.ts`, "a fieldset stands from its border down".
 
+- [x] **90.3 What they cost.** 24 curled sheets made a frame 4.5 times as long, 24 cut cards more than twice. A curl is worked out only where the sheet is up, and stops when it is near enough; its reach is its own height, not the greatest there can be. A shape is read only near its box, and knows from one coarse read that a point is well inside: all of it had counted as near an edge and was shaded once more in full.
+  - Done (software, medium, 24 cards; plain 300 ms): curled 1427 → 538 ms; cut 606 to 795 ms, both before and after, so no gain there. What is left is in the software renderer: `edgeCells` can't tell where in its box an outline is, so all of it is drawn twice, and a graphics card leaves the second at once. To do better, the bin pass would have to read the atlas, which the core has no room for.
+  - Text on a cut-out counts for the glow cap (9.1) again: it was asked for by the depth inside, which shapes didn't have.
+  - Costs in performance.md, symptoms in troubleshooting.md.
+
+### Checkpoint: Phase 90
+
+- Unit: core 763, MCP 61; lint and types clean. Core and renderer 30.98 KB gzip with WebGPU, 22.46 KB without. No ADR.
+
 Handoff (2026-12-22): Phases 29 to 90 are done; nothing is half done. Next: plan Phase 91. Notes:
 - What found the most on 2026-12-22 was a page of odd but common CSS (a header flush in a rounded card, a mark over two lines, a mask, every material on one shape), looked at in a screenshot. It takes minutes: a page in `apps/dev` served by `vite`, deleted afterwards.
 - The bench's budget of 1 ms failed once on CI for `n=500 high glow 4` (1.3 ms at the median of 6 frames; 0.1 to 0.35 in every other run). If it comes back, it is real.
@@ -2656,3 +2665,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 89.3 · a recipe, a rule and a worker test for paper and cut-outs. checkpoint: phase 89.
 - 2026-12-22 · 90.1 · cut shapes have the bright rim of a box.
 - 2026-12-22 · 90.2 · a fieldset is lit from its border down; core 30.98 KB.
+- 2026-12-22 · 90.3 · curls cost a third of what they did (24 of them: 1427 → 538 ms, software). checkpoint: phase 90.

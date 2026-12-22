@@ -92,7 +92,7 @@ fn receiverAt(p: vec2f, tile: u32, pxPerCss: f32) -> Receiver {
     let local = toLocal(s, at - slabCenter(s));
     var sdCss = sdRoundedBox(local, s.rect.zw, cornerRadius(s, local));
     if (FRAME && s.mask >= 0) {
-      sdCss = maskDistance(s, local, sdCss, pxPerCss); // an icon: its shape's
+      sdCss = maskDistance(s, local, sdCss, pxPerCss, MATX || u.bounceGain > 0.0); // an icon: its shape's
     }
     let sd = sdCss * pxPerCss;
     r.edgeDist = min(r.edgeDist, abs(sd));
@@ -1058,7 +1058,8 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   // result stays ≥ 0).
   var light = rollOff(glow + glint);
   var veilCap = 1.0;
-  if (index >= 0 && (leans || sd < -GLOW_CAP_INSET)) { // (one that leans, to its edge)
+  // (One that leans, or a shape, whose sd says only that p is inside: to its edge.)
+  if (index >= 0 && (leans || sd < -GLOW_CAP_INSET || (FRAME && slab(u32(index)).mask >= 0))) {
     let cap = slabGlowCap(slab(u32(index)));
     let broad = rollOff(glow);
     var peak = max(broad.r, max(broad.g, broad.b));

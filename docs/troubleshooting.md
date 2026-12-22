@@ -184,7 +184,7 @@ Things to know (`mask.ts`, `mask-text.ts`):
 
 For an icon or image, use `data-depth-shape="alpha"` on the `<img>` or inline `<svg>`.
 
-## A texture, a hole or a round edge doesn't show
+## A texture, a hole, a cut-out or a curl doesn't show
 
 | Symptom | Cause | Fix |
 |---|---|---|
@@ -194,6 +194,9 @@ For an icon or image, use `data-depth-shape="alpha"` on the `<img>` or inline `<
 | `data-depth="-6"` looks like a dark patch | The floor has the colour of what is around it, or none, and is small: the walls shade all of it | A colour a little darker than the face, and less depth: 3 to 5 px for a field |
 | A knob in a hole casts no shadow outside of it | It is lower than the rim. Its depth counts from the floor | More than the hole is deep: `9` in a hole of `-6` |
 | `data-bevel` does nothing | No `data-depth` on the element, or only a sky | Give it one, and a light with a direction |
+| A ticket or a tag has the shadow of a box | Its `mask` has an image in it (`url(…)`), or there are more than 16 different shapes on the page | A mask of gradients, or a `clip-path`; cut cards alike and in one size, and they count once |
+| The focus ring of a cut-out is missing | `clip-path` and `mask` cut it off with the rest | `outline-offset: -4px`, or the focus on something inside |
+| A curled corner shows no shadow | The sheet is high already, so that its own shadow covers it, or the light comes from above | `data-depth="1"` to `4`, and a sun at 30° to 45° |
 
 ## Server rendering and hydration (React, Next.js)
 

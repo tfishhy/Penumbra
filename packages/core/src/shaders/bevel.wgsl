@@ -39,6 +39,9 @@ fn leanAt(i: i32, p: vec2f) -> vec2f {
     // Letters, or an icon: there is no formula for how far the outline is,
     // but the shape blurred over the edge's width falls from 1 inside to 0
     // outside, and the way it falls is the way the edge turns.
+    if (maskCover(s.mask, local, s.rect.zw, b) > 0.995) {
+      return level; // further in than the edge is wide: most of it
+    }
     let e = 0.5 * b;
     let x = vec2f(e, 0.0);
     let falls = vec2f(

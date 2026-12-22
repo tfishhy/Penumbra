@@ -3,6 +3,6 @@
 fn maskCover(slot: i32, local: vec2f, half: vec2f, sigma: f32) -> f32 {
   return 0.0 * textureSampleLevel(maskAtlas, maskSampler, local, 0.0).a;
 }
-fn maskDistance(s: Slab, local: vec2f, sdCss: f32, pxPerCss: f32) -> f32 {
+fn maskDistance(s: Slab, local: vec2f, sdCss: f32, pxPerCss: f32, deep: bool) -> f32 {
   return sdCss;
 }

@@ -121,10 +121,16 @@ fn leanShadow(i: u32, s: Slab, l: Light, z: f32, lp: vec2f, p: vec2f, level: Cas
 const CURL_STEPS = 5;
 fn curlShadow(i: u32, s: Slab, l: Light, z: f32, lp: vec2f, p: vec2f, level: CastShadow) -> CastShadow {
   var sh = level;
+  var was = 0.0;
   for (var step = 0; step < CURL_STEPS && sh.sigma > 0.0; step++) {
     let q = clamp(toLocal(s, (p - sh.center) / sh.scale), -s.rect.zw, s.rect.zw);
+    let up = curlAt(i, s, q).x;
+    if (abs(up - was) < 0.2) {
+      break; // near enough; at once where the sheet lies flat, which is most of it
+    }
+    was = up;
     var part = s;
-    part.params.y = s.params.y + curlAt(i, s, q).x;
+    part.params.y = s.params.y + up;
     sh = castShadow(part, l, z, lp);
   }
   return sh;
