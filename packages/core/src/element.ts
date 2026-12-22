@@ -128,7 +128,7 @@ export class PenumbraSceneElement extends Base {
       if (now !== null && now !== this.#shown) this.#scene?.setNight(now, this.#ease());
       this.#shown = now;
     });
-    return (night ?? 1) * (1 - levelBy(by));
+    return (night ?? 1) * (1 - levelBy(by, this));
   }
   #shown: number | null = null;
 

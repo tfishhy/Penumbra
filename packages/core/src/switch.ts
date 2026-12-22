@@ -27,49 +27,63 @@ export function levelOf(control: Element): number {
   return typeof open === "boolean" ? +open : 1;
 }
 
-/** What each selector found: a control may come, or go, after its light. */
-const wired = new Map<string, readonly Element[]>();
+/** What each selector found, by where it was asked (matching). */
+const wired = new Map<Node, Map<string, readonly Element[]>>();
 const listeners = new Set<() => void>();
 const tell = () => {
   for (const listener of [...listeners]) listener();
 };
-let controls: MutationObserver | null = null;
 
-const find = (by: string): Element[] => {
+/** What a selector finds, for something at `from`: beside it in its shadow root, or on the page. */
+export function matching(by: string, from: Node = document): Element[] {
   try {
-    return [...document.querySelectorAll(by)];
+    const home = from.getRootNode();
+    const near = home instanceof ShadowRoot ? [...home.querySelectorAll(by)] : [];
+    return near.length ? near : [...document.querySelectorAll(by)];
   } catch {
     return []; // not a selector: the light is on
   }
-};
+}
 
-/** Starts watching, once for the page. */
-const connect = () => {
-  if (controls) return controls;
-  // A web component changes after what is inside it has, which this hears of.
-  const onChange = ({ target }: Event) => {
-    tell();
-    if (isComponent(target)) setTimeout(tell);
-  };
-  for (const type of ["input", "change", "toggle"]) document.addEventListener(type, onChange, true);
-  // A form's reset changes its controls after the event.
-  document.addEventListener("reset", () => setTimeout(tell), true);
-  new MutationObserver(() => {
-    for (const [by, was] of wired) {
-      const is = find(by);
-      if (is.length !== was.length || is.some((el, i) => el !== was[i])) return tell();
-    }
-  }).observe(document, { childList: true, subtree: true });
-  controls = new MutationObserver(tell);
-  return controls;
+// A control may come, or go, after its light.
+const onNodes = () => {
+  for (const [home, asked] of wired) {
+    if (!home.isConnected)
+      wired.delete(home); // a component that has gone
+    else
+      for (const [by, was] of asked) {
+        const is = matching(by, home);
+        if (is.length !== was.length || is.some((el, i) => el !== was[i])) return tell();
+      }
+  }
 };
+// A web component changes after what is inside it has, which this hears of.
+const onChange = ({ target }: Event) => {
+  tell();
+  if (isComponent(target)) setTimeout(tell);
+};
+const pages = new WeakSet<Node>();
+/** Starts watching, once for the page, and for a shadow root: a change in one isn't heard outside. */
+const connect = (page: Node) => {
+  if (pages.has(page)) return;
+  pages.add(page);
+  for (const type of ["input", "change", "toggle"]) page.addEventListener(type, onChange, true);
+  // A form's reset changes its controls after the event.
+  page.addEventListener("reset", () => setTimeout(tell), true);
+  new MutationObserver(onNodes).observe(page, { childList: true, subtree: true });
+};
+let controls: MutationObserver | null = null;
 
 /** How far the controls `by` finds are turned up; several are wired in a row. */
-export function levelBy(by: string): number {
-  const found = find(by);
-  wired.set(by, found);
+export function levelBy(by: string, from: Node = document): number {
+  const found = matching(by, from);
+  const home = from.getRootNode();
+  const asked = wired.get(home) ?? new Map<string, readonly Element[]>();
+  wired.set(home, asked.set(by, found));
+  if (home instanceof ShadowRoot) connect(home);
+  controls ??= new MutationObserver(tell);
   for (const control of found)
-    connect().observe(control, {
+    controls.observe(control, {
       attributeFilter: [
         "aria-pressed",
         "aria-checked",
@@ -86,6 +100,6 @@ export function levelBy(by: string): number {
 /** Calls `listener` when any control may have changed. Returns how to stop. */
 export function onControls(listener: () => void): () => void {
   listeners.add(listener);
-  connect();
+  connect(document);
   return () => listeners.delete(listener);
 }

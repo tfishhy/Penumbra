@@ -1674,9 +1674,11 @@ decision: nothing to declare. A component is looked into when it is marked; an a
 
 Plan: the core is 10 bytes under its budget: the next feature that touches it needs room first. And two things 54 left: `<penumbra-light>` inside a component, and a page that shows it all.
 
-- [ ] **55.1 Room in the core.** 0.5 KB at least, without a visible change: what only some pages need loads with the first that does.
-- [ ] **55.2 Lights in shadow roots.** `<penumbra-light>` in a component's shadow root lights the scene the component is in; `switch` finds a control beside it.
-- [ ] **55.3 The checker and components.** `penumbra-light check` on a running page looks into shadow roots; `lint` knows what is marked on a component.
+- [x] **55.1 Room in the core.** 30.99 to 30.64 KB: the timing of quality `auto` and of `stats()` went to the code that already loads with them, a clear pass nobody ran is gone, and what the device frees is no longer freed one by one.
+- [x] **55.2 Lights in shadow roots.** `<penumbra-light>` in a component's shadow root lights the scene the component is in; `at`, `target` and `switch` look beside it first. A lamp can be a component.
+  - **Test:** `components.spec.ts`, "a light in a component's shadow root".
+- [x] **55.3 Dialogs, and the checker.** A component's dialog is a `<dialog>` in its shadow root: it is lit there. `penumbra-light check` on a running page reads the text in shadow roots and names components with a shadow of their own; on files it knows a design system's buttons, fields and dialogs by their names.
+  - **Test:** `top-layer.spec.ts`, "a web component's dialog"; `check-page.spec.ts`; `design-lint.test.ts`.
 - [ ] **55.4 A recipe with a design system.**
 
 Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 54. Next: Phase 55, first open item. Notes:
@@ -2044,3 +2046,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 53.2 · the home page's sun moves with `setTime`.
 - 2026-12-22 · 54.1 to 54.3 · web components: their own shape, marks and scenes in shadow roots, their switches.
 - 2026-12-22 · 54.4, 54.5 · shadows on the way in a view transition; `content-visibility` costs nothing.
+- 2026-12-22 · 55.1 to 55.3 · room in the core; lamps and dialogs that are components; the checker looks into them.

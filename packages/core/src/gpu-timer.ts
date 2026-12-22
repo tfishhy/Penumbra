@@ -1,3 +1,5 @@
+import type { GpuTimings } from "./shadow-pass.ts";
+
 /**
  * GPU pass timing with `timestamp-query`.
  *
@@ -21,6 +23,8 @@ export interface GpuTimer {
   afterSubmit(): void;
   /** Latest durations in ms, per pass index (null = pass didn't run). */
   readonly latest: readonly (number | null)[] | null;
+  /** The same by name, for scene.stats(). */
+  readonly timings: GpuTimings | null;
   destroy(): void;
 }
 
@@ -94,6 +98,17 @@ export function createGpuTimer(device: GPUDevice, passes: number): GpuTimer | nu
 
     get latest() {
       return latest;
+    },
+
+    get timings() {
+      if (!latest) return null;
+      // In the order of the PASS_ indices of shadow-pass.ts.
+      const [bin, shade, composite = null, bounce = null, haze = null, blur] = latest;
+      const binMs = bin ?? 0;
+      const shadeMs = shade ?? 0;
+      const hazeMs = haze === null ? null : haze + (blur ?? 0);
+      const totalMs = binMs + shadeMs + (composite ?? 0) + (bounce ?? 0) + (hazeMs ?? 0);
+      return { binMs, bounceMs: bounce, hazeMs, shadeMs, compositeMs: composite, totalMs };
     },
 
     destroy() {

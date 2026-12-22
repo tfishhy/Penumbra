@@ -1,3 +1,6 @@
+/** The shadow roots the scenes of the page have looked in (components.ts). */
+export const shadowRoots = new Set<ShadowRoot>();
+
 const OTHERS = "contains(local-name(), '-') and not(starts-with(local-name(), 'penumbra-'))";
 
 /** Whether a node is, or has in it, a custom element that isn't the engine's own. */

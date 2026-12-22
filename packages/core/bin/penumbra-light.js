@@ -208,6 +208,15 @@ async function checkPage(url) {
       ([lighting, sheets]) => {
         for (const el of document.querySelectorAll(lighting)) el.style.visibility = "hidden";
         for (const el of document.querySelectorAll(sheets)) el.disabled = true;
+        // The same sheets, in the shadow roots of web components.
+        const ours = (sheet) => [...sheet.cssRules].some((r) => r.cssText.includes("penumbra"));
+        const pages = [document];
+        for (const p of pages)
+          for (const { shadowRoot } of p.querySelectorAll("*")) {
+            if (!shadowRoot) continue;
+            pages.push(shadowRoot);
+            shadowRoot.adoptedStyleSheets = shadowRoot.adoptedStyleSheets.filter((s) => !ours(s));
+          }
       },
       [LIGHTING, SHEETS],
     );

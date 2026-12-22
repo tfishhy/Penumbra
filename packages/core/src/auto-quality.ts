@@ -115,3 +115,46 @@ export function createAutoQuality(budgetMs = AUTO_BUDGET_MS, window = AUTO_WINDO
     },
   };
 }
+
+/** After each submitted frame: its passes' times, null until there are any, undefined without a timer. */
+export type Feed = (timings: readonly (number | null)[] | null | undefined) => void;
+
+/** Frames whose times are still those of the resolution before (the readback pool). */
+const LATE = 3;
+
+/**
+ * Feeds `auto` each drawn frame's GPU time, and tells when it has changed its
+ * mind. With timestamp-query that is the sum of the pass times; without it,
+ * the time from submit until the queue reports the work done (an upper bound:
+ * it includes queueing, so auto errs towards lower resolution).
+ */
+export function createFeed(queue: GPUQueue, auto: AutoQuality, onChange: () => void): Feed {
+  let fed: unknown;
+  let waiting = false;
+  let settle = 0;
+  const sample = (ms: number) => {
+    if (settle > 0) settle--;
+    else if (auto.sample(ms)) {
+      settle = LATE;
+      onChange();
+    }
+  };
+  return (timings) => {
+    if (timings !== undefined) {
+      // A new array per readback: each is fed once.
+      if (!timings || timings === fed) return;
+      fed = timings;
+      sample(timings.reduce<number>((sum, ms) => sum + (ms ?? 0), 0));
+    } else if (!waiting) {
+      waiting = true;
+      const start = performance.now();
+      const done = () => {
+        waiting = false;
+      };
+      queue.onSubmittedWorkDone().then(() => {
+        done();
+        sample(performance.now() - start);
+      }, done);
+    }
+  };
+}

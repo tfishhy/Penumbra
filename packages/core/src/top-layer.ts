@@ -6,6 +6,7 @@
 // be shown is on top. A manual popover closes nothing, takes no focus and
 // doesn't answer to Escape.
 
+import { shadowRoots } from "./has-components.ts";
 import type { Slab } from "./slab.ts";
 
 const OPEN = ":is(:modal, :popover-open)";
@@ -53,8 +54,11 @@ export function createTopLayer(): TopLayer {
   };
   return {
     read(slabs) {
-      const now = [...document.querySelectorAll<HTMLElement>(OPEN)].filter((el) => el !== raised);
-      const lit = now.filter((el) => el.matches(LIT));
+      for (const inner of shadowRoots) if (!inner.isConnected) shadowRoots.delete(inner);
+      const now = [document, ...shadowRoots]
+        .flatMap((page) => [...page.querySelectorAll<HTMLElement>(OPEN)])
+        .filter((el) => el !== raised);
+      const lit = now.filter((el) => el.matches(LIT) || hostOf(el)?.matches(LIT));
       const fresh = lit.filter((el) => !open.includes(el));
       if (fresh.length > 0) changed = true;
       open = [...open.filter((el) => lit.includes(el)), ...fresh];
@@ -85,9 +89,16 @@ export function createTopLayer(): TopLayer {
   };
 }
 
+/** The web component whose dialog this is, in its shadow root. */
+const hostOf = (el: Element) => (el.getRootNode() as Partial<ShadowRoot>).host;
+
 /** The boxes of an open element (first) and of what is lit in it, viewport px. */
-const partsOf = (el: HTMLElement): DOMRect[] =>
-  [el, ...el.querySelectorAll(LIT)].map((e) => e.getBoundingClientRect());
+const partsOf = (el: HTMLElement): DOMRect[] => {
+  const host = hostOf(el);
+  // (A component is lit as one of the boxes in its dialog: all of them.)
+  const parts = host ? [...el.querySelectorAll("*"), ...host.querySelectorAll(LIT)] : [];
+  return [el, ...el.querySelectorAll(LIT), ...parts].map((e) => e.getBoundingClientRect());
+};
 
 type Rect = Pick<DOMRect, "left" | "top" | "width" | "height">;
 

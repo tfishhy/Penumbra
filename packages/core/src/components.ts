@@ -4,7 +4,7 @@
 // element itself has no colour and no corners. And what is marked inside a
 // shadow root is found by no selector from outside. Loaded with the page's
 // first custom element.
-import { hasComponents } from "./has-components.ts";
+import { hasComponents, shadowRoots } from "./has-components.ts";
 import { parseColor } from "./material.ts";
 
 /** Elements looked at for the box a component draws itself as. */
@@ -122,6 +122,7 @@ export function createComponents(
       const found: HTMLElement[] = [];
       const enter = (inner: ShadowRoot) => {
         roots.add(inner);
+        shadowRoots.add(inner);
         if (known.has(inner)) return;
         known.add(inner);
         onRoot(inner);

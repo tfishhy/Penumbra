@@ -219,10 +219,10 @@ function switchedLight(
     if (next === 1) face?.finished.then((f) => f.cancel()).catch(() => {});
     if (strikes) start = elementStart(el, raw, wake, dims);
   };
-  const first = levelBy(by);
+  const first = levelBy(by, el);
   set(first, Number.NEGATIVE_INFINITY, first);
   const stop = onControls(() => {
-    const next = levelBy(by);
+    const next = levelBy(by, el);
     if (next === to) return;
     const now = performance.now();
     set(next, now, power(now));

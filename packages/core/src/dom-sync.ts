@@ -876,15 +876,10 @@ function frameOf(style: CSSStyleDeclaration): Frame | null {
   let scaleY = 1;
   const t = style.transform;
   if (t && t !== "none") {
-    const m = t.match(/matrix(3d)?\(([^)]+)\)/);
-    const v = m?.[2]?.split(",").map(Number.parseFloat) ?? [];
-    // matrix(a, b, c, d, …) and matrix3d(a, b, _, _, c, d, …)
-    const [a, b, c, d] = m?.[1] ? [v[0], v[1], v[4], v[5]] : [v[0], v[1], v[2], v[3]];
-    if (a !== undefined && b !== undefined && c !== undefined && d !== undefined) {
-      angle = Math.atan2(b, a);
-      scaleX = Math.hypot(a, b);
-      scaleY = Math.hypot(c, d);
-    }
+    const { a, b, c, d } = new DOMMatrix(t);
+    angle = Math.atan2(b, a);
+    scaleX = Math.hypot(a, b);
+    scaleY = Math.hypot(c, d);
   }
   // `rotate: 30deg` and `scale: 1.2` apply on top of `transform`.
   const rotate = style.rotate;

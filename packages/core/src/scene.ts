@@ -324,9 +324,17 @@ export function createScene(options: SceneOptions = {}): Scene {
   // when one says that something about them changed.
   let markup: Light[] = [];
   const readMarkup = () => {
-    markup = [...root.querySelectorAll<PenumbraLightElement>("penumbra-light")].flatMap((e) =>
-      e.light ? resolveLight(e.light) : [],
-    );
+    // (No selector finds those in the shadow roots of components: they are
+    // in a list they keep themselves.)
+    const inside = (e: Element | undefined): boolean =>
+      !!e && (root.contains(e) || inside((e.getRootNode() as Partial<ShadowRoot>).host));
+    const all = (globalThis as { penumbraLights?: Set<PenumbraLightElement> }).penumbraLights ?? [];
+    markup = [
+      ...new Set([
+        ...root.querySelectorAll<PenumbraLightElement>("penumbra-light"),
+        ...[...all].filter(inside),
+      ]),
+    ].flatMap((e) => (e.light ? resolveLight(e.light) : []));
   };
   const onMarkup = () => {
     readMarkup();
@@ -635,6 +643,8 @@ export function createScene(options: SceneOptions = {}): Scene {
   applyLights();
 
   // Start the renderer: WebGPU if wanted and available, else the fallback.
+  // What each renderer takes from the scene's options, as they are by now.
+  const settings = () => ({ ...options, root, quality });
   const start = async (): Promise<SceneMode> => {
     const want = options.renderer ?? "auto";
     let next: Renderer | null = null;
@@ -643,13 +653,8 @@ export function createScene(options: SceneOptions = {}): Scene {
       // Loaded only where it's used: pages without `worker` never fetch it.
       const { createWorkerRenderer } = await import("./worker-renderer.ts");
       next = await createWorkerRenderer({
-        root,
+        ...settings(),
         ...(slabs && { slabs }),
-        quality,
-        ...(options.parent && { parent: options.parent }),
-        ...(options.maxDpr !== undefined && { maxDpr: options.maxDpr }),
-        ...(options.clearColor && { clearColor: options.clearColor }),
-        ...(options.onFrameStats && { onFrameStats: options.onFrameStats }),
       });
       if (next) nextMode = "webgpu"; // gpu stays null: the device is in the worker
     }
@@ -674,10 +679,8 @@ export function createScene(options: SceneOptions = {}): Scene {
         const overlay = code.createOverlay(device, options);
         if (overlay) {
           next = code.createGpuRenderer(overlay, {
-            root,
+            ...settings(),
             ...(slabs && { slabs }),
-            quality,
-            ...(options.onFrameStats && { onFrameStats: options.onFrameStats }),
           });
           nextMode = "webgpu";
           gpu = { device, format: overlay.format, canvas: overlay.canvas };
@@ -733,13 +736,7 @@ export function createScene(options: SceneOptions = {}): Scene {
   // Loaded only where it's used: pages with WebGPU never fetch it.
   const startCss = async () => {
     const { createCssRenderer } = await import("./css-renderer.ts");
-    return destroyed
-      ? null
-      : createCssRenderer({
-          root,
-          quality,
-          ...(options.zIndex !== undefined && { zIndex: options.zIndex }),
-        });
+    return destroyed ? null : createCssRenderer(settings());
   };
   const adopt = (next: Renderer | null, nextMode: SceneMode): SceneMode => {
     if (destroyed) {

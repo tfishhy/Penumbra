@@ -153,3 +153,35 @@ test("a dialog that isn't lit stays clear of the page's shadows", async ({ page 
     [255, 255, 255],
   ]);
 });
+
+test("a web component's dialog, which is in its shadow root", async ({ page }) => {
+  await open(page, "section");
+  await page.evaluate((box) => {
+    // As Material's: the element marked is outside, the <dialog> in there.
+    customElements.define(
+      "x-dialog",
+      class extends HTMLElement {
+        connectedCallback() {
+          this.attachShadow({
+            mode: "open",
+          }).innerHTML = `<style>dialog::backdrop { background: none }</style><dialog style="${box}"><slot></slot></dialog>`;
+        }
+        show() {
+          this.shadowRoot?.querySelector("dialog")?.showModal();
+        }
+      },
+    );
+    const panel = document.querySelector("#panel");
+    if (!panel) return;
+    const dialog = document.createElement("x-dialog");
+    dialog.dataset.depth = "30";
+    dialog.append(...panel.childNodes);
+    panel.replaceWith(dialog);
+  }, BOX);
+  await settle(page);
+  await page.evaluate(() =>
+    (document.querySelector("x-dialog") as unknown as { show(): void }).show(),
+  );
+  await settle(page);
+  expect(await onPanel(page)).toBeGreaterThan(20);
+});

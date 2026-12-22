@@ -56,10 +56,23 @@ export interface Label {
 /** The lines of text on the first screen, with the boxes their glyphs take. */
 export function labelsInPage(): Label[] {
   const out: Label[] = [];
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  for (let n = walker.nextNode(); n && out.length < 200; n = walker.nextNode()) {
+  // The page, and the shadow roots of its web components.
+  const pages: (Document | ShadowRoot)[] = [document];
+  for (const page of pages)
+    for (const el of page.querySelectorAll("*")) if (el.shadowRoot) pages.push(el.shadowRoot);
+  const texts = pages.flatMap((page) => {
+    const walker = document.createTreeWalker(
+      page === document ? document.body : page,
+      NodeFilter.SHOW_TEXT,
+    );
+    const found: Node[] = [];
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) found.push(n);
+    return found;
+  });
+  for (const n of texts) {
+    if (out.length >= 200) break;
     const text = n.textContent?.replace(/\s+/g, " ").trim() ?? "";
-    const el = n.parentElement;
+    const el = n.parentElement ?? (n.getRootNode() as Partial<ShadowRoot>).host;
     if (!text || !el || el.closest("script, style, noscript, [aria-hidden='true']")) continue;
     const style = getComputedStyle(el);
     if (style.visibility === "hidden" || Number(style.opacity) === 0) continue;
@@ -168,16 +181,30 @@ export interface OwnShadow {
  */
 export function ownShadowsInPage(): OwnShadow[] {
   const found = new Map<string, OwnShadow>();
-  for (const el of document.querySelectorAll<HTMLElement>("[data-depth]")) {
-    if (!(Number.parseFloat(el.dataset.depth ?? "") > 0)) continue;
-    // "rgba(0, 0, 0, 0.1) 0px 10px 15px -3px, …": the colour, x, y, blur, spread.
-    const soft = getComputedStyle(el)
+  // The page, and the shadow roots of its web components.
+  const pages: (Document | ShadowRoot)[] = [document];
+  for (const page of pages)
+    for (const el of page.querySelectorAll("*")) if (el.shadowRoot) pages.push(el.shadowRoot);
+  // "rgba(0, 0, 0, 0.1) 0px 10px 15px -3px, …": the colour, x, y, blur, spread.
+  const softOf = (el: Element) =>
+    getComputedStyle(el)
       .boxShadow.split(/,(?![^(]*\))/)
       .find((layer) => {
         const blur = layer.match(/-?[\d.]+px/g)?.[2];
         const clear = /rgba\([^)]*, 0\)|\/ 0\)/.test(layer);
         return Number.parseFloat(blur ?? "0") > 0 && !clear && !layer.includes("inset");
       });
+  const areaOf = (el: Element) => {
+    const { width, height } = el.getBoundingClientRect();
+    return width * height;
+  };
+  const lit = pages.flatMap((page) => [...page.querySelectorAll<HTMLElement>("[data-depth]")]);
+  for (const el of lit) {
+    if (!(Number.parseFloat(el.dataset.depth ?? "") > 0)) continue;
+    // A web component's is on the box it draws in its shadow root.
+    const parts = [...(el.shadowRoot?.querySelectorAll("*") ?? [])];
+    const box = [el, ...parts].find((p) => softOf(p) && areaOf(p) > 0.4 * areaOf(el));
+    const soft = box && softOf(box);
     if (!soft) continue;
     const names = [...el.classList].slice(0, 3).map((c) => `.${c}`);
     const element = el.tagName.toLowerCase() + (el.id ? `#${el.id}` : names.join(""));

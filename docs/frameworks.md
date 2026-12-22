@@ -184,6 +184,8 @@ Shoelace, Web Awesome, Material Web, Ionic, or components of your own: mark the 
 - **Its shadow has the shape of what it draws.** Such an element has no colour and no corners of its own: the card is a box in its shadow root. The largest box in there with a colour, a picture or a border is the one that is lit, and followed when it changes. A field with a label over it casts the field's shadow, not the label's.
 - **`data-depth` works inside a shadow root too**, for components you write. What is slotted into a lit box is on top of it.
 - **Its own switches work lamps**: `<penumbra-light switch="#lamp">` with an `<sl-switch id="lamp">`, an `<md-switch>` or a slider.
+- **`<penumbra-light>` works in a shadow root**, so a lamp can be a component: it lights the scene the component is in, and hangs from the component. Its `at`, `target` and `switch` look beside it first, then on the page.
+- **A dialog in a component** (`<md-dialog data-depth="28">`) is lit where it is, above the page.
 - **A closed shadow root** can't be looked into: the element is lit as the box it is, with its own `border-radius`.
 - **An elevation of the component's own** stays under the light with WebGPU: two shadows. Take it off in the way the system has for it: `sl-card::part(base) { box-shadow: none }`, `md-fab { --md-fab-container-elevation: 0 }`.
 

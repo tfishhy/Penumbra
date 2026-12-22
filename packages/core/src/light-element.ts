@@ -19,7 +19,7 @@
  */
 import { type Light, type LightInput, resolveLight } from "./light.ts";
 import { inStyle } from "./material.ts";
-import { levelBy, onControls } from "./switch.ts";
+import { levelBy, matching, onControls } from "./switch.ts";
 
 /** `glareSize` as an attribute: `glare-size`. */
 type Dashed<S extends string> = S extends `${infer First}${infer Rest}`
@@ -113,6 +113,13 @@ const watchTheme = () => {
 const Base: typeof HTMLElement =
   typeof HTMLElement === "undefined" ? (class {} as typeof HTMLElement) : HTMLElement;
 
+/** Those on the page now, for the scene: it may be in another bundle. */
+const placed = () => {
+  const page = globalThis as { penumbraLights?: Set<PenumbraLightElement> };
+  page.penumbraLights ??= new Set();
+  return page.penumbraLights;
+};
+
 export class PenumbraLightElement extends Base {
   #watch: MutationObserver | null = null;
 
@@ -124,15 +131,25 @@ export class PenumbraLightElement extends Base {
       attributes = attributes.map(({ name, value }) => ({ name, value: inStyle(value, style) }));
       watchTheme();
     }
-    const light = lightFrom(attributes, this.parentElement);
+    const home = this.getRootNode();
+    const inner = home instanceof ShadowRoot ? home : null; // in a component
+    const light = lightFrom(attributes, this.parentElement ?? inner?.host ?? null);
+    // A selector there finds what is in there with it, or else on the page.
+    if (light && inner)
+      for (const field of ["at", "target"] as const) {
+        const by = (light as Record<string, unknown>)[field];
+        const el = typeof by === "string" && by !== "cursor" && matching(by, this)[0];
+        if (el) (light as Record<string, unknown>)[field] = el;
+      }
     const by = this.getAttribute("switch");
     if (!light || !by) return light;
     onControls(tell);
-    const level = levelBy(by);
+    const level = levelBy(by, this);
     return level > 0 ? dimmed(light, level) : null;
   }
 
   connectedCallback(): void {
+    placed().add(this);
     this.style.display = "none";
     // Any attribute may be a field, also ones added to lights later.
     this.#watch = new MutationObserver(tell);
@@ -141,6 +158,7 @@ export class PenumbraLightElement extends Base {
   }
 
   disconnectedCallback(): void {
+    placed().delete(this);
     this.#watch?.disconnect();
     tell();
   }

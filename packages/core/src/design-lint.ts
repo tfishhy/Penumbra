@@ -85,9 +85,14 @@ const DEFAULTS: Required<LintOptions> = {
 const num = (v: string | undefined) => (v === undefined ? Number.NaN : Number(v.trim()));
 const inLadder = (z: number) => Number.isFinite(z) && z >= DEPTH_RANGE.min && z <= DEPTH_RANGE.max;
 
+/** A design system's fields: sl-input, md-outlined-text-field, ion-textarea. */
+const FIELD_PARTS = /-(input|textarea|select|text-field)$/;
+
 /** Things you click: buttons, links, and their ARIA and input equivalents. */
 const isInteractive = (el: HtmlElement) =>
   el.tag === "button" ||
+  // A design system's: sl-button, md-filled-button, md-fab, ion-button.
+  /-(button|fab)$/.test(el.tag) ||
   (el.tag === "a" && el.attrs.has("href")) ||
   el.attrs.get("role") === "button" ||
   (el.tag === "input" && ["submit", "button", "reset"].includes(el.attrs.get("type") ?? ""));
@@ -347,7 +352,12 @@ export const RULES: readonly LintRule[] = [
     summary: "Form fields sit in the surface; the skill leaves inputs, selects and textareas flat.",
     check: ({ lit, depth, at }) =>
       lit
-        .filter((el) => FIELD_TAGS.has(el.tag) && !isInteractive(el) && depth(el) > 0)
+        .filter(
+          (el) =>
+            (FIELD_TAGS.has(el.tag) || FIELD_PARTS.test(el.tag)) &&
+            !isInteractive(el) &&
+            depth(el) > 0,
+        )
         .map((el) => at(el, "a raised field reads as a button; leave fields flat.")),
   },
   {
@@ -507,7 +517,7 @@ export const RULES: readonly LintRule[] = [
       doc.elements
         .filter(
           (el) =>
-            (el.tag === "dialog" || el.attrs.has("popover")) &&
+            (/^(\w+-)?dialog$/.test(el.tag) || el.attrs.has("popover")) &&
             !el.attrs.has("data-depth") &&
             lit.some((l) => within(l, el)),
         )

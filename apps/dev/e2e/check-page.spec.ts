@@ -57,6 +57,16 @@ test("it names lit elements with a shadow of their own, from any stylesheet", as
     <div class="card soft" data-depth="8">One</div><div class="card soft" data-depth="8">Two</div>
     <div class="card ring" data-depth="8">Three</div><div class="card" data-depth="8">Four</div>
     <div class="flat soft">Not lit</div>
+    <x-card data-depth="8">Five</x-card>
+    <script>
+      customElements.define("x-card", class extends HTMLElement {
+        connectedCallback() {
+          this.attachShadow({ mode: "open" }).innerHTML =
+            "<style>:host { display: block } div { background: #fff; box-shadow: 0 1px 2px #0003 }</style>" +
+            "<div><slot></slot></div><p data-depth='4' style='background:#fff;margin:0'>Six</p>";
+        }
+      });
+    </script>
     <script type="module">
       import { createScene } from "/pen/index.js";
       createScene({ renderer: "css" });
@@ -73,6 +83,7 @@ test("it names lit elements with a shadow of their own, from any stylesheet", as
     expect(r.err).toBe("");
     expect(JSON.parse(r.out)).toEqual([
       { element: "div.card.soft", shadow: "rgba(0, 0, 0, 0.1) 0px 10px 15px -3px" },
+      { element: "x-card", shadow: "rgba(0, 0, 0, 0.2) 0px 1px 2px 0px" },
     ]);
   } finally {
     server.close();

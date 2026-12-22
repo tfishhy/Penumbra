@@ -229,3 +229,41 @@ for (const renderer of ["webgpu", "css"]) {
     }).toPass();
   });
 }
+
+test("a light in a component's shadow root, and the switch beside it", async ({ page }) => {
+  await waitForScene(page, "/element.html");
+  await page.evaluate(() => {
+    customElements.define(
+      "x-lamp",
+      class extends HTMLElement {
+        connectedCallback() {
+          this.attachShadow({ mode: "open" }).innerHTML =
+            '<input type="checkbox"><penumbra-light type="point" y="20" radius="300" switch="input"></penumbra-light>';
+        }
+      },
+    );
+    const style = "position:absolute;top:400px;width:80px;height:80px";
+    document
+      .querySelector("penumbra-scene")
+      ?.insertAdjacentHTML(
+        "beforeend",
+        `<x-lamp id="one" style="${style};left:300px"></x-lamp><x-lamp id="two" style="${style};left:500px"></x-lamp>`,
+      );
+    // One outside of the scene isn't its light.
+    document.body.insertAdjacentHTML("beforeend", "<x-lamp checked></x-lamp>");
+  });
+  const points = () =>
+    page.evaluate(() => {
+      const el = document.querySelector("penumbra-scene") as unknown as {
+        scene: { lights: { type: string; at?: Element }[] };
+      };
+      return el.scene.lights.filter((l) => l.type === "point").map((l) => l.at?.id);
+    });
+  await expect.poll(points).toEqual([]);
+  await page.locator("#two input").check();
+  await expect.poll(points).toEqual(["two"]); // hung from its component
+  await page.locator("#one input").check();
+  await expect.poll(async () => (await points()).sort()).toEqual(["one", "two"]);
+  await page.locator("#two").evaluate((el) => el.remove());
+  await expect.poll(points).toEqual(["one"]);
+});

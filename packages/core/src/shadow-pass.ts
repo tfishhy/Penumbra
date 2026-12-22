@@ -1,4 +1,4 @@
-import type { AutoQuality } from "./auto-quality.ts";
+import type { AutoQuality, Feed } from "./auto-quality.ts";
 import type { Bounce } from "./bounce.ts";
 import type { ElementLights } from "./element-light.ts";
 import type { GpuTimer } from "./gpu-timer.ts";
@@ -173,9 +173,8 @@ const PASS_BIN = 0;
 const PASS_SHADE = 1;
 const PASS_COMPOSITE = 2;
 const PASS_BOUNCE = 3;
-// Haze's: its two passes (haze-gpu.ts).
+// Haze's first of two (haze-gpu.ts).
 const PASS_HAZE = 4;
-const PASS_HAZE_BLUR = 5;
 
 /**
  * Uniform block layout, mirroring `struct Uniforms` in common.wgsl. WGSL
@@ -672,54 +671,40 @@ export function createShadowPass(
       if (!destroyed) timer = m.createGpuTimer(device, 6);
     });
 
-  // Quality "auto" (roadmap 1.17): measure each drawn frame's GPU time and
-  // let the controller in quality.ts pick the resolution. With
-  // timestamp-query the measure is the sum of the pass times; without it,
-  // the time from submit until the queue reports the work done (an upper
-  // bound: it includes queueing, so auto errs towards lower resolution).
+  // Quality "auto" (roadmap 1.17): each drawn frame's GPU time decides the
+  // resolution (auto-quality.ts).
   let auto: AutoQuality | null = null;
   let adapts = false;
   let level: QualityLevel = "medium";
   let scale = 0.5;
-  let fedTimings: readonly (number | null)[] | null = null;
-  let waitingForQueue = false;
-  // Timings arrive a few frames late (the readback pool): after a change,
-  // skip that many so samples from the old resolution don't count.
-  let settle = 0;
+  let feed: Feed | null = null; // with it: each frame's GPU time
   // Whether some light asks for haze; auto may still switch it off.
   let hazeWanted = false;
   const applyQuality = (quality: Quality) => {
     if (hazeWanted) selectFeatures({ haze: true });
-    auto = null;
+    auto = feed = null;
     level = quality === "auto" ? "medium" : quality;
     adapts = quality === "auto";
     if (adapts)
       import("./auto-quality.ts").then(
         (m) => {
-          if (adapts) auto ??= m.createAutoQuality();
+          if (!adapts || auto || destroyed) return;
+          const mine = m.createAutoQuality();
+          auto = mine;
+          feed = m.createFeed(device.queue, mine, () => {
+            if (auto !== mine || destroyed) return;
+            level = mine.level;
+            scale = lightingScale(level);
+            // Below "low", auto turns bounce and then haze off (roadmap 6.3).
+            selectFeatures({ haze: hazeWanted && mine.haze });
+            onChange?.(); // redraw at the new resolution
+          });
         },
         () => {}, // it stays at medium
       );
     scale = lightingScale(level);
-    settle = 0;
   };
   applyQuality(initialQuality);
-  const autoSample = (ms: number) => {
-    if (!auto) return;
-    if (settle > 0) {
-      settle--;
-      return;
-    }
-    const next = auto.sample(ms);
-    if (!next) return;
-    level = next;
-    scale = lightingScale(next);
-    // Below "low", auto turns bounce and then haze off (roadmap 6.3).
-    selectFeatures({ haze: hazeWanted && auto.haze });
-    settle = 3;
-    onChange?.(); // redraw at the new resolution
-  };
-
   // Bounce light. The code is a separate chunk, loaded the first time an
   // emitter appears. Until then (and with bounce off, or no emitter on the
   // page) shading samples a 1×1 black texture with gain 0.
@@ -1221,40 +1206,11 @@ export function createShadowPass(
 
     afterSubmit() {
       timer?.afterSubmit();
-      if (!auto) return;
-      if (timer) {
-        // `latest` is a new array per readback: feed each one once.
-        const t = timer.latest;
-        if (t && t !== fedTimings) {
-          fedTimings = t;
-          autoSample(t.reduce<number>((sum, ms) => sum + (ms ?? 0), 0));
-        }
-      } else if (!waitingForQueue) {
-        waitingForQueue = true;
-        const start = performance.now();
-        device.queue.onSubmittedWorkDone().then(
-          () => {
-            waitingForQueue = false;
-            if (!destroyed) autoSample(performance.now() - start);
-          },
-          () => {
-            waitingForQueue = false;
-          },
-        );
-      }
+      feed?.(timer?.latest);
     },
 
     get gpuTimings() {
-      const t = timer?.latest;
-      if (!t) return null;
-      const binMs = t[PASS_BIN] ?? 0;
-      const shadeMs = t[PASS_SHADE] ?? 0;
-      const compositeMs = t[PASS_COMPOSITE] ?? null;
-      const bounceMs = t[PASS_BOUNCE] ?? null;
-      const hazePass = t[PASS_HAZE] ?? null;
-      const hazeMs = hazePass === null ? null : hazePass + (t[PASS_HAZE_BLUR] ?? 0);
-      const totalMs = binMs + shadeMs + (compositeMs ?? 0) + (bounceMs ?? 0) + (hazeMs ?? 0);
-      return { binMs, bounceMs, hazeMs, shadeMs, compositeMs, totalMs };
+      return timer?.timings ?? null;
     },
 
     get lightingSize() {
@@ -1289,21 +1245,8 @@ export function createShadowPass(
     },
 
     destroy() {
-      slabBuffer?.destroy();
-      boxBuffer?.destroy();
-      tileCountsBuffer?.destroy();
-      tileSlabsBuffer?.destroy();
-      lightingTexture?.destroy();
-      surfaceTexture?.destroy();
-      materialsBuffer.destroy();
-      timer?.destroy();
-      uniformBuffer.destroy();
-      lightsBuffer.destroy();
-      lightShapesBuffer.destroy();
-      blankFluence.destroy();
-      haze?.destroy();
-      maskAtlas.destroy();
-      bounce?.destroy();
+      // Its buffers and textures go with the device, which whoever made the
+      // pass destroys next.
       destroyed = true;
     },
   };

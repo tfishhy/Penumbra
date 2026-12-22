@@ -118,6 +118,7 @@ describe("lint_depth rules", () => {
 
   it("notes raised fields, inline box-shadows and too many levels", () => {
     expect(ids(`<input data-depth="4">`)).toEqual(["field-depth"]);
+    expect(ids(`<sl-input data-depth="4"></sl-input>`)).toEqual(["field-depth"]);
     expect(ids(`<div data-depth="4" style="box-shadow: 0 1px 2px #0003"></div>`)).toEqual([
       "inline-box-shadow",
     ]);
@@ -148,6 +149,7 @@ describe("lint_depth rules", () => {
       expect(ids(`<div data-depth="8" class="${fine}"></div>`)).toEqual([]);
     expect(ids(`<div class="shadow-lg"></div>`)).toEqual([]); // not lit
     expect(ids(`<dialog><div data-depth="4">Save</div></dialog>`)).toEqual(["unlit-dialog"]);
+    expect(ids(`<md-dialog><div data-depth="4">Save</div></md-dialog>`)).toEqual(["unlit-dialog"]);
     expect(ids(`<dialog data-depth="24"><div data-depth="4">Save</div></dialog>`)).toEqual([]);
     expect(ids(`<dialog>Nothing lit</dialog>`)).toEqual([]);
   });
