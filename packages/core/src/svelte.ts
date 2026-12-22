@@ -115,6 +115,8 @@ export interface DepthActionOptions {
   backlight?: boolean | string;
   /** It shines only while hovered, focused or pressed: true for its own colour, or a colour (data-light-hover). */
   lightHover?: boolean | string;
+  /** How its light comes on: "fade", "bulb" or "neon", with a delay in ms and `view` to wait until it is on screen (data-light-start). */
+  lightStart?: string;
   /** Embossed text: true, or "engraved" (data-depth-text). */
   text?: boolean | "engraved";
 }
@@ -131,6 +133,7 @@ const ATTRIBUTES: Record<keyof DepthActionOptions, string> = {
   light: "data-light",
   backlight: "data-backlight",
   lightHover: "data-light-hover",
+  lightStart: "data-light-start",
   text: "data-depth-text",
 };
 

@@ -208,6 +208,8 @@ export interface DepthProps {
   backlight?: boolean | string;
   /** It shines only while hovered, focused or pressed: true for its own colour, or a colour (data-light-hover). */
   lightHover?: boolean | string;
+  /** How its light comes on: "fade", "bulb" or "neon", with a delay in ms and `view` to wait until it is on screen (data-light-start). */
+  lightStart?: string;
   /** The element (or component) to render. Default "div". */
   as?: string | Component;
 }
@@ -232,6 +234,7 @@ export const Depth = defineComponent({
     light: flag as { type: PropType<boolean | string>; default: undefined },
     backlight: flag as { type: PropType<boolean | string>; default: undefined },
     lightHover: flag as { type: PropType<boolean | string>; default: undefined },
+    lightStart: String,
     as: { type: [String, Object, Function] as PropType<string | Component>, default: "div" },
   },
   setup(props, { slots }) {
@@ -249,6 +252,7 @@ export const Depth = defineComponent({
           "data-light": bare(props.light),
           "data-backlight": bare(props.backlight),
           "data-light-hover": bare(props.lightHover),
+          "data-light-start": props.lightStart,
         },
         // A function slot, so a component passed as `as` gets it as its
         // default slot too (for a plain element Vue calls it at once).

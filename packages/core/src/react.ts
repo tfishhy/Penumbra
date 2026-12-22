@@ -158,6 +158,8 @@ type DepthOwnProps<T extends ElementType> = {
   backlight?: boolean | string;
   /** It shines only while hovered, focused or pressed: true for its own colour, or a colour (data-light-hover). */
   lightHover?: boolean | string;
+  /** How its light comes on: "fade", "bulb" or "neon", with a delay in ms and `view` to wait until it is on screen (data-light-start). */
+  lightStart?: string;
   /** The element to render. Default "div". */
   as?: T;
 };
@@ -180,6 +182,7 @@ export function Depth<T extends ElementType = "div">({
   light,
   backlight,
   lightHover,
+  lightStart,
   as,
   ...rest
 }: DepthProps<T>): ReactNode {
@@ -197,5 +200,6 @@ export function Depth<T extends ElementType = "div">({
     "data-light": flag(light),
     "data-backlight": flag(backlight),
     "data-light-hover": flag(lightHover),
+    "data-light-start": lightStart,
   });
 }

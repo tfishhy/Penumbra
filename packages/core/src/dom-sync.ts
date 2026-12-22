@@ -39,7 +39,7 @@ export interface DomSync {
    * Bring the slabs up to date. Call once per frame, before rendering.
    * Returns the slab list if anything was re-read, or null if nothing changed.
    */
-  read(): readonly Slab[] | null;
+  read(seen?: boolean): readonly Slab[] | null;
   /** True if some elements must be re-read every frame (animated ones). */
   readonly animating: boolean;
   /** Force a full rescan next frame (for layout changes no observer sees). */
@@ -105,8 +105,8 @@ interface Entry {
   light: [number, number, number] | null;
   /** data-backlight: the light hides under the element instead of over it. */
   lightBehind: boolean;
-  /** data-light-hover: it shines only while hovered, focused or pressed. */
-  lightHover: boolean;
+  /** Its light changes by itself (lift.ts): data-light-hover, data-light-start. */
+  lightMoves: boolean;
   /**
    * A <video>, <img> or <canvas> with a bare data-light: it shines in the
    * average colour of what it shows (media-light.ts), re-sampled while live.
@@ -318,6 +318,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       "data-emission",
       "data-light",
       "data-light-hover",
+      "data-light-start",
       "data-backlight",
       "data-glare",
       "data-warmth",
@@ -521,7 +522,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         frame: frameOf(style),
         light: null,
         lightBehind: false,
-        lightHover: false,
+        lightMoves: false,
         media: null,
         lightGlare: [],
         lightWarmth: 0,
@@ -532,11 +533,11 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       nextScanned.set(el, { z, entry });
       // data-backlight: a light hidden under the element (an underglow); it
       // shines its own value, else the element's colour. data-light wins.
-      const { light, backlight, lightHover } = el.dataset;
+      const { light, backlight, lightHover, lightStart } = el.dataset;
       const behind = light === undefined && backlight !== undefined;
       const value = light ?? backlight ?? lightHover;
       if (value !== undefined) {
-        entry.lightHover = light === undefined && !behind;
+        entry.lightMoves = (light === undefined && !behind) || lightStart !== undefined;
         entry.light = parseColor(value ?? "") ?? entry.albedo;
         entry.lightBehind = behind;
         if (!value && isMedia(el)) {
@@ -568,7 +569,8 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         if (
           a.dataset.depthHover !== undefined ||
           a.dataset.depthPress !== undefined ||
-          a.dataset.lightHover !== undefined
+          a.dataset.lightHover !== undefined ||
+          a.dataset.lightStart !== undefined
         ) {
           e.chain.push(a);
           liftEls.add(a);
@@ -690,9 +692,9 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     };
     if (e.glowCap < 1) slab.glowCap = e.glowCap;
     if (frame && frame.angle !== 0) slab.rotation = frame.angle;
-    const lit = e.lightHover ? (lifts?.glow(e.el) ?? 0) : 1;
+    const lit = e.lightMoves ? (lifts?.glow(e.el) ?? 0) : 1;
     if (e.light && lit > 0) {
-      slab.light = e.light;
+      slab.light = (e.lightMoves && lifts?.color(e.el, e.light)) || e.light;
       if (lit < 1) slab.lightAmount = lit;
       if (e.lightBehind) slab.lightBehind = true;
       if (e.lightGlare[0]) slab.lightGlare = e.lightGlare;
@@ -711,12 +713,12 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
   };
 
   return {
-    read() {
+    read(seen = true) {
       if (needsRescan) rescan();
       const { scrollX, scrollY } = window;
       clipBoxes = new Map();
 
-      const lifted = lifts?.step() ?? false;
+      const lifted = lifts?.step(seen) ?? false;
       if (needsRead) {
         slabs = entries.map((e) => toSlab(e, scrollX, scrollY));
       } else if (animatedCount > 0 || scrollDirty || innerScrollDirty || lifted) {
@@ -727,7 +729,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
           const e = entries[i] as Entry;
           if (
             e.animated ||
-            (lifted && e.lightHover) ||
+            (lifted && e.lightMoves) ||
             (scrollDirty && e.sticky) ||
             (innerScrollDirty && e.scrolls)
           ) {

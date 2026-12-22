@@ -68,6 +68,8 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
     );
   };
   let stopped = false;
+  // Whether the lighting has faded in: lights come on after that.
+  let seen = true;
   let quality = options.quality;
   let slabCount = 0;
   let lastFrame: FrameStats | null = null;
@@ -110,7 +112,7 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
     let uploaded = 0;
     // Read phase first (layout reads, no DOM writes), then GPU work.
     if (sync) {
-      const slabs = sync.read();
+      const slabs = sync.read(seen);
       readOnce();
       readMs = performance.now() - start;
       // Shapes rasterised since last frame go up before the slabs that
@@ -211,6 +213,7 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
     surface: overlay.canvas,
     lost: overlay.lost,
     setFade(fade) {
+      seen = fade >= 1;
       tell("setFade", fade);
       changed();
     },

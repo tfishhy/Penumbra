@@ -3,6 +3,7 @@
 A `box-shadow` can make a card look raised. These need a light. Use **one** per page, where the subject asks for it, and leave everything around it plain.
 
 **Light as state**
+- A sign that strikes when someone reaches it: `data-light="#ff4fa0" data-light-start="neon view"` on the word or button.
 - A card that is a lamp while you are on it: `data-light-hover="#ffb46b"`. One row of cards, not the whole page.
 - The page is the time of day: `sunAt(hours)` from the visitor's clock, with `night` after dusk. A bakery at 6 am, the same bakery at 10 pm.
 - A switch that is a switch: a lamp with `data-light` on its bulb, turned off by removing the attribute. The room answers.

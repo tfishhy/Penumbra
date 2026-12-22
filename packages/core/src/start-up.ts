@@ -77,6 +77,85 @@ export function startingLight(light: Light, k: number): Light {
   return out;
 }
 
+/** How much of its own brightness an element that is a light has while that is out. */
+const FACE = 0.35;
+/** The element's face over its light's start-up, as keyframes. */
+const faceFrames = (kind: StartUp): Keyframe[] =>
+  Array.from({ length: 41 }, (_, i) => ({
+    filter: `brightness(${(FACE + (1 - FACE) * startLevel(kind, (i / 40) * START_MS[kind])).toFixed(3)})`,
+  }));
+
+/** The start-up of an element that is a light (data-light-start). */
+export interface ElementStart {
+  /** What it was made from; another value starts over. */
+  readonly raw: string;
+  /** Its light now, 0..1. */
+  level(now: number): number;
+  /** The light's colour at that level. */
+  color(rgb: [number, number, number], k: number): [number, number, number];
+  /** Begins, unless it has or still waits to be seen. */
+  begin(now: number): void;
+  /** Whether it is under way. */
+  busy(now: number): boolean;
+  stop(): void;
+}
+
+/**
+ * `raw` is a start-up, a delay in ms and `view`, in any order: "neon 500
+ * view". The element's own face follows, or a lit sign would hang there with
+ * its light still out. That is an animation, which changes no attribute and
+ * no layout. `onSeen` is called when it comes on screen.
+ */
+export function elementStart(el: HTMLElement, raw: string, onSeen: () => void): ElementStart {
+  const words = raw.trim().split(/\s+/);
+  const kind = (["bulb", "neon"] as const).find((k) => words.includes(k)) ?? "fade";
+  const delay = Math.max(Number(words.find((w) => /^\d+$/.test(w)) ?? 0), 0);
+  let born: number | null = null;
+  let finished = false;
+  let seen = !words.includes("view") || typeof IntersectionObserver === "undefined";
+  const views = seen
+    ? null
+    : new IntersectionObserver(
+        (entries) => {
+          if (!entries.some((e) => e.isIntersecting)) return;
+          seen = true;
+          views?.disconnect();
+          onSeen();
+        },
+        { rootMargin: "-15% 0px" },
+      );
+  views?.observe(el);
+  const face = el.animate?.(faceFrames(kind), {
+    duration: START_MS[kind],
+    delay,
+    fill: "backwards",
+  });
+  face?.pause();
+  const level = (now: number) => (born === null ? 0 : startLevel(kind, now - born - delay));
+  return {
+    raw,
+    level,
+    color: (rgb, k) =>
+      kind === "bulb"
+        ? (rgb.map((v, i) => v + ((EMBER[i] ?? v) - v) * (1 - k)) as typeof rgb)
+        : rgb,
+    begin(now) {
+      if (born !== null || !seen) return;
+      born = now;
+      face?.play();
+    },
+    busy(now) {
+      if (!seen || finished) return false;
+      finished = level(now) >= 1; // once more: its last step is to be drawn
+      return true;
+    },
+    stop() {
+      views?.disconnect();
+      face?.cancel();
+    },
+  };
+}
+
 export interface StartUps {
   /** The lights as they are at `now` (ms); none starts before `from`. */
   at(lights: readonly Light[], now: number, from: number): Light[];
