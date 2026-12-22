@@ -2191,6 +2191,13 @@ Plan: whoever designs with the directions should meet the paper there.
 - [x] **89.2 `data-curl-hover`:** a corner comes up under the pointer, or with the keyboard's focus, and lies down again. It eases with the code for `data-depth-hover`.
   - **Test:** `curl.spec.ts`, "a corner comes up under the pointer".
 
+- [x] **89.3 The rest of the tools.** A recipe (a board with notes), the checker's `curls-alike` (the same corner up on three sheets), and a test that cut-outs, glowing shapes and curls are the same in a worker.
+
+### Checkpoint: Phase 89
+
+- Unit: core 763, MCP 61; lint and types clean. Core and renderer 30.96 KB gzip with WebGPU, 22.45 KB without.
+- No ADR. api.md, recipes.md, agents.md and the skill updated.
+
 Handoff (2026-12-22): Phases 29 to 89 are done; nothing is half done. Next: plan Phase 90. Notes:
 - What found the most on 2026-12-22 was a page of odd but common CSS (a header flush in a rounded card, a mark over two lines, a mask, every material on one shape), looked at in a screenshot. It takes minutes: a page in `apps/dev` served by `vite`, deleted afterwards.
 - The bench's budget of 1 ms failed once on CI for `n=500 high glow 4` (1.3 ms at the median of 6 frames; 0.1 to 0.35 in every other run). If it comes back, it is real.
@@ -2637,3 +2644,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 88.2 · curled paper without WebGPU. checkpoint: phases 87 and 88.
 - 2026-12-22 · 89.1 · a direction for paper: `noticeboard`.
 - 2026-12-22 · 89.2 · a corner comes up under the pointer.
+- 2026-12-22 · 89.3 · a recipe, a rule and a worker test for paper and cut-outs. checkpoint: phase 89.

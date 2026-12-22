@@ -449,6 +449,24 @@ export const RULES: readonly LintRule[] = [
       ),
   },
   {
+    id: "curls-alike",
+    severity: "info",
+    summary: "Three sheets or more with the same data-curl: no pile of paper lies like that.",
+    check: ({ lit, at }) => {
+      const curled = lit.filter((el) => el.attrs.has("data-curl"));
+      const [first] = curled;
+      const same = new Set(curled.map((el) => el.attrs.get("data-curl")?.trim())).size === 1;
+      return first && same && curled.length > 2
+        ? [
+            at(
+              first,
+              `and ${curled.length - 1} more all have data-curl="${first.attrs.get("data-curl")}". Give each its own corners and height, and leave one flat.`,
+            ),
+          ]
+        : [];
+    },
+  },
+  {
     id: "texture-name",
     severity: "warning",
     summary:

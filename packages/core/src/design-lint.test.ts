@@ -155,6 +155,9 @@ describe("lint_depth rules", () => {
     expect(ids(`<div data-depth="8" data-texture="fine leather"></div>`)).toEqual([]);
     expect(ids(`<div data-depth="8" data-texture="wood"></div>`)).toEqual(["texture-name"]);
     expect(ids(`<div data-depth="2" data-curl="14 bottom right"></div>`)).toEqual([]);
+    const sheet = (curl: string) => `<div data-depth="2" data-curl="${curl}"></div>`;
+    expect(ids(sheet("14").repeat(3))).toContain("curls-alike");
+    expect(ids(sheet("14").repeat(2) + sheet("20 bottom left"))).not.toContain("curls-alike");
     expect(ids(`<div data-depth="2" data-curl="bottom"></div>`)).toEqual(["curl-value"]);
     expect(ids(`<div data-depth="2" data-curl-hover="90"></div>`)).toEqual(["curl-value"]);
     expect(ids(`<div data-depth="2" data-curl="14 top bottom"></div>`)).toEqual(["curl-value"]);

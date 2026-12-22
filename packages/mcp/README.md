@@ -103,6 +103,8 @@ It returns one line per finding: severity, rule id, line, element and advice. Th
 | `switch-target` | info | A light's `switch` (or `data-light-switch`, `night-switch`) names an id that isn't in the markup. |
 | `chase-many` | info | More than one `data-light-chase`. |
 | `bevel-value` | warning | `data-bevel` isn't a number from 1 to 63, or its element has no `data-depth`. |
+| `curl-value` | warning | `data-curl` or `data-curl-hover` isn't a height up to 63 and corners (`12`, `16 bottom right`). |
+| `curls-alike` | info | Three sheets or more with the same `data-curl`: no pile of paper lies like that. |
 | `texture-name` | warning | `data-texture` isn't one the engine has. |
 | `text-on-texture` | info | A paragraph on a textured surface. |
 | `too-many-levels` | info | More than `maxLevels` distinct heights; depth reads as hierarchy. |
