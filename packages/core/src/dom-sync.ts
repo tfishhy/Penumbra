@@ -65,6 +65,10 @@ interface Entry {
   el: HTMLElement;
   /** The box it is drawn as: itself, or one inside it (a web component's). */
   box: HTMLElement;
+  /** The nearest lit element it is in. */
+  on: HTMLElement | null;
+  /** It has something for lift.ts to follow. */
+  lifts: boolean;
   /** Absolute height (data-depth plus the nearest lit ancestor's). */
   z: number;
   /**
@@ -136,6 +140,9 @@ const SELECTOR = "[data-depth]";
 const MOVING = "[data-depth-animated]";
 /** Less of an element than this is not there. */
 const FAINT = 0.02;
+/** What rises, sinks or shines by itself, or by the pointer (lift.ts). */
+const LIFTS =
+  "[data-depth-hover], [data-depth-press], [data-light-hover], [data-light-start], [data-light-switch], [data-light-chase]";
 /** Elements that are lights. */
 const LAMPS = "[data-light], [data-backlight], [data-light-hover]";
 
@@ -515,10 +522,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       if (old && roots && !roots.some((r) => (parts ? parts.within(r, el) : r.contains(el)))) {
         zOf.set(el, old.z);
         nextScanned.set(el, old);
-        if (old.entry) {
-          old.entry.chain = [];
-          next.push(old.entry);
-        }
+        if (old.entry) next.push(old.entry);
         continue;
       }
       // querySelectorAll returns document order, so a lit ancestor has
@@ -578,6 +582,8 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       next.push({
         el,
         box,
+        on: litParent,
+        lifts: el.matches(LIFTS),
         z,
         radii,
         zoom: zoomOf(el),
@@ -626,17 +632,10 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     // its lit ancestors'. Their state survives rescans (keyed by element).
     liftEls = new Set<HTMLElement>();
     for (const e of next) {
-      for (let a: HTMLElement | null = e.el; a; a = above(a)) {
-        if (
-          a.dataset.depthHover !== undefined ||
-          a.dataset.depthPress !== undefined ||
-          a.dataset.lightHover !== undefined ||
-          (a.dataset.lightStart ?? a.dataset.lightSwitch ?? a.dataset.lightChase) !== undefined
-        ) {
-          e.chain.push(a);
-          liftEls.add(a);
-        }
-      }
+      // (In the page's order: what it is on has its own already.)
+      const on = e.on && nextScanned.get(e.on)?.entry;
+      e.chain = [...(e.lifts ? [e.el] : []), ...(on ? on.chain : [])];
+      if (e.lifts) liftEls.add(e.el);
     }
     syncLifts();
 
@@ -652,8 +651,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     // surface, or the page.
     const surfaceOf = new Map<Element, [number, number, number]>();
     for (const e of next) {
-      const parent = above(e.el);
-      const surface = e.surface ?? (parent && surfaceOf.get(parent)) ?? pageColor;
+      const surface = e.surface ?? (e.on && surfaceOf.get(e.on)) ?? pageColor;
       surfaceOf.set(e.el, surface);
       if (e.glowCap < 0) e.glowCap = e.ink ? glowCap(surface, e.ink) : 1;
     }

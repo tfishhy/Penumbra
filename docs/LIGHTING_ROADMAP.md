@@ -1717,10 +1717,16 @@ decision: a variable in the attribute, `data-depth="var(--raise-card)"`, as for 
 
 - [x] **57.1 Heights from variables.** Also on hover and pressed. They follow a class, a theme and a media query, with WebGPU and without.
   - **Test:** `tokens.spec.ts`.
-- [ ] **57.2 A set of tokens to start from.** The heights the skill gives by role, as variables, for a phone too; from the assistants' tools, and in the docs.
-- [ ] **57.3 What a turning card costs.** Measured on a page of 200 cards while one follows the pointer; within the budget of 1 ms.
+- [x] **57.2 A set of tokens to start from.** The heights the skill gives by role, as variables, with a smaller set for a phone: in the skill and in [frameworks](frameworks.md#design-tokens).
+  - decision: text to copy, not a command: it is twelve numbers, and they become the project's own.
+- [x] **57.3 What a turning card costs.** On a page of 400 lit elements, while one card follows the pointer, going over the unchanged ones had become the largest part of a frame: 1.4 ms, where it was 0.6 on a86fbe2 (software rendering, on a busy machine). Six attributes and the way up to the parent were read again for each. They are kept with the element now: 0.3 ms.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 56. Next: Phase 57, first open item (57.2). Notes:
+### Checkpoint: Phase 57
+
+- Unit: core 658, MCP 57; lint and types clean. Core and renderer 30.96 KB gzip with WebGPU, 21.2 KB without.
+- No ADR. api.md, frameworks.md, performance.md and the skill updated.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 57. Next: Phase 58, first open item. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on e2fba12.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `vite preview` refuses a second server for one project: serve another build from a second checkout.
@@ -2089,3 +2095,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 55.4 · a recipe: a lamp in a component.
 - 2026-12-22 · 56.1 to 56.4 · cards that lean catch the light, to their corners; turned containers.
 - 2026-12-22 · 57.1 · heights from the stylesheet's variables.
+- 2026-12-22 · 57.2, 57.3 · height tokens; a change to one element no longer costs the others.

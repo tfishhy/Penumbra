@@ -91,6 +91,19 @@ Light with a source reads as a place. Light without one reads as an effect, and 
 
 Keep it to three or four distinct heights per screen: depth reads as hierarchy, and twelve levels read as noise. Bigger depth = longer, softer shadow; past ~40 px it looks like it is flying.
 
+In a project with design tokens, or more than a page or two, keep them in the stylesheet and write `data-depth="var(--raise-card)"`:
+
+```css
+:root {
+  --raise-panel: 3;  --raise-inner: 3;   --raise-card: 8;
+  --raise-button: 4; --raise-button-hover: 10; --raise-button-press: 1;
+  --raise-bar: 7;    --raise-menu: 16;   --raise-toast: 20; --raise-dialog: 28;
+}
+@media (max-width: 640px) { /* a small screen: less room for shadows between things */
+  :root { --raise-card: 6; --raise-button-hover: 7; --raise-menu: 12; --raise-dialog: 20; }
+}
+```
+
 ## Materials by role
 
 | Use | `data-material` |

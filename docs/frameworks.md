@@ -189,6 +189,30 @@ Shoelace, Web Awesome, Material Web, Ionic, or components of your own: mark the 
 - **A closed shadow root** can't be looked into: the element is lit as the box it is, with its own `border-radius`.
 - **An elevation of the component's own** stays under the light with WebGPU: two shadows. Take it off in the way the system has for it: `sl-card::part(base) { box-shadow: none }`, `md-fab { --md-fab-container-elevation: 0 }`.
 
+## Design tokens
+
+Heights can be variables, beside your colours and radii: one place to change them, and a theme or a smaller screen can have its own. These are the heights the assistants' skill gives by role:
+
+```css
+:root {
+  --raise-panel: 3;  --raise-inner: 3;   --raise-card: 8;
+  --raise-button: 4; --raise-button-hover: 10; --raise-button-press: 1;
+  --raise-bar: 7;    --raise-menu: 16;   --raise-toast: 20; --raise-dialog: 28;
+}
+@media (max-width: 640px) { /* a small screen: less room for shadows between things */
+  :root { --raise-card: 6; --raise-button-hover: 7; --raise-menu: 12; --raise-dialog: 20; }
+}
+```
+
+```html
+<article class="card" data-depth="var(--raise-card)">
+  <button data-depth="var(--raise-button)" data-depth-hover="var(--raise-button-hover)"
+          data-depth-press="var(--raise-button-press)" data-light="var(--brand)">Book a table</button>
+</article>
+```
+
+What is on a card is that much higher than the card. The lights' colours take variables as well (`data-light`, `data-emission`, `<penumbra-light color>`).
+
 ## Tailwind
 
 Nothing to set up: the attributes go beside the classes, and Tailwind's colours (`oklch()`) and theme switch are read as they are.
