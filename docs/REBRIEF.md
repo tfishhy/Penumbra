@@ -120,6 +120,7 @@ Hand this file to any AI or person to explain what the product is and where it s
 - **Round edges, textures, controls** (Phases 68–71): `data-bevel` rounds an edge over some px (a keycap, a ball, a bowl); `data-texture` gives a surface a relief the light shows (linen, leather, hammered, ribbed, plaster; without WebGPU a tile behind the content). Eight form controls to copy (`docs/controls.md`, `npx penumbra-light control`). `/notebook.html` and `/controls.html` show them.
 - **Progress tracker:** `docs/LIGHTING_ROADMAP.md`. Its checkboxes and Log are the live state of the lighting work.
 - **Site draft** (`apps/site`, Astro):
+- **Cut-outs and paper** (Phases 85–91, ADR 0047): an element is lit by the outline its CSS gives it (`clip-path`, gradient masks, `corner-shape`, ovals, text over several lines, a fieldset's legend), drawn once by the browser as an SVG path; without WebGPU an SVG over the page casts its shadow. What fills a rounded card's corner is as round as the card. `data-curl` lifts the corners of a sheet of paper off the page (`data-curl-hover` under the pointer), in both renderers. Six cut-outs to copy (`npx penumbra-light cut`, `copy_cut`), a sixteenth direction (`noticeboard`), and `/outlines.html`, `/cut-outs.html`, `/pinboard.html`.
   - a landing page lit by the engine, with a lights on/off switch;
   - a CodeMirror playground with share links in the URL;
   - deliberately not deployed. No Cloudflare.
