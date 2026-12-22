@@ -1275,8 +1275,9 @@ decision: element lights take the same words as attributes (`data-start-up`, a s
 - [x] **35.2 Two colours from one element.** `data-light="#ff4fa0 #4f8bff"`: from its left edge to its right.
   - **Done:** `data-backlight` and `data-light-hover` take two as well, and so does an `area` light. How much of each colour lands at a point now follows from its distance to each end; before, a small round lamp drew a straight column of colour down the page. [Image](images/roadmap/35.2-element-two-colours.png).
   - **Test:** `two-colours.spec.ts`: red to blue under a button, a round lamp and a backlit card, with no step in between.
-- [ ] **35.3 The lab shows it.** The beam panel gets a second colour and a start-up with a button to play it again; the code to copy follows.
-  - **Check:** the copied code gives the same light.
+- [x] **35.3 The lab shows it.** The beam panel gets a second colour and a start-up with a button to play it again; the code to copy follows.
+  - **Done:** in `/lab.html?light=beam&panel=1`. Making "Play it again" showed that a light taken away and put back later didn't come on again; it does now.
+  - **Test:** `beam.spec.ts`: the colour lands and the code names it; `start-up.spec.ts`: put back, a light comes on again; sent again, it doesn't.
 - [ ] **35.4 A light that follows the reading.** A light whose place or strength goes with the scroll through a section.
   - **Check:** no work while nothing scrolls; scroll pacing as before.
 
@@ -1595,3 +1596,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 34.4 · checker rule for `<penumbra-light>`, `entrance` move, "Opening time" recipe. Phase 34 done.
 - 2026-12-22 · 35.1 · `data-light-start`: signs and lamps in the markup come on too, their faces with them. Core 30.72 KB.
 - 2026-12-22 · 35.2 · two colours from one element, `area` lights too; the mix follows the distance to each end.
+- 2026-12-22 · 35.3 · the lab's beam panel has a second colour and a start-up; a light put back comes on again.

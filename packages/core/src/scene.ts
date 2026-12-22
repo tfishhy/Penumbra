@@ -537,7 +537,8 @@ export function createScene(options: SceneOptions = {}): Scene {
       });
     }
     shown = lights;
-    starting = !prefs.current.reducedMotion && lights.some((l) => l.startUp);
+    // (Once loaded it also has to know which lights went out.)
+    starting = !prefs.current.reducedMotion && (!!starts || lights.some((l) => l.startUp));
     if (starting && !starts)
       load(import("./start-up.ts"), (m) => {
         starts ??= m.createStartUps();

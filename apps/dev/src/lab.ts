@@ -349,6 +349,12 @@ if (params.get("materials") === "1") {
 const theBeam = () => (scene.lights.find((l) => l.type === "beam") ?? {}) as Partial<BeamLight>;
 const panel = createBeamPanel(theBeam, (light, change) => {
   beam = light;
+  if (change === "again") {
+    // Out for a frame, so that it comes on.
+    scene.setLights(lights().filter((l) => l.type !== "beam"));
+    requestAnimationFrame(() => requestAnimationFrame(() => scene.setLights(lights())));
+    return;
+  }
   // Another shape fades in; a slider's change shows at once.
   scene.setLights(lights(), change === "shape" ? { duration: 300 } : {});
   const url = new URL(location.href);

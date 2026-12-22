@@ -13,6 +13,8 @@ const SHAPES: [BeamShape | "outline", string][] = [
   ["rect", "Rectangle"],
   ["outline", "Your own (SVG path)"],
 ];
+/** The second colour a beam gets first. */
+const SECOND = "#ff3f8a";
 const STAR =
   "M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z";
 
@@ -63,7 +65,7 @@ export function beamCode(light: LightInput): string {
 export function createBeamPanel(
   /** The beam as the scene has it, with its defaults filled in. */
   resolved: () => Partial<BeamLight>,
-  onChange: (light: LightInput, change: "shape" | "setting") => void,
+  onChange: (light: LightInput, change: "shape" | "setting" | "again") => void,
 ): { show(light: LightInput | null, open: boolean): void } {
   const panel = document.querySelector("#beam-panel") as HTMLDetailsElement;
   const form = panel.querySelector("form") as HTMLFormElement;
@@ -95,6 +97,26 @@ export function createBeamPanel(
     return { name, input, out, label, only };
   });
 
+  // Its second colour, once it has one, and how it comes on.
+  const two = Object.assign(document.createElement("input"), { type: "checkbox" });
+  row("two", "Two colours", two);
+  const end = Object.assign(document.createElement("input"), { type: "color" });
+  const endRow = row("colorEnd", "At its far end", end);
+  const start = document.createElement("select");
+  start.append(
+    new Option("At once", ""),
+    new Option("Fades in", "fade"),
+    new Option("Like a bulb", "bulb"),
+    new Option("Like a neon sign", "neon"),
+  );
+  row("startUp", "Comes on", start);
+  const again = Object.assign(document.createElement("button"), {
+    type: "button",
+    textContent: "Play it again",
+  });
+  form.append(again);
+  again.addEventListener("click", () => onChange(light, "again"));
+
   /** Puts the light's own settings, or else its shape's defaults, in the controls. */
   const fill = () => {
     const all = resolved();
@@ -107,6 +129,11 @@ export function createBeamPanel(
       input.value = String(value);
       out.value = String(Math.round(Number(input.value) * 100) / 100);
     }
+    two.checked = !!light.colorEnd;
+    endRow.hidden = !light.colorEnd;
+    end.value = light.colorEnd ?? SECOND;
+    start.value = light.startUp ?? "";
+    again.hidden = !light.startUp;
     code.textContent = beamCode(light);
   };
 
@@ -124,7 +151,18 @@ export function createBeamPanel(
         light.outline = STAR;
         light.opening = 400;
       }
-    } else light = { ...light, [name]: name === "outline" ? value : Number(value) };
+    } else if (name === "two" || name === "startUp") {
+      const { colorEnd: _c, startUp: _s, ...rest } = light;
+      const kind = start.value as "" | "fade" | "bulb" | "neon";
+      light = {
+        ...rest,
+        ...(two.checked && { colorEnd: end.value }),
+        ...(kind && { startUp: kind }),
+      };
+    } else {
+      const text = name === "outline" || name === "colorEnd";
+      light = { ...light, [name]: text ? value : Number(value) };
+    }
     onChange(light, name === "shape" ? "shape" : "setting");
     fill();
   });

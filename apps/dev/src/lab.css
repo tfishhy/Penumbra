@@ -209,6 +209,11 @@ body {
   grid-column: 2 / -1;
 }
 
+.beam-panel input[type="checkbox"] {
+  width: auto;
+  justify-self: start;
+}
+
 .beam-panel output {
   text-align: right;
   font-variant-numeric: tabular-nums;

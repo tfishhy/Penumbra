@@ -66,6 +66,27 @@ for (const [kind, ms] of [
     expect(await framesDrawn(page)).toBe(frames);
   });
 
+test("taken away and put back, it comes on again; sent again, it doesn't", async ({ page }) => {
+  await waitForStillScene(page, PAGE);
+  const list = [SKY, lamp({ startUp: "fade", glare: 0 })];
+  await set(page, list);
+  await advance(page, 64); // begins; a jump would run its first frame at the end
+  await advance(page, 1200);
+  await set(page, list); // (waits for the shader of coloured light, asked for by the frame before)
+  await advance(page, 64);
+  const on = await light(page);
+  await set(page, list);
+  await advance(page, 64);
+  expect(Math.abs((await light(page)) - on)).toBeLessThan(2);
+  await set(page, [SKY]);
+  await advance(page, 64);
+  await set(page, list);
+  await advance(page, 64);
+  expect(await light(page)).toBeLessThan(on - 20);
+  await advance(page, 1200);
+  expect(Math.abs((await light(page)) - on)).toBeLessThan(2);
+});
+
 test("reduced motion: on at once", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await waitForStillScene(page, PAGE);

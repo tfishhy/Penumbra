@@ -196,6 +196,35 @@ for (const feather of [0, 0.3])
     }
   });
 
+// Roadmap 35.3: a second colour and a start-up in the panel.
+test("the panel gives the beam a second colour and an entrance", async ({ page }) => {
+  const start = { x: 500, y: 120, opening: 200, spread: 20, radius: 800, color: "#ff8a30" };
+  await beam(page, start, "theme=dark&haze=0&panel=1");
+  const panel = page.locator("#beam-panel");
+  const code = () => panel.locator("code").textContent();
+  const blue = async () => {
+    const [[r, , b] = [0, 0, 0]] = await samplePixels(page, [[500, 520]]);
+    return b - r;
+  };
+  const one = await blue();
+  await drawn(page, () => panel.locator('[name="two"]').check());
+  await drawn(page, () => panel.locator('[name="colorEnd"]').fill("#3060ff"));
+  expect(await code()).toContain('colorEnd: "#3060ff"');
+  const two = await blue();
+  expect(two).toBeGreaterThan(one + 10);
+  const again = panel.getByRole("button", { name: "Play it again" });
+  await expect(again).toBeHidden();
+  await panel.locator('[name="startUp"]').selectOption("bulb");
+  expect(await code()).toContain('startUp: "bulb"');
+  await expect.poll(blue, { timeout: 30_000 }).toBeGreaterThan(two - 3);
+  // Out, and on again.
+  await again.click();
+  await expect.poll(blue, { timeout: 30_000 }).toBeGreaterThan(two - 3);
+  await panel.locator('[name="two"]').uncheck();
+  await panel.locator('[name="startUp"]').selectOption("");
+  expect(await code()).not.toMatch(/colorEnd|startUp/);
+});
+
 // Roadmap 31.3: the lab's panel. A slider changes the setting it names in
 // the code and nothing else, and what it names on the page.
 test("the panel's sliders change the beam as they are moved, and its code draws the same", async ({
