@@ -29,11 +29,20 @@ fn leanPoint(i: u32, s: Slab, p: vec2f) -> vec2f {
   if (k == 0.0) {
     return p; // level
   }
-  let n = leanOf(i32(i));
-  let up = sqrt(max(1.0 - dot(n, n), 1e-4));
-  let bend = ((k - 1.0) % 1024.0) / 2e5; // 1/d (+ 1024: what it is on leans)
   let c = slabCenter(s);
   let q = p - c;
+  let code = (k - 1.0) % 2048.0; // (+ 2048: what it is on leans)
+  if (code >= 1024.0) {
+    // Seen from beside its middle: a box whose second side slants by this.
+    let slant = (code - 1524.0) / 500.0;
+    let ex = s.rot;
+    let ey = vec2f(-ex.y, ex.x);
+    let y = dot(q, ey);
+    return c + ex * (dot(q, ex) - slant * y) + ey * (y * sqrt(1.0 + slant * slant));
+  }
+  let n = leanOf(i32(i));
+  let up = sqrt(max(1.0 - dot(n, n), 1e-4));
+  let bend = code / 2e5; // 1/d
   let z = -dot(n, q) / (up - dot(n, q) * bend);
   let flat = q * (1.0 - z * bend) - n * (z / (1.0 + up));
   // Its sides as they are, and as rect has them: foreshortened.
@@ -59,7 +68,7 @@ const LEAN_STEPS = 3;
 const MAX_SLOPE = 0.35;
 fn leanShadow(i: u32, s: Slab, l: Light, z: f32, lp: vec2f, p: vec2f, level: CastShadow) -> CastShadow {
   let k = floor(slabs[i].look.z * 0.5);
-  if (k == 0.0 || k > 1024.0) {
+  if (k == 0.0 || k > 2048.0) {
     return level; // or it lies along what it is on, which leans as it does
   }
   let n = leanOf(i32(i));

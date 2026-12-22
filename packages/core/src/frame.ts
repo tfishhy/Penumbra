@@ -50,12 +50,12 @@ const NOTHING: Frame = { angle: 0, scaleX: 0, scaleY: 0, lean: undefined, offset
  * plane, which is what tilt.wgsl needs to find a pixel's place on it.
  */
 export function frameOf(m: DOMMatrix, el: HTMLElement): Frame | null {
-  const { a, b, c, d } = m;
+  const { a, b, c, d, m13, m23 } = m;
   // Seen from behind: a card that is turned over shows its other face, and
   // this one is there without being seen, with all that is on it.
   if (m.m33 < 0)
-    for (let a: Element | null = el; a; a = a.parentElement)
-      if (getComputedStyle(a).backfaceVisibility === "hidden") return NOTHING;
+    for (let up: Element | null = el; up; up = up.parentElement)
+      if (getComputedStyle(up).backfaceVisibility === "hidden") return NOTHING;
   const scaleX = Math.hypot(a, b);
   const scaleY = Math.hypot(c, d);
   const mirrored = Math.sign(a * d - b * c) || 1;
@@ -66,7 +66,36 @@ export function frameOf(m: DOMMatrix, el: HTMLElement): Frame | null {
   if (!m.m31 && !m.m32) return { ...frame, lean: undefined, offset: [0, 0] };
 
   const depth = Math.hypot(m.m31, m.m32, m.m33) * (Math.sign(m.m33) || 1);
+  const [nx, ny] = [m.m31 / depth, m.m32 / depth];
   const bend = Math.max(-m.m34 / m.m33, 0) || 0;
+  const rect = el.getBoundingClientRect();
+  // Half its size as it is seen, from its middle, of a box with these sides.
+  const extent = (x: number, y: number) =>
+    (Math.abs(x) * el.offsetWidth + Math.abs(y) * el.offsetHeight) / 2;
+
+  const eye = bend ? eyeOf(el) : null;
+  if (eye) {
+    // Seen from beside its middle, as what is on a card that leans: what is
+    // nearer is also further from the eye's own middle, so its sides slant.
+    // Where a point of it is seen is s = P / (1 − z/d); how s changes along
+    // its sides gives them. (Its near side being larger is left out: it is
+    // less than a pixel for a button.)
+    const x = rect.left + rect.width / 2 - eye[0];
+    const y = rect.top + rect.height / 2 - eye[1];
+    const [ax, ay] = [a + x * bend * m13, b + y * bend * m13];
+    const [bx, by] = [c + x * bend * m23, d + y * bend * m23];
+    const [w, h] = [Math.hypot(ax, ay), Math.hypot(bx, by)];
+    const across = (ax * by - ay * bx) / w; // of its second side, square to the first
+    const k = rect.width / (2 * extent(ax, bx)) / zoomOf(el) || 1;
+    return {
+      angle: Math.atan2(ay, ax),
+      scaleX: w * k,
+      scaleY: h * k,
+      lean: [nx, ny, bend, 0, (ax * bx + ay * by) / w / across || 0],
+      offset: [0, 0],
+    };
+  }
+
   // Where its corners are seen, from its middle: the near ones further out.
   const xs: number[] = [];
   const ys: number[] = [];
@@ -78,20 +107,39 @@ export function frameOf(m: DOMMatrix, el: HTMLElement): Frame | null {
   ] as const) {
     const x = (i * el.offsetWidth) / 2;
     const y = (j * el.offsetHeight) / 2;
-    const near = 1 / (1 - bend * (m.m13 * x + m.m23 * y));
+    const near = 1 / (1 - bend * (m13 * x + m23 * y));
     xs.push((a * x + c * y) * near);
     ys.push((b * x + d * y) * near);
   }
   const [left, right] = [Math.min(...xs), Math.max(...xs)];
   const [top, bottom] = [Math.min(...ys), Math.max(...ys)];
-  // On something that leans it is nearer, or further, as a whole: larger.
-  const seen = el.getBoundingClientRect().width / (right - left) || 1;
+  const seen = rect.width / (right - left) || 1;
   const k = seen / zoomOf(el);
   return {
     angle: frame.angle,
     scaleX: scaleX * k,
     scaleY: scaleY * k,
-    lean: [m.m31 / depth, m.m32 / depth, bend],
+    lean: [nx, ny, bend, 0],
     offset: [(-seen * (left + right)) / 2, (-seen * (top + bottom)) / 2],
   };
+}
+
+/**
+ * What the eye is in front of, viewport px, for something in another
+ * element's perspective: the middle of that element. Null when it is its own
+ * (`transform: perspective(…)`), which the eye is in front of the middle of.
+ */
+function eyeOf(el: HTMLElement): [number, number] | null {
+  if (matrixOf(getComputedStyle(el))?.m34) return null;
+  for (let a = el.parentElement; a; a = a.parentElement) {
+    const style = getComputedStyle(a);
+    const own = matrixOf(style);
+    const around = /\d/.test(style.perspective ?? "");
+    if (!around && !own?.m34) continue;
+    const { left, top, width, height } = a.getBoundingClientRect();
+    // (One that leans is not in the middle of its bounding box.)
+    const [x, y] = (own?.m34 && frameOf(own, a)?.offset) || [0, 0];
+    return [left + width / 2 + x, top + height / 2 + y];
+  }
+  return null;
 }

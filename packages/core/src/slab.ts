@@ -48,9 +48,11 @@ export interface Slab {
    * Turned in 3D (rotateX, rotateY): how far its top leans to the right and
    * down the screen, as sines, and for its own turn (not what it is on) the
    * perspective it is seen in, 1 / px (0: none). A fourth, 1, says that what
-   * it is on leans as well. Default: level.
+   * it is on leans as well; a fifth, for one that is seen from beside its
+   * middle, how far its second side slants from square to the first (a
+   * tangent). Default: level.
    */
-  lean?: readonly number[];
+  lean?: number[];
   /**
    * Per-corner radii, CSS order: top-left, top-right, bottom-right,
    * bottom-left. Overrides `radius` (which stays the fallback). Default:
@@ -215,10 +217,19 @@ export function packSlabs(
     data[o + 10] = b;
     if (s.lean) {
       // How it leans rides on them, in steps of 2 (leanOf in tilt.wgsl).
-      const [x = 0, y = 0, bend = 0, along = 0] = s.lean;
+      const [x = 0, y = 0, bend = 0, along = 0, slant] = s.lean;
       data[o + 8] = r + 2 * Math.round(1024 + 1000 * x);
       data[o + 9] = g + 2 * Math.round(1024 + 1000 * y);
-      data[o + 10] = b + 2 + 2 * Math.round(2e5 * bend + 1024 * along);
+      data[o + 10] =
+        b +
+        2 +
+        2 *
+          Math.round(
+            (slant === undefined
+              ? Math.min(2e5 * bend, 1000)
+              : 1524 + 500 * Math.min(Math.max(slant, -1), 1)) +
+              2048 * along,
+          );
     }
     data[o + 11] = packMaterialSlot(material, s.knobs);
     const angle = s.rotation ?? 0;

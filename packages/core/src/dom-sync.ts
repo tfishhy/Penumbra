@@ -582,7 +582,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       const frame = frameOf(el, box, turns);
       // (On something that leans: it casts its shadow along that.)
       if (frame?.lean && litParent && nextScanned.get(litParent)?.entry?.frame?.lean)
-        frame.lean = [...frame.lean, 1];
+        frame.lean[3] = 1;
       next.push({
         el,
         box,

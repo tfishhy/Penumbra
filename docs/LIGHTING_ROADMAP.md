@@ -1764,7 +1764,7 @@ Plan: the core was 10 bytes under its budget. And the other card that turns, the
 - [x] **60.3 The turning card in the benchmark** took longer than CI waits, at a frame a second: it stops by the clock, and the gate takes the best of its turns.
 - [x] **60.4 A card with a back, to copy.** A [recipe](recipes.md#a-menu-with-a-back), [image](images/recipes/menu-card.png): a menu that turns over under a lamp, by a button, with the focus along.
   - **Test:** `tilt.spec.ts`, "the menu turns over".
-  - Known limit: past some 45°, what is far from the middle of a turning card is lit a few px beside itself, for the moment that takes.
+  - What is far from the middle of a leaning card was lit a few px beside itself: 5 at 14°. Seen from beside its middle a box's sides slant; that is worked out with its matrix now (`eyeOf` in `frame.ts`).
 
 ### Checkpoint: Phase 60
 

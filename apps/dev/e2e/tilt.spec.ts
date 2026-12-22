@@ -228,3 +228,29 @@ test("the menu turns over by its button, with the keyboard along", async ({ page
   const [c = [0, 0, 0]] = await samplePixels(page, [[450, 400]]);
   expect(c[0]).toBeGreaterThan(c[2] + 50);
 });
+
+test("a button far from the middle of a leaning card is lit where it is seen", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=sun&theme=dark&haze=0");
+  await put(
+    page,
+    `<div class="box" data-depth="4" style="left:300px;top:100px;width:260px;height:380px;background:#17151a;transform:perspective(700px) rotateX(14deg) rotateY(-14deg)">
+       <div data-depth="4" data-material="gloss" style="position:absolute;left:20px;right:20px;bottom:16px;height:44px;background:#fff"></div></div>`,
+  );
+  await page.waitForTimeout(300);
+  await quiet(page);
+  // Just inside its long sides, all along: as light as its middle. Where it was
+  // taken to be, a strip of it lay in its own shadow.
+  const at = await page.evaluate(() => {
+    const card = document.querySelector<HTMLElement>(".box");
+    if (!card) return [];
+    const m = new DOMMatrix(getComputedStyle(card).transform);
+    const xs = [-104, -80, -40, 0, 40, 80, 104];
+    return [[0, 152], ...xs.map((x) => [x, 132.5]), ...xs.map((x) => [x, 171.5])].map(([x, y]) => {
+      const p = m.transformPoint({ x: x ?? 0, y: y ?? 0 });
+      return [430 + p.x / p.w, 290 + p.y / p.w];
+    });
+  });
+  const [middle = 0, ...sides] = (await samplePixels(page, at as [number, number][])).map(lum);
+  expect(middle).toBeGreaterThan(120);
+  expect(Math.min(...sides)).toBeGreaterThan(middle - 22);
+});
