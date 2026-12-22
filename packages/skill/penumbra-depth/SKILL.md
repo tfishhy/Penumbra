@@ -41,7 +41,7 @@ Light with a source reads as a place. Light without one reads as an effect, and 
 
 1. **Write one sentence: where does the light come from?** Something in the subject's own world. A bakery has a window at 6 am. A cinema has a projector. "A soft purple glow" is not a source.
 2. **Name the hero:** the one element the page is about. The light is aimed at it; the rest gets what spills.
-3. **Pick a direction, or write your own the same way.** `npx penumbra-light directions` lists ten (morning-window, blinds, candle-table, follow-spot, poolside, canopy, jeweller, eclipse, wet-street, raking-light). `npx penumbra-light directions candle-table --page 1280x800 --hero 340,220,600,320` prints the scene options and markup composed around your hero's box. Don't take the first that fits any page; take the one that could only be this one.
+3. **Pick a direction, or write your own the same way.** `npx penumbra-light directions` lists twelve (morning-window, blinds, candle-table, follow-spot, poolside, canopy, jeweller, eclipse, wet-street, door-ajar, picture-light, raking-light). `npx penumbra-light directions candle-table --page 1280x800 --hero 340,220,600,320` prints the scene options and markup composed around your hero's box. Don't take the first that fits any page; take the one that could only be this one.
 4. **Give it a ground.** The page's own colour carries half the mood: candlelight on white is a stain. A direction marked dark needs a mid-dark, coloured page (not `#000`: a black page has nothing to light).
 5. **Save the decision** in `LIGHTING.md` at the project root, and read that file first if it exists: the source in one sentence, the hero, the heights and materials by role, the scene options, and what to leave alone. The next change then belongs to the same room.
 
@@ -100,8 +100,10 @@ Start with **no `lights`**: the theme's sun (upper left) and sky fit almost ever
 
 - A hero or product shot: one `point` lamp near it (`{ type: "point", x, y, height: 300 }`, document px).
 - Playful, interactive: a `cursor` light (off under reduced motion automatically).
+- Light that comes from somewhere on the page (a door, a lamp's shade, a slot): `beam`, from an opening, spreading along the page. `shape` cuts it to a ray, a half circle, a ring, a rectangle, or `outline` to an SVG path. On a dark page give it `haze: 0.2` to be seen.
 - A stage or spotlight moment: `spot` with `target: "cursor"`.
 - A dim, moody screen: `night: 0.7` with lamps placed where the light should be.
+- A lamp or sign that should look switched on: `glare: 0.6` (white at its core, its colour around it); on an element, `data-light data-glare="0.6 80 3"`. Keep text out of the core.
 - Warmth: `temperature: 2700` on a lamp; a time of day: `sunAt("18:30")`.
 
 Up to 8 lights. Effects such as `haze` and `dust` are for atmosphere, not dashboards.

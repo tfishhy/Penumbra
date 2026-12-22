@@ -47,7 +47,7 @@ On the left, the sun comes in low through a window and you can see the frame on 
 
 Most depth on the web is a `box-shadow`. The same grey blur sits under every card, offset down and to the right, whatever else is on the page. Nothing casts it, so nothing about it ever changes.
 
-- **Lights you place.** A lamp at a point, the sun at a time of day, a spotlight, a neon tube, the cursor, light through blinds or leaves. Shadows fall away from the light, soften as an element rises, and don't pile up to black where they overlap.
+- **Lights you place.** A lamp at a point, the sun at a time of day, a spotlight, a beam cut to any shape, a neon tube, the cursor, light through blinds or leaves. Shadows fall away from the light, soften as an element rises, and don't pile up to black where they overlap.
 - **Materials.** `data-material` says what a surface is made of: `gloss`, `metal`, `chrome`, `glass`, `frosted`, `paper`, `velvet`, `emissive` and a few more. Coloured glass tints the light that passes through it. Emissive elements light what's around them.
 - **Nothing else changes.** The lighting is one canvas over the page with `pointer-events: none`. Layout, clicks, focus order and screen readers work exactly as before.
 - **Small and cheap.** About 30 KB gzipped. 1.6 ms of GPU time a frame with 500 lit elements on a desktop, and no frames at all while the page is still.

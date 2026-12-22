@@ -1175,6 +1175,14 @@ decision: next in line, before 29.2 and the rest of Phase 30, since it is what t
   - **Done:** decision: pictures instead of clipped gradients. A gradient can't soften a wedge's edges more the further they run, or follow an outline; so the light is worked out on a grid of at most 256 cells a side by `beamField`, the CPU twin of the shader, and the browser smooths it back up. One function, every shape. The picture is of the shape alone, so moving a light redraws nothing. It goes where lamps' pools go: the dim layer (a beam also shades the page beside it by its strength), the dark page's added light, the tint and the night. 3.9 KB gzip, loaded with the first beam.
   - **Test:** `beam.spec.ts` "without WebGPU…": the widths of 31.1 and every outline of 31.2 within 10 %. `beam-image.test.ts`: all of a beam's light is inside its picture, for seven shapes and turns.
 
+### Checkpoint: Phase 31
+
+- Full browser suite on CI: passed on 5285807 (31.1 to 31.3), the first full pass since 9c2d8ae; the run of the commit that added this line covers the rest.
+- Unit: core 523, MCP 45, bench 8; lint and types clean. Core and renderer 30.85 KB gzip with WebGPU, 19.5 without (budget 31).
+- Shading and composite of the lab page in software, ms, two rounds: a spot 366 and 390, the cone 501 and 460, a ring 408 and 444, a star 450 and 491, a circle as a 64-point outline 559 and 520.
+- Two directions that use the beam, `door-ajar` and `picture-light`, in the page, the terminal and the MCP server; the skill names the beam, its shapes and the glow.
+- ADR 0043; HOW_IT_WORKS, REBRIEF, README, api.md and llms.txt updated. Owner check added.
+
 Handoff (2026-12-22): Phase 27 and its checkpoint are done (ADR 0042). 30.1 is done too, taken early because it fitted the time left. Next: Phase 31, starting with 31.1 (light in any shape, what the owner asked to focus on; no lamp drawings, no drag handles), then 29.2 (its item says what the two canvases draw), then 30.2. Notes:
 - First read CI for the last commit on `main`: the run after 30.1 failed on two timing faults, fixed in f5dcacc, whose own run failed only on formatting. The full suite has not passed since 9c2d8ae.
 - Check the exit code of `./node_modules/.bin/biome check .`; its last lines look the same with an error among the warnings.
@@ -1200,6 +1208,7 @@ Handoff (2026-12-22): Phase 27 and its checkpoint are done (ADR 0042). 30.1 is d
 
 ## Owner checks (needs real hardware or eyes)
 
+- After Phase 31: open `/lab.html?light=beam&panel=1` and move the sliders. Is the light the one in your sketch? Is the end of the cone soft enough, and its opening too hard? Try "Your own (SVG path)" with a logo. In `/directions.html`, look at "A door ajar" and "Picture light". With `?light=tube&glare=1&theme=dark`: does the tube look switched on?
 - After Phase 23: without WebGPU (`/lab.html?light=candle&theme=dark&renderer=css`), do rounded cards' corners look clean on the dark page? `/lab.html?light=time&time=17.5&renderer=css` and `?light=tube&renderer=css`: do the shadows look neutral, with no hard edge where the tint returns? If you use Angular, Solid or Lit, try the recipe in `docs/frameworks.md`.
 - After Phase 22: on a real GPU, does a fade (`/lab.html?light=lamp`, then a mood switch on `/examples/plain/`) look smoother than before, and does `/scenarios.html?s=stage` still look continuous with its dust at 30 fps (on a 120 Hz screen too)? Without WebGPU (`/lab.html?light=candle&renderer=css`), do the cards' shadows look neutral rather than warm, with no visible edge where the tint returns?
 
@@ -1460,3 +1469,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 31.3 · (this commit) · a beam's settings as sliders in the lab, with the code to copy; easing turns the short way round and covers targets, patterns, outlines and haze.
 - 2026-12-22 · 31.4 · (this commit) · glows like a photo's: white core, wide halo that deepens in colour, with its size and falloff as settings. Halo 0.28 rather than 0.35 so light text beside a lamp keeps 4.5:1.
 - 2026-12-22 · 31.5 · (this commit) · beams without WebGPU, in every shape, as small pictures in the fallback's layers. Core and CSS renderer 19.5 KB gzip (19.1 before).
+- 2026-12-22 · checkpoint: phase 31 · (this commit) · ADR 0043; twelve lighting directions, two of them made with a beam; the skill knows the beam and the glow.

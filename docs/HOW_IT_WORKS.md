@@ -449,3 +449,17 @@ When less is left, the canvas moves and puts all its spare height in front: 256 
 **Texels nobody reads.** The stretch never uses a texel beside an edge, so that texel isn't shaded at all.
 
 **One renderer per page.** The scene (lights, themes, presets) is the core. It asks the browser for a GPU and, at the same moment, for the WebGPU renderer's file: the canvas, the layout reader, the passes and their shaders. Without WebGPU it asks for the CSS fallback instead, and never for the other.
+
+## Light in any shape (Phase 31)
+
+**One frame for every shape.** A `beam` leaves an opening and goes along the page. Everything about it is worked out in its own frame: `a`, how far along the light a point is, and `b`, how far to the side. In that frame the light always goes down, so turning it is only a change of coordinates.
+
+**Rays from an opening.** The two edges of a cone would meet at a point behind the opening. The obvious way is to find that point and shine from there, but a straight beam has none (it is infinitely far away). Instead: at `a` the light is `H + a·tan` wide to each side, H half the opening. A point at the share `b / (H + a·tan)` of that width was reached by the ray that left the opening at the same share of *its* width. It is the same ray, and with no spread it is simply straight. Shadows are cast from there, so they fan out as the light does.
+
+**Inside or outside.** Each shape is a signed distance `s`: negative inside, 0 on the outline. The light fades over ± f around 0, so half brightness is always exactly on the outline, however soft it is. For light from an opening f grows with `a`, like a penumbra: sharp at the shade's mouth, soft across the room. An outline of your own is a polygon: the distance is to its nearest edge, and a point is inside if a line to the right crosses an odd number of edges.
+
+**Fading.** `(1 − d/R)²`: full at the opening, a quarter half way along, and flat where it reaches 0, so the end shows no line. A lamp's inverse-square law would be so bright at the opening, and so dark soon after, that the cone would hardly show.
+
+**A glow like a photo's.** A lamp is thousands of times brighter than what is around it, so on film or in the eye it overexposes every colour, not only its own: a red neon tube is nearly white inside a red glow. So the core adds white to the light's colour and lets the exposure curve clip it. The halo around it is light scattered in the lens. It falls by a power of the distance, and its colour is raised to a power that grows as it thins: `(1, 0.3, 0.6)²` is `(1, 0.09, 0.36)`, the same hue but deeper. Both parts only ever fall with distance, so there can be no ring.
+
+**The same without WebGPU.** The function is also written in TypeScript, for the tests. The fallback runs it over a grid of up to 256 × 256 cells, stores the result as the alpha of a small picture, and lets the browser stretch it. Moving the light only moves the picture.

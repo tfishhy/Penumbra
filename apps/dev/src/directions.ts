@@ -133,6 +133,28 @@ const LOOKS: Record<string, Look> = {
     ],
     colors: ["#2b363c", "#e6eef0", "#3a2620", "#ffe9dc", "#34424a", "#ff6a3d", "#2b0f05"],
   },
+  "door-ajar": {
+    title: "They saved you a place",
+    body: "The talking has started, the coats are on the bed. Come through whenever you like.",
+    cta: "Come in",
+    cards: [
+      ["Tonight", "Doors at eight"],
+      ["Bring", "Nothing, really"],
+      ["Leave", "When the music does"],
+    ],
+    colors: ["#33373d", "#eceae4", "#454a52", "#f7f3ea", "#3c4148", "#e4c99a", "#2a1f0e"],
+  },
+  "picture-light": {
+    title: "Still life with lemons",
+    body: "Oil on oak, 1641. On loan until March, in the small room at the end.",
+    cta: "Plan a visit",
+    cards: [
+      ["Room 9", "One painting"],
+      ["Tuesday", "Late, until nine"],
+      ["The talk", "Thursday at noon"],
+    ],
+    colors: ["#38352f", "#efe9dc", "#d8cbb0", "#2b2418", "#444038", "#b08d4c", "#1d1608"],
+  },
   "raking-light": {
     title: "Set by hand",
     body: "Two hundred sheets of cotton paper, one colour, one pull each. You can feel every letter.",

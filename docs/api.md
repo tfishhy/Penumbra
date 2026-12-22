@@ -368,7 +368,7 @@ critiqueScene(options); // [] or findings, worst first
 
 | | |
 |---|---|
-| `DIRECTIONS`, `DIRECTION_IDS` | Ten ways to light a page, each with a source of light: `morning-window`, `blinds`, `candle-table`, `follow-spot`, `poolside`, `canopy`, `jeweller`, `eclipse`, `wet-street`, `raking-light`. Each has its `motive`, what it `suits`, the `page` it needs (light or dark), the attributes for its hero, cards and buttons (`elements`) and what to `avoid`. |
+| `DIRECTIONS`, `DIRECTION_IDS` | Twelve ways to light a page, each with a source of light: `morning-window`, `blinds`, `candle-table`, `follow-spot`, `poolside`, `canopy`, `jeweller`, `eclipse`, `wet-street`, `door-ajar`, `picture-light`, `raking-light`. Each has its `motive`, what it `suits`, the `page` it needs (light or dark), the attributes for its hero, cards and buttons (`elements`) and what to `avoid`. |
 | `composeDirection(id, { width, height, hero? })` | The direction and its scene `options`, aimed at the hero's box (document px). `null` for an unknown id. Compose again when the layout changes. |
 | `MOVES`, `applyMoves(options, ids)` | Change a scene with words, in order: `bolder`, `quieter`, `warmer`, `cooler`, `softer`, `crisper`, `darker`, `brighter`, `hazier`, `distill`. Returns new options; moves keep enough sky at night to read by. |
 | `critiqueScene(options)` | Reviews the lights. Each finding has a `rule`, a `priority` (0: people can't use it, to 3: polish), a `message` and a `fix`. |

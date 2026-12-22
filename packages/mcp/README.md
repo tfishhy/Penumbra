@@ -7,7 +7,7 @@ An MCP server for assistants adding depth to a UI with [penumbra-light](../core)
 | [`preview_depth`](#preview_depth) | Renders a page twice, as it is and lit, and returns both screenshots, so the assistant can see what it did. | Chromium |
 | [`annotate_depth`](#annotate_depth) | Adds `data-depth` (and obvious materials) to HTML by each element's role, and says what it marked and why. | — |
 | [`lint_depth`](#lint_depth) | Warns about depth markup that reads badly once lit. | — |
-| `lighting_direction` | Ten ways to light a page, each with a source of light, composed around the hero element. Start here for a page that should be memorable. | — |
+| `lighting_direction` | Twelve ways to light a page, each with a source of light, composed around the hero element. Start here for a page that should be memorable. | — |
 | `adjust_scene` | Changes scene options with words (bolder, quieter, softer…) and reviews the result, worst first. | — |
 | [`scene_options`](#scene_options) | Composes `createScene` options for a mood (time of day, indoors or out, dark page, gloss, lamps). | — |
 

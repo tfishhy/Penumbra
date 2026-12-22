@@ -377,6 +377,91 @@ export const DIRECTIONS: readonly Direction[] = [
     },
   },
   {
+    id: "door-ajar",
+    name: "A door ajar",
+    motive:
+      "The hall is dark, and a door left open lets the light of the next room fall across the floor.",
+    suits: "Invitations, stories, private views, sign-in pages, anything about what comes next.",
+    page: "dark",
+    elements: {
+      hero: { "data-depth": "16" },
+      card: { "data-depth": "8" },
+      button: { "data-depth": "4", "data-depth-hover": "10", "data-depth-press": "1" },
+    },
+    avoid:
+      "A second lamp in the dark room. The edge of the light is the picture: let it cross the page.",
+    compose: (f) => {
+      const { h, cy } = measure(f);
+      // From the left edge, a little above the hero, down across it. As wide
+      // at the hero as the hero is high.
+      const opening = Math.round(h.height * 0.5);
+      return {
+        theme: "dark",
+        night: 0.45,
+        lights: [
+          {
+            type: "beam",
+            x: 0,
+            y: Math.round(Math.max(cy - h.height * 0.35, opening / 2)),
+            angle: 97,
+            opening,
+            spread: 28,
+            radius: Math.round(f.width * 1.5),
+            feather: 0.2,
+            height: 150,
+            size: 10,
+            temperature: 2900,
+            strength: 0.5,
+            intensity: 1.2,
+            haze: 0.12,
+          },
+          sky(0.45, { color: "#b9c6dc" }),
+        ],
+      };
+    },
+  },
+  {
+    id: "picture-light",
+    name: "Picture light",
+    motive: "A brass lamp over a painting, its light falling down the canvas in a dim gallery.",
+    suits: "Galleries, portfolios, one product, a quotation, a book.",
+    page: "dark",
+    elements: {
+      hero: { "data-depth": "10", "data-material": "paper" },
+      card: { "data-depth": "6" },
+      button: { "data-depth": "4", "data-material": "metal", "data-depth-hover": "9" },
+    },
+    avoid: "Lighting the cards as well. In a gallery only the work has a lamp.",
+    compose: (f) => {
+      const { h, cx } = measure(f);
+      return {
+        theme: "dark",
+        night: 0.35,
+        lights: [
+          {
+            type: "beam",
+            x: cx,
+            y: Math.round(Math.max(h.y - 36, 10)),
+            angle: 180,
+            opening: Math.round(Math.min(h.width * 0.45, 320)),
+            spread: 64,
+            radius: Math.round(h.height * 2.4),
+            feather: 0.35,
+            height: 160,
+            size: 12,
+            temperature: 3000,
+            strength: 0.45,
+            intensity: 1.2,
+            haze: 0.12,
+            glare: 0.35,
+            glareSize: 50,
+          },
+          sky(0.45),
+        ],
+      };
+    },
+  },
+  {
     id: "raking-light",
     name: "Raking light",
     motive: "A lamp laid almost flat on the paper, the way a printer checks an impression.",

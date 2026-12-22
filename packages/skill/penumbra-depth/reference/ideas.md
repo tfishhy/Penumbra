@@ -11,6 +11,8 @@ A `box-shadow` can make a card look raised. These need a light. Use **one** per 
 **Light as attention**
 - Opening a dialog dims the room instead of a grey backdrop: `scene.setNight(0.6, { duration: 400 })`, with one lamp over the dialog, and back again on close.
 - A checkout where the lamp stands over the current step and moves to the next.
+- A beam from the edge of the screen that falls on what is new, and swings to the next thing: `setLights` with a `duration` turns it.
+- A ring of light (`beam`, `shape: "ring"`) around the control a first-time visitor needs, gone once it is used.
 - Search results lit by relevance: the best match nearest the lamp.
 
 **Light as material**
@@ -20,6 +22,7 @@ A `box-shadow` can make a card look raised. These need a light. Use **one** per 
 - A screen that lights its room: bare `data-light` on a `<video>` shines in the colour of what it's playing.
 
 **Light as story**
+- The brand's mark as the only light on the page: a `beam` with the logo's path as its `outline`.
 - Scroll moves the sun (`setLights` with `sunAt`), so a long article runs from morning to night.
 - The eclipse: one round hero, a light behind it, nothing else on the page.
 - Two people, two lamps: a chat where each side is lit in its own warmth.
@@ -27,6 +30,6 @@ A `box-shadow` can make a card look raised. These need a light. Use **one** per 
 ## Before you ship one
 
 - With reduced motion it holds still and still makes sense. The engine stops its own animation; stop yours.
-- Without WebGPU the CSS fallback draws shadows, pools of light, tints and night, but no patterns, haze or reflections. Open the page with `renderer: "css"`: the idea may shrink, the content may not.
+- Without WebGPU the CSS fallback draws shadows, pools of light, tints and night, but no patterns or shafts of haze. Open the page with `renderer: "css"`: the idea may shrink, the content may not.
 - Update lights on events, not every frame, unless something is really moving. A still scene costs nothing.
 - If you'd be sad to delete it but nobody would miss it, delete it.
