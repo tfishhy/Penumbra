@@ -14,12 +14,15 @@ import {
   createContext,
   createElement,
   type ElementType,
+  type Key as ReactKey,
   type ReactNode,
+  type Ref as ReactRef,
   useContext,
   useEffect,
   useRef,
   useState,
 } from "react";
+import type { PenumbraLightAttributes } from "./light-element.ts";
 import type { MaterialName } from "./material.ts";
 import { createScene, type Scene, type SceneOptions } from "./scene.ts";
 
@@ -202,4 +205,18 @@ export function Depth<T extends ElementType = "div">({
     "data-light-hover": flag(lightHover),
     "data-light-start": lightStart,
   });
+}
+
+// <penumbra-light> in JSX, its attributes checked (import
+// "penumbra-light/element" to define it).
+declare module "react" {
+  namespace JSX {
+    interface IntrinsicElements {
+      "penumbra-light": PenumbraLightAttributes & {
+        key?: ReactKey | null | undefined;
+        id?: string | undefined;
+        ref?: ReactRef<HTMLElementTagNameMap["penumbra-light"]> | undefined;
+      };
+    }
+  }
 }

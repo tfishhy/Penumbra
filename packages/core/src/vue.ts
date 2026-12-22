@@ -24,6 +24,7 @@ import {
   toRaw,
   watch,
 } from "vue";
+import type { PenumbraLightAttributes } from "./light-element.ts";
 import type { MaterialName } from "./material.ts";
 import { createScene, type Scene, type SceneOptions } from "./scene.ts";
 
@@ -260,3 +261,12 @@ export const Depth = defineComponent({
       );
   },
 });
+
+// <penumbra-light> in templates, its attributes checked (import
+// "penumbra-light/element" to define it, and tell the compiler it is an
+// element: `isCustomElement`).
+declare module "vue" {
+  interface GlobalComponents {
+    "penumbra-light": new () => { $props: PenumbraLightAttributes };
+  }
+}

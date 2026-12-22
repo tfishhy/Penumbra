@@ -395,6 +395,8 @@ The scene is created with `root` set to the element when it is connected, and de
 
 In Angular, Solid and Lit, bind the options as attributes and `lights` as a property; each framework's syntax for that is in [`frameworks.md`](https://github.com/tfishhy/Penumbra/blob/main/docs/frameworks.md).
 
+TypeScript checks its attributes in React's JSX and in Vue templates once `penumbra-light/react` or `penumbra-light/vue` is imported; the type is `PenumbraLightAttributes`. (Svelte takes any attribute on a custom element.)
+
 ### Svelte: `penumbra-light/svelte`
 
 ```svelte

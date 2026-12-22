@@ -212,6 +212,7 @@ define();
 if (typeof customElements !== "undefined" && !customElements.get("penumbra-light"))
   customElements.define("penumbra-light", PenumbraLightElement);
 
+export type { PenumbraLightAttributes } from "./light-element.ts";
 export { PenumbraLightElement };
 
 declare global {

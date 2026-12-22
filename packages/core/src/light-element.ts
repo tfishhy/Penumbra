@@ -15,7 +15,34 @@
  * It tells scenes with an event on the document, `penumbra-lights`; they ask
  * each element for its `light`. So neither knows the other's code.
  */
-import type { LightInput } from "./light.ts";
+import type { Light, LightInput } from "./light.ts";
+
+/** `glareSize` as an attribute: `glare-size`. */
+type Dashed<S extends string> = S extends `${infer First}${infer Rest}`
+  ? `${First extends Lowercase<First> ? First : `-${Lowercase<First>}`}${Dashed<Rest>}`
+  : S;
+type FieldOf<L> = L extends unknown ? keyof L & string : never;
+type ValueOf<L, K> = L extends unknown ? (K extends keyof L ? L[K] : never) : never;
+/** What of a field an attribute can say: words as they are, numbers also as text. */
+type Said<V> =
+  | Extract<V, string>
+  | (Extract<V, number> extends never ? never : number | `${number}`);
+
+/**
+ * The attributes of <penumbra-light>: the fields of every kind of light,
+ * with dashes, each checked. For JSX and templates; penumbra-light/react and
+ * /vue tell their frameworks.
+ */
+export type PenumbraLightAttributes = {
+  [K in FieldOf<Light> as K extends "pattern" | "dustPhase" ? never : Dashed<K>]?:
+    | Said<ValueOf<Light, K>>
+    | undefined;
+} & {
+  /** Its pattern's name. */
+  pattern?: "window" | "blinds" | "leaves" | "water" | undefined;
+  /** Out. (In JSX, `off={undefined}` for on.) */
+  off?: true | "" | undefined;
+};
 
 const NUMBER = /^\s*[-+]?(\d+\.?\d*|\.\d+)\s*$/;
 /** Lights with no place on the page: nothing to hang. */

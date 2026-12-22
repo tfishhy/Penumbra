@@ -1359,10 +1359,27 @@ decision: nothing new on the product page, only truer: the lights it has already
 - [x] **39.2 Lamps with their code.** `/lamps.html` shows each lamp beside its markup, with a button to copy it, and is linked from the gallery and the docs.
   - **Done:** in the site's own style, with a switch between a light and a dark theme. Found on the way: a light that waits to be seen asked for its shaders only when it was seen, so it could come on without its glow or second colour at first. It asks at once now.
   - **Test:** `lamps.spec.ts` (what each button copies, a phone's width), `light-start.spec.ts` for the shaders.
-- [ ] **39.3 Types for `<penumbra-light>`.** In React's JSX, Vue templates and Svelte, with its attributes.
-  - **Check:** a type test per framework: a right one passes, a wrong start-up is an error.
+- [x] **39.3 Types for `<penumbra-light>`.** In React's JSX, Vue templates and Svelte, with its attributes.
+  - **Done:** made from the lights' own types, so a field added later is there too. Svelte takes any attribute on a custom element, so there is nothing to tell it.
+  - **Test:** `light-attributes.test.ts`, checked by the type checker; and by hand against the built package, as an app sees it.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 38. Next: Phase 39, first open item. Notes:
+### Checkpoint: Phase 39
+
+- Unit: core 605, MCP 54; lint and types clean. Core and renderer 30.62 KB gzip with WebGPU (budget 31).
+- No ADR.
+
+## Phase 40 — The new lights without WebGPU
+
+Plan: a page of lamps in a browser without WebGPU shows a flat button and a plain word: elements that are lights give none at all there. The fallback can't light a neighbour from an element, but the glow round the element itself is most of what makes it look switched on, and CSS can draw that.
+
+decision: shadows of the element's own (`box-shadow`, `text-shadow`), at zero specificity like the rest of the fallback, so a page's own always win and nothing is laid out differently.
+
+- [ ] **40.1 Elements that are lights glow.** `data-light` and `data-backlight`: a halo in their colours, as wide as `data-glare` says, from the letters for a word.
+  - **Check:** compared with the WebGPU page beside it; two colours on two sides; a page's own `box-shadow` wins.
+- [ ] **40.2 They come on too.** `data-light-start` and `data-light-hover` bring the halo with them.
+  - **Check:** the halo follows the face's animation; gone when not hovered; at once under reduced motion.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 39. Next: Phase 40, first open item. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on 5285807; the runs after it failed on one test that counted the wrong file and on a benchmark judged on five frames, both fixed in cbf5907.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `vite preview` refuses a second server for one project: serve another build from a second checkout.
@@ -1692,3 +1709,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 38.1 to 38.3 · the new lights checked in a worker, on a changing page and for cost; four faults fixed (worker start-ups and `settled()`, an empty compute pass, needless measuring on scroll).
 - 2026-12-22 · 39.1 · the playground's lights come on; an element that fades out and turns hidden takes its shadow with it; a start-up survives a change of order.
 - 2026-12-22 · 39.2 · the lamps beside their code; lights that wait to be seen fetch their shaders at once.
+- 2026-12-22 · 39.3 · types for `<penumbra-light>` in React and Vue. Phase 39 done.
