@@ -484,5 +484,5 @@ What goes on it? Not the header's shadow: shadows under several lights aren't se
 
 **What opens.** An element that appears out of the flow, over the rest and with a face of its own gets the height `max(14, h + 10)`, where `h` is the highest it covers. Its data-depth is that less the height of what it is in, since heights add up.
 
-**What stays.** A header is over the cards that scroll under it, one after the other. Raising it only while something taller is under it would make its shadow jump as cards come and go. So the question isn't what is under it but what *can be*: scrolling moves things straight up and down, so anything that shares some of its width. It stands 3 px over the highest of those, always. For a `sticky` element only what is in the same container counts, as it never leaves that.
+**What stays.** A header is over the cards that scroll under it, one after the other. Raising it only while something taller is under it would make its shadow jump as cards come and go. So the question isn't what is under it but what *can be*: scrolling moves things straight up and down, so anything that shares some of its width and that the page scrolls far enough to bring there. It stands 3 px over the highest of those, always. For a `sticky` element only what is in the same container counts, as it never leaves that.
 

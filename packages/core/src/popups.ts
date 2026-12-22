@@ -46,6 +46,8 @@ export interface Standing {
   fixed: boolean;
   sticky: boolean;
   clippers: readonly Element[];
+  /** It is in a box that scrolls. */
+  scrolls: boolean;
   /** Set by raise: the height of the lit element that clips it, or 0. */
   floor?: number | undefined;
 }
@@ -260,6 +262,8 @@ export function createPopups(
     // The highest first: the search ends at the first that passes under it.
     const tallest = [...all].sort((a, b) => b.z - a.z);
     const rects = new Map(all.map((e) => [e.el, e.el.getBoundingClientRect()]));
+    const { scrollHeight, clientHeight } = document.documentElement;
+    const furthest = scrollHeight - clientHeight; // that the page scrolls
     for (const e of all) {
       const already = e.on && higher.get(e.on);
       if (already) higher.set(e.el, already);
@@ -275,6 +279,14 @@ export function createPopups(
         // Never side by side with it, or in it, or what it is in.
         if (o.right <= r.left || o.left >= r.right || o.width === 0) continue;
         if (holder.contains(under.el) || under.el.contains(holder)) continue;
+        // Never under it, however far the page is scrolled: it ends before
+        // that, or starts below. (In a box that scrolls it may be anywhere.)
+        if (
+          e.fixed &&
+          !under.scrolls &&
+          (o.bottom + scrollY <= r.top || o.top + scrollY - furthest >= r.bottom)
+        )
+          continue;
         // (A sticky one stays in what it is in, and meets nothing else.)
         if (!e.fixed && !holder.parentElement?.contains(under.el)) continue;
         if (ours.has(under.el) || isAbove(under.el, level)) continue;

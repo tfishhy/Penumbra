@@ -264,6 +264,40 @@ for (const position of ["fixed", "sticky"])
     expect(Math.max(...seen) - Math.min(...seen)).toBeLessThan(4);
   });
 
+test("a bar no scroll brings the cards under keeps the height it was given", async ({ page }) => {
+  // At the foot of a page that doesn't scroll, wide enough to be over them.
+  await cards(page);
+  const shadow = async () => {
+    const { right, cy } = await box(page, "#bar");
+    const [at, off] = await samplePixels(page, [
+      [right + 12, cy],
+      [right + 60, cy],
+    ]);
+    return (off?.[1] ?? 0) - (at?.[1] ?? 0);
+  };
+  await drawn(page, () =>
+    page.evaluate(() =>
+      document
+        .querySelector(".stage")
+        ?.insertAdjacentHTML(
+          "beforeend",
+          '<div id="bar" data-depth="7" style="position:fixed;z-index:10;bottom:10px;left:0;width:700px;height:60px;background:#fff"></div>',
+        ),
+    ),
+  );
+  // 7 px high, its shadow ends 7 px beside it.
+  expect(Math.abs(await shadow())).toBeLessThan(4);
+  // On a long page they pass under it: it is higher, and its shadow longer.
+  await drawn(page, () =>
+    page.evaluate(() => {
+      const stage = document.querySelector<HTMLElement>(".stage");
+      if (stage) stage.style.height = "2000px";
+      for (const card of document.querySelectorAll<HTMLElement>(".card")) card.style.top = "900px";
+    }),
+  );
+  expect(await shadow()).toBeGreaterThan(20);
+});
+
 test("a bar beside the cards keeps the height it was given", async ({ page }) => {
   await bar(page, "position:fixed;left:0;width:150px;height:400px");
   // Beside it, in the gap between the two cards.

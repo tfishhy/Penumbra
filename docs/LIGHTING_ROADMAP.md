@@ -1855,6 +1855,9 @@ Plan: seen in 64.4. A button half out of a table that scrolls had round corners 
 - [x] **65.4 A menu put back.** Some libraries (Tippy) take a menu out of the page and put the same element back. It kept its first height, and was taken for one the page had marked. Taken out, it loses the mark.
   - **Test:** `popups.spec.ts`, "a menu taken out and put back".
 
+- [x] **65.5 A bar nothing passes under.** The rule of 63.2 raised the lab's tiles, fixed at the foot of a page that doesn't scroll, over a pillar near its top (CI found it). Only what a scroll can bring under a fixed bar counts.
+  - **Test:** `popups.spec.ts`, "a bar no scroll brings the cards under"; the plastic and chrome tests of `materials-range.spec.ts`.
+
 ### Checkpoint: Phase 65
 
 - Unit: core 663, MCP 57; lint and types clean. Core and renderer 30.92 KB gzip with WebGPU, 21.70 KB without.
@@ -2256,3 +2259,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 65.2 · the shadow of what a card clips stays on the card.
 - 2026-12-22 · 65.3 · room in the core.
 - 2026-12-22 · 65.4 · a menu put back is measured again. checkpoint: phase 65.
+- 2026-12-22 · 65.5 · a bar is raised only over what can pass under it.
