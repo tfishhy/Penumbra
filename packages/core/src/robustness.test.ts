@@ -71,7 +71,6 @@ vi.mock("./worker-inline.ts", () => ({ startWorker: () => startWorker() }));
 
 const { createScene } = await import("./scene.ts");
 const { createWorkerRenderer } = await import("./worker-renderer.ts");
-const { dropWarner } = await import("./shadow-pass.ts");
 
 const root = { querySelectorAll: () => [] } as unknown as Element;
 const until = async (check: () => boolean) => {
@@ -183,19 +182,5 @@ describe("a worker that can't start", () => {
     const scene = createScene({ root, worker: true });
     expect(await scene.ready).toBe("webgpu");
     expect(scene.gpu).not.toBeNull(); // the main-thread overlay, not a worker
-  });
-});
-
-describe("dropWarner", () => {
-  it("warns once, naming how many lights were dropped", () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const warnDropped = dropWarner();
-    warnDropped(0);
-    expect(warn).not.toHaveBeenCalled();
-    warnDropped(3);
-    warnDropped(3);
-    warnDropped(5);
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn.mock.calls[0]?.[0]).toMatch(/3 light\(s\) dropped: at most 8/);
   });
 });

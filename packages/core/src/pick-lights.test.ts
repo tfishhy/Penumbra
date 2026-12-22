@@ -1,6 +1,6 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { type LightInput, resolveLight } from "./light.ts";
-import { pickLights } from "./pick-lights.ts";
+import { createPicker, pickLights } from "./pick-lights.ts";
 
 const view = { x: 0, y: 0, width: 1000, height: 600 };
 const lamp = (y: number, more: object = {}) =>
@@ -29,6 +29,13 @@ test("too many on the screen at once: the first given stay, and it says so", () 
   expect(missed).toBe(3);
 });
 
+test("one without a radius counts as far as it can be seen to shine", () => {
+  const tall = lamp(1500, { radius: 0, height: 400 });
+  const low = lamp(1500, { radius: 0, height: 100 });
+  const lamps = Array.from({ length: 7 }, (_, i) => lamp(50 * i));
+  expect(pickLights([low, ...lamps, tall], view).lights).toEqual([...lamps, tall]);
+});
+
 test("one that is out makes room, one fixed to the screen stays", () => {
   const out = lamp(100, { strength: 0, intensity: 0 });
   const fixed = lamp(90_000);
@@ -36,4 +43,17 @@ test("one that is out makes room, one fixed to the screen stays", () => {
   const { lights, missed } = pickLights([out, ...lamps, fixed], view, (l) => l === fixed);
   expect(lights).toEqual([...lamps, fixed]);
   expect(missed).toBe(0);
+});
+
+test("a scene says it once", () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const pick = createPicker();
+  const lamps = (n: number) => Array.from({ length: n }, (_, i) => lamp(20 * i));
+  pick(lamps(8), view);
+  expect(warn).not.toHaveBeenCalled();
+  pick(lamps(11), view);
+  pick(lamps(13), view);
+  expect(warn).toHaveBeenCalledTimes(1);
+  expect(warn.mock.calls[0]?.[0]).toMatch(/3 light\(s\) dropped: at most 8/);
+  warn.mockRestore();
 });

@@ -312,23 +312,6 @@ const saturation = (l: Light) => {
   return peak > 0 ? 1 - Math.min(...c) / peak : 0;
 };
 
-/**
- * Warns, once, that lights past MAX_LIGHTS were dropped (scene lights come
- * first, then data-light and data-backlight elements). One per shadow pass,
- * so once per scene: lights are re-packed on every change.
- */
-export function dropWarner(): (dropped: number) => void {
-  let warned = false;
-  return (dropped) => {
-    if (dropped > 0 && !warned) {
-      warned = true;
-      console.warn(
-        `[penumbra] ${dropped} light(s) dropped: at most ${MAX_LIGHTS} at once on screen`,
-      );
-    }
-  };
-}
-
 export function createShadowPass(
   device: GPUDevice,
   format: GPUTextureFormat,
@@ -416,6 +399,16 @@ export function createShadowPass(
     const done = () => pending.delete(p);
     p.then(done, done);
     return p;
+  };
+  // Code that only some pages need. Offline, or with the file missing, the
+  // page goes without what it does.
+  const part = <T>(what: string, code: Promise<T>, then: (module: T) => void) => {
+    track(code).then(
+      (m) => {
+        if (!destroyed) then(m);
+      },
+      (error: unknown) => console.warn(`penumbra: ${what} failed to load`, error),
+    );
   };
 
   // Each slab's influence box, once per frame (bin.wgsl, box_main), then
@@ -556,21 +549,14 @@ export function createShadowPass(
     const extra = extras[name];
     if (extra.loading) return;
     extra.loading = true;
-    track(extra.load()).then(
-      (m) => {
-        if (destroyed) return;
-        extra.code = m.default;
-        shadeModule = device.createShaderModule({ label: "penumbra shade", code: shadeCode() });
-        generation++;
-        variants.clear();
-        selectFeatures(name === "rim" ? {} : { [name]: extra.wanted });
-        onChange?.();
-      },
-      (error: unknown) => {
-        // Offline, or the chunk is missing: the page just goes without it.
-        console.warn(`penumbra: ${name} shader failed to load`, error);
-      },
-    );
+    part(`${name} shader`, extra.load(), (m) => {
+      extra.code = m.default;
+      shadeModule = device.createShaderModule({ label: "penumbra shade", code: shadeCode() });
+      generation++;
+      variants.clear();
+      selectFeatures(name === "rim" ? {} : { [name]: extra.wanted });
+      onChange?.();
+    });
   };
 
   const uniformData = new ArrayBuffer(UNIFORM_BYTES);
@@ -617,9 +603,9 @@ export function createShadowPass(
     if (!element) {
       if (!elementLoading && lastSlabs.some((s) => s.light)) {
         elementLoading = true;
-        track(import("./element-light.ts")).then((m) => {
+        part("element lights", import("./element-light.ts"), (m) => {
           element = m;
-          if (!destroyed && readElements()) onChange?.();
+          if (readElements()) onChange?.();
         });
       }
       return false;
@@ -639,7 +625,6 @@ export function createShadowPass(
   });
   device.queue.writeBuffer(materialsBuffer, 0, materialData);
   let lightCount = 0;
-  const warnDropped = dropWarner();
   let slabCount = 0;
   // Some light shows on a page with nothing raised: a lamp's pool, or haze.
   let lightsPage = false;
@@ -773,16 +758,13 @@ export function createShadowPass(
   const loadBounce = () => {
     if (bounce || bounceLoading || !bounceSettings || !hasEmitters) return;
     bounceLoading = true;
-    track(import("./bounce.ts").then((m) => m.createBounce(device))).then(
+    part(
+      "bounce light",
+      import("./bounce.ts").then((m) => m.createBounce(device)),
       (created) => {
-        if (destroyed) return;
         bounce = created;
         loadExtra("rim"); // edges catching the glow
         onChange?.();
-      },
-      (error: unknown) => {
-        // Offline, or the chunk is missing: the page just has no glow.
-        console.warn("penumbra: bounce light failed to load", error);
       },
     );
   };
@@ -921,23 +903,25 @@ export function createShadowPass(
   // More lights than fit: those near the screen are drawn (pick-lights.ts),
   // chosen again as it moves.
   let crowded = false;
-  let pick: typeof import("./pick-lights.ts").pickLights | null = null;
+  let pick: ReturnType<typeof import("./pick-lights.ts").createPicker> | null = null;
   let picking = false;
   let seenView: PickView | null = null;
-  const uploadLights = () => {
+  let drawn: readonly Light[] = [];
+  // `scrolled`: nothing has changed but the view.
+  const uploadLights = (scrolled = false) => {
     if (!lastLights) return;
     const all = [...lastLights.lights, ...elements.lights];
     crowded = all.length > MAX_LIGHTS;
     let lights = all;
     if (crowded && pick && seenView) {
       const isFixed = (l: Light) => !!elements.sources.get(l)?.fixed;
-      const chosen = pick(all, seenView, isFixed);
-      ({ lights } = chosen);
-      warnDropped(chosen.missed);
+      lights = pick(all, seenView, isFixed);
+      if (scrolled && lights.every((l, i) => l === drawn[i])) return;
+      drawn = lights;
     } else if (crowded && !picking) {
       picking = true;
-      track(import("./pick-lights.ts")).then((m) => {
-        pick = m.pickLights;
+      part("more lights", import("./pick-lights.ts"), (m) => {
+        pick = m.createPicker();
         onChange?.();
       });
     }
@@ -1045,18 +1029,14 @@ export function createShadowPass(
     },
 
     setMask(mask) {
-      track(import("./mask-atlas.ts")).then(
-        (m) => {
-          if (destroyed) return;
-          if (maskAtlas === blankMask) {
-            maskAtlas = m.createMaskAtlas(device);
-            bindGroups = null;
-          }
-          m.putMask(device, maskAtlas, mask);
-          onChange?.();
-        },
-        (error: unknown) => console.warn("penumbra: masks failed to load", error),
-      );
+      part("masks", import("./mask-atlas.ts"), (m) => {
+        if (maskAtlas === blankMask) {
+          maskAtlas = m.createMaskAtlas(device);
+          bindGroups = null;
+        }
+        m.putMask(device, maskAtlas, mask);
+        onChange?.();
+      });
     },
 
     setLights(lights, pointer) {
@@ -1093,7 +1073,7 @@ export function createShadowPass(
       }
       if (crowded && pick) {
         seenView = { x: view?.x ?? scrollX, y: view?.y ?? scrollY, ...viewport };
-        uploadLights();
+        uploadLights(true);
       }
       let tilesX = 0;
       let tilesY = 0;

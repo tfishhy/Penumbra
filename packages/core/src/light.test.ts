@@ -210,13 +210,13 @@ describe("packLights", () => {
     expect(packLights(many, null).count).toBe(MAX_LIGHTS);
   });
 
-  it("reports how many lights it dropped past the cap (an unplaced cursor isn't dropped)", () => {
+  it("packs no more than the cap (an unplaced cursor isn't counted)", () => {
     const many = Array.from({ length: MAX_LIGHTS + 3 }, () => resolveLight({}));
-    expect(packLights(many, null).dropped).toBe(3);
+    expect(packLights(many, null).count).toBe(MAX_LIGHTS);
     const cursor = resolveLight({ type: "cursor" });
     const fits = [cursor, ...many.slice(0, MAX_LIGHTS)];
-    expect(packLights(fits, null)).toMatchObject({ count: MAX_LIGHTS, dropped: 0 });
-    expect(packLights([cursor], null).dropped).toBe(0);
+    expect(packLights(fits, null)).toMatchObject({ count: MAX_LIGHTS });
+    expect(packLights([cursor], null).count).toBe(0);
   });
 });
 
@@ -724,7 +724,7 @@ describe("beam light", () => {
     const spot = pack([{ ...DEFAULT_SPOT_LIGHT, target: { x: 1e5, y: 0 } }]);
     expect(spot.shapes[6]).toBeLessThan(0); // points down: how the shader tells them apart
     // Not drawn before its code is loaded.
-    expect(packLights([down], null)).toMatchObject({ count: 0, dropped: 0 });
+    expect(packLights([down], null)).toMatchObject({ count: 0 });
   });
 
   it("turns a pattern with the beam", () => {

@@ -11,6 +11,8 @@ export interface PickView {
   height: number;
 }
 
+/** See `away`. */
+const FAINT = 3;
 /** A light is there a little before it is needed, so that a scroll never sees one come on. */
 const EARLY = 200;
 
@@ -31,8 +33,9 @@ function away(l: Light, view: PickView): number {
   else return 0;
   const dx = Math.max(box[0] - (view.x + view.width), view.x - box[2], 0);
   const dy = Math.max(box[1] - (view.y + view.height), view.y - box[3], 0);
-  // (Without a radius it has no end: the nearest go first.)
-  const reach = l.radius > 0 ? Math.max(l.radius, l.glareSize ?? 0) : 0;
+  // Without a radius it has no end, but at three times its height its pool,
+  // (1 + d²/h²)^(-3/2), is down to 3 %: too little to see one come on.
+  const reach = l.radius > 0 ? Math.max(l.radius, l.glareSize ?? 0) : FAINT * l.height;
   return Math.max(Math.hypot(dx, dy) - reach - EARLY, 0);
 }
 
@@ -54,5 +57,20 @@ export function pickLights(
   return {
     lights: lights.filter((_, i) => taken.has(i)),
     missed: order.slice(MAX_LIGHTS).filter((i) => far[i] === 0).length,
+  };
+}
+
+/** pickLights for one scene: it says so once if lights are left out that would have been seen. */
+export function createPicker() {
+  let warned = false;
+  return (...args: Parameters<typeof pickLights>): Light[] => {
+    const { lights, missed } = pickLights(...args);
+    if (missed > 0 && !warned) {
+      warned = true;
+      console.warn(
+        `[penumbra] ${missed} light(s) dropped: at most ${MAX_LIGHTS} at once on screen`,
+      );
+    }
+    return lights;
   };
 }

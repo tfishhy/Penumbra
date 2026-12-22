@@ -1017,18 +1017,13 @@ export function packLights(
   data: Float32Array<ArrayBuffer>;
   shapes: Float32Array<ArrayBuffer>;
   count: number;
-  /** Lights left out because MAX_LIGHTS were already packed. */
-  dropped: number;
 } {
   out.fill(0);
   shapes.fill(0);
   let n = 0;
   let points = 0; // of beams' outlines, so far
-  // Lights looked at: when the array fills, the rest are dropped.
-  let seen = 0;
   for (const light of lights) {
     if (n >= MAX_LIGHTS) break;
-    seen++;
     const o = n * LIGHT_FLOATS;
     const strength = Math.min(Math.max(light.strength, 0), 1);
     if (light.type === "directional" && (light.parallax ?? 0) > 0 && viewport) {
@@ -1184,5 +1179,5 @@ export function packLights(
     out.set(parseColor(light.shadowColor) ?? [0, 0, 0], o + 13);
     n++;
   }
-  return { data: out, shapes, count: n, dropped: lights.length - seen };
+  return { data: out, shapes, count: n };
 }
