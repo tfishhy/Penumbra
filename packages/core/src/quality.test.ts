@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  AUTO_MAX_INTERVAL,
-  AUTO_WINDOW,
-  createAutoQuality,
-  lightingScale,
-  lightingSize,
-} from "./quality.ts";
+import { AUTO_MAX_INTERVAL, AUTO_WINDOW, createAutoQuality } from "./auto-quality.ts";
+import { lightingScale, lightingSize } from "./quality.ts";
 
 describe("quality", () => {
   it("maps presets to lighting scales", () => {

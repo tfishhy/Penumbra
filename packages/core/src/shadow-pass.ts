@@ -1,3 +1,4 @@
+import type { AutoQuality } from "./auto-quality.ts";
 import type { Bounce } from "./bounce.ts";
 import type { ElementLights } from "./element-light.ts";
 import type { GpuTimer } from "./gpu-timer.ts";
@@ -28,14 +29,7 @@ import {
   parseColor,
 } from "./material.ts";
 import type { FrameInfo } from "./overlay.ts";
-import {
-  type AutoQuality,
-  createAutoQuality,
-  lightingScale,
-  lightingSize,
-  type Quality,
-  type QualityLevel,
-} from "./quality.ts";
+import { lightingScale, lightingSize, type Quality, type QualityLevel } from "./quality.ts";
 import beamStub from "./shaders/beam-stub.wgsl?raw";
 import binSource from "./shaders/bin.wgsl?raw";
 import bloomStub from "./shaders/bloom-stub.wgsl?raw";
@@ -696,6 +690,7 @@ export function createShadowPass(
   // the time from submit until the queue reports the work done (an upper
   // bound: it includes queueing, so auto errs towards lower resolution).
   let auto: AutoQuality | null = null;
+  let adapts = false;
   let level: QualityLevel = "medium";
   let scale = 0.5;
   let fedTimings: readonly (number | null)[] | null = null;
@@ -706,9 +701,17 @@ export function createShadowPass(
   // Whether some light asks for haze; auto may still switch it off.
   let hazeWanted = false;
   const applyQuality = (quality: Quality) => {
-    auto = quality === "auto" ? createAutoQuality() : null;
     if (hazeWanted) selectFeatures({ haze: true });
-    level = auto ? auto.level : (quality as QualityLevel);
+    auto = null;
+    level = quality === "auto" ? "medium" : quality;
+    adapts = quality === "auto";
+    if (adapts)
+      import("./auto-quality.ts").then(
+        (m) => {
+          if (adapts) auto ??= m.createAutoQuality();
+        },
+        () => {}, // it stays at medium
+      );
     scale = lightingScale(level);
     settle = 0;
   };

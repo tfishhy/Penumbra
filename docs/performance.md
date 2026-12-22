@@ -124,7 +124,7 @@ Edges stay exact at every level: the composite pass resolves them at full resolu
 
 ## How quality "auto" degrades
 
-`quality: "auto"` is the default. The controller is `createAutoQuality()` in `quality.ts`, driven from the shadow pass, so the worker uses it too. It has five steps, from highest to lowest:
+`quality: "auto"` is the default. The controller is `createAutoQuality()` in `auto-quality.ts` (loaded after the first frames), driven from the shadow pass, so the worker uses it too. It has five steps, from highest to lowest:
 
 | Step | Resolution | Bounce | Haze |
 |---|---|---|---|
