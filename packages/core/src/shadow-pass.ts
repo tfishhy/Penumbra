@@ -856,9 +856,10 @@ export function createShadowPass(
       lowres: group(set.lowres, shading),
       upsample: null,
       composite: null,
-      // fs_haze reads the slabs, tiles, lights and masks; not the materials.
+      // fs_haze reads the slabs, tiles, lights, materials (how much light
+      // glass lets by) and masks.
       haze: [
-        ...entries,
+        ...shared,
         { binding: 20, resource: maskAtlas.createView() },
         { binding: 21, resource: lightingSampler },
       ],

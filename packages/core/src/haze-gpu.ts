@@ -44,8 +44,8 @@ export interface Haze {
   /** The texture the haze ends up in, for a canvas of this size (CSS px). */
   view(width: number, height: number): GPUTextureView;
   /**
-   * `entries`: the slabs, tiles, lights and masks fs_haze reads (not the
-   * materials); a new array when one of them is another.
+   * `entries`: the slabs, tiles, lights, materials and masks fs_haze
+   * reads; a new array when one of them is another.
    */
   encode(pipelines: Pipelines, entries: GPUBindGroupEntry[], pass: Pass): void;
   destroy(): void;
