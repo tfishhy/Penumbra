@@ -111,6 +111,12 @@ export async function waitForStillScene(page: Page, path = "/fixture.html"): Pro
 export async function advance(page: Page, ms: number): Promise<void> {
   if (ms > 32) await page.clock.fastForward(ms - 32);
   await page.clock.runFor(Math.min(ms, 32));
+  // (The GPU isn't held, and in software it may still be drawing them.)
+  await page.evaluate(async () => {
+    const scene = (window as unknown as { penumbra?: { gpu?: { device: GPUDevice } | null } })
+      .penumbra;
+    await scene?.gpu?.device.queue.onSubmittedWorkDone();
+  });
 }
 
 /** How many frames the scene has drawn (stats().frames). */
@@ -155,7 +161,11 @@ export async function quiet(page: Page): Promise<void> {
   await page.evaluate(async () => {
     const scene = (
       window as unknown as {
-        penumbra: { settled(): Promise<void>; stats(): { frames: number } };
+        penumbra: {
+          settled(): Promise<void>;
+          stats(): { frames: number };
+          gpu?: { device: GPUDevice } | null;
+        };
       }
     ).penumbra;
     // A frame may ask for new shaders, and on a slow machine the next one can
@@ -165,6 +175,9 @@ export async function quiet(page: Page): Promise<void> {
     while (last !== scene.stats().frames) {
       last = scene.stats().frames;
       await scene.settled();
+      // A frame counts once it is handed to the GPU, which in software may
+      // take a second more to draw it.
+      await scene.gpu?.device.queue.onSubmittedWorkDone();
       await new Promise((r) => setTimeout(r, 500));
       await frame();
       await frame();
