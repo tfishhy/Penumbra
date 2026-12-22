@@ -1,4 +1,6 @@
 import { createScene, type LightInput, type SceneOptions } from "penumbra-light";
+// The page of roadmap 47.4, shown here as it is.
+import roomPage from "../switches.html?raw";
 import { alpineHTML } from "./gallery-alpine";
 import { soundHTML } from "./gallery-sound";
 
@@ -295,9 +297,57 @@ function mountGallery(host: HTMLElement) {
   }
 }
 
+/** The bar: a page with switches of its own, so its frame is one to use. */
+const ROOM = matchMedia("(max-width: 640px)").matches
+  ? { width: 440, height: 790 } // its layout for a phone, with switches to tap
+  : { width: 1000, height: 480 };
+
+function mountRoom(fig: HTMLElement) {
+  const page = new DOMParser().parseFromString(roomPage, "text/html");
+  const css = page.querySelector("style")?.textContent ?? "";
+  const scene = page.querySelector("penumbra-scene");
+  const viewport = fig.querySelector<HTMLElement>(".lg-viewport");
+  const frame = fig.querySelector("iframe");
+  const controls = fig.querySelector<HTMLElement>(".controls");
+  if (!scene || !viewport || !frame || !controls) return;
+  frame.width = String(ROOM.width);
+  frame.height = String(ROOM.height);
+  viewport.style.aspectRatio = `${ROOM.width}/${ROOM.height}`;
+  controls.innerHTML = `<div class="actions"><button type="button" class="snippet">Copy the page</button></div>
+    <output aria-live="polite"></output>`;
+  const result = controls.querySelector("output");
+  controls.querySelector(".snippet")?.addEventListener("click", async () => {
+    // From the first column, as it is in the file.
+    const markup = scene.outerHTML.replace(/\n {4}/g, "\n");
+    const code = `<style>${css.replace(/\n {4}/g, "\n")}</style>\n${markup}\n<script type="module">\n  import "penumbra-light/element";\n</script>\n`;
+    try {
+      await navigator.clipboard.writeText(code);
+      if (result) result.textContent = "Page copied";
+    } catch {
+      if (result) result.textContent = "Copying isn't allowed here";
+    }
+  });
+  const boot = JSON.stringify(new URL(import.meta.url).href);
+  const io = new IntersectionObserver(
+    ([e]) => {
+      if (!e?.isIntersecting) return;
+      frame.srcdoc = `<!doctype html><html lang="en"><head><meta charset="utf-8"/><style>${css}</style></head><body data-lg-room>${scene.outerHTML}<script type="module" src=${boot}></script></body></html>`;
+      io.disconnect();
+    },
+    { rootMargin: "120px" },
+  );
+  io.observe(fig);
+  new ResizeObserver(([entry]) => {
+    if (entry) frame.style.transform = `scale(${entry.contentRect.width / ROOM.width})`;
+  }).observe(viewport);
+}
+
 const shotId = document.body.dataset.lgShot as ShotId | undefined;
 if (shotId) bootShot(shotId);
+else if (document.body.dataset.lgRoom !== undefined) void import("penumbra-light/element");
 else {
   const host = document.querySelector<HTMLElement>("#gallery");
   if (host) mountGallery(host);
+  const bar = host?.querySelector<HTMLElement>("#bar");
+  if (bar) mountRoom(bar);
 }

@@ -1627,7 +1627,20 @@ decision: an option of the scene (`time`), not a light: it moves the page's own 
 - [x] **52.3 An hour for the assistants.**
   - decision: the skill says when to use `time`; no direction for it. The directions are shown and composed on one screen of a page, where a day that passes with the scroll stands still.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 51. Next: Phase 52, first open item. Notes:
+### Checkpoint: Phase 52
+
+- Unit: core 655, MCP 57; lint and types clean. Core and renderer 30.92 KB gzip with WebGPU: the coloured lights' veil (`hue.wgsl`) loads with the first of them.
+- No ADR. api.md, recipes.md and the skill updated; both READMEs show the passing day and the switches.
+
+## Phase 53 — Where people see it
+
+Plan: what Phases 47 to 52 made is in the docs and on pages that aren't published. The gallery is, and it showed three pages to look at and none to use.
+
+- [x] **53.1 A bar in the gallery.** The page of 47.4 as a fourth example, to be used: its own checkboxes and slider work its lights, and the page can be copied whole. On a phone in its own narrow layout, so that the switches can be tapped.
+  - **Test:** `gallery.spec.ts`.
+- [ ] **53.2 The playground.** It makes lights by hand. A time of day and a light that runs round a card belong there.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 52. Next: Phase 53, first open item. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on a86fbe2.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `vite preview` refuses a second server for one project: serve another build from a second checkout.
@@ -1987,3 +2000,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 50.2 · `check` on a running page names elements with a shadow of their own.
 - 2026-12-22 · 51.1, 51.2 · shadows fade and move with their elements, without an attribute.
 - 2026-12-22 · 51.3, 52.1, 52.2 · Motion and AOS tried; `time`: a day that passes as the page is read.
+- 2026-12-22 · 53.1 · the bar with its switches, live in the gallery.
