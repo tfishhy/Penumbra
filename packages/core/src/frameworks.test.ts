@@ -82,8 +82,10 @@ describe("framework recipes (docs/frameworks.md)", () => {
     });
   }
 
-  it("Angular declares CUSTOM_ELEMENTS_SCHEMA, Lit renders into the light DOM", () => {
+  it("Angular declares CUSTOM_ELEMENTS_SCHEMA, Lit renders the whole scene", () => {
     expect(snippet("Angular")).toContain("schemas: [CUSTOM_ELEMENTS_SCHEMA]");
-    expect(snippet("Lit")).toMatch(/createRenderRoot\(\)\s*\{\s*return this;/);
+    expect(snippet("Lit")).toContain("data-depth");
+    // In its shadow root, which is lit too: no need to give up its styles.
+    expect(snippet("Lit")).not.toContain("createRenderRoot");
   });
 });

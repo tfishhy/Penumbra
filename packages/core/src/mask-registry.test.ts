@@ -23,6 +23,12 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 beforeEach(() => {
   draws.length = 0;
   vi.stubGlobal(
+    "MutationObserver",
+    class {
+      observe() {}
+    },
+  );
+  vi.stubGlobal(
     "OffscreenCanvas",
     class {
       getContext() {

@@ -1,0 +1,231 @@
+import { expect, type Page, test } from "@playwright/test";
+import { framesDrawn, quiet, samplePixels, waitForScene } from "./pixels.ts";
+
+// Roadmap 54: pages made of web components. What a component is drawn as is
+// a box in its shadow root, and what is marked in there no selector finds.
+test.use({ viewport: { width: 900, height: 600 } });
+
+/** Components as a design system writes them, each with `inner` in its shadow root. */
+const define = (page: Page) =>
+  page.evaluate(() => {
+    const component = (name: string, css: string, inner: string) =>
+      customElements.define(
+        name,
+        class extends HTMLElement {
+          connectedCallback() {
+            if (this.shadowRoot) return;
+            this.attachShadow({ mode: "open" }).innerHTML = `<style>${css}</style>${inner}`;
+          }
+        },
+      );
+    // Its box, its colour and its corners inside, with a shadow of its own.
+    component(
+      "x-card",
+      ":host{display:block} .c{height:100%;background:#fff;border-radius:50px;box-shadow:0 1px 2px #0002}",
+      '<div class="c"><slot></slot></div>',
+    );
+    // Marked in there by whoever wrote it.
+    component(
+      "x-panel",
+      ":host{display:block} .c{height:100%;background:#fff}",
+      '<div class="c" data-depth="14"><slot></slot></div>',
+    );
+    // A field under its label: the box is a part of the element.
+    component(
+      "x-field",
+      ":host{display:block} .l{height:60px} .f{height:60px;background:#fff}",
+      '<div class="l">Name</div><div class="f"></div>',
+    );
+  });
+const put = (page: Page, html: string, css = "") =>
+  page.evaluate(
+    ({ html, css }) => {
+      document.querySelector("#toolbar")?.remove();
+      const style = document.createElement("style");
+      style.textContent = `.stage > * { position: absolute; top: 200px; width: 160px; height: 120px } ${css}`;
+      document.head.append(style);
+      const stage = document.querySelector<HTMLElement>(".stage");
+      if (!stage) return;
+      stage.className = "stage";
+      stage.innerHTML = html;
+      const { penumbra } = window as unknown as { penumbra: { setLights(l: object[]): void } };
+      penumbra.setLights([
+        { type: "directional", angle: 90, elevation: 45, strength: 0.7, softness: 0.05 },
+      ]);
+    },
+    { html, css },
+  );
+/** How much darker than the page it is at each point. */
+const shade = async (page: Page, points: [number, number][]) => {
+  const [bare = [0, 0, 0], ...at] = await samplePixels(page, [[880, 560], ...points]);
+  return at.map((c) => bare[1] - c[1]);
+};
+const SHOWN = 40;
+
+for (const renderer of ["webgpu", "css"]) {
+  test.describe(renderer, () => {
+    test.beforeEach(async ({ page }) => {
+      await waitForScene(page, `/lab.html?light=sun&theme=light&haze=0&renderer=${renderer}`);
+    });
+
+    test("a component's shadow has the shape of the box inside it", async ({ page }) => {
+      await define(page);
+      await put(
+        page,
+        '<x-card data-depth="14" style="left:100px"></x-card><x-field data-depth="14" style="left:400px"></x-field>',
+      );
+      await page.waitForTimeout(400);
+      await quiet(page);
+      // Beside the card, level with its middle; beyond its round corner; beside
+      // the field, and beside its label.
+      const [side, corner, field, label] = await shade(page, [
+        [266, 260],
+        [264, 204],
+        [566, 290],
+        [566, 225],
+      ]);
+      expect(side).toBeGreaterThan(SHOWN);
+      expect(corner).toBeLessThan(6);
+      expect(field).toBeGreaterThan(SHOWN);
+      expect(label).toBeLessThan(6);
+    });
+
+    test("what is marked in a shadow root is lit, and what it is given to show", async ({
+      page,
+    }) => {
+      await define(page);
+      await put(
+        page,
+        `<x-panel style="left:100px"><b data-depth="10" style="position:absolute;left:40px;top:30px;width:60px;height:50px;background:#eee"></b></x-panel>
+         <x-panel class="off" style="left:400px"></x-panel>`,
+      );
+      await page.waitForTimeout(400);
+      await quiet(page);
+      const [panel, chip, other] = await shade(page, [
+        [266, 260],
+        [205, 255],
+        [566, 260],
+      ]);
+      expect(panel).toBeGreaterThan(SHOWN);
+      expect(chip).toBeGreaterThan(SHOWN);
+      expect(other).toBeGreaterThan(SHOWN);
+      // A change in there, which no observer of the page's hears of.
+      await page.evaluate(() => {
+        const inner = document.querySelector(".off")?.shadowRoot?.querySelector(".c");
+        inner?.removeAttribute("data-depth");
+      });
+      await page.waitForTimeout(200);
+      await quiet(page);
+      expect((await shade(page, [[566, 260]]))[0]).toBeLessThan(6);
+    });
+
+    test("components whose code comes later, and ones added later", async ({ page }) => {
+      await put(page, '<x-card data-depth="14" style="left:100px"></x-card>');
+      await page.waitForTimeout(300);
+      await define(page);
+      await page.evaluate(() => {
+        document
+          .querySelector(".stage")
+          ?.insertAdjacentHTML(
+            "beforeend",
+            '<div style="left:400px"><x-panel style="height:120px"></x-panel></div>',
+          );
+      });
+      await page.waitForTimeout(400);
+      await quiet(page);
+      const [side, corner, panel] = await shade(page, [
+        [266, 260],
+        [264, 204],
+        [566, 260],
+      ]);
+      expect(side).toBeGreaterThan(SHOWN);
+      expect(corner).toBeLessThan(6);
+      expect(panel).toBeGreaterThan(SHOWN);
+    });
+  });
+}
+
+test("a box that moves in a shadow root takes its shadow along", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=sun&theme=light&haze=0");
+  await define(page);
+  await put(page, '<x-panel style="left:100px"></x-panel>');
+  await page.waitForTimeout(400);
+  await quiet(page);
+  await page.evaluate(() => {
+    const box = document.querySelector("x-panel")?.shadowRoot?.querySelector(".c");
+    box?.animate([{ transform: "none" }, { transform: "translateX(400px)" }], {
+      duration: 300,
+      fill: "forwards",
+    });
+  });
+  await page.waitForTimeout(900);
+  await quiet(page);
+  const [was, is] = await shade(page, [
+    [266, 260],
+    [666, 260],
+  ]);
+  expect(was).toBeLessThan(6);
+  expect(is).toBeGreaterThan(SHOWN);
+});
+
+test("a card scrolled by a box in a shadow root keeps its shadow", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=sun&theme=light&haze=0");
+  await page.evaluate(() => {
+    customElements.define(
+      "x-scroller",
+      class extends HTMLElement {
+        connectedCallback() {
+          this.attachShadow({ mode: "open" }).innerHTML =
+            '<div style="height:100%;overflow:auto"><div style="height:900px;position:relative"><slot></slot></div></div>';
+        }
+      },
+    );
+  });
+  await put(
+    page,
+    '<x-scroller style="left:100px;top:100px;width:500px;height:400px"><div data-depth="14" style="position:absolute;left:40px;top:250px;width:160px;height:120px;background:#fff"></div></x-scroller>',
+  );
+  await page.waitForTimeout(400);
+  await quiet(page);
+  // (A screenshot has the page read again by itself: count the frames too.)
+  const before = await framesDrawn(page);
+  await page.evaluate(() => {
+    document.querySelector("x-scroller")?.shadowRoot?.firstElementChild?.scrollTo(0, 200);
+  });
+  await page.waitForTimeout(300);
+  await quiet(page);
+  expect(await framesDrawn(page)).toBeGreaterThan(before);
+  const [was, is] = await shade(page, [
+    [306, 440],
+    [306, 210],
+  ]);
+  expect(was).toBeLessThan(6);
+  expect(is).toBeGreaterThan(SHOWN);
+});
+
+for (const renderer of ["webgpu", "css"]) {
+  test(`a scene that is in a shadow root itself (${renderer})`, async ({ page }) => {
+    if (renderer === "css")
+      await page.addInitScript(() =>
+        Object.defineProperty(Navigator.prototype, "gpu", { get: () => undefined }),
+      );
+    await waitForScene(page, "/element.html");
+    await page.evaluate(() => {
+      document.querySelector("penumbra-scene")?.remove();
+      const app = document.createElement("div");
+      app.id = "app";
+      app.attachShadow({
+        mode: "open",
+      }).innerHTML = `<style>.c { position: absolute; left: 100px; top: 300px; width: 160px; height: 120px; background: #fff }</style>
+        <penumbra-scene quality="medium"><div class="c" data-depth="20"></div></penumbra-scene>`;
+      document.body.append(app);
+    });
+    await expect(async () => {
+      const [shade = [0, 0, 0], open = [0, 0, 0]] = await samplePixels(page, [
+        [200, 428],
+        [60, 360],
+      ]);
+      expect(open[1] - shade[1]).toBeGreaterThan(12);
+    }).toPass();
+  });
+}

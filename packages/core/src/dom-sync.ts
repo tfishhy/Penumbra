@@ -1,4 +1,5 @@
 import { zoomOf } from "./anchor.ts";
+import type { Components } from "./components.ts";
 import { glowCap } from "./contrast.ts";
 import type { Lamp } from "./lamp-attributes.ts";
 import { type MaskImage, type MaskRegistry, wantsMask } from "./mask.ts";
@@ -51,8 +52,8 @@ export interface DomSync {
    * else white (a canvas's default). Read at each rescan.
    */
   readonly pageColor: readonly [number, number, number];
-  /** The code that reads elements' lights, if the page has any: then read again. */
-  readonly loaded: Promise<void> | undefined;
+  /** The code for what the elements are (lights, web components): then read again. */
+  readonly loaded: Promise<unknown> | undefined;
   /** Alpha masks rasterised since the last call, to upload (see mask.ts). */
   takeMasks(): MaskImage[];
   destroy(): void;
@@ -61,6 +62,8 @@ export interface DomSync {
 /** A lit element and everything about it that's costly to compute. */
 interface Entry {
   el: HTMLElement;
+  /** The box it is drawn as: itself, or one inside it (a web component's). */
+  box: HTMLElement;
   /** Absolute height (data-depth plus the nearest lit ancestor's). */
   z: number;
   /**
@@ -127,6 +130,7 @@ function hasText(el: Element): boolean {
 }
 
 const SELECTOR = "[data-depth]";
+const MOVING = "[data-depth-animated]";
 /** Less of an element than this is not there. */
 const FAINT = 0.02;
 /** Elements that are lights. */
@@ -214,24 +218,38 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
   // they show (media-light.ts) are sampled, and mark dirty when it moves.
   let lamps: typeof import("./lamp-attributes.ts") | null = null;
   let media: MediaWatcher | undefined;
-  let loaded: Promise<void> | undefined;
+  let loaded: Promise<unknown> | undefined;
+  let lampsLoading = false;
   const loadLamps = () => {
-    loaded ??= import("./lamp-attributes.ts").then((m) => {
+    if (lampsLoading) return;
+    lampsLoading = true;
+    const code = import("./lamp-attributes.ts").then((m) => {
       lamps = m;
       markRescan();
     });
+    loaded = Promise.all([loaded, code]);
   };
+
+  // Web components (components.ts), loaded by follow.ts with the first.
+  let parts: Components | undefined;
+  const above = (el: Element, selector = SELECTOR) =>
+    parts ? parts.above(el, selector) : (el.parentElement?.closest<HTMLElement>(selector) ?? null);
 
   // What moves by itself (follow.ts), loaded once the page is read.
   let follow: import("./follow.ts").Follow | undefined;
   const loadFollow = () => {
     if (following || !document.getAnimations) return;
     following = true;
-    void import("./follow.ts").then((m) => {
+    const code = import("./follow.ts").then((m) => {
       if (destroyed) return;
-      follow = m.createFollow(root, containsLit, markRescanIn, markDirty);
+      follow = m.createFollow(root, containsLit, markRescanIn, markDirty, watch, (found) => {
+        parts = found;
+        markRescan();
+      });
       markDirty();
+      return follow.ready;
     });
+    loaded = Promise.all([loaded, code]);
   };
   let following = false;
 
@@ -245,7 +263,8 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
   // (A removed subtree keeps its children, so `containsLit` works on it.)
   const isOverlay = (n: Node) => n instanceof HTMLCanvasElement && "penumbraOverlay" in n.dataset;
   const containsLit = (n: Node) =>
-    n instanceof Element && (n.matches(SELECTOR) || n.querySelector(SELECTOR) !== null);
+    n instanceof Element &&
+    (n.matches(SELECTOR) || n.querySelector(SELECTOR) !== null || !!parts?.matters(n));
   const isStylesheet = (n: Node) =>
     n instanceof HTMLStyleElement || (n instanceof HTMLLinkElement && n.rel === "stylesheet");
   //  A rescan is "all" when CSS itself changed (it can restyle anything),
@@ -285,13 +304,6 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
   const mutations = new MutationObserver((records) => {
     let dirty = false;
     for (const r of records) {
-      // New text in a data-depth-shape="text" element: draw its letters
-      // again. (Only once a page has shapes: no registry, no lookup.)
-      if (maskRegistry && r.type !== "attributes") {
-        const t = r.target instanceof Element ? r.target : r.target.parentElement;
-        const shaped = t?.closest('[data-depth-shape="text"]');
-        if (shaped) maskRegistry.redraw(shaped);
-      }
       const kind = classify(r);
       if (kind === "all") return markRescan();
       if (kind === "reread") dirty = true;
@@ -302,7 +314,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     }
     if (dirty) markDirty();
   });
-  mutations.observe(root, {
+  const changes = {
     subtree: true,
     childList: true,
     characterData: true,
@@ -330,7 +342,8 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       "hidden",
       "open", // a dialog shown modally is fixed from then on
     ],
-  });
+  };
+  mutations.observe(root, changes);
   // Stylesheets added to <head> at runtime (CSS-in-JS, lazy-loaded routes)
   // can restyle lit elements. (Rules inserted with CSSOM's insertRule fire no
   // event at all: call scene.refresh() after those.)
@@ -353,13 +366,15 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
   // These events don't bubble, so listen in the capture phase, on the whole
   // document: an image loading *above* the root shifts it too. A stylesheet
   // finishing loading can restyle lit elements, so it rescans.
-  window.addEventListener("resize", markDirty);
+  const ended = new AbortController();
+  const capture = { capture: true, passive: true, signal: ended.signal };
+  window.addEventListener("resize", markDirty, capture);
   // A font arriving late also reshapes the letters of text shapes.
   const onFonts = () => {
     maskRegistry?.redraw();
     markDirty();
   };
-  document.fonts?.addEventListener("loadingdone", onFonts);
+  document.fonts?.addEventListener("loadingdone", onFonts, capture);
   // So does what a fade out ends with: `visibility: hidden` or `display:
   // none` after a delay is not there yet when the class that asks for it is.
   const onLoadish = (e: Event) => {
@@ -371,10 +386,21 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       markRescanIn(target as Node);
     else markDirty();
   };
-  const capture = { capture: true, passive: true } as const;
-  for (const type of ["load", "transitionend", "animationend"]) {
-    document.addEventListener(type, onLoadish, capture);
-  }
+  const listen = (to: Node) => {
+    for (const type of ["load", "transitionend", "animationend"])
+      to.addEventListener(type, onLoadish, capture);
+  };
+  listen(document);
+  /** None of these leave a shadow root, and neither does its scrolling. */
+  const watch = (inner: ShadowRoot) => {
+    mutations.observe(inner, changes);
+    listen(inner);
+    const onScroll = () => {
+      innerScrollDirty = true;
+      onDirty();
+    };
+    inner.addEventListener("scroll", onScroll, capture);
+  };
 
   // --- Hover and press (data-depth-hover, data-depth-press) ----------------
   //
@@ -409,10 +435,10 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
   // --- Scan: find elements and cache their costly properties ----------------
 
   const rescan = () => {
-    const els = [
+    const els = (parts?.find(SELECTOR) ?? [
       ...(root.matches(SELECTOR) ? [root] : []),
       ...root.querySelectorAll(SELECTOR),
-    ] as HTMLElement[];
+    ]) as HTMLElement[];
     const roots = rescanAll ? null : [...rescanRoots];
     const nextScanned = new Map<Element, { z: number; entry: Entry | null }>();
 
@@ -446,7 +472,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       // changed (its own attributes and style, and its ancestors', would
       // have made one of them a root), so keep it.
       const old = roots ? scanned.get(el) : undefined;
-      if (old && roots && !roots.some((r) => r.contains(el))) {
+      if (old && roots && !roots.some((r) => (parts ? parts.within(r, el) : r.contains(el)))) {
         zOf.set(el, old.z);
         nextScanned.set(el, old);
         if (old.entry) {
@@ -457,28 +483,33 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       }
       // querySelectorAll returns document order, so a lit ancestor has
       // already been processed and its z is known.
-      const litParent = el.parentElement?.closest(SELECTOR);
+      const litParent = above(el);
       const parentZ = litParent ? (zOf.get(litParent) ?? 0) : 0;
       const z = parentZ + (Number.parseFloat(el.dataset.depth ?? "") || 0);
       zOf.set(el, z);
       nextScanned.set(el, { z, entry: null });
 
-      const style = getComputedStyle(el);
-      if (style.display === "none" || style.visibility === "hidden") continue;
+      const box = parts?.boxOf(el) ?? el;
+      const own = getComputedStyle(el);
+      if (own.display === "none" || own.visibility === "hidden") continue;
 
       let fixed = false;
       let sticky = false;
       const clippers: Element[] = [];
       let scrolls = false;
       let shown = 1;
-      for (let a: Element | null = el; a && a !== document.documentElement; a = a.parentElement) {
+      for (
+        let a: Element | null = box;
+        a && a !== document.documentElement;
+        a = parts ? parts.up(a) : a.parentElement
+      ) {
         // A transformed (filtered, contained…) ancestor of a fixed element
         // is its containing block: it then scrolls (and clips) with that
         // ancestor, as any element in it does.
         if (fixed && holds(a)) fixed = false;
         // Clipping ancestors above a fixed element don't clip it (it
         // escapes to the viewport); the body's overflow is the viewport's.
-        if (a !== el && !fixed && a !== document.body) {
+        if (a !== box && !fixed && a !== document.body) {
           const o = overflow(a);
           if (o !== "visible") {
             clippers.push(a);
@@ -494,6 +525,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       // Faded out, by itself or with what it is in: nothing there to light.
       if (shown < FAINT) continue;
 
+      const style = box === el ? own : getComputedStyle(box);
       // Each corner can be "12px", "50%", or elliptical "10px 20px": take
       // its first value (slab corners are circular).
       const radii = [
@@ -505,6 +537,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       const [r0] = radii;
       next.push({
         el,
+        box,
         z,
         radii,
         zoom: zoomOf(el),
@@ -513,7 +546,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         sticky,
         clippers,
         scrolls,
-        animated: el.closest("[data-depth-animated]") !== null,
+        animated: el.matches(MOVING) || !!above(el, MOVING),
         material: materialId(el.dataset.material),
         // An emitter's colour is the light it gives off: data-emission if
         // set, else its background, like any other element's albedo.
@@ -525,7 +558,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         surface: parseColor(style.backgroundColor),
         glowCap: -1,
         opacity: shown,
-        frame: frameOf(style),
+        frame: frameOf(own),
         lamp: null,
         knobs: knobsOf(el),
         chain: [],
@@ -539,21 +572,17 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     }
 
     // Re-target the per-element ResizeObserver to the new set.
-    const before = new Set(entries.map((e) => e.el));
-    const after = new Set(next.map((e) => e.el));
+    const before = new Set(entries.map((e) => e.box));
+    const after = new Set(next.map((e) => e.box));
     for (const el of before) if (!after.has(el)) resizes.unobserve(el);
     for (const el of after) if (!before.has(el)) resizes.observe(el);
-    maskRegistry?.retain(after);
+    maskRegistry?.retain(new Set(els));
 
     // Hover/press lifts: each element's chain is its own lift (if any) and
     // its lit ancestors'. Their state survives rescans (keyed by element).
     liftEls = new Set<HTMLElement>();
     for (const e of next) {
-      for (
-        let a: HTMLElement | null = e.el;
-        a;
-        a = a.parentElement?.closest<HTMLElement>(SELECTOR) ?? null
-      ) {
+      for (let a: HTMLElement | null = e.el; a; a = above(a)) {
         if (
           a.dataset.depthHover !== undefined ||
           a.dataset.depthPress !== undefined ||
@@ -579,7 +608,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     // surface, or the page.
     const surfaceOf = new Map<Element, [number, number, number]>();
     for (const e of next) {
-      const parent = e.el.parentElement?.closest(SELECTOR);
+      const parent = above(e.el);
       const surface = e.surface ?? (parent && surfaceOf.get(parent)) ?? pageColor;
       surfaceOf.set(e.el, surface);
       if (e.glowCap < 0) e.glowCap = e.ink ? glowCap(surface, e.ink) : 1;
@@ -634,7 +663,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
   };
 
   const toSlab = (e: Entry, scrollX: number, scrollY: number): Slab | null => {
-    let r: Box & { width: number; height: number } = e.el.getBoundingClientRect();
+    let r: Box & { width: number; height: number } = e.box.getBoundingClientRect();
     if (e.clippers.length > 0) {
       // Cut the box to what its clipping ancestors show. Nothing visible:
       // no slab. Rotated and shaped elements are kept whole when partly
@@ -660,12 +689,12 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     const frame = e.animated ? frameOf(getComputedStyle(e.el)) : e.frame;
     let width = r.width;
     let height = r.height;
-    if (frame && e.el instanceof HTMLElement) {
+    if (frame && e.box instanceof HTMLElement) {
       // getBoundingClientRect is the box around the rotated element; its
       // centre is the element's centre, but its size isn't the element's.
       // The layout size times the transform's scale is.
-      width = e.el.offsetWidth * frame.scaleX * e.zoom;
-      height = e.el.offsetHeight * frame.scaleY * e.zoom;
+      width = e.box.offsetWidth * frame.scaleX * e.zoom;
+      height = e.box.offsetHeight * frame.scaleY * e.zoom;
     }
     const scale = (frame ? Math.min(frame.scaleX, frame.scaleY) : 1) * e.zoom;
     const px = (r: CornerRadius | undefined) =>
@@ -776,11 +805,8 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       follow?.destroy();
       mutations.disconnect();
       resizes.disconnect();
-      window.removeEventListener("resize", markDirty);
-      document.fonts?.removeEventListener("loadingdone", onFonts);
-      for (const type of ["load", "transitionend", "animationend"]) {
-        document.removeEventListener(type, onLoadish, capture);
-      }
+      ended.abort();
+      parts?.destroy();
       destroyed = true;
       lifts?.destroy();
     },

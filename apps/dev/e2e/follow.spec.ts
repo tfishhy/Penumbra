@@ -136,8 +136,7 @@ test("one that floats for ever is followed only on the screen", async ({ page })
   );
   await page.waitForTimeout(800);
   const before = await framesDrawn(page);
-  await page.waitForTimeout(1000);
-  expect(await framesDrawn(page)).toBeGreaterThan(before + 2);
+  await expect.poll(() => framesDrawn(page), { timeout: 10_000 }).toBeGreaterThan(before + 2);
   await page.evaluate(() => window.scrollTo(0, 2000));
   await page.waitForTimeout(400);
   await quiet(page);

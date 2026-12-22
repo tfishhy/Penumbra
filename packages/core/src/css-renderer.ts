@@ -1,4 +1,5 @@
 import { createDocumentAnchor } from "./anchor.ts";
+import { hasComponents } from "./has-components.ts";
 import {
   type AreaLight,
   aimOf,
@@ -1441,6 +1442,24 @@ export interface CssRendererOptions {
   zIndex?: number;
 }
 
+/** Elements that are lights. */
+const LAMPS = "[data-light], [data-backlight], [data-light-hover]";
+/** What of the page decides how it is lit. */
+const WATCHED: MutationObserverInit = {
+  subtree: true,
+  childList: true,
+  attributes: true,
+  attributeFilter: [
+    "data-depth",
+    "data-material",
+    "data-emission",
+    "data-transmission",
+    "data-light",
+    "data-backlight",
+    "data-light-hover",
+  ],
+};
+
 /** The CSS fallback renderer (see the top of this file). */
 export function createCssRenderer(options: CssRendererOptions): Renderer {
   const { root } = options;
@@ -1596,7 +1615,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   const stained = new Set<HTMLElement>();
   const write = () => {
     const text = `@layer penumbra {\n${fallbackStylesheet(pairs.values(), lights, glow, gloss > 0, !!halos)}\n}`;
-    if (style.textContent !== text) style.textContent = text;
+    const wrote = componentStyles?.write(text) ?? text;
+    if (style.textContent !== wrote) style.textContent = wrote;
     const now = new Set<HTMLElement>();
     for (const e of lit) {
       // Its own transmission (25.2) can't share its depth's rule either.
@@ -1620,6 +1640,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   // cursor costs one string per element per frame.
   interface Lit {
     el: HTMLElement;
+    /** The box it is drawn as: itself, or one inside it (a web component's). */
+    shown: HTMLElement;
     z: number;
     receiverZ: number;
     opacity: number;
@@ -1641,9 +1663,9 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   const measure = () => {
     const x = window.scrollX;
     const y = window.scrollY;
-    const rects = lit.map((e) => e.el.getBoundingClientRect()); // reads, then no writes
+    const rects = lit.map((e) => e.shown.getBoundingClientRect()); // reads, then no writes
     // Corner radii (a style read): the cut-outs follow rounded corners.
-    const radii = lit.map((e) => getComputedStyle(e.el).borderTopLeftRadius);
+    const radii = lit.map((e) => getComputedStyle(e.shown).borderTopLeftRadius);
     lit.forEach((e, i) => {
       const r = rects[i];
       e.box = r
@@ -1706,14 +1728,45 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   window.addEventListener("resize", relayout, { passive: true });
   window.addEventListener("scroll", onScroll, { passive: true });
 
+  let alive = true;
+  // Web components (components.ts), loaded with the page's first.
+  let parts: import("./components.ts").Components | undefined;
+  let componentStyles: ReturnType<typeof import("./components.ts").createComponentStyles> | null =
+    null;
+  let partsLoading = false;
+  const findComponents = () => {
+    if (partsLoading || !hasComponents(root)) return;
+    partsLoading = true;
+    import("./components.ts").then(
+      (m) => {
+        if (!alive) return;
+        const styles = m.createComponentStyles();
+        componentStyles = styles;
+        parts = m.createComponents(
+          root,
+          (inner) => {
+            observer.observe(inner, WATCHED);
+            styles.adopt(inner);
+          },
+          scan,
+        );
+        scan();
+        write();
+      },
+      (error: unknown) => console.warn("penumbra: web components are not lit", error),
+    );
+  };
+
   // Which depth/material pairs exist, and the glow colour of each emissive
   // element (its data-emission, or else its background colour: a style
   // read, not a layout read). Runs on DOM changes only.
   const scan = () => {
-    const elements = [
+    if (!parts) findComponents();
+    const elements = parts?.find("[data-depth]") ?? [
       ...(root.matches("[data-depth]") ? [root] : []),
       ...root.querySelectorAll("[data-depth]"),
     ];
+    const boxes = new Map<HTMLElement, HTMLElement>();
     count = elements.length;
     const next = new Map<string, readonly [string, string]>();
     const nowGlowing = new Set<HTMLElement>();
@@ -1728,7 +1781,11 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       next.set(`${depth}|${material}`, [depth, material]);
       if (!(el instanceof HTMLElement)) continue;
       // Document order: a lit ancestor's height is known before its children's.
-      const parent = el.parentElement?.closest("[data-depth]");
+      const parent = parts
+        ? parts.above(el, "[data-depth]")
+        : el.parentElement?.closest("[data-depth]");
+      const shown = parts?.boxOf(el) ?? el;
+      if (shown !== el) boxes.set(el, shown);
       const receiverZ = (parent && heights.get(parent)) || 0;
       const z = receiverZ + Number(depth);
       heights.set(el, z);
@@ -1743,11 +1800,12 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       const opacity = shadowOpacity(known ?? MATERIALS.matte, transmission);
       // Glass's colour tints the light through it (a style read).
       const albedo =
-        opacity > 0 && opacity < 1 ? parseColor(getComputedStyle(el).backgroundColor) : null;
+        opacity > 0 && opacity < 1 ? parseColor(getComputedStyle(shown).backgroundColor) : null;
       const old = before.get(el);
       before.delete(el);
       lit.push({
         el,
+        shown,
         z,
         receiverZ,
         opacity,
@@ -1761,7 +1819,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
         const reflection = cssReflection(
           Number(depth),
           gloss,
-          getComputedStyle(el).backgroundColor,
+          getComputedStyle(shown).backgroundColor,
         );
         if (reflection) {
           nowReflecting.add(el);
@@ -1771,7 +1829,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       }
       if (material === "emissive") {
         nowGlowing.add(el);
-        const color = el.dataset.emission || getComputedStyle(el).backgroundColor;
+        const color = el.dataset.emission || getComputedStyle(shown).backgroundColor;
         if (el.style.getPropertyValue("--penumbra-glow") !== color)
           el.style.setProperty("--penumbra-glow", color);
       }
@@ -1784,6 +1842,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       if (!nowReflecting.has(el)) el.style.removeProperty("--penumbra-reflection");
     reflecting.clear();
     for (const el of nowReflecting) reflecting.add(el);
+    componentStyles?.mark(boxes);
+    if (parts) halos?.look(parts);
     const changed = next.size !== pairs.size || [...next.keys()].some((key) => !pairs.has(key));
     pairs = next;
     // Always: a glass element's colour, or an element's own transmission,
@@ -1792,14 +1852,16 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     relayout();
   };
 
-  let alive = true;
   // Elements that are lights glow (css-glow.ts), loaded with the first.
   let halos: import("./css-glow.ts").CssGlow | null = null;
   let halosLoading = false;
   const findLights = () => {
     if (
       halosLoading ||
-      !document.querySelector("[data-light], [data-backlight], [data-light-hover]")
+      !(
+        document.querySelector(LAMPS) ||
+        [...(parts?.roots ?? [])].some((inner) => inner.querySelector(LAMPS))
+      )
     )
       return;
     halosLoading = true;
@@ -1807,6 +1869,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       (m) => {
         if (!alive) return;
         halos = m.createCssGlow(root);
+        if (parts) halos.look(parts);
         write();
       },
       (error: unknown) => console.warn("penumbra: the lights' glow failed to load", error),
@@ -1816,20 +1879,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     scan();
     findLights();
   });
-  observer.observe(root, {
-    subtree: true,
-    childList: true,
-    attributes: true,
-    attributeFilter: [
-      "data-depth",
-      "data-material",
-      "data-emission",
-      "data-transmission",
-      "data-light",
-      "data-backlight",
-      "data-light-hover",
-    ],
-  });
+  observer.observe(root, WATCHED);
   // A theme switched by a class or an attribute of the page's (its colour may
   // take a transition to get there).
   const onTheme = (e?: unknown) => {
@@ -1914,6 +1964,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       alive = false;
       halos?.destroy();
       observer.disconnect();
+      parts?.destroy();
+      componentStyles?.destroy();
       themes.disconnect();
       document.removeEventListener("transitionend", onTheme);
       resizes.disconnect();

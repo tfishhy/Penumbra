@@ -4,6 +4,9 @@
 // transition, a CSS animation or element.animate() runs on them, or on
 // something they are in, and no longer. Loaded after the first frame.
 
+import type { Components } from "./components.ts";
+import { hasComponents } from "./has-components.ts";
+
 /** Keyframe entries that change neither where an element is nor how much of it there is to see. */
 const STILL =
   /^(offset|computedOffset|easing|composite|color|filter|backdropFilter|\w+Color|boxShadow|textShadow|fill|stroke|--.*)$/;
@@ -15,6 +18,8 @@ const AFTER_CHANGE = 30;
 const NEAR = 200;
 
 export interface Follow {
+  /** The code for the page's web components, if it has any by now. */
+  readonly ready: Promise<void> | undefined;
   /** Before the page is read: marks what is moving to be read again. */
   step(): void;
   /** Whether anything is: then there has to be a next frame. */
@@ -25,16 +30,44 @@ export interface Follow {
 export function createFollow(
   root: Element,
   isLit: (el: Element) => boolean,
-  reread: (el: Element) => void,
+  reread: (el: Element | null) => void,
   onDirty: () => void,
+  onRoot: (root: ShadowRoot) => void,
+  onComponents: (found: Components) => void,
 ): Follow {
+  // Web components have pages of their own inside (components.ts): what
+  // runs there is in none of the document's lists.
+  let parts: Components | undefined;
+  let ready: Promise<void> | undefined;
+  const roots = new Set<DocumentOrShadowRoot>([document]);
+  const findComponents = (among: Iterable<Node>) => {
+    if (ready || ![...among].some(hasComponents)) return;
+    ready = import("./components.ts").then((m) => {
+      if (stopped) return;
+      parts = m.createComponents(
+        root,
+        (inner) => {
+          roots.add(inner);
+          watch(inner);
+          onRoot(inner);
+        },
+        reread,
+      );
+      onComponents(parts);
+    });
+  };
   const following = new Map<Animation, Element>();
   const known = new WeakSet<Animation>(); // looked at: not for us, or followed
 
   const targetOf = (a: Animation): Element | null => {
     const effect = a.effect as KeyframeEffect | null;
     const el = effect?.target ?? null;
-    if (!el || effect?.pseudoElement || !(root.contains(el) || el.contains(root))) return null;
+    if (
+      !el ||
+      effect?.pseudoElement ||
+      !(parts?.within(root, el) || root.contains(el) || el.contains(root))
+    )
+      return null;
     // (The page's own colour decides how dark a page the light falls on.)
     const isPage = el === document.body || el === document.documentElement;
     const counts = (name: string) => !STILL.test(name) || (isPage && name === "backgroundColor");
@@ -43,7 +76,7 @@ export function createFollow(
   };
   const look = () => {
     let found = false;
-    for (const a of document.getAnimations()) {
+    for (const a of [...roots].flatMap((r) => r.getAnimations())) {
       if (known.has(a) || a.playState !== "running") continue;
       known.add(a);
       const el = targetOf(a);
@@ -90,17 +123,29 @@ export function createFollow(
     scrolled = true;
     soon(AFTER_SCROLL);
   };
-  const mutations = new MutationObserver(() => soon(AFTER_CHANGE));
-  mutations.observe(root, { subtree: true, childList: true, attributes: true });
-  const capture = { capture: true, passive: true } as const;
+  const mutations = new MutationObserver((records) => {
+    soon(AFTER_CHANGE);
+    for (const r of records) findComponents(r.addedNodes);
+  });
+  const ended = new AbortController();
+  const capture = { capture: true, passive: true, signal: ended.signal };
   const starts = ["transitionrun", "animationstart"];
   // (The browser says so once a frame's styles are done.)
-  for (const type of starts) document.addEventListener(type, look, capture);
-  document.addEventListener("scroll", onScroll, capture);
+  const watch = (page: Node) => {
+    mutations.observe(page, { subtree: true, childList: true, attributes: true });
+    for (const type of starts)
+      (page === root ? document : page).addEventListener(type, look, capture);
+    (page === root ? document : page).addEventListener("scroll", onScroll, capture);
+  };
+  watch(root);
+  findComponents([root]);
 
   soon(0);
   let near = false;
   return {
+    get ready() {
+      return ready;
+    },
     step() {
       near = false;
       for (const [a, el] of following) {
@@ -129,8 +174,7 @@ export function createFollow(
       stopped = true;
       clearTimeout(timer);
       mutations.disconnect();
-      for (const type of starts) document.removeEventListener(type, look, capture);
-      document.removeEventListener("scroll", onScroll, capture);
+      ended.abort();
     },
   };
 }

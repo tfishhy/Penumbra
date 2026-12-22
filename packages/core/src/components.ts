@@ -1,0 +1,224 @@
+// Web components: elements with a shadow root of their own (a design
+// system's cards and buttons, a page built with Lit or Ionic). Two things
+// differ there. What is drawn as the element is often a box inside it: the
+// element itself has no colour and no corners. And what is marked inside a
+// shadow root is found by no selector from outside. Loaded with the page's
+// first custom element.
+import { hasComponents } from "./has-components.ts";
+import { parseColor } from "./material.ts";
+
+/** Elements looked at for the box a component draws itself as. */
+const MAX_PARTS = 60;
+
+/** The element above this one on screen: a slot's, for what a component is given to show. */
+const up = (el: Element): Element | null =>
+  el.assignedSlot ?? el.parentElement ?? (el.getRootNode() as Partial<ShadowRoot>).host ?? null;
+
+/** What is directly in an element on screen. */
+const inside = (el: Element): Iterable<Element> => {
+  if (el.shadowRoot) return el.shadowRoot.children;
+  const given = el instanceof HTMLSlotElement ? el.assignedElements() : [];
+  return given.length ? given : el.children;
+};
+
+/** Whether an element draws a box: a colour, a picture or a border. */
+const drawsBox = (s: CSSStyleDeclaration) =>
+  !!parseColor(s.backgroundColor, 0.49) ||
+  s.backgroundImage !== "none" ||
+  (Number.parseFloat(s.borderTopWidth) > 0 &&
+    s.borderTopStyle !== "none" &&
+    !!parseColor(s.borderTopColor));
+
+/** The box a component is drawn as: itself, or the largest in its shadow root. */
+export function boxOf(el: HTMLElement): HTMLElement {
+  if (!el.shadowRoot || drawsBox(getComputedStyle(el))) return el;
+  let box = el;
+  let size = 0;
+  let seen = 0;
+  const look = (parts: Iterable<Element>) => {
+    for (const part of parts) {
+      // (What it is given to show, in its slots, is the page's.)
+      if (!(part instanceof HTMLElement) || part instanceof HTMLSlotElement) continue;
+      if (++seen > MAX_PARTS) return;
+      const style = getComputedStyle(part);
+      if (style.display === "none" || style.visibility === "hidden" || +style.opacity < 0.02)
+        continue;
+      if (drawsBox(style)) {
+        const { width, height } = part.getBoundingClientRect();
+        if (width * height > size + 1) {
+          box = part;
+          size = width * height;
+        }
+      }
+      look(part.shadowRoot?.children ?? part.children);
+    }
+  };
+  look(el.shadowRoot.children);
+  return box;
+}
+
+export interface Components {
+  /** The elements that match, in the order they are in on screen. */
+  find(selector: string): HTMLElement[];
+  /** The shadow roots it looked in. */
+  readonly roots: ReadonlySet<ShadowRoot>;
+  /** The nearest element above that matches. */
+  above(el: Element, selector: string): HTMLElement | null;
+  up(el: Element): Element | null;
+  /** Whether `el` is in `outer`, or in a component that is. */
+  within(outer: Node, el: Element): boolean;
+  /** Whether a change of this node can change an element `find` found. */
+  matters(node: Node): boolean;
+  boxOf(el: HTMLElement): HTMLElement;
+  destroy(): void;
+}
+
+/**
+ * `onRoot` is told each shadow root once, as it is found; `reread` each
+ * element `find` found whose component has changed inside, or null when
+ * there are more components to look in.
+ */
+export function createComponents(
+  root: Element,
+  onRoot: (root: ShadowRoot) => void,
+  reread: (el: Element | null) => void,
+): Components {
+  const known = new WeakSet<ShadowRoot>();
+  const roots = new Set<ShadowRoot>();
+  const watched = new WeakSet<Element>();
+  const awaited = new Set<string>();
+  let stopped = false;
+  /** All that is above an element that was found, and the element. */
+  let holding = new Set<Node>();
+
+  // A component that changes: what it is drawn as may be another box, or
+  // have other corners (its size and shape are often attributes).
+  const changes = new MutationObserver((records) => {
+    const hosts = new Set<Element>();
+    for (const { target, attributeName } of records) {
+      // (The engine writes to its style itself, in the fallback.)
+      const inner = target.getRootNode() as Partial<ShadowRoot>;
+      if (watched.has(target as Element)) {
+        if (attributeName !== "style" && attributeName !== "data-penumbra-host")
+          hosts.add(target as Element);
+      } else if (inner.host) hosts.add(inner.host);
+    }
+    for (const host of hosts) reread(host);
+  });
+  const watch = (el: Element) => {
+    if (!el.shadowRoot || watched.has(el)) return;
+    watched.add(el);
+    changes.observe(el, { attributes: true });
+    changes.observe(el.shadowRoot, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ["class", "style", "hidden", "part"],
+    });
+  };
+
+  return {
+    roots,
+    find(selector) {
+      const found: HTMLElement[] = [];
+      const enter = (inner: ShadowRoot) => {
+        roots.add(inner);
+        if (known.has(inner)) return;
+        known.add(inner);
+        onRoot(inner);
+      };
+      const look = (el: Element) => {
+        if (el.matches(selector)) {
+          found.push(el as HTMLElement);
+          watch(el);
+        }
+        const { shadowRoot, localName } = el;
+        if (shadowRoot) enter(shadowRoot);
+        // One whose code isn't here yet.
+        if (localName.includes("-") && !awaited.has(localName) && el.matches(":not(:defined)")) {
+          awaited.add(localName);
+          void customElements.whenDefined(localName).then(() => stopped || reread(null));
+        }
+        for (const child of inside(el)) look(child);
+      };
+      roots.clear();
+      const home = root.getRootNode(); // the scene may be in one itself
+      if (home instanceof ShadowRoot) enter(home);
+      look(root);
+      holding = new Set();
+      for (const el of found)
+        for (let a: Element | null = el; a && !holding.has(a); a = up(a)) holding.add(a);
+      return found;
+    },
+    above(el, selector) {
+      let a = up(el);
+      while (a && !a.matches(selector)) a = up(a);
+      return a as HTMLElement | null;
+    },
+    up,
+    within(outer, el) {
+      for (let a: Element | null = el; a; a = up(a)) if (a === outer) return true;
+      return false;
+    },
+    matters: (node) => holding.has(node) || hasComponents(node),
+    boxOf,
+    destroy() {
+      stopped = true;
+      changes.disconnect();
+    },
+  };
+}
+
+/**
+ * The fallback's stylesheet where the page's own doesn't reach: in the
+ * shadow roots, for what is marked there and for the boxes components are
+ * drawn as. A component keeps its rules and hands its shadow to that box, in
+ * a property it inherits. It goes over a shadow of the component's own: the
+ * page has asked for this one, and can't edit that.
+ */
+export function createComponentStyles() {
+  const HOST = "data-penumbra-host";
+  const PART = "data-penumbra-part";
+  const sheet = new CSSStyleSheet();
+  const adopted = new Set<ShadowRoot>();
+  let marked = new Map<HTMLElement, HTMLElement>();
+  const unmark = (el: HTMLElement, box: HTMLElement) => {
+    el.removeAttribute(HOST);
+    box.removeAttribute(PART);
+  };
+  return {
+    /** The root's sheet with the rules for components, the same for the page and inside. */
+    write(css: string): string {
+      const text = css.replace(
+        /\}\s*$/,
+        `:where([${HOST}]) { box-shadow: none; } :where([${PART}]) { box-shadow: var(--penumbra-part) !important; } }`,
+      );
+      // The list each rule draws, for a box inside to draw instead.
+      const handed = text.replace(
+        /box-shadow: (?!none|var\(--penumbra-part)([^;}]+);/g,
+        "$& --penumbra-part: $1;",
+      );
+      sheet.replaceSync(handed);
+      return handed;
+    },
+    adopt(inner: ShadowRoot) {
+      if (adopted.has(inner)) return;
+      adopted.add(inner);
+      inner.adoptedStyleSheets = [sheet, ...inner.adoptedStyleSheets];
+    },
+    /** Which box each component is drawn as. */
+    mark(boxes: Map<HTMLElement, HTMLElement>) {
+      for (const [el, box] of marked) if (boxes.get(el) !== box) unmark(el, box);
+      for (const [el, box] of boxes) {
+        if (marked.get(el) === box && box.hasAttribute(PART)) continue;
+        el.setAttribute(HOST, "");
+        box.setAttribute(PART, "");
+      }
+      marked = boxes;
+    },
+    destroy() {
+      for (const [el, box] of marked) unmark(el, box);
+      for (const inner of adopted)
+        inner.adoptedStyleSheets = inner.adoptedStyleSheets.filter((s) => s !== sheet);
+    },
+  };
+}

@@ -1641,8 +1641,28 @@ Plan: what Phases 47 to 52 made is in the docs and on pages that aren't publishe
 - [x] **53.2 The home page's day.** Its slider faded the sun into the moon with thirty lines of its own; it sets `scene.setTime()` now.
   - **Test:** `home.spec.ts`, as it was.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 52. Next: Phase 53, first open item. Notes:
-- Read CI for the last commit on `main` first. The full browser suite passed on a86fbe2.
+### Checkpoint: Phase 53
+
+- Unit: core 655, MCP 57; lint and types clean. Browser tests: all green in CI on e2fba12.
+- Medium, 100 elements, software rendering, medians of four alternated runs: 407 ms a frame, 426 ms before Phases 49 to 53. The new shaders cost nothing on a page without them.
+- No ADR.
+
+## Phase 54 — Pages made of components
+
+Plan: tried on Shoelace's and Material's components, the lighting took each for the empty box it is from outside: square shadows round pill buttons, none for what is marked in a shadow root. The same question for the other things a page of today is made with that no test had covered: view transitions, `content-visibility`, coming back to a page with the browser's back button.
+
+decision: nothing to declare. A component is looked into when it is marked; an attribute that names the part to light would have to be known to be missing.
+
+- [x] **54.1 A component's own shape.** The largest box it draws in its shadow root, with its corners and colour; followed when that changes, moves or is scrolled.
+  - **Done:** `components.ts`, loaded with a page's first custom element. The fallback's stylesheet goes into the shadow roots too.
+  - **Test:** `components.spec.ts`, with WebGPU and without: the corners, a field under its label, a component whose code comes later, one added later, one that moves. Without the change 8 of 10 fail.
+- [x] **54.2 `data-depth` in a shadow root**, and a whole scene in one. Slotted content is on top of the box it is shown in.
+- [x] **54.3 A design system's switches work lamps.** `switch` reads `checked`, `selected` and a number for `value` of a web component.
+- [ ] **54.4 View transitions.** Between two states of a page and between two pages: what is lit while the browser shows pictures of both, and after.
+- [ ] **54.5 `content-visibility: auto`, and the back button.** What is skipped has no boxes until it comes near; a page kept by the browser comes back with its canvas as it was, or without a device.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 53. Next: Phase 54, first open item. Notes:
+- Read CI for the last commit on `main` first. The full browser suite passed on e2fba12.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `vite preview` refuses a second server for one project: serve another build from a second checkout.
 - Tests under a held clock must await `scene.settled()` after a change that needs new code or shaders: those arrive in real time.
@@ -2002,3 +2022,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 51.1, 51.2 · shadows fade and move with their elements, without an attribute.
 - 2026-12-22 · 51.3, 52.1, 52.2 · Motion and AOS tried; `time`: a day that passes as the page is read.
 - 2026-12-22 · 53.1 · the bar with its switches, live in the gallery.
+- 2026-12-22 · 53.2 · the home page's sun moves with `setTime`.
+- 2026-12-22 · 54.1 to 54.3 · web components: their own shape, marks and scenes in shadow roots, their switches.

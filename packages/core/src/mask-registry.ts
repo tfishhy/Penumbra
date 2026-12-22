@@ -69,6 +69,20 @@ export function createMaskRegistry(onReady: () => void): MaskRegistry {
     }
   };
 
+  const redraw = (el?: Element) => {
+    // The old letters stay in the slot until the new ones are ready.
+    for (const [e, s] of shapes) {
+      if ((el && e !== el) || !isText(e)) continue;
+      if (s) void rasterise(e, s);
+      else shapes.delete(e); // failed before: try again on its next read
+    }
+  };
+  // New text in an element: its letters again.
+  const texts = new MutationObserver((records) => {
+    const changed = (el: Element) => records.some((r) => el.contains(r.target));
+    for (const el of [...shapes.keys()].filter(changed)) redraw(el);
+  });
+
   return {
     slotFor(el) {
       const known = shapes.get(el);
@@ -79,6 +93,7 @@ export function createMaskRegistry(onReady: () => void): MaskRegistry {
       const s = { ...place, drawn: false, ticket: 0 };
       shapes.set(el, s);
       void rasterise(el, s);
+      if (isText(el)) texts.observe(el, { subtree: true, childList: true, characterData: true });
       return undefined;
     },
     takeReady() {
@@ -93,14 +108,7 @@ export function createMaskRegistry(onReady: () => void): MaskRegistry {
         if (s) release(s);
       }
     },
-    redraw(el) {
-      // The old letters stay in the slot until the new ones are ready.
-      for (const [e, s] of shapes) {
-        if ((el && e !== el) || !isText(e)) continue;
-        if (s) void rasterise(e, s);
-        else shapes.delete(e); // failed before: try again on its next read
-      }
-    },
+    redraw,
   };
 }
 

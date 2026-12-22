@@ -573,7 +573,6 @@ export function createShadowPass(
   });
 
   const lightsBuffer = device.createBuffer({
-    label: "penumbra lights",
     size: LIGHTS_BYTES,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
@@ -583,7 +582,6 @@ export function createShadowPass(
   // Positioned lights' shapes (bars, panels), a separate array: see
   // lightShapes in common.wgsl.
   const lightShapesBuffer = device.createBuffer({
-    label: "penumbra light shapes",
     size: SHAPES_FLOATS * 4,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
@@ -621,7 +619,6 @@ export function createShadowPass(
   // The material table is fixed for now: written once.
   const materialData = packMaterials();
   const materialsBuffer = device.createBuffer({
-    label: "penumbra materials",
     size: materialData.byteLength,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
@@ -651,6 +648,7 @@ export function createShadowPass(
     label: "penumbra lighting",
     magFilter: "linear",
     minFilter: "linear",
+    mipmapFilter: "linear", // the masks have smaller copies
     addressModeU: "clamp-to-edge",
     addressModeV: "clamp-to-edge",
   });
@@ -730,7 +728,6 @@ export function createShadowPass(
   let bounce: Bounce | null = null;
   let bounceLoading = false;
   const blankFluence = device.createTexture({
-    label: "penumbra fluence (none)",
     size: [1, 1],
     format: "rgba16float",
     usage: GPUTextureUsage.TEXTURE_BINDING,
@@ -742,21 +739,7 @@ export function createShadowPass(
 
   // Alpha masks (data-depth-shape="alpha"): a 1×1 stand-in until the first
   // arrives (the shaders always declare the binding), then mask-atlas.ts's.
-  const blankMask = device.createTexture({
-    label: "penumbra masks (none)",
-    size: [1, 1],
-    format: "rgba8unorm",
-    usage: GPUTextureUsage.TEXTURE_BINDING,
-  });
-  let maskAtlas = blankMask;
-  const maskSampler = device.createSampler({
-    label: "penumbra masks",
-    magFilter: "linear",
-    minFilter: "linear",
-    mipmapFilter: "linear",
-    addressModeU: "clamp-to-edge",
-    addressModeV: "clamp-to-edge",
-  });
+  let maskAtlas = blankFluence;
   const loadBounce = () => {
     if (bounce || bounceLoading || !bounceSettings || !hasEmitters) return;
     bounceLoading = true;
@@ -785,7 +768,6 @@ export function createShadowPass(
     });
     boxBuffer?.destroy();
     boxBuffer = device.createBuffer({
-      label: "penumbra slab boxes",
       size: slabCapacity * 16,
       usage: GPUBufferUsage.STORAGE,
     });
@@ -798,12 +780,10 @@ export function createShadowPass(
     tileCountsBuffer?.destroy();
     tileSlabsBuffer?.destroy();
     tileCountsBuffer = device.createBuffer({
-      label: "penumbra tile counts",
       size: tileCapacity * 4,
       usage: GPUBufferUsage.STORAGE,
     });
     tileSlabsBuffer = device.createBuffer({
-      label: "penumbra tile slabs",
       size: tileCapacity * MAX_PER_TILE * 4,
       usage: GPUBufferUsage.STORAGE,
     });
@@ -858,7 +838,7 @@ export function createShadowPass(
       { binding: 9, resource: boundFluence },
       { binding: 10, resource: boundHaze },
       { binding: 20, resource: maskAtlas.createView() },
-      { binding: 21, resource: maskSampler },
+      { binding: 21, resource: lightingSampler },
     ];
     const group = (label: string, pipeline: GPUPipelineBase, list: GPUBindGroupEntry[]) =>
       device.createBindGroup({ label, layout: pipeline.getBindGroupLayout(0), entries: list });
@@ -883,7 +863,7 @@ export function createShadowPass(
       haze: [
         ...entries,
         { binding: 20, resource: maskAtlas.createView() },
-        { binding: 21, resource: maskSampler },
+        { binding: 21, resource: lightingSampler },
       ],
     };
     if (!bindGroups.composite && lightingTexture && surfaceTexture) {
@@ -1032,7 +1012,7 @@ export function createShadowPass(
 
     setMask(mask) {
       part("masks", import("./mask-atlas.ts"), (m) => {
-        if (maskAtlas === blankMask) {
+        if (maskAtlas === blankFluence) {
           maskAtlas = m.createMaskAtlas(device);
           bindGroups = null;
         }
@@ -1322,7 +1302,6 @@ export function createShadowPass(
       lightShapesBuffer.destroy();
       blankFluence.destroy();
       haze?.destroy();
-      blankMask.destroy();
       maskAtlas.destroy();
       bounce?.destroy();
       destroyed = true;

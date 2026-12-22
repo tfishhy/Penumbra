@@ -3,6 +3,7 @@
 // switched on. Loaded by css-renderer.ts with the first one. Each gets its
 // halo as a custom property, a list of shadows, which the stylesheet's
 // box-shadow (a word's text-shadow) begins with.
+import type { Components } from "./components.ts";
 import { colorsIn } from "./material.ts";
 import type { ElementStart } from "./start-up.ts";
 import { lightOf } from "./start-up.ts";
@@ -79,6 +80,8 @@ export function haloOf(
 type Lamp = HTMLElement | SVGElement;
 
 export interface CssGlow {
+  /** Looks in the shadow roots of the page's web components too. */
+  look(parts: Components): void;
   destroy(): void;
 }
 
@@ -93,11 +96,17 @@ export function createCssGlow(root: Element): CssGlow {
   document.head.append(style);
   const starts = new Map<Lamp, ElementStart | null>();
 
+  let parts: Components | undefined;
+  let sheet: CSSStyleSheet | undefined;
+  const looked = new Set<ShadowRoot>();
   const scan = () => {
     const now = new Set(
-      [...(root.matches(LIGHTS) ? [root] : []), ...root.querySelectorAll(LIGHTS)].filter(
-        (el): el is Lamp => el instanceof HTMLElement || el instanceof SVGElement,
-      ),
+      (
+        parts?.find(LIGHTS) ?? [
+          ...(root.matches(LIGHTS) ? [root] : []),
+          ...root.querySelectorAll(LIGHTS),
+        ]
+      ).filter((el): el is Lamp => el instanceof HTMLElement || el instanceof SVGElement),
     );
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     for (const [el, start] of starts)
@@ -111,7 +120,10 @@ export function createCssGlow(root: Element): CssGlow {
       const lightStart = still ? undefined : el.dataset.lightStart;
       const value = light ?? backlight ?? lightHover ?? "";
       const colors = colorsIn(value);
-      if (!colors.length) colors.push(emission || getComputedStyle(el).backgroundColor);
+      if (!colors.length)
+        colors.push(
+          emission || getComputedStyle(parts?.boxOf(el as HTMLElement) ?? el).backgroundColor,
+        );
       const halo = haloOf(
         colors,
         glare?.trim() ? glare.trim().split(/\s+/).map(Number) : [],
@@ -138,7 +150,7 @@ export function createCssGlow(root: Element): CssGlow {
     }
   };
   const observer = new MutationObserver(scan);
-  observer.observe(root, {
+  const watched: MutationObserverInit = {
     subtree: true,
     childList: true,
     attributeFilter: [
@@ -152,12 +164,30 @@ export function createCssGlow(root: Element): CssGlow {
       "data-glare",
       "data-emission",
     ],
-  });
+  };
+  observer.observe(root, watched);
   scan();
   return {
+    look(components) {
+      parts = components;
+      const found = [...components.roots].filter((inner) => !looked.has(inner));
+      if (!found.length) return;
+      if (!sheet) {
+        sheet = new CSSStyleSheet();
+        sheet.replaceSync(RULES);
+      }
+      for (const inner of found) {
+        looked.add(inner);
+        observer.observe(inner, watched);
+        inner.adoptedStyleSheets = [sheet, ...inner.adoptedStyleSheets];
+      }
+      scan();
+    },
     destroy() {
       observer.disconnect();
       style.remove();
+      for (const inner of looked)
+        inner.adoptedStyleSheets = inner.adoptedStyleSheets.filter((s) => s !== sheet);
       for (const [el, start] of starts) {
         start?.stop();
         el.style.removeProperty(HALO);

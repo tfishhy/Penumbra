@@ -147,7 +147,7 @@ export function Mood() {
 
 ## Lit
 
-Lit binds `name=${…}` as an attribute and `.name=${…}` as a property, which is exactly the split the element wants; `nothing` removes an attribute. Render the scene into the light DOM (`createRenderRoot() { return this; }`): the fallback renderer (no WebGPU) styles elements from a stylesheet in the document's `<head>`, which can't reach inside a shadow root.
+Lit binds `name=${…}` as an attribute and `.name=${…}` as a property, which is exactly the split the element wants; `nothing` removes an attribute. The scene can be in the component's shadow root, as here: it lights what is in there with it.
 
 ```ts
 // mood-page.ts
@@ -161,11 +161,6 @@ export class MoodPage extends LitElement {
   @state() night = 0;
   @state() lights: LightInput[] | null = null;
 
-  // Light DOM: the page's own styles and the CSS fallback reach the cards.
-  protected createRenderRoot() {
-    return this;
-  }
-
   render() {
     return html`
       <penumbra-scene theme="auto" preset="studio" transition="1200" night=${this.night || nothing} .lights=${this.lights}>
@@ -176,6 +171,21 @@ export class MoodPage extends LitElement {
   }
 }
 ```
+
+## Web components and design systems
+
+Shoelace, Web Awesome, Material Web, Ionic, or components of your own: mark the element, as any other.
+
+```html
+<sl-card data-depth="12">…</sl-card>
+<md-filled-button data-depth="6">Book a table</md-filled-button>
+```
+
+- **Its shadow has the shape of what it draws.** Such an element has no colour and no corners of its own: the card is a box in its shadow root. The largest box in there with a colour, a picture or a border is the one that is lit, and followed when it changes. A field with a label over it casts the field's shadow, not the label's.
+- **`data-depth` works inside a shadow root too**, for components you write. What is slotted into a lit box is on top of it.
+- **Its own switches work lamps**: `<penumbra-light switch="#lamp">` with an `<sl-switch id="lamp">`, an `<md-switch>` or a slider.
+- **A closed shadow root** can't be looked into: the element is lit as the box it is, with its own `border-radius`.
+- **An elevation of the component's own** stays under the light with WebGPU: two shadows. Take it off in the way the system has for it: `sl-card::part(base) { box-shadow: none }`, `md-fab { --md-fab-container-elevation: 0 }`.
 
 ## Tailwind
 

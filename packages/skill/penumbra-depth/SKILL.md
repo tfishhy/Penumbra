@@ -20,8 +20,10 @@ React (`penumbra-light/react`): `<DepthProvider theme="auto">` around the app, a
 |---|---|---|
 | Angular (add `CUSTOM_ELEMENTS_SCHEMA`) | `[attr.night]="night()"` | `[lights]="lights()"` |
 | Solid | `attr:night={night()}` | `prop:lights={lights()}` |
-| Lit (render into the light DOM) | `night=${night}` | `.lights=${lights}` |
+| Lit | `night=${night}` | `.lights=${lights}` |
 | plain HTML | `night="0.6"` | `el.lights = [...]` in a script |
+
+**A design system of web components** (Shoelace, Web Awesome, Material Web, Ionic): put `data-depth` on the component itself (`<sl-card data-depth="12">`); the shadow takes the shape of the box it draws. `data-depth` also works inside a component's shadow root.
 
 Full recipes: `docs/frameworks.md` in the repo.
 

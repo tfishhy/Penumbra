@@ -58,6 +58,10 @@ describe("a light's switch", () => {
     expect(levelOf(control({ type: "button" }, { "aria-pressed": "true" }))).toBe(1);
     expect(levelOf(control({ open: false }))).toBe(0);
     expect(levelOf(control({}))).toBe(1);
+    // A design system's own, web components: Shoelace's switch and slider, Material's switch.
+    expect(levelOf(control({ localName: "sl-switch", checked: false }))).toBe(0);
+    expect(levelOf(control({ localName: "md-switch", selected: true }))).toBe(1);
+    expect(levelOf(control({ localName: "sl-range", value: 3, min: 0, max: 10 }))).toBe(0.3);
   });
 
   it("can be a dimmer", () => {

@@ -231,9 +231,10 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
         await firstRead;
         // What elements that are lights need is known once they are read
         // again: here, since a hidden tab may draw no frame.
-        if (sync?.loaded) {
-          await sync.loaded;
-          if (!stopped) readPage(sync);
+        for (let code: unknown; sync?.loaded !== code; ) {
+          code = sync?.loaded;
+          await code;
+          if (sync && !stopped) readPage(sync);
         }
       }
       await layerCode;

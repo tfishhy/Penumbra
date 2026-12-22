@@ -209,8 +209,9 @@ export async function createWorkerRenderer(
       // As on the main thread: what the elements need is known after a frame.
       if (afterRead) {
         await firstFrame;
-        if (sync?.loaded) {
-          await sync.loaded;
+        for (let code: unknown; sync?.loaded !== code; ) {
+          code = sync?.loaded;
+          await code;
           frame(); // read again, with the elements' lights
         }
       }
