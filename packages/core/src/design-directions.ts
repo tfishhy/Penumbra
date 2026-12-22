@@ -627,6 +627,36 @@ export const DIRECTIONS: readonly Direction[] = [
       ],
     }),
   },
+  {
+    id: "noticeboard",
+    name: "Noticeboard",
+    motive:
+      "A window down the hall in the afternoon, low enough to find every corner that has lifted.",
+    suits: "Diaries, trips, clubs, small events, recipes, a team page: things people write down.",
+    page: "light",
+    elements: {
+      hero: { "data-depth": "2", "data-curl": "24 bottom right" },
+      card: { "data-depth": "1", "data-curl": "14 bottom" },
+      button: { "data-depth": "3", "data-depth-hover": "6", "data-depth-press": "1" },
+    },
+    avoid:
+      "Round corners, and the same corner up on every sheet. Give each its own data-curl, leave one flat, and turn them a degree or two.",
+    compose: () => ({
+      theme: "light",
+      lights: [
+        {
+          type: "directional",
+          angle: 140,
+          elevation: 36,
+          softness: 0.3,
+          strength: 0.4,
+          intensity: 1.1,
+          temperature: 4600,
+        },
+        sky(0.28),
+      ],
+    }),
+  },
 ];
 
 export const DIRECTION_IDS: readonly string[] = DIRECTIONS.map((d) => d.id);

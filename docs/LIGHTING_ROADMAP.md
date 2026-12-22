@@ -2180,7 +2180,15 @@ Plan: a note, a photo and a receipt are on many pages, and all of them are flat 
 - Core and renderer 30.95 KB gzip with WebGPU, 22.46 KB without.
 - No ADR. HOW_IT_WORKS ("Paper that isn't flat"), api.md, compatibility.md and the skill updated.
 
-Handoff (2026-12-22): Phases 29 to 88 are done; nothing is half done. Next: plan Phase 89. Notes:
+## Phase 89 — The new looks in the tools
+
+Plan: whoever designs with the directions should meet the paper there.
+
+- [x] **89.1 A sixteenth direction, `noticeboard`:** afternoon light along sheets whose corners have lifted.
+  - decision: matte, not the `paper` material. Its glow along the edge says a thick sheet lit through, and with a curl it was too much of a good thing.
+  - **Test:** `design.test.ts` holds it to the critique, the lint and six accents; `directions.spec.ts`.
+
+Handoff (2026-12-22): Phases 29 to 89 are done; nothing is half done. Next: plan Phase 90. Notes:
 - What found the most on 2026-12-22 was a page of odd but common CSS (a header flush in a rounded card, a mark over two lines, a mask, every material on one shape), looked at in a screenshot. It takes minutes: a page in `apps/dev` served by `vite`, deleted afterwards.
 - The bench's budget of 1 ms failed once on CI for `n=500 high glow 4` (1.3 ms at the median of 6 frames; 0.1 to 0.35 in every other run). If it comes back, it is real.
 - A module that is loaded with `import()` in one place and imported plainly in another brings the bundler's runtime helper into the core (0.1 KB): give what they share a file of its own, as `css-layers.ts`.
@@ -2624,3 +2632,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 87.2 · outlines that animate are followed, in both renderers.
 - 2026-12-22 · 88.1 · `data-curl`: paper whose corners lift off the page.
 - 2026-12-22 · 88.2 · curled paper without WebGPU. checkpoint: phases 87 and 88.
+- 2026-12-22 · 89.1 · a direction for paper: `noticeboard`.

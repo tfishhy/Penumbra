@@ -337,3 +337,8 @@ main {
   background: none;
   cursor: pointer;
 }
+
+/* Sheets of paper (noticeboard) have square corners. */
+#stage [data-curl] {
+  border-radius: 2px;
+}

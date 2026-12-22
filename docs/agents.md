@@ -45,7 +45,7 @@ The tools work without an agent too:
 ```bash
 npx penumbra-light check src/                       # weak or lazy lighting in your markup
 npx penumbra-light check http://localhost:3000      # text your lighting makes hard to read, and doubled shadows
-npx penumbra-light directions                       # the fifteen directions
+npx penumbra-light directions                       # the sixteen directions
 npx penumbra-light directions blinds > scene.json   # one, as scene options and markup
 npx penumbra-light move bolder warmer < scene.json  # change it with words
 npx penumbra-light lamp sign                        # a small piece of markup with a light in it

@@ -49,7 +49,7 @@ test("moves change the scene, show in the code and the link, and start over", as
   // One tab stop; the arrows choose.
   await page.getByRole("radio", { name: "Raking light" }).focus();
   // Down to the last, and round to the first.
-  for (const name of ["Bookbinder's bench", "Instrument panel", "Morning window"]) {
+  for (const name of ["Bookbinder's bench", "Instrument panel", "Noticeboard", "Morning window"]) {
     await page.keyboard.press("ArrowDown");
     await expect(page.getByRole("radio", { name })).toHaveAttribute("aria-checked", "true");
   }
