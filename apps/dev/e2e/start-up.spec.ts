@@ -121,3 +121,27 @@ test("a light waits until its element is on screen, and stays on", async ({ page
   await beside(400);
   expect(Math.abs((await beside(1510)) - lit)).toBeLessThan(2);
 });
+
+test("a page's first lights come on once it has faded in", async ({ page }) => {
+  await waitForStillScene(page, "/recipes.html?r=opening-time");
+  await page.evaluate(async () => {
+    await (window as unknown as { penumbra: { settled(): Promise<void> } }).penumbra.settled();
+  });
+  const sign: [number, number][] = [
+    [420, 174],
+    [300, 174],
+  ];
+  const levels: number[] = [];
+  for (let i = 0; i < 16; i++) {
+    const px = await samplePixels(page, sign);
+    levels.push(px.reduce((a, [r, g, b]) => a + r + g + b, 0) / 6);
+    await advance(page, 100);
+  }
+  console.log(levels.map((l) => l.toFixed(0)).join(" "));
+  const on = levels.at(-1) ?? 0;
+  expect(on).toBeGreaterThan(150);
+  expect(levels[0]).toBeLessThan(on / 2);
+  // It struck: up, and down again, before it held.
+  const peak = levels.findIndex((l) => l > on * 0.6);
+  expect(Math.min(...levels.slice(peak))).toBeLessThan(on * 0.6);
+});

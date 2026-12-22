@@ -16,6 +16,7 @@ const RECIPES = [
   "stained-glass",
   "lamp-shade",
   "logo-light",
+  "opening-time",
 ];
 // Open page, the card faces and the space below the cards.
 const POINTS: [number, number][] = [

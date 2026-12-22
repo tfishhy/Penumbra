@@ -145,5 +145,16 @@ export function critiqueScene(options: DesignOptions): SceneFinding[] {
       message: "A flicker above 0.6 reads as a fault, and strong flashing can hurt people.",
       fix: "A candle is 0.2 to 0.3.",
     });
+  // Each strikes twice in its first half second (NEON in start-up.ts).
+  const strikes = lights.flatMap((l) => (l.startUp === "neon" ? [l.delay ?? 0] : []));
+  strikes.sort((a, b) => a - b);
+  if (strikes.some((t, i) => i > 0 && t - (strikes[i - 1] ?? 0) < 1000))
+    out.push({
+      rule: "strobe",
+      priority: 1,
+      message:
+        "Neon lights striking within a second of each other: together more than three flashes a second, which can hurt people.",
+      fix: "Put their delays a second or more apart, or let only one be neon.",
+    });
   return out.sort((a, b) => a.priority - b.priority);
 }

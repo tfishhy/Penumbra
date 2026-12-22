@@ -92,6 +92,39 @@ const isInteractive = (el: HtmlElement) =>
   el.attrs.get("role") === "button" ||
   (el.tag === "input" && ["submit", "button", "reset"].includes(el.attrs.get("type") ?? ""));
 
+/** The lights `<penumbra-light type>` can be; and those with no place on the page. */
+export const LIGHT_TYPES = [
+  "directional",
+  "point",
+  "cursor",
+  "overhead",
+  "edge",
+  "area",
+  "spot",
+  "tube",
+  "beam",
+  "ambient",
+];
+const EVERYWHERE = ["directional", "ambient", "cursor", "overhead", "edge"];
+const VALUES: Record<string, readonly string[]> = {
+  type: LIGHT_TYPES,
+  "start-up": ["fade", "bulb", "neon"],
+  when: ["view"],
+  from: ["top", "right", "bottom", "left"],
+  side: ["top", "right", "bottom", "left"],
+  shape: ["cone", "straight", "fan", "ray", "half", "ring", "rect"],
+  pattern: ["window", "blinds", "leaves", "water"],
+};
+/** Attributes of two words. HTML ignores capitals, so `startUp` arrives as `startup` and does nothing. */
+const DASHED = [
+  "start-up",
+  "color-end",
+  "shadow-color",
+  "glare-size",
+  "glare-falloff",
+  "pulse-period",
+];
+
 /** An element that is a light: data-light wins over data-backlight (docs/api.md). */
 const lightKind = (el: HtmlElement): "light" | "backlight" | null =>
   el.attrs.has("data-light") ? "light" : el.attrs.has("data-backlight") ? "backlight" : null;
@@ -193,7 +226,11 @@ export const RULES: readonly LintRule[] = [
     severity: "error",
     summary: `At most ${MAX_LIGHTS} lights per scene, the app's own first; element lights past that aren't lit.`,
     check: ({ doc, options, at }) => {
-      const lights = doc.elements.filter((el) => lightKind(el) !== null);
+      // Lights in the markup are the scene's own: they come first.
+      const lights = [
+        ...doc.elements.filter((el) => el.tag === "penumbra-light" && !el.attrs.has("off")),
+        ...doc.elements.filter((el) => lightKind(el) !== null),
+      ];
       const room = Math.max(MAX_LIGHTS - options.sceneLights, 0);
       return lights
         .slice(room)
@@ -204,6 +241,42 @@ export const RULES: readonly LintRule[] = [
           ),
         );
     },
+  },
+  {
+    id: "light-attributes",
+    severity: "error",
+    summary:
+      "A <penumbra-light> takes a light's fields as attributes, with dashes; an unknown type or value is ignored or puts it out.",
+    check: ({ doc, at }) =>
+      doc.elements
+        .filter((el) => el.tag === "penumbra-light")
+        .flatMap((el) => {
+          const out: ReturnType<LintRule["check"]> = [];
+          for (const [name, known] of Object.entries(VALUES)) {
+            const value = el.attrs.get(name);
+            if (value !== undefined && !known.includes(value))
+              out.push(at(el, `${name}="${value}" isn't one of ${known.join(", ")}.`));
+          }
+          for (const name of el.attrs.keys()) {
+            const meant = DASHED.find((d) => d.replace("-", "") === name.toLowerCase());
+            if (meant) out.push(at(el, `write ${meant}, not ${name}: HTML has no capitals.`));
+          }
+          const type = el.attrs.get("type") ?? "point";
+          if (el.attrs.has("when") && EVERYWHERE.includes(type))
+            out.push({
+              ...at(
+                el,
+                `when="view" does nothing on a light that belongs to no element (${type}).`,
+              ),
+              severity: "warning",
+            });
+          if (el.attrs.has("delay") && !el.attrs.has("start-up"))
+            out.push({
+              ...at(el, "delay does nothing without a start-up."),
+              severity: "warning",
+            });
+          return out;
+        }),
   },
   {
     id: "backlight-cost",

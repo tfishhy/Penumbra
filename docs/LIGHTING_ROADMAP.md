@@ -1253,12 +1253,37 @@ decision: start-ups are a few named ones, not keyframes. A name can be tuned onc
 - [x] **34.3 Two colours in one light.** `colorEnd` for `tube` and `beam`: from `color` at one end to it at the other, in the pool, the glare and the haze.
   - **Done:** `ends.wgsl`, loaded with the first: every loop over the lights asks `lightAt` for a light, so the highlights and reflections follow too. Without WebGPU: the colour between the two. [Image](images/roadmap/34.3-two-colours.png).
   - **Test:** `two-colours.spec.ts`: red at one end and blue at the other for a tube, a beam and a rectangle. Three pages without it are the same to the pixel.
-- [ ] **34.4 The design tools know them.** The checker reads `<penumbra-light>` (an unknown type or start-up, a light with nowhere to hang), a move that gives a page's lights their entrance, and a recipe.
-  - **Check:** a unit test per finding; the recipe rendered and looked at.
+- [x] **34.4 The design tools know them.** The checker reads `<penumbra-light>` (an unknown type or start-up, a light with nowhere to hang), a move that gives a page's lights their entrance, and a recipe.
+  - **Done:** the checker's `light-attributes` rule: unknown types and values, `startUp` written with a capital (HTML drops it), a `delay` or `when` that does nothing. Lights in the markup count toward the eight. The critique warns of neon lights that strike within a second of each other. The move is `entrance`: the lights in turn, the key light last, the sky left on. Recipe: "Opening time".
+  - **Test:** `design-lint.test.ts`, `design.test.ts`; `start-up.spec.ts` runs the recipe from page load and sees the sign strike.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 and 33. Next: Phase 34, first open item. Notes:
+### Checkpoint: Phase 34
+
+- Unit: core 585; lint and types clean. Core and renderer 30.68 KB gzip with WebGPU, 19.5 without (budget 31).
+- No ADR: a start-up scales lights before they are sent, and two colours swap one line of the shader, both as other optional parts do. HOW_IT_WORKS, api.md, llms.txt, the skill, recipes and an owner check added.
+- Fixed on the way: the page went unlit from when the fixed layer's code arrived to the next frame.
+
+## Phase 35 — Elements that light up
+
+Plan: everything Phase 34 gave to lights is missing from the simplest light there is, an element with `data-light`. A sign is often a word or a button, so it should strike and run from colour to colour as well (35.1, 35.2). The lab should let someone try all of it without code (35.3). And a light could follow how far someone has read (35.4).
+
+decision: element lights take the same words as attributes (`data-start-up`, a second colour in `data-light`), so there is one thing to learn.
+
+- [ ] **35.1 Start-ups for elements.** `data-light-start="neon"` (and a delay after it) on a `data-light` or `data-backlight` element.
+  - **Check:** its light on the page follows the curve; nothing redraws after; at once under reduced motion.
+- [ ] **35.2 Two colours from one element.** `data-light="#ff4fa0 #4f8bff"`: from its left edge to its right.
+  - **Check:** the two ends' hues beside it; one colour draws as before.
+- [ ] **35.3 The lab shows it.** The beam panel gets a second colour and a start-up with a button to play it again; the code to copy follows.
+  - **Check:** the copied code gives the same light.
+- [ ] **35.4 A light that follows the reading.** A light whose place or strength goes with the scroll through a section.
+  - **Check:** no work while nothing scrolls; scroll pacing as before.
+
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 34. Next: Phase 35, first open item. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on 5285807; the runs after it failed on one test that counted the wrong file and on a benchmark judged on five frames, both fixed in cbf5907.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
+- `vite preview` refuses a second server for one project: serve another build from a second checkout.
+- Tests under a held clock must await `scene.settled()` after a change that needs new code or shaders: those arrive in real time.
 - `drawn` and `quiet` in `e2e/pixels.ts` wait for shaders and frames; in the fallback nothing counts frames, so wait for the stylesheet to change (see `beam.spec.ts`, "without WebGPU").
 - A new light field that a shader needs has room in `lightShapes[i].glow.w`; past that, a record is four vec4s and the outlines come after the lights' own.
 - Check the exit code of `./node_modules/.bin/biome check .`; its last lines look the same with an error among the warnings.
@@ -1284,6 +1309,7 @@ Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is
 
 ## Owner checks (needs real hardware or eyes)
 
+- After Phase 34: open `/recipes.html?r=opening-time` and reload it a few times. Does the neon strike like a real sign, or like a fault? Does the bulb warm up at the right pace? Is the way from pink to blue clean on your screen?
 - After Phase 33: on the iPhone, a card with `data-light-hover` and one with `data-depth-press`: press and let go. Does the light come and go with the finger, and does nothing stay on?
 - After Phase 32: on a page with a fixed header (the lab: `position: fixed` on a card in the inspector will do), scroll fast with a wheel, a trackpad and on the iPhone. Does the header's shadow hold still now, and is there any flicker at its lower edge? On the PC, what does `penumbra.stats().gpu` say with and without it?
 - After Phase 31: open `/lab.html?light=beam&panel=1` and move the sliders. Is the light the one in your sketch? Is the end of the cone soft enough, and its opening too hard? Try "Your own (SVG path)" with a logo. In `/directions.html`, look at "A door ajar" and "Picture light". With `?light=tube&glare=1&theme=dark`: does the tube look switched on?
@@ -1564,3 +1590,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · fixed layer · 808cb44 · Its canvas setup blanked the page's canvas until the next frame, seen as a touch test that failed under load; now set up in the frame that draws.
 - 2026-12-22 · 34.1, 34.2 · start-ups and `when: "view"`, both loaded on demand; the pointer's code left the core (31.01 → 30.54 KB).
 - 2026-12-22 · 34.3 · `colorEnd`: two colours in a tube or a beam; core 30.67 KB, other pages unchanged to the pixel.
+- 2026-12-22 · 34.4 · checker rule for `<penumbra-light>`, `entrance` move, "Opening time" recipe. Phase 34 done.

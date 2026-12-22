@@ -1,6 +1,6 @@
 # Recipes
 
-Penumbra has no mood presets to pick from: it has tools (lights, materials, heights, gloss, night) that you compose into the mood your page needs. Here are nine, each built from those tools on the same small page. Run them at `apps/dev/recipes.html?r=<name>` (`pnpm --filter @penumbra/dev dev`); `?r=off` shows the page unlit.
+Penumbra has no mood presets to pick from: it has tools (lights, materials, heights, gloss, night) that you compose into the mood your page needs. Here are ten, each built from those tools on the same small page. Run them at `apps/dev/recipes.html?r=<name>` (`pnpm --filter @penumbra/dev dev`); `?r=off` shows the page unlit.
 
 Positions are in CSS px of the page; adjust them to where your lights should hang. The page's heading is text-shaped throughout (`data-depth-shape="text"`), so it casts and mirrors its letters rather than a box.
 
@@ -180,6 +180,28 @@ createScene({
 `shape: "ring"`, `"half"` and `"rect"` are ready-made; see [beam shapes](api.md#lights).
 
 ![A logo made of light](images/recipes/logo-light.png)
+
+## Opening time
+
+The lights come on as someone opens up: a neon sign strikes twice and holds, then a lamp in the corner warms up. The sign runs from pink to blue.
+
+```js
+createScene({
+  theme: "dark",
+  night: 0.6,
+  lights: [
+    { type: "tube", x1: 60, y1: 174, x2: 780, y2: 174, height: 110, radius: 620,
+      color: "#ff4fa0", colorEnd: "#4f8bff", glare: 0.6, startUp: "neon" },
+    { type: "point", x: 880, y: 610, height: 200, radius: 700, temperature: 2700,
+      glare: 0.4, startUp: "bulb", delay: 900 },
+    { type: "ambient", strength: 0.3 }, // the page can be read before they are on
+  ],
+});
+```
+
+Further down a page, hang such a light from its section and add `when: "view"`: it comes on when someone gets there.
+
+![Opening time](images/recipes/opening-time.png)
 
 ## Making your own
 

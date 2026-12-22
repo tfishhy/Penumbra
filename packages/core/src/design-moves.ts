@@ -212,6 +212,28 @@ export const MOVES: readonly Move[] = [
     },
   },
   {
+    id: "entrance",
+    says: "It's just there: the lights come on one after another, the key light last.",
+    apply: (o) => {
+      const full = lightsOf(o);
+      const key = keyLight(full);
+      // The sky stays: the page is readable while it waits. One neon at most:
+      // two would flash too often together.
+      const order = full.filter((l) => l.type !== "ambient" && l !== key);
+      let neon = false;
+      let i = -1;
+      return edit(o, () => {
+        const l = full[++i] as Light;
+        if (l.type === "ambient") return {};
+        const strike = l.type === "tube" && !neon;
+        neon ||= strike;
+        const sun = l.type === "directional" || l.type === "edge" || l.type === "overhead";
+        const delay = 300 * (l === key ? order.length : order.indexOf(l));
+        return { startUp: strike ? "neon" : sun ? "fade" : "bulb", ...(delay && { delay }) };
+      });
+    },
+  },
+  {
     id: "distill",
     says: "Busy: keep the key light and the sky, drop everything else.",
     apply: (o) => {
@@ -229,7 +251,16 @@ export const MOVES: readonly Move[] = [
       return {
         ...o,
         lights: kept.map((l) => {
-          const { dust: _d, haze: _h, glare: _g, pulse: _p, flicker: _f, ...rest } = l;
+          const {
+            dust: _d,
+            haze: _h,
+            glare: _g,
+            pulse: _p,
+            flicker: _f,
+            startUp: _s,
+            delay: _t,
+            ...rest
+          } = l;
           return rest as LightInput;
         }),
       };

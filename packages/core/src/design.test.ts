@@ -164,6 +164,26 @@ describe("moves", () => {
     expect(key(applyMoves(white, ["warmer"])).color).toBe("#ffe8d1");
   });
 
+  it("entrance brings the lights on in turn, the key last and one neon at most", () => {
+    const tube = { type: "tube", strength: 0.2 } as const;
+    const { lights } = applyMoves(
+      { lights: [{ type: "point", strength: 0.8, x: 0, y: 0 }, tube, tube, { type: "ambient" }] },
+      ["entrance"],
+    );
+    expect(lights?.map((l) => [l.startUp, l.delay])).toEqual([
+      ["bulb", 600],
+      ["neon", undefined],
+      ["bulb", 300],
+      [undefined, undefined],
+    ]);
+  });
+
+  it("warns of neon lights that strike together", () => {
+    const neon = (delay: number) => ({ type: "tube", startUp: "neon", delay }) as const;
+    expect(rules({ lights: [neon(0), neon(400), { type: "ambient" }] })).toContain("strobe");
+    expect(rules({ lights: [neon(0), neon(1200), { type: "ambient" }] })).not.toContain("strobe");
+  });
+
   it("distill keeps the key and one sky", () => {
     const busy: DesignOptions = {
       lights: [

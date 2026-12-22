@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { formatFindings, lintHtml, MAX_LIGHTS, RULES } from "./design-lint.ts";
-import { MAX_LIGHTS as ENGINE_MAX_LIGHTS } from "./light.ts";
+import { formatFindings, LIGHT_TYPES, lintHtml, MAX_LIGHTS, RULES } from "./design-lint.ts";
+import { MAX_LIGHTS as ENGINE_MAX_LIGHTS, type LightInput, resolveLight } from "./light.ts";
 
 const ids = (html: string, opts?: Parameters<typeof lintHtml>[1]) =>
   lintHtml(html, opts).map((f) => f.rule);
@@ -52,6 +52,22 @@ describe("lint_depth rules", () => {
       "hover-press-order",
       "hover-press-order",
     ]);
+  });
+
+  it("reads <penumbra-light>: types, values, dashes", () => {
+    const light = (attrs: string) =>
+      lintHtml(`<div><penumbra-light ${attrs}></penumbra-light></div>`);
+    expect(light('type="beam" from="bottom" start-up="neon" delay="300" when="view"')).toEqual([]);
+    expect(light('type="laser"')[0]?.message).toMatch(/isn't one of/);
+    expect(light('start-up="flash"')[0]?.rule).toBe("light-attributes");
+    expect(light('startUp="neon"')[0]?.message).toMatch(/write start-up/);
+    expect(light('type="cursor" when="view"')[0]?.severity).toBe("warning");
+    expect(light('delay="300"')[0]?.message).toMatch(/without a start-up/);
+  });
+
+  it("knows every type of light", () => {
+    for (const type of LIGHT_TYPES)
+      expect(resolveLight({ type } as LightInput).strength).toBeGreaterThan(0);
   });
 
   it("counts element lights after the scene's own", () => {

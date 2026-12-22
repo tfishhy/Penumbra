@@ -160,6 +160,38 @@ export const RECIPES: Record<string, Recipe> = {
       ],
     },
   },
+  "opening-time": {
+    title: "Opening time",
+    dark: true,
+    options: {
+      theme: "dark",
+      night: 0.6,
+      lights: [
+        {
+          type: "tube",
+          x1: 60,
+          y1: 174,
+          x2: 780,
+          y2: 174,
+          height: 110,
+          radius: 620,
+          color: "#ff4fa0",
+          colorEnd: "#4f8bff",
+          glare: 0.6,
+          startUp: "neon",
+        },
+        lamp(W - 20, 610, {
+          height: 200,
+          radius: 700,
+          temperature: 2700,
+          glare: 0.4,
+          startUp: "bulb",
+          delay: 900,
+        }),
+        { type: "ambient", strength: 0.3 },
+      ],
+    },
+  },
   "neon-street": {
     title: "Neon on a wet street",
     dark: true,
