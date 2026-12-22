@@ -88,10 +88,7 @@ const CUES: Record<string, [string, (on: Px, off: Px) => void]> = {
   ],
   blinds: ["slats of light", (on) => expect(range(on)).toBeGreaterThan(50)],
   leaves: ["dappled light", (on) => expect(range(on)).toBeGreaterThan(50)],
-  pool: [
-    "light off water",
-    (on) => expect(range(on)).toBeGreaterThan(15),
-  ],
+  pool: ["light off water", (on) => expect(range(on)).toBeGreaterThan(15)],
   candle: [
     "a small warm pool at the candle, darkness around",
     (on) => {

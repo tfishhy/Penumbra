@@ -1148,7 +1148,25 @@ decision: the wait first, since every page with WebGPU has it; then what helps p
 - [ ] **30.2 A direction in your own colour.** `composeDirection` takes an accent colour and gives the direction's coloured lights that hue, keeping their brightness and what the light is (a window stays daylight; the sign on the street takes the colour). Also in the terminal, the MCP tool and `/directions.html`. Test: every direction with six accents passes the critique and leaves no text under 4.5:1 in the preview.
 - [ ] **30.3 A brief the checker reads.** The skill keeps decisions in `LIGHTING.md`. Give it a small fixed part (the source, the heights by role, the colours) that `npx penumbra-light check` compares with the page: a card at a height the brief doesn't have, a second light source, a colour from nowhere. Test: a page that follows its brief is clean; one change of each kind is reported by name.
 
-Handoff (2026-12-22): Phase 27 and its checkpoint are done (ADR 0042). 30.1 is done too, taken early because it fitted the time left. Next: 29.2 (its item says what the two canvases draw), then 30.2. Notes:
+## Phase 31 — Light in any shape
+
+Plan: the owner's request (2026-12-22): more on lights, lamps and glow, less on large overlays (water, leaves), which stay as they are. The example was a sketch of light leaving a lamp's shade as a cone: two edges starting at the opening and spreading down the page. The cone is one example: the light should take whatever shape you ask for, adjusted with plain settings.
+
+Not wanted (the owner said so): drawings of lamps, and handles to drag on the page. This is about the light.
+
+What is missing: a `spot` shines from one point down onto the page, so it always draws an oval pool. Nothing makes a wedge of light along the page, or a pool in another shape.
+
+decision: next in line, before 29.2 and the rest of Phase 30, since it is what the owner asked to focus on.
+
+- [ ] **31.1 A cone along the page.** Light that starts at an opening and spreads: position, direction, width of the opening, spread, reach, edge softness, brightness, colour. Bright at the opening, fading with distance; edges sharp near it and softer further away. Cards in it cast shadows away from the light. To settle first: a new light type, or `spot` with an opening. Compiled in only on pages that use it. Test: the lit width at three distances matches the opening and the spread; nothing is lit behind the opening; pages without it cost the same.
+- [ ] **31.2 Other shapes.** The same light with a chosen shape: a straight beam, a wide fan, a narrow ray, a ring, a rounded rectangle, a half circle, and a custom one (a list of points, or an SVG path). All with the same settings as the cone, and all turnable. Test: each shape's outline within 2 px of what was asked, sharp and soft.
+- [ ] **31.3 Everything adjustable, live.** Every setting can change while the page runs, and ease. In the lab page, the light's settings as ordinary sliders and a shape picker, with the code to copy. Test: each setting changes what it names and nothing else; the copied code draws the same picture.
+- [ ] **31.4 A better glow.** A small bright core, a wide faint halo, nearly white at the core and deeper in colour outside; size, strength and falloff as settings, for lights and glowing elements. Test: brightness falls steadily with no ring or edge; text in the glow stays above 4.5:1.
+- [ ] **31.5 The shapes without WebGPU.** The same shapes in the CSS fallback, clipped gradients with soft edges. Test: the lit widths of 31.1 within 10 %.
+
+Handoff (2026-12-22): Phase 27 and its checkpoint are done (ADR 0042). 30.1 is done too, taken early because it fitted the time left. Next: Phase 31, starting with 31.1 (light in any shape, what the owner asked to focus on; no lamp drawings, no drag handles), then 29.2 (its item says what the two canvases draw), then 30.2. Notes:
+- First read CI for the last commit on `main`: the run after 30.1 failed on two timing faults, fixed in f5dcacc, whose own run failed only on formatting. The full suite has not passed since 9c2d8ae.
+- Check the exit code of `./node_modules/.bin/biome check .`; its last lines look the same with an error among the warnings.
 - To judge a change that should not alter the picture, build the pages before and after, serve both, and compare screenshots pixel by pixel at `quality=medium`, once `#status` says ready and the fade is over. Four pages matched while icons had holes: include one with an icon on a card.
 - Software timings vary by 15 % from run to run: alternate the two builds and take medians.
 - Build before any browser test (they run on the built pages), and run the full suite from a second checkout (`git worktree`, its own `PW_PORT`) so work can go on in the first. Use no other browser meanwhile.
@@ -1424,3 +1442,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 27.4 · (this commit) · a page downloads one renderer: 18.45 KB gzip without WebGPU (39.7), 30.20 with it. decision: kept although the first lit frame comes one round trip later on a slow connection (+139 ms, aimed for 5 %): the page's own script is 20 KB lighter for everyone, and the lighting fades in after the page is usable anyway. To undo it, import `webgpu.ts` statically in `scene.ts`.
 - 2026-12-22 · 30.1 · (this commit) · `preload()` for scenes created late: lit 363 ms sooner on a slow connection. Also a rule: sessions go on to the next phase until the next scheduled run.
 - 2026-12-22 · CI · (this commit) · two failures on the run after 30.1, both timing: the water scenario sampled a moving pattern (now held still: 35.8 every run, limit 15), and the benchmark counted a late start-up frame as idle (it now waits, at most 10 s, until nothing is drawn).
+- 2026-12-22 · Phase 31 planned · (this commit) · light in any shape, the cone first, from the owner's sketch. decision: before 29.2 and 30.2; no new large overlays for now.
