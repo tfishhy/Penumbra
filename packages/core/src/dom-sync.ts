@@ -356,8 +356,13 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     markDirty();
   };
   document.fonts?.addEventListener("loadingdone", onFonts);
+  // So does what a fade out ends with: `visibility: hidden` or `display:
+  // none` after a delay is not there yet when the class that asks for it is.
   const onLoadish = (e: Event) =>
-    e.target instanceof HTMLLinkElement ? markRescan() : markDirty();
+    e.target instanceof HTMLLinkElement ||
+    /^(visib|disp)/.test((e as TransitionEvent).propertyName ?? "")
+      ? markRescan()
+      : markDirty();
   const capture = { capture: true, passive: true } as const;
   for (const type of ["load", "transitionend", "animationend"]) {
     document.addEventListener(type, onLoadish, capture);

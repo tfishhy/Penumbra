@@ -716,12 +716,14 @@ iframe.record {
   top: 22px;
   padding: 8px 18px;
   border-radius: 999px;
-  background: #ff4fb3;
+  background: linear-gradient(90deg, #ff4fb3, #5b7cff);
   color: #fff;
   font: 600 18px var(--display);
   letter-spacing: 0.04em;
   transform: translateX(-50%);
-  box-shadow: 0 0 22px 6px oklch(70% 0.25 350 / 0.55);
+  box-shadow:
+    -14px 0 22px 2px oklch(70% 0.25 350 / 0.5),
+    14px 0 22px 2px oklch(66% 0.2 270 / 0.5);
 }
 .src-spot {
   left: 58%;
@@ -773,6 +775,7 @@ iframe.record {
   overflow: hidden;
 }
 .sleeve h3 {
+  color: inherit; /* printed: not the page's ink, light at night */
   font: 400 10cqw / 1 var(--display);
   letter-spacing: -0.055em;
 }

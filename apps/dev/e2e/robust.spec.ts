@@ -229,3 +229,33 @@ test("lights past 8 are dropped with one warning per scene", async ({ page }) =>
   await page.waitForTimeout(500);
   expect(warnings).toHaveLength(1);
 });
+
+// How menus and toasts often go: they fade, then turn hidden once they have.
+test("an element that fades out and then turns hidden takes its shadow with it", async ({
+  page,
+}) => {
+  await waitForScene(page, "/fixture.html?theme=light");
+  const slabs = () =>
+    page.evaluate(
+      () =>
+        (window as unknown as { penumbra: { stats(): { slabs: number } } }).penumbra.stats().slabs,
+    );
+  const before = await slabs();
+  await page.evaluate(() => {
+    document.head.insertAdjacentHTML(
+      "beforeend",
+      `<style>#menu { transition: opacity 0.2s, visibility 0s 0.2s }
+        #menu.closed { opacity: 0; visibility: hidden }</style>`,
+    );
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      `<div id="menu" data-depth="20" style="position:absolute;left:20px;top:20px;width:80px;height:60px;background:#fff"></div>`,
+    );
+  });
+  await expect.poll(slabs).toBe(before + 1);
+  await page.evaluate(() => document.querySelector("#menu")?.classList.add("closed"));
+  await expect.poll(slabs, { timeout: 10_000 }).toBe(before);
+  // And back.
+  await page.evaluate(() => document.querySelector("#menu")?.classList.remove("closed"));
+  await expect.poll(slabs, { timeout: 10_000 }).toBe(before + 1);
+});

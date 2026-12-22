@@ -61,6 +61,20 @@ describe("createStartUps", () => {
     s.at([{ ...moved, strength: 0, intensity: 0 }], 6000, 0);
     expect(s.at([moved], 7000, 0)[0]?.intensity).toBe(0);
   });
+  it("knows a light again in another place of the list", () => {
+    const s = createStartUps();
+    const sky = resolveLight({ type: "ambient" });
+    const [neon, bulb] = [lamp({ startUp: "neon" }), lamp({ startUp: "bulb" })];
+    s.at([sky, neon], 0, 0);
+    s.at([sky, neon], 5000, 0);
+    // A light put before it, and the sky gone: still on. The new one starts.
+    const [a, b] = s.at([bulb, neon], 6000, 0);
+    expect([a?.intensity, b?.intensity]).toEqual([0, 1]);
+    expect(s.at([neon, sky, bulb], 9000, 0)[0]).toBe(neon);
+    // Two of a kind: the second is new.
+    const two = s.at([neon, neon], 9100, 0);
+    expect(two.map((l) => l.intensity)).toEqual([1, 0]);
+  });
   it("starts a bulb red, and keeps a little haze so its shader stays", () => {
     const s = createStartUps();
     const list = [lamp({ startUp: "bulb", color: "#ffffff", haze: 0.5 })];

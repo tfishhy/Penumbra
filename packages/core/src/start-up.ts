@@ -160,9 +160,9 @@ export interface StartUps {
 }
 
 /**
- * Follows which lights are on. A light comes on when it is new in its place
- * in the list, was out, or had no such start-up before: so sending the same
- * lights again, moved or in another colour, starts nothing over.
+ * Follows which lights are on. A light comes on when it is new, was out, or
+ * had no such start-up before: so sending the same lights again, moved, in
+ * another colour or in another order, starts nothing over.
  */
 export function createStartUps(): StartUps {
   let known: ({ kind: string; born: number } | null)[] = [];
@@ -174,11 +174,17 @@ export function createStartUps(): StartUps {
     at(lights, now, from) {
       busy = false;
       const was = known;
-      known = lights.map((l, i) => {
-        if (!(l.strength > 0 || l.intensity > 0)) return null;
-        const kind = `${l.type} ${l.startUp}`;
-        const k = was[i];
-        return k?.kind === kind ? k : { kind, born: Math.max(now, from) };
+      const kinds = lights.map((l) =>
+        l.strength > 0 || l.intensity > 0 ? `${l.type} ${l.startUp}` : null,
+      );
+      // The one in its own place first, then one from any place left over.
+      const own = kinds.map((kind, i) => (kind && was[i]?.kind === kind ? was[i] : undefined));
+      const left = was.filter((k, i) => k && !own[i]);
+      known = kinds.map((kind, i) => {
+        if (!kind) return null;
+        if (own[i]) return own[i];
+        const at = left.findIndex((k) => k?.kind === kind);
+        return left.splice(at, at < 0 ? 0 : 1)[0] ?? { kind, born: Math.max(now, from) };
       });
       return lights.map((l, i) => {
         const on = known[i];

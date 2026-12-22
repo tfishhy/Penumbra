@@ -176,6 +176,7 @@ function playLight(): LightInput {
         size: 6,
         radius: 520,
         flicker: 0.6,
+        startUp: "fade",
         temperature: Math.min(2400, 1600 + (kelvin - 1800) * 0.15),
         intensity: 1.3 * fx.shadows,
       } as LightInput;
@@ -191,6 +192,8 @@ function playLight(): LightInput {
         size: Math.max(2, Math.round(size * 0.25)),
         radius: 620,
         color: "#ff4fb3",
+        colorEnd: "#5b7cff",
+        startUp: "neon",
         pulse: 0.15,
         intensity: 1.2 * fx.shadows,
       } as LightInput;
@@ -207,6 +210,7 @@ function playLight(): LightInput {
         temperature: kelvin,
         intensity: 1.8 * fx.shadows,
         haze: fx.haze,
+        startUp: "fade",
       };
     }
     default: {
@@ -222,6 +226,7 @@ function playLight(): LightInput {
         temperature: kelvin,
         intensity: 1.3 * fx.shadows,
         haze: fx.haze * 0.25,
+        startUp: "bulb",
       } as LightInput;
     }
   }
@@ -446,7 +451,7 @@ draggable($(".src-spot"), room);
 const NOTES: Record<Kind, string> = {
   lamp: "Drag the bulb. The shadow swings away from the light and gets shorter as you raise it.",
   candle: "A low flame casts a long shadow. Drag it close to the sleeve to see the edges flicker.",
-  neon: "A strip of pink light spreads across the grooves of the record.",
+  neon: "It strikes twice, then holds: pink at one end, blue at the other, across the grooves of the record.",
   spot: "Drag the target to aim the beam. Adjust softness to blur the edge of the light.",
 };
 function showCode() {
@@ -477,7 +482,7 @@ function setKind(kind: Kind) {
   $<HTMLInputElement>("#k-warm").disabled = kind === "neon";
   $<HTMLInputElement>("#k-soft").disabled = kind === "candle";
   syncKinds();
-  relight(300);
+  relight(); // the new light comes on by itself
   showCode();
 }
 for (const b of $$<HTMLButtonElement>("[data-kind]"))
