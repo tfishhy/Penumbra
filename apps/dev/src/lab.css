@@ -153,3 +153,75 @@ body {
   font-weight: 600;
   color: #1a1a1a;
 }
+
+/* A beam's settings (beam-panel.ts). */
+.beam-panel {
+  position: fixed;
+  z-index: 1;
+  top: 64px;
+  right: 12px;
+  box-sizing: border-box;
+  width: min(300px, calc(100vw - 24px));
+  max-height: calc(100vh - 80px);
+  overflow: auto;
+  padding: 0.5rem 0.9rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--card) 92%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  font-size: 13px;
+}
+
+.beam-panel:not([open]) {
+  width: auto;
+}
+
+.beam-panel summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.beam-panel form {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0.6rem 0;
+}
+
+.beam-panel label {
+  display: grid;
+  grid-template-columns: 8.5rem 1fr 2.6rem;
+  gap: 0.5rem;
+  align-items: center;
+  color: var(--muted);
+}
+
+.beam-panel label[hidden] {
+  display: none;
+}
+
+.beam-panel :is(input, select) {
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+}
+
+.beam-panel select,
+.beam-panel input:not([type="range"]) {
+  grid-column: 2 / -1;
+}
+
+.beam-panel output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.beam-panel pre {
+  overflow: auto;
+  margin: 0 0 0.6rem;
+  padding: 0.6rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  font:
+    12px / 1.5 ui-monospace,
+    monospace;
+}

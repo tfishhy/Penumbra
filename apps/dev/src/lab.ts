@@ -1,4 +1,5 @@
 import {
+  type BeamLight,
   createScene,
   type LightInput,
   type PresetName,
@@ -6,6 +7,7 @@ import {
   sunAt,
   type Theme,
 } from "penumbra-light";
+import { createBeamPanel } from "./beam-panel.ts";
 
 // Light lab: the newest lighting effects on one page.
 // URL (also &parallax=0..1 with sun, &materials=1, &lift=1): ?light=cursor|lamp|area|spot|tube|beam|element|sky|backlight|screen|time|candle|rgb|sun|overhead|edge&side=left|right|top|bottom&haze=0..1&theme=dark|light&gradient=0..1 (sky mode) (the toolbar edits them).
@@ -40,6 +42,8 @@ let lamp = { x: innerWidth * 0.36, y: innerHeight * 0.42 };
 const glare = Number(params.get("glare") ?? 0);
 // ?dust=0..1 (roadmap 10.3): motes in every hazy beam.
 const dust = Number(params.get("dust") ?? 0);
+// The beam as the panel has it, once it has been used.
+let beam: LightInput | null = null;
 function lights(): LightInput[] {
   const rig = modeLights();
   return rig.map((l) => ({ ...l, ...(glare > 0 && { glare }), ...(dust > 0 && { dust }) }));
@@ -94,7 +98,9 @@ function modeLights(): LightInput[] {
       ];
     case "beam":
       // Light leaving an opening near the top and spreading down the page
-      // (click to move it). ?beam={"spread":30,…} sets any of its fields.
+      // (click to move it). ?beam={"spread":30,…} sets any of its fields, and
+      // the panel (beam-panel.ts) edits them.
+      if (beam) return [beam, sky];
       return [
         {
           type: "beam",
@@ -333,6 +339,22 @@ if (params.get("materials") === "1") {
   document.body.append(strip);
 }
 
+const theBeam = () => (scene.lights.find((l) => l.type === "beam") ?? {}) as Partial<BeamLight>;
+const panel = createBeamPanel(theBeam, (light, change) => {
+  beam = light;
+  // Another shape fades in; a slider's change shows at once.
+  scene.setLights(lights(), change === "shape" ? { duration: 300 } : {});
+  const url = new URL(location.href);
+  url.searchParams.set("beam", JSON.stringify(light));
+  history.replaceState(null, "", url);
+});
+/** Shows the panel in beam mode, on the beam the page is lit by. */
+function showPanel(open: boolean) {
+  const [shown] = mode === "beam" ? modeLights() : [];
+  panel.show(shown ?? null, open);
+}
+showPanel(params.has("panel"));
+
 function update() {
   showElementLight();
   showScreen();
@@ -354,20 +376,25 @@ if (form) {
   field("haze").value = String(haze);
   field("theme").value = theme;
   form.addEventListener("input", () => {
+    const chosen = field("light").value !== mode;
     mode = field("light").value as Mode;
+    if (beam) beam = { ...beam, haze: Number(field("haze").value) };
     haze = Number(field("haze").value);
     theme = field("theme").value as Theme;
     update();
+    if (chosen || mode === "beam") showPanel(chosen);
   });
 }
 
 addEventListener("click", (e) => {
   if (
     !["lamp", "area", "spot", "candle", "beam"].includes(mode) ||
-    (e.target as Element).closest("form")
+    (e.target as Element).closest("form, details")
   )
     return;
   lamp = { x: e.pageX, y: e.pageY };
   lampMoved = true;
+  if (beam) beam = { ...beam, ...lamp } as LightInput;
   update();
+  if (mode === "beam") showPanel(false);
 });

@@ -29,28 +29,46 @@ function mixColor(a: unknown, b: unknown, t: number): unknown {
   return hex(ca.map((v, i) => v + ((cb[i] ?? v) - v) * t));
 }
 
-/** Two lights of one type, a share t of the way from a to b. */
-function mixLight(a: Light, b: Light, t: number): Light {
-  const out: Record<string, unknown> = { ...b };
-  const from = a as unknown as Record<string, unknown>;
-  for (const [k, y] of Object.entries(b)) {
-    const x = from[k];
-    if (typeof x === "number" && typeof y === "number") out[k] = x + (y - x) * t;
-    else if (k === "color" || k === "shadowColor") out[k] = mixColor(x, y, t);
+/**
+ * Every number and colour in `b`, a share t of the way from its value in
+ * `a`; also inside a target, a pattern or an outline's points. Angles go
+ * the short way round (350° to 10° is 20°, not 340°).
+ */
+function mix(a: unknown, b: unknown, t: number, key = ""): unknown {
+  if (typeof a === "number" && typeof b === "number") {
+    const by = key === "angle" ? ((((b - a + 180) % 360) + 360) % 360) - 180 : b - a;
+    return t < 1 ? a + by * t : b;
   }
-  return out as unknown as Light;
+  if (key === "color" || key === "shadowColor") return mixColor(a, b, t);
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return b;
+  // Lists of points turn into each other only with as many points.
+  if (Array.isArray(b))
+    return Array.isArray(a) && a.length === b.length ? b.map((v, i) => mix(a[i], v, t)) : b;
+  const from = a as Record<string, unknown>;
+  return Object.fromEntries(Object.entries(b).map(([k, v]) => [k, mix(from[k], v, t, k)]));
 }
 
-/** A light dimmed to a share f: its shadow and its highlights. */
+/**
+ * What a light must share with another to turn into it: its type, and a
+ * beam's shape (the cone, straight, fan and ray are one shape).
+ */
+const kind = (l: Light): string => {
+  if (l.type !== "beam") return l.type;
+  if (l.outline) return typeof l.outline === "string" ? l.outline : `outline ${l.outline.length}`;
+  return /half|ring|rect/.exec(l.shape ?? "")?.[0] ?? "beam";
+};
+
+/** A light dimmed to a share f: its shadow, its highlights and its haze. */
 const dimmed = (l: Light, f: number): Light => ({
   ...l,
   strength: l.strength * f,
   intensity: l.intensity * f,
+  ...(l.haze && { haze: l.haze * f }),
 });
 
 /**
  * The lights a share t of the way from `from` to `to`. Lights are paired
- * by position: a pair of one type moves (every number and colour in
+ * by position: a pair of one kind moves (every number and colour in
  * between: a lamp slides, a sun turns, a colour shifts); otherwise the old
  * one fades out as the new one fades in.
  */
@@ -59,7 +77,7 @@ export function blendLights(from: readonly Light[], to: readonly Light[], t: num
   for (let i = 0; i < Math.max(from.length, to.length); i++) {
     const a = from[i];
     const b = to[i];
-    if (a && b && a.type === b.type) out.push(mixLight(a, b, t));
+    if (a && b && kind(a) === kind(b)) out.push(mix(a, b, t) as Light);
     else {
       if (a) out.push(dimmed(a, 1 - t));
       if (b) out.push(dimmed(b, t));

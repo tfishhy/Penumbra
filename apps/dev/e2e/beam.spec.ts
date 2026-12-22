@@ -195,3 +195,83 @@ for (const feather of [0, 0.3])
       }
     }
   });
+
+// Roadmap 31.3: the lab's panel. A slider changes the setting it names in
+// the code and nothing else, and what it names on the page.
+test("the panel's sliders change the beam as they are moved, and its code draws the same", async ({
+  page,
+}) => {
+  const start = { x: 500, y: 120, opening: 200, spread: 0, radius: 800, feather: 0, strength: 0.8 };
+  await beam(page, start, "theme=light&haze=0&panel=1");
+  const code = () => page.locator("#beam-panel code").innerText();
+  const set = async (name: string, value: number | string) => {
+    const before = await code();
+    await drawn(page, async () => {
+      const control = page.locator(`#beam-panel [name="${name}"]`);
+      if (name === "shape") await control.selectOption(String(value));
+      else await control.fill(String(value));
+    });
+    if (name === "shape") return;
+    const lines = (text: string) => text.split("\n").filter((l) => !l.includes(` ${name}:`));
+    expect(lines(await code())).toEqual(lines(before));
+    expect(await code()).toContain(`${name}: ${value},`);
+  };
+  // The lit width `d` px from the opening, how wide its left edge fades,
+  // and how bright its middle is (0: the page beside it, 1: the opening).
+  let dark = 0;
+  let full = 0;
+  const measure = async (d: number) => {
+    const line = (await samplePixels(page, row(120 + d).slice(0, 940))).map(luma);
+    const hi = Math.max(...line);
+    dark ||= line[10] ?? 0;
+    full ||= hi;
+    const above = (share: number) => line.findIndex((v) => v > dark + share * (hi - dark));
+    const last = line.length - [...line].reverse().findIndex((v) => v > (dark + hi) / 2);
+    return {
+      from: above(0.5),
+      width: last - above(0.5),
+      fade: above(0.8) - above(0.2),
+      light: (hi - dark) / (full - dark),
+    };
+  };
+  const near = (a: number, b: number, by = 4) => expect(Math.abs(a - b)).toBeLessThan(by);
+  await measure(6);
+  near((await measure(200)).width, 200);
+  await set("opening", 120);
+  near((await measure(200)).width, 120);
+  await set("x", 400);
+  near((await measure(200)).from, 340);
+  await set("spread", 40);
+  near((await measure(200)).width, 120 + 400 * Math.tan(Math.PI / 9), 12);
+  const sharp = await measure(200);
+  await set("feather", 0.6);
+  expect((await measure(200)).fade).toBeGreaterThan(sharp.fade + 20);
+  await set("radius", 400);
+  near((await measure(200)).light, 0.25, 0.06); // half way along: a quarter
+  await set("angle", 0);
+  expect((await measure(200)).light).toBeLessThan(0.05); // now it goes up
+
+  // Another shape, then the code by itself on a page lit differently.
+  await set("angle", 180);
+  await set("shape", "ring");
+  await set("y", 380);
+  const shot = async () => {
+    const grid = Array.from({ length: 900 }, (_, i): [number, number] => [
+      20 + 30 * (i % 30),
+      70 + 24 * Math.floor(i / 30),
+    ]);
+    return samplePixels(page, grid);
+  };
+  const want = await shot();
+  const text = await code();
+  await beam(page, { angle: 90 }, "theme=light&haze=0&panel=1");
+  await drawn(page, () =>
+    page.evaluate((text) => {
+      const { penumbra } = window as unknown as { penumbra: object };
+      new Function("scene", text)(penumbra);
+    }, text),
+  );
+  const got = await shot();
+  const off = got.map((c, i) => Math.max(...c.map((v, k) => Math.abs(v - (want[i]?.[k] ?? 0)))));
+  expect(Math.max(...off)).toBeLessThan(4);
+});
