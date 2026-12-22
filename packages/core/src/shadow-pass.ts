@@ -1222,7 +1222,8 @@ export function createShadowPass(
       // Boxes first: each dispatch sees the storage writes of the one before.
       cp.setPipeline(box);
       cp.setBindGroup(0, groups.boxes);
-      cp.dispatchWorkgroups(Math.ceil(slabCount / 64));
+      // (None: nothing raised, a lamp still lights the page.)
+      if (slabCount) cp.dispatchWorkgroups(Math.ceil(slabCount / 64));
       cp.setPipeline(bin);
       cp.setBindGroup(0, groups.bin);
       cp.dispatchWorkgroups(Math.ceil(tilesX / 8), Math.ceil(tilesY / 8)); // 8×8 tiles per group
