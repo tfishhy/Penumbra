@@ -211,6 +211,8 @@ export interface DepthProps {
   lightHover?: boolean | string;
   /** How its light comes on: "fade", "bulb" or "neon", with a delay in ms and `view` to wait until it is on screen (data-light-start). */
   lightStart?: string;
+  /** A selector for the control on the page that switches or dims it (data-light-switch). */
+  lightSwitch?: string;
   /** The element (or component) to render. Default "div". */
   as?: string | Component;
 }
@@ -236,6 +238,7 @@ export const Depth = defineComponent({
     backlight: flag as { type: PropType<boolean | string>; default: undefined },
     lightHover: flag as { type: PropType<boolean | string>; default: undefined },
     lightStart: String,
+    lightSwitch: String,
     as: { type: [String, Object, Function] as PropType<string | Component>, default: "div" },
   },
   setup(props, { slots }) {
@@ -254,6 +257,7 @@ export const Depth = defineComponent({
           "data-backlight": bare(props.backlight),
           "data-light-hover": bare(props.lightHover),
           "data-light-start": props.lightStart,
+          "data-light-switch": props.lightSwitch,
         },
         // A function slot, so a component passed as `as` gets it as its
         // default slot too (for a plain element Vue calls it at once).

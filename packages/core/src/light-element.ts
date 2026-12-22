@@ -19,6 +19,7 @@
  */
 import { type Light, type LightInput, resolveLight } from "./light.ts";
 import { inStyle } from "./material.ts";
+import { levelBy, onControls } from "./switch.ts";
 
 /** `glareSize` as an attribute: `glare-size`. */
 type Dashed<S extends string> = S extends `${infer First}${infer Rest}`
@@ -83,24 +84,6 @@ const tell = () => {
   });
 };
 
-/** How far a control is turned up, 0..1; 1 for an element that has no state. */
-export function levelOf(control: Element): number {
-  const { type, checked, open, value, min, max } = control as HTMLInputElement & {
-    open?: boolean;
-  };
-  if (/^(checkbox|radio)$/.test(type)) return +checked;
-  if (type === "range" || type === "number") {
-    // (Without min and max: 0 to 100, as the browser takes them.)
-    const [from, to] = [Number(min || 0), Number(max || 100)];
-    return Math.min(Math.max((Number(value) - from) / (to - from || 1), 0), 1);
-  }
-  for (const state of ["aria-pressed", "aria-checked", "aria-expanded"]) {
-    const is = control.getAttribute(state);
-    if (is !== null) return +(is === "true");
-  }
-  return typeof open === "boolean" ? +open : 1;
-}
-
 /** `light` turned down to `k`: all it gives, on the page and in the air. */
 export function dimmed(light: LightInput, k: number): LightInput {
   if (k >= 1) return light;
@@ -111,39 +94,6 @@ export function dimmed(light: LightInput, k: number): LightInput {
     if (v) out[field] = v * k;
   }
   return out as LightInput;
-}
-
-let controls: MutationObserver | null = null;
-/** What each selector found: a control may come, or go, after its light. */
-const wired = new Map<string, readonly Element[]>();
-const find = (by: string): Element[] => {
-  try {
-    return [...document.querySelectorAll(by)];
-  } catch {
-    return []; // not a selector: the light is on
-  }
-};
-/** The controls a light names; it is read again when one changes. */
-function controlsOf(by: string): readonly Element[] {
-  if (!controls) {
-    controls = new MutationObserver(tell);
-    for (const type of ["input", "change", "toggle"]) document.addEventListener(type, tell, true);
-    // A form's reset changes its controls after the event.
-    document.addEventListener("reset", () => setTimeout(tell), true);
-    new MutationObserver(() => {
-      for (const [by, was] of wired) {
-        const is = find(by);
-        if (is.length !== was.length || is.some((el, i) => el !== was[i])) return tell();
-      }
-    }).observe(document, { childList: true, subtree: true });
-  }
-  const found = find(by);
-  wired.set(by, found);
-  for (const control of found)
-    controls.observe(control, {
-      attributeFilter: ["aria-pressed", "aria-checked", "aria-expanded", "open", "value"],
-    });
-  return found;
 }
 
 /** A colour of the page's: it changes with the page's theme. */
@@ -177,8 +127,8 @@ export class PenumbraLightElement extends Base {
     const light = lightFrom(attributes, this.parentElement);
     const by = this.getAttribute("switch");
     if (!light || !by) return light;
-    // Several (`#on, #dimmer`) are wired in a row.
-    const level = controlsOf(by).reduce((k, control) => k * levelOf(control), 1);
+    onControls(tell);
+    const level = levelBy(by);
     return level > 0 ? dimmed(light, level) : null;
   }
 

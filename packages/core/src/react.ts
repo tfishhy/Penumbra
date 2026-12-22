@@ -163,6 +163,8 @@ type DepthOwnProps<T extends ElementType> = {
   lightHover?: boolean | string;
   /** How its light comes on: "fade", "bulb" or "neon", with a delay in ms and `view` to wait until it is on screen (data-light-start). */
   lightStart?: string;
+  /** A selector for the control on the page that switches or dims it (data-light-switch). */
+  lightSwitch?: string;
   /** The element to render. Default "div". */
   as?: T;
 };
@@ -186,6 +188,7 @@ export function Depth<T extends ElementType = "div">({
   backlight,
   lightHover,
   lightStart,
+  lightSwitch,
   as,
   ...rest
 }: DepthProps<T>): ReactNode {
@@ -204,6 +207,7 @@ export function Depth<T extends ElementType = "div">({
     "data-backlight": flag(backlight),
     "data-light-hover": flag(lightHover),
     "data-light-start": lightStart,
+    "data-light-switch": lightSwitch,
   });
 }
 

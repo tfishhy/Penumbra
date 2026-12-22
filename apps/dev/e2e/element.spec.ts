@@ -69,3 +69,24 @@ test("removing the element destroys the scene; putting it back makes a new one",
   // on a loaded software renderer.
   await expect(page.locator(overlay)).toHaveCount(1, { timeout: 30_000 });
 });
+
+test("night-switch: the page's own switch for the room's light (roadmap 47.3)", async ({
+  page,
+}) => {
+  const corner = async () => lum((await samplePixels(page, [[8, 500]]))[0] ?? []);
+  const day = await corner();
+  await page.evaluate(() => {
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      `<input type="checkbox" id="room" checked style="position:fixed;right:10px;top:10px">`,
+    );
+    const scene = document.querySelector("penumbra-scene");
+    scene?.setAttribute("night", "0.9");
+    scene?.setAttribute("night-switch", "#room");
+  });
+  await expect.poll(async () => Math.abs((await corner()) - day)).toBeLessThan(3);
+  await page.locator("#room").uncheck();
+  await expect.poll(corner).toBeLessThan(day - 40);
+  await page.locator("#room").check();
+  await expect.poll(async () => Math.abs((await corner()) - day)).toBeLessThan(3);
+});

@@ -117,6 +117,8 @@ export interface DepthActionOptions {
   lightHover?: boolean | string;
   /** How its light comes on: "fade", "bulb" or "neon", with a delay in ms and `view` to wait until it is on screen (data-light-start). */
   lightStart?: string;
+  /** A selector for the control on the page that switches or dims it (data-light-switch). */
+  lightSwitch?: string;
   /** Embossed text: true, or "engraved" (data-depth-text). */
   text?: boolean | "engraved";
 }
@@ -134,6 +136,7 @@ const ATTRIBUTES: Record<keyof DepthActionOptions, string> = {
   backlight: "data-backlight",
   lightHover: "data-light-hover",
   lightStart: "data-light-start",
+  lightSwitch: "data-light-switch",
   text: "data-depth-text",
 };
 

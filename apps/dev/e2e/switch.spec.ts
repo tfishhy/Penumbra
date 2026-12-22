@@ -75,3 +75,48 @@ test("so do a pressed button and a <details>, one that comes later too", async (
   await page.locator("#later summary").click();
   expect(Math.abs((await light(page)) - on)).toBeLessThanOrEqual(3);
 });
+
+for (const query of ["", "&renderer=css"])
+  test(`a sign on a switch goes dark with its light, and strikes again ${query}`, async ({
+    page,
+  }) => {
+    await open(
+      page,
+      `<input type="checkbox" id="open" style="position:absolute;left:20px;top:20px">
+       <b id="sign" data-depth="8" data-light="#ff4fa0" data-glare="0.6" data-light-start="neon"
+          data-light-switch="#open" style="position:absolute;left:350px;top:250px;width:200px;height:60px;background:#ff4fa0"></b>`,
+      query,
+    );
+    const seen = async () => {
+      await page.waitForTimeout(1300);
+      await quiet(page);
+      const [face = [0, 0, 0], beside = [0, 0, 0]] = await samplePixels(page, [
+        [450, 280],
+        [450, 240],
+      ]);
+      return { face: face[0], beside: beside[0] };
+    };
+    const off = await seen();
+    await page.locator("#open").check();
+    const on = await seen();
+    expect(on.face).toBeGreaterThan(off.face + 60);
+    expect(on.beside).toBeGreaterThan(off.beside + 15);
+    await page.locator("#open").uncheck();
+    const again = await seen();
+    expect(Math.abs(again.face - off.face)).toBeLessThanOrEqual(3);
+    expect(Math.abs(again.beside - off.beside)).toBeLessThanOrEqual(3);
+    // Switched on again it strikes: dark once more before it holds.
+    await page.locator("#open").check();
+    const levels = await page.evaluate(async () => {
+      const el = document.querySelector("#sign") as HTMLElement;
+      const out: number[] = [];
+      for (let t = performance.now(); performance.now() - t < 900; ) {
+        out.push(Number(/brightness\(([\d.]+)\)/.exec(getComputedStyle(el).filter)?.[1] ?? 1));
+        await new Promise((r) => setTimeout(r, 10));
+      }
+      return out;
+    });
+    expect(Math.max(...levels)).toBeGreaterThan(0.8);
+    expect(levels.some((v, i) => i > 0 && v < (levels[i - 1] ?? 0) - 0.05)).toBe(true);
+    expect((await seen()).face).toBeGreaterThan(off.face + 60);
+  });

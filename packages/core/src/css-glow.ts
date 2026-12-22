@@ -4,7 +4,8 @@
 // halo as a custom property, a list of shadows, which the stylesheet's
 // box-shadow (a word's text-shadow) begins with.
 import { colorsIn } from "./material.ts";
-import { type ElementStart, elementStart } from "./start-up.ts";
+import type { ElementStart } from "./start-up.ts";
+import { lightOf } from "./start-up.ts";
 
 const LIGHTS = "[data-depth]:is([data-light], [data-backlight], [data-light-hover])";
 const HALO = "--penumbra-light";
@@ -106,7 +107,8 @@ export function createCssGlow(root: Element): CssGlow {
         starts.delete(el);
       }
     for (const el of now) {
-      const { light, backlight, lightHover, lightStart, glare, emission, depthShape } = el.dataset;
+      const { light, backlight, lightHover, lightSwitch, glare, emission, depthShape } = el.dataset;
+      const lightStart = still ? undefined : el.dataset.lightStart;
       const value = light ?? backlight ?? lightHover ?? "";
       const colors = colorsIn(value);
       if (!colors.length) colors.push(emission || getComputedStyle(el).backgroundColor);
@@ -123,12 +125,13 @@ export function createCssGlow(root: Element): CssGlow {
       );
       if (el.style.getPropertyValue(HALO) !== halo) el.style.setProperty(HALO, halo);
       const was = starts.get(el);
-      if (was?.raw === lightStart && starts.has(el)) continue;
+      const raw = lightSwitch === undefined ? lightStart : `${lightStart} ${lightSwitch}`;
+      if (was?.raw === raw && starts.has(el)) continue;
       was?.stop();
-      if (lightStart === undefined || still) starts.set(el, null);
+      if (raw === undefined) starts.set(el, null);
       else {
         const begin = () => start.begin(performance.now());
-        const start = elementStart(el, lightStart, begin, !isShape(el));
+        const start: ElementStart = lightOf(el, lightSwitch, lightStart, begin, !isShape(el));
         starts.set(el, start);
         begin();
       }
@@ -145,6 +148,7 @@ export function createCssGlow(root: Element): CssGlow {
       "data-backlight",
       "data-light-hover",
       "data-light-start",
+      "data-light-switch",
       "data-glare",
       "data-emission",
     ],

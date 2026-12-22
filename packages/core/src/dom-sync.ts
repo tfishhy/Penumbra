@@ -117,7 +117,7 @@ interface Entry {
   lightEnd: [number, number, number] | null;
   /** data-backlight: the light hides under the element instead of over it. */
   lightBehind: boolean;
-  /** Its light changes by itself (lift.ts): data-light-hover, data-light-start. */
+  /** Its light changes by itself (lift.ts): data-light-hover, -start, -switch. */
   lightMoves: boolean;
   /**
    * A <video>, <img> or <canvas> with a bare data-light: it shines in the
@@ -333,6 +333,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       "data-light",
       "data-light-hover",
       "data-light-start",
+      "data-light-switch",
       "data-backlight",
       "data-glare",
       "data-warmth",
@@ -564,11 +565,12 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       nextScanned.set(el, { z, entry });
       // data-backlight: a light hidden under the element (an underglow); it
       // shines its own value, else the element's colour. data-light wins.
-      const { light, backlight, lightHover, lightStart } = el.dataset;
+      const { light, backlight, lightHover, lightStart, lightSwitch } = el.dataset;
       const behind = light === undefined && backlight !== undefined;
       const value = light ?? backlight ?? lightHover;
       if (value !== undefined) {
-        entry.lightMoves = (light === undefined && !behind) || lightStart !== undefined;
+        entry.lightMoves =
+          (light === undefined && !behind) || (lightStart ?? lightSwitch) !== undefined;
         const [first, second] = colorsIn(inStyle(value, style));
         entry.light = parseColor(first) ?? entry.albedo;
         entry.lightEnd = parseColor(second);
@@ -603,7 +605,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
           a.dataset.depthHover !== undefined ||
           a.dataset.depthPress !== undefined ||
           a.dataset.lightHover !== undefined ||
-          a.dataset.lightStart !== undefined
+          (a.dataset.lightStart ?? a.dataset.lightSwitch) !== undefined
         ) {
           e.chain.push(a);
           liftEls.add(a);

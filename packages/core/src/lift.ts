@@ -101,13 +101,15 @@ export function createLifts(onDirty: () => void): Lifts {
   };
   const readStarts = () => {
     for (const [el, l] of lifts) {
-      const raw = el.dataset.lightStart;
+      const { lightStart, lightSwitch } = el.dataset;
+      const start = reducedMotion() ? undefined : lightStart;
+      const raw = lightSwitch === undefined ? start : `${start} ${lightSwitch}`;
       if (l.start?.raw === raw) continue;
       l.start?.stop();
       delete l.start;
-      if (raw === undefined || reducedMotion()) continue;
+      if (raw === undefined) continue;
       if (starter) {
-        l.start = starter.elementStart(el, raw, wake);
+        l.start = starter.lightOf(el, lightSwitch, start, wake);
         wake();
       } else if (!starterLoading) {
         starterLoading = true;
@@ -172,8 +174,11 @@ export function createLifts(onDirty: () => void): Lifts {
     offset: (el) => lifts.get(el)?.offset ?? 0,
     glow(el) {
       const l = lifts.get(el);
-      if (el.dataset.lightStart === undefined) return l?.glow?.offset ?? 0;
-      if (reducedMotion()) return 1;
+      const { lightStart, lightSwitch } = el.dataset;
+      if (lightSwitch === undefined) {
+        if (lightStart === undefined) return l?.glow?.offset ?? 0;
+        if (reducedMotion()) return 1;
+      }
       return l?.start?.level(lastStep) ?? 0;
     },
     color(el, rgb) {

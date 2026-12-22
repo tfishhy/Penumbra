@@ -4,6 +4,7 @@
 import { endOf, type Light, type TubeLight } from "./light.ts";
 import { parseColor } from "./material.ts";
 import { whenSeen } from "./seen.ts";
+import { levelBy, onControls } from "./switch.ts";
 
 export type StartUp = "fade" | "bulb" | "neon";
 
@@ -158,6 +159,85 @@ export function elementStart(
     },
     stop() {
       unwatch?.();
+      face?.cancel();
+    },
+  };
+}
+
+/** An element's light, on a switch (`by`), with a start-up (`raw`), or both. */
+export const lightOf = (
+  el: HTMLElement | SVGElement,
+  by: string | undefined,
+  raw: string | undefined,
+  wake: () => void,
+  dims = true,
+): ElementStart =>
+  by === undefined
+    ? elementStart(el, raw ?? "", wake, dims)
+    : switchedLight(el, by, raw, wake, dims);
+
+/** How long a light without a start-up takes to its new level, ms. */
+const SWITCH_MS = 120;
+
+/**
+ * An element that is a light, on a switch (data-light-switch). Its start-up
+ * (`raw`, if it has one) plays each time it is switched on, and its face is
+ * as lit as its light.
+ */
+function switchedLight(
+  el: HTMLElement | SVGElement,
+  by: string,
+  raw: string | undefined,
+  wake: () => void,
+  dims: boolean,
+): ElementStart {
+  let from = 0;
+  let to = 0;
+  let turned = Number.NEGATIVE_INFINITY;
+  let start: ElementStart | null = null;
+  let face: Animation | undefined;
+  const power = (now: number) =>
+    from + (to - from) * Math.min(Math.max((now - turned) / SWITCH_MS, 0), 1);
+  const look = (k: number) => ({
+    ...(dims && { filter: `brightness(${FACE + (1 - FACE) * k})` }),
+    "--penumbra-lit": k,
+  });
+  const set = (next: number, now: number, at: number) => {
+    // A start-up brings it up from nothing by itself.
+    const strikes = to === 0 && next > 0 && raw !== undefined;
+    from = strikes ? next : at;
+    to = next;
+    turned = now;
+    if (next === 0 || strikes) {
+      start?.stop();
+      start = null;
+    }
+    const was = face;
+    face = el.animate?.([look(from), look(to)], { duration: SWITCH_MS, fill: "forwards" });
+    was?.cancel();
+    // Full on, the page's own look is back.
+    if (next === 1) face?.finished.then((f) => f.cancel()).catch(() => {});
+    if (strikes) start = elementStart(el, raw, wake, dims);
+  };
+  const first = levelBy(by);
+  set(first, Number.NEGATIVE_INFINITY, first);
+  const stop = onControls(() => {
+    const next = levelBy(by);
+    if (next === to) return;
+    const now = performance.now();
+    set(next, now, power(now));
+    wake();
+  });
+  return {
+    raw: `${raw} ${by}`,
+    level: (now) => power(now) * (start?.level(now) ?? 1),
+    color: (rgb, k) => start?.color(rgb, k) ?? rgb,
+    begin: (now) => start?.begin(now),
+    // (One frame past the end: its last step is to be drawn.)
+    busy: (now) => now - turned < SWITCH_MS + 40 || (start?.busy(now) ?? false),
+    stop() {
+      stop();
+      start?.stop();
       face?.cancel();
     },
   };

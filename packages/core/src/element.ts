@@ -15,6 +15,8 @@
  *   theme       "light" | "dark" | "auto" | "page"   → setTheme
  *   quality     "low" | "medium" | "high" | "auto"   → setQuality
  *   night       0..1 (present but empty: 1)          → setNight (eased)
+ *   night-switch  a selector: the page's switch for the room's light.
+ *               On, it is day; off, `night` (default 1). A slider: between
  *   preset      a preset name (presets.ts)           → setPreset (eased)
  *   gloss       0..1, the page's gloss               → setFloor({ gloss })
  *   transition  ms: ease `night`, `preset` and `lights` changes (default 0)
@@ -45,6 +47,7 @@ import { PenumbraLightElement } from "./light-element.ts";
 import { PRESET_NAMES, type PresetName } from "./presets.ts";
 import type { Quality } from "./quality.ts";
 import { createScene, type Scene, type SceneOptions } from "./scene.ts";
+import { levelBy, onControls } from "./switch.ts";
 import type { ThemeOption } from "./theme.ts";
 
 /** The tag `define()` (and the import) registers. */
@@ -75,6 +78,7 @@ export class PenumbraSceneElement extends Base {
     "theme",
     "quality",
     "night",
+    "night-switch",
     "preset",
     "gloss",
     "transition",
@@ -82,6 +86,7 @@ export class PenumbraSceneElement extends Base {
 
   #scene: Scene | null = null;
   #lights: readonly LightInput[] | null = null;
+  #unwire: (() => void) | null = null;
 
   /** The live scene while connected, else null. */
   get scene(): Scene | null {
@@ -110,6 +115,20 @@ export class PenumbraSceneElement extends Base {
     return { duration: Number.isFinite(ms) && ms > 0 ? ms : 0 };
   }
 
+  /** `night` as it is now: less the light its switch lets in. Null: not given. */
+  #night(): number | null {
+    const by = this.getAttribute("night-switch");
+    const night = unit(this.getAttribute("night"), 1);
+    if (!by) return night;
+    this.#unwire ??= onControls(() => {
+      const now = this.#night();
+      if (now !== null && now !== this.#shown) this.#scene?.setNight(now, this.#ease());
+      this.#shown = now;
+    });
+    return (night ?? 1) * (1 - levelBy(by));
+  }
+  #shown: number | null = null;
+
   /** The scene's options from the attributes and `lights`, as of now. */
   #options(): SceneOptions {
     const options: SceneOptions = { root: this };
@@ -117,7 +136,8 @@ export class PenumbraSceneElement extends Base {
     if (t) options.theme = t;
     const q = quality(this.getAttribute("quality"));
     if (q) options.quality = q;
-    const n = unit(this.getAttribute("night"), 1);
+    const n = this.#night();
+    this.#shown = n;
     if (n !== null) options.night = n;
     const p = preset(this.getAttribute("preset"));
     if (p) options.preset = p;
@@ -148,6 +168,8 @@ export class PenumbraSceneElement extends Base {
   disconnectedCallback(): void {
     this.#scene?.destroy();
     this.#scene = null;
+    this.#unwire?.();
+    this.#unwire = null;
   }
 
   attributeChangedCallback(name: string, old: string | null, value: string | null): void {
@@ -171,9 +193,13 @@ export class PenumbraSceneElement extends Base {
           if (q) scene.setQuality(q);
         }
         break;
-      case "night": {
-        const n = value === null ? 0 : unit(value, 1);
-        if (n !== null) scene.setNight(n, this.#ease());
+      case "night":
+      case "night-switch": {
+        // (A `night` that isn't a number changes nothing.)
+        if (name === "night" && value !== null && unit(value, 1) === null) break;
+        const n = this.#night() ?? 0;
+        this.#shown = n;
+        scene.setNight(n, this.#ease());
         break;
       }
       case "preset": {

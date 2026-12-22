@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { dimmed, levelOf, lightFrom } from "./light-element.ts";
+import { dimmed, lightFrom } from "./light-element.ts";
+import { levelOf } from "./switch.ts";
 
 const attributes = (o: Record<string, string>) =>
   Object.entries(o).map(([name, value]) => ({ name, value }));
