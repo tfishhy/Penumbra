@@ -50,7 +50,9 @@ test("it goes round clockwise, once in the time given", async ({ page }) => {
   for (let i = 0; i < 9; i++) {
     await advance(page, 500);
     const sides = (await samplePixels(page, SIDES)).map(luma);
-    expect(Math.max(...sides)).toBeGreaterThan(Math.min(...sides) + 40);
+    // (Where it starts depends on when the page did. At a corner two sides
+    // share it, and the brighter is 38 to 55 over the darkest; else 80 up.)
+    expect(Math.max(...sides)).toBeGreaterThan(Math.min(...sides) + 25);
     brightest.push(sides.indexOf(Math.max(...sides)));
   }
   // Each step is to the same side or the next one, and it comes round.
