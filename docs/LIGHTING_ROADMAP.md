@@ -1473,13 +1473,37 @@ decision: the lighting follows a dialog into the top layer (as a manual popover:
   - **Test:** `top-layer.spec.ts`: a button's shadow on a dialog, scrolled too, and on a popover over that dialog (none before); the page after closing is the same picture to the byte; focus, clicks and Escape as ever; taller cards don't show through; an unlit dialog is left alone.
 - [x] **45.2 A page that rests.** Lights that began to come on before WebGPU was ready were driven by a frame loop of the scene's own, which nothing stopped once the renderer had taken over: the page redrew at every frame for good.
   - **Test:** `idle.spec.ts`: no frame in two seconds once the lights are on (61 before). `light-churn.spec.ts` had timed out on it in CI.
-- [ ] **45.3 At rest everywhere.** Count the frames each page of the site draws while nothing on it moves, with WebGPU and without, and the CPU time of the ones that never rest by design.
-- [ ] **45.4 Dialogs without WebGPU, and in the worker.** Their faces have shadows but no pools of light. See what can follow them there: the fallback's layers blend with the page, which the top layer doesn't allow.
+- [x] **45.3 At rest everywhere.** Count the frames each page of the site draws while nothing on it moves, with WebGPU and without, and the CPU time of the ones that never rest by design.
+  - **Done:** 18 pages, both ways, 2.5 s each: none, but on the two with a light that moves (a candle, a loading bar). Main thread at rest: 0.1 to 0.3 ms a second.
+- [x] **45.4 Dialogs without WebGPU, and in the worker.**
+  - **Done:** in the worker as on the main thread. Without WebGPU a dialog keeps its shadows and an even face. decision: left so. The fallback's layers blend with the page, which works only outside the top layer, and an evenly lit dialog reads well.
+  - **Test:** `top-layer.spec.ts`, in a worker too.
 - [x] **45.5 Room in the core.** Zoom, right to left and dialogs had taken it to 30.99 KB of 31.
   - **Done:** the haze passes (`haze-gpu.ts`) and the masks' atlas (`mask-atlas.ts`) load with their shaders: 30.70 KB.
   - **Test:** four pages with haze and icons, before and after: no pixel differs.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 44. Next: Phase 45, first open item. Notes:
+### Checkpoint: Phase 45
+
+- Unit: core 631, MCP 57; lint and types clean. Core and renderer 30.70 KB gzip with WebGPU.
+- No ADR. api.md and troubleshooting.md updated.
+
+## Phase 46 — Pages as people build them
+
+Plan: the engine was tried on its own pages, whose colours are hex, whose theme is set through the API, and which are built from the source. A page made with Tailwind 4 has every colour in `oklch()` and its theme in a class on `<html>`: there, dark pages counted as white and coloured lights shone white. And what people install is the published build, which nothing had run in a browser.
+
+- [x] **46.1 Colours in any notation.** On the page and in lights.
+  - **Done:** rgb() and hex are read as before; the browser reads all others, one painted pixel per colour, once.
+  - **Test:** `colours.spec.ts`: a page and its lights in `color()` are within 2 levels of the same in `rgb()`, with WebGPU, in a worker and without (73, 73 and 32 before).
+- [x] **46.2 A theme in a class on `<html>`.** Seen at once, or at the end of the colours' transition.
+  - **Test:** `colours.spec.ts`: switched, the page is what it is when it starts dark (15 levels off before).
+- [x] **46.3 The published build in a browser.** Two colours in a light, and `chase`, had never worked in it: they were put into the shaders by replacing a piece of text, which the build's shorter names had changed.
+  - **Done:** a stand-in function, as for every other part that loads later. The names are shorter again (0.17 KB). Four pages before and after: no pixel differs; GPU p50 462 and 444 ms, against 481 and 473 (software, n=100, medium).
+  - **Test:** `published.spec.ts`: two colours, and every part that loads later, from `packages/core/dist`, without a warning.
+- [ ] **46.4 `var()` in a light's colour.** `data-light="var(--brand)"`, and `color="var(--brand)"` on `<penumbra-light>`: a light in the page's own colour, that follows its theme.
+- [ ] **46.5 The theme the page is in.** `theme: "auto"` follows the system; a page with a switch of its own needs the lights to follow what it shows.
+- [ ] **46.6 A Tailwind page, start to finish.** Its utilities (`shadow-lg`, `ring`, `backdrop-blur`, `dark:`) beside the engine's shadows: what doubles up, and what the guide should say.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 45. Next: Phase 46, first open item. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on 5285807; the runs after it failed on one test that counted the wrong file and on a benchmark judged on five frames, both fixed in cbf5907.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `vite preview` refuses a second server for one project: serve another build from a second checkout.
@@ -1824,3 +1848,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 45.1 · lit dialogs and popovers: the lighting follows them into the top layer.
 - 2026-12-22 · 45.2 · a page with a start-up never came to rest; found by a test that timed out in CI. `quiet` in the tests now waits for frames that ask for new shaders.
 - 2026-12-22 · 45.5 · room in the core: 30.99 to 30.70 KB.
+- 2026-12-22 · 45.3, 45.4 · pages at rest counted; dialogs in the worker.
+- 2026-12-22 · 46.1 to 46.3 · colours in any notation, themes in a class, and lights of two colours in the published build, where they had never worked.

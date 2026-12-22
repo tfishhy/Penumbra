@@ -269,6 +269,8 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         // just removed, so the target no longer matches). data-material,
         // class, style and hidden restyle the target and its subtree only
         // (sibling and :has() selectors aside: see refresh()).
+        if (r.target === document.documentElement && r.target !== root)
+          return r.attributeName === "style" ? "ignore" : "all";
         return r.attributeName?.startsWith("data-depth") ||
           r.attributeName?.startsWith("data-light") ||
           r.attributeName === "data-backlight" ||
@@ -343,6 +345,11 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     mutations.observe(document.head, { subtree: true, childList: true, characterData: true });
   }
 
+  // The page's theme is often a class or an attribute of <html>, over the root.
+  // (Its inline style is left out: the engine writes variables there.)
+  const { documentElement } = document;
+  if (root !== documentElement) mutations.observe(documentElement, { attributes: true });
+
   // Size changes of the root (content reflow) and of each lit element.
   const resizes = new ResizeObserver(markDirty);
   resizes.observe(root);
@@ -362,11 +369,14 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
   document.fonts?.addEventListener("loadingdone", onFonts);
   // So does what a fade out ends with: `visibility: hidden` or `display:
   // none` after a delay is not there yet when the class that asks for it is.
-  const onLoadish = (e: Event) =>
-    e.target instanceof HTMLLinkElement ||
-    /^(visib|disp)/.test((e as TransitionEvent).propertyName ?? "")
-      ? markRescan()
-      : markDirty();
+  const onLoadish = (e: Event) => {
+    const { target } = e;
+    const faded = (e as TransitionEvent).propertyName ?? "";
+    if (target instanceof HTMLLinkElement || /^(visib|disp)/.test(faded)) markRescan();
+    // The colours it is lit by, or the page's own.
+    else if (/color$/.test(faded) && containsLit(target as Node)) markRescanIn(target as Node);
+    else markDirty();
+  };
   const capture = { capture: true, passive: true } as const;
   for (const type of ["load", "transitionend", "animationend"]) {
     document.addEventListener(type, onLoadish, capture);
@@ -909,9 +919,6 @@ function parseRadius(css: string): CornerRadius {
 /** An element's opaque background colour, or null if it has none (or is see-through). */
 function backgroundOf(el: Element | null): [number, number, number] | null {
   if (!el) return null;
-  const css = getComputedStyle(el).backgroundColor;
   // Transparent (or mostly): the page shows what's behind it.
-  const alpha = /rgba?\([^)]*,\s*([\d.]+)\)/.exec(css)?.[1];
-  if (css === "transparent" || (alpha !== undefined && Number(alpha) < 0.5)) return null;
-  return parseColor(css);
+  return parseColor(getComputedStyle(el).backgroundColor, 0.49);
 }

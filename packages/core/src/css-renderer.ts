@@ -29,6 +29,7 @@ import {
   MATERIALS,
   parseColor,
   parseUnit,
+  rgbaOf,
   shadowOpacity,
 } from "./material.ts";
 import type { Quality } from "./quality.ts";
@@ -653,12 +654,11 @@ const REFLECT_BLUR = 0.35;
  * with no background (nothing to reflect) or a flat one.
  */
 export function cssReflection(gap: number, gloss: number, background: string): string | null {
-  // Computed colours are rgb()/rgba(); another space (oklch…) is skipped.
-  const c = /^rgba?\(/.test(background) ? (background.match(/[\d.]+/g)?.map(Number) ?? []) : [];
-  const [r = 0, g = 0, b = 0] = c;
-  const alpha = c.length >= 4 ? (c[3] ?? 1) : 1;
-  const a = (gloss * REFLECT_MAX * alpha) / (1 + gap / REFLECT_FADE);
-  if (!(gap > 0) || c.length < 3 || a < 0.005) return null;
+  const c = rgbaOf(background);
+  if (!c) return null;
+  const [r, g, b] = c.map((v) => Math.round(v * 255));
+  const a = (gloss * REFLECT_MAX * c[3]) / (1 + gap / REFLECT_FADE);
+  if (!(gap > 0) || a < 0.005) return null;
   const blur = 2 * (1 + REFLECT_BLUR * gap);
   return `0 ${round(REFLECT_DROP * gap)}px ${round(blur)}px rgb(${r} ${g} ${b} / ${Math.round(a * 1000) / 1000})`;
 }
@@ -1578,11 +1578,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   let pageDark = 0;
   let pageRgb: Rgb = [1, 1, 1];
   const readPage = () => {
-    const css = (el: Element) => getComputedStyle(el).backgroundColor;
-    const bg = [document.body, document.documentElement]
-      .map((el) => (el ? css(el) : ""))
-      .find((c) => c && !/rgba\(.*,\s*0\)|transparent/.test(c));
-    const [r, g, b] = parseColor(bg) ?? [1, 1, 1];
+    const css = (el: Element | null) => el && parseColor(getComputedStyle(el).backgroundColor);
+    const [r, g, b] = css(document.body) ?? css(document.documentElement) ?? [1, 1, 1];
     pageRgb = [r, g, b];
     const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
     const t = Math.min(Math.max((y - 0.15) / 0.35, 0), 1);
@@ -1830,6 +1827,21 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       "data-light-hover",
     ],
   });
+  // A theme switched by a class or an attribute of the page's (its colour may
+  // take a transition to get there).
+  const onTheme = (e?: unknown) => {
+    const { target, propertyName = "color" } = (e ?? {}) as Partial<TransitionEvent>;
+    if (target && target !== document.body && target !== document.documentElement) return;
+    const was = `${pageRgb}`;
+    if (/color$/.test(propertyName)) readPage();
+    if (`${pageRgb}` === was) return;
+    write();
+    writeNight();
+  };
+  const themes = new MutationObserver(() => onTheme());
+  for (const el of [document.documentElement, document.body])
+    if (el) themes.observe(el, { attributes: true });
+  document.addEventListener("transitionend", onTheme, { passive: true });
   scan();
   findLights();
   write();
@@ -1899,6 +1911,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       alive = false;
       halos?.destroy();
       observer.disconnect();
+      themes.disconnect();
+      document.removeEventListener("transitionend", onTheme);
       resizes.disconnect();
       window.removeEventListener("resize", relayout);
       window.removeEventListener("scroll", onScroll);

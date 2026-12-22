@@ -425,32 +425,67 @@ export function packMaterials(): Float32Array<ArrayBuffer> {
 export const colorsIn = (value: string): string[] =>
   (value.match(/[^\s(]+(\([^)]*\))?/g) ?? []).slice(0, 2);
 
+// Colours in any other notation, as the browser itself reads them: one pixel
+// painted in each. (A page's computed styles say oklch() where its stylesheet
+// does.) Kept, for lights that change at every frame.
+const painted = new Map<string, number[]>();
+let pixel: OffscreenCanvasRenderingContext2D | null | undefined;
+function paint(css: string): number[] {
+  let c = painted.get(css);
+  if (c) return c;
+  pixel ??=
+    typeof OffscreenCanvas === "undefined"
+      ? null
+      : new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
+  if (!pixel) return [];
+  // What isn't a colour leaves the last one in place.
+  pixel.fillStyle = "#0000";
+  pixel.fillStyle = css;
+  pixel.clearRect(0, 0, 1, 1);
+  pixel.fillRect(0, 0, 1, 1);
+  const [r = 0, g = 0, b = 0, a = 0] = pixel.getImageData(0, 0, 1, 1).data;
+  c = [r, g, b, a / 255];
+  if (painted.size > 999) painted.clear();
+  painted.set(css, c);
+  return c;
+}
+
 /**
- * Parse a CSS colour as computed styles report it ("rgb(…)", "rgba(…)",
- * also "#rgb"/"#rrggbb" for light colours given in JS) to linear-ish 0..1
- * RGB, or null if it isn't one of those forms or is fully transparent.
- * (Exact colour-space handling isn't worth a dependency here: highlights
- * only need the hue.)
+ * A CSS colour as [red, green, blue, opacity], 0..1, or null if it isn't one.
+ * The forms computed styles mostly report ("rgb(…)", "rgba(…)") and hex are
+ * read here; all others (a name, hsl(), oklch(), color-mix()…) by the
+ * browser, so only in one.
  */
-export function parseColor(css: string | null | undefined): [number, number, number] | null {
-  if (!css) return null;
+export function rgbaOf(css: string): [number, number, number, number] | null {
   const s = css.trim().toLowerCase();
   const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/.exec(s)?.[1];
   if (hex) {
     const full = hex.length === 3 ? [...hex].map((c) => c + c).join("") : hex;
     const n = Number.parseInt(full, 16);
-    return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+    return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, 1];
   }
-  const fn = /^rgba?\(([^)]*)\)$/.exec(s)?.[1];
-  if (!fn) return null;
   // Both "r, g, b, a" and the modern "r g b / a" syntax.
+  const fn = /^rgba?\(([\d.\s,/]+%?)\)$/.exec(s)?.[1];
   const parts = fn
-    .split(/[\s,/]+/)
-    .filter(Boolean)
-    .map(Number.parseFloat);
+    ? fn
+        .split(/[\s,/]+/)
+        .filter(Boolean)
+        .map((v) => Number.parseFloat(v) / (v.endsWith("%") ? 100 : 1))
+    : paint(s);
   const [r, g, b, a = 1] = parts;
-  if (r === undefined || g === undefined || b === undefined || parts.some(Number.isNaN))
-    return null;
-  if (a <= 0) return null;
-  return [r / 255, g / 255, b / 255];
+  if (r === undefined || g === undefined || b === undefined) return null;
+  return [r / 255, g / 255, b / 255, a];
+}
+
+/**
+ * A CSS colour as 0..1 RGB, or null if it isn't one or is no more opaque than
+ * `least`. (Linear-ish: exact colour-space handling isn't worth a dependency
+ * here, since highlights only need the hue.)
+ */
+export function parseColor(
+  css: string | null | undefined,
+  least = 0,
+): [number, number, number] | null {
+  const c = css ? rgbaOf(css) : null;
+  return c && c[3] > least ? [c[0], c[1], c[2]] : null;
 }
