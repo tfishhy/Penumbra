@@ -42,6 +42,10 @@ export default defineConfig({
             "--use-angle=vulkan",
             "--use-vulkan=swiftshader",
             "--use-webgpu-adapter=swiftshader",
+            // Coloured edges on letters, which some machines' fonts have and
+            // only where nothing is blended over the page: comparing a page
+            // with and without its lighting compared those.
+            "--disable-lcd-text",
           ],
         },
       },

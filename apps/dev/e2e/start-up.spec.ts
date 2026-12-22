@@ -60,7 +60,8 @@ for (const [kind, ms] of [
     const falls = levels.filter((l, i) => i > 0 && l < (levels[i - 1] ?? 0) - 4).length;
     expect(falls > 0).toBe(kind === "neon");
     // On, it costs nothing more: no frame is drawn for it.
-    await advance(page, 100);
+    // (Past the one that draws the whole canvas once an animation rests.)
+    await advance(page, 400);
     const frames = await framesDrawn(page);
     await advance(page, 1000);
     expect(await framesDrawn(page)).toBe(frames);
