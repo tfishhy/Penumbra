@@ -15,7 +15,14 @@ const SHADOW: [number, number] = [400, 146]; // above the Profile card: the lamp
 
 async function sample(page: import("@playwright/test").Page, path: string) {
   await waitForScene(page, path);
-  // No pointer move: the page's cursor light stays off (16.2 tests it).
+  // The page's cursor light has to be off (16.2 tests it). No pointer moves
+  // here, but the browser remembers where an earlier test left it and tells a
+  // new page (tutorial-sun.spec.ts): so it is sent away.
+  await page.evaluate(() =>
+    document.documentElement.dispatchEvent(
+      new PointerEvent("pointerleave", { pointerType: "mouse" }),
+    ),
+  );
   // The lamp's colour compiles after the first frames: on a slow host a
   // fixed wait sampled the page before it.
   await quiet(page);
