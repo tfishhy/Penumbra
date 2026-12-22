@@ -1792,9 +1792,11 @@ Plan: 60.3 found one effect that a page went on paying for once it had used it. 
 
 - [x] **62.1 A dialog that fades in.** Shoelace's and Material's dialogs, tried open: no shadow of their own, and the button on them cast its shadow as if they weren't there. Their panel is at opacity 0 when they open, and was passed over for good; what dims the page behind Material's is larger than its panel, and that is painted by a `::before`.
   - **Test:** `components.spec.ts`, "a dialog's panel that fades in". Tried on the two libraries themselves, with WebGPU and without: cards, buttons, chips, fields, a menu, both dialogs.
+  - A drawer and a `<sl-details>` are right as well.
+- [ ] **62.2 A list that opens out of a component.** The list of an `<sl-select>` is in its shadow root, and only the field is marked: on an open list that covers a lit card, that card's shadow shows. A second box of a component, drawn over the page while it is open, could be lit at the height of a menu (16).
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phase 61 and 62.1. Next: what else a design system draws that is missing (tabs, tooltips, drawers), or plan Phase 63. Notes:
-- Read CI for the last commit on `main` first. The full browser suite passed on b4e20e6.
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phase 61 and 62.1. Next: 62.2, then plan Phase 63. Notes:
+- Read CI for the last commit on `main` first. The full browser suite passed on a41266a.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `vite preview` refuses a second server for one project: serve another build from a second checkout.
 - Tests under a held clock must await `scene.settled()` after a change that needs new code or shaders: those arrive in real time.
