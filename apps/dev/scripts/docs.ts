@@ -219,6 +219,7 @@ copyFileSync(join(repo, "packages", "core", "llms.txt"), join(app, "public", "ll
 const urls = [
   "",
   "gallery.html",
+  "lamps.html",
   "directions.html",
   ...PAGES.map(([, slug]) => `docs/${slug}.html`),
 ];

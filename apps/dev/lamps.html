@@ -3,25 +3,53 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Penumbra · lamps to copy</title>
-    <style>
-      :root { color-scheme: light dark; }
-      :root[data-theme="light"] { color-scheme: light; }
-      :root[data-theme="dark"] { color-scheme: dark; }
-      body { margin: 0; background: light-dark(#f1eee8, #121217); color: light-dark(#23232b, #e4e4ec);
-        font: 15px/1.5 system-ui, sans-serif; }
-      main { max-width: 640px; margin: 0 auto; padding: 40px 24px 120px; }
-      section { padding: 56px 0; }
-      h2 { margin: 0 0 4px; font: 600 15px/1.4 system-ui, sans-serif; }
-      #status { display: block; padding: 0 24px 16px; font-size: 12px; opacity: 0.6; }
-      section > p { margin: 0 0 28px; opacity: 0.75; }
-    </style>
+    <title>Lamps to copy | Penumbra</title>
+    <meta name="description" content="Five small lamps for HTML pages, live: a neon sign, a neon word, a picture light, a light that follows your reading, and cards that light up. Copy the markup and CSS." />
+    <link rel="icon" type="image/svg+xml" href="./penumbra.svg" />
+    <link rel="canonical" href="https://tfishhy.github.io/Penumbra/lamps.html" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Penumbra" />
+    <meta property="og:title" content="Lamps to copy | Penumbra" />
+    <meta property="og:description" content="Five small lamps for HTML pages, live, with the markup and CSS to copy." />
+    <meta property="og:url" content="https://tfishhy.github.io/Penumbra/lamps.html" />
+    <meta property="og:image" content="https://tfishhy.github.io/Penumbra/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300;6..72,400;6..72,500&family=Hanken+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+    />
+    <link rel="stylesheet" href="/src/home.css" />
+    <link rel="stylesheet" href="/src/lamps.css" />
   </head>
   <body>
-    <!-- Lamps to copy (roadmap 36.2): src/design-lamps.ts in penumbra-light is
-         the source. ?lamp=<id> shows one, ?theme=dark or light picks a theme. -->
-    <main></main>
-    <output id="status" data-state="starting"></output>
+    <!-- src/design-lamps.ts in penumbra-light is the source of what is here.
+         ?lamp=<id> shows one, ?theme=dark or light picks a theme. -->
+    <header class="nav">
+      <a class="brand" href="./" aria-label="Penumbra home"
+        ><span class="mark" aria-hidden="true"></span>Penumbra</a
+      >
+      <nav aria-label="Site">
+        <a href="./">Home</a>
+        <a href="gallery.html">Gallery</a>
+        <a href="directions.html">Directions</a>
+        <a href="docs/install.html">Docs</a>
+      </nav>
+      <a class="nav-gh" href="https://github.com/tfishhy/Penumbra">GitHub ↗</a>
+    </header>
+    <main class="section">
+      <h1>Lamps to copy</h1>
+      <p class="sub">Small pieces of HTML with a light in them. Without Penumbra they are plain, working markup. One or two on a page is enough.</p>
+      <div class="lamps-bar">
+        <fieldset class="moods" aria-label="Theme">
+          <button type="button" data-theme-is="light">☀ Light</button>
+          <button type="button" data-theme-is="dark">☾ Dark</button>
+        </fieldset>
+        <output id="status" data-state="starting" class="mono faint">starting</output>
+      </div>
+      <div id="lamps"></div>
+    </main>
     <script type="module" src="/src/lamps.ts"></script>
   </body>
 </html>
