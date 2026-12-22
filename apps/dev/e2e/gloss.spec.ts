@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { samplePixels, waitForScene } from "./pixels.ts";
+import { drawn, samplePixels, waitForScene } from "./pixels.ts";
 
 // A reflective floor (roadmap 13.2). On a glossy page a raised element
 // shows a faint mirror image just below its outline; off, nothing changes.
@@ -25,15 +25,16 @@ test("a glossy page reflects a raised element just below it", async ({ page }) =
   ];
   const far: [number, number] = [640, 790];
   const [matteBelow = [], matteFar = []] = await samplePixels(page, [below, far]);
+  // `drawn`: the reflection's shader loads and compiles on first use.
   const set = (gloss: number) =>
-    page.evaluate((g) => {
-      (window as unknown as { penumbra: Scene }).penumbra.setFloor({ gloss: g });
-    }, gloss);
+    drawn(page, () =>
+      page.evaluate((g) => {
+        (window as unknown as { penumbra: Scene }).penumbra.setFloor({ gloss: g });
+      }, gloss),
+    );
   await set(1);
-  await page.waitForTimeout(1200);
   const [glossBelow = [], glossFar = []] = await samplePixels(page, [below, far]);
   await set(0);
-  await page.waitForTimeout(800);
   const [backBelow = []] = await samplePixels(page, [below]);
   test.info().annotations.push({
     type: "gloss",
@@ -63,10 +64,11 @@ test("a lamp over a glossy page leaves a soft bright patch below it", async ({ p
   const sheen: [number, number] = [lamp.x, lamp.y + 120];
   const far: [number, number] = [640, 790];
   const [matteSheen = [], matteFar = []] = await samplePixels(page, [sheen, far]);
-  await page.evaluate(() => {
-    (window as unknown as { penumbra: Scene }).penumbra.setFloor({ gloss: 1 });
-  });
-  await page.waitForTimeout(1200);
+  await drawn(page, () =>
+    page.evaluate(() => {
+      (window as unknown as { penumbra: Scene }).penumbra.setFloor({ gloss: 1 });
+    }),
+  );
   const [glossSheen = [], glossFar = []] = await samplePixels(page, [sheen, far]);
   test.info().annotations.push({
     type: "lamp sheen",
@@ -94,13 +96,12 @@ test("a text-shaped heading reflects its letters, not a plate", async ({ page })
     Math.round(box.y + box.height * 0.22),
   ];
   const [matte = []] = await samplePixels(page, [above]);
-  await page.evaluate(() => {
-    (window as unknown as { penumbra: Scene }).penumbra.setFloor({ gloss: 0.8 });
-  });
-  // The reflection's shader loads on first use: wait for it, then for
-  // frames drawn with it (slow on a loaded software renderer).
-  await expect.poll(() => reflect.length, { timeout: 30_000 }).toBeGreaterThan(0);
-  await page.waitForTimeout(2500);
+  await drawn(page, () =>
+    page.evaluate(() => {
+      (window as unknown as { penumbra: Scene }).penumbra.setFloor({ gloss: 0.8 });
+    }),
+  );
+  expect(reflect.length).toBeGreaterThan(0); // its shader did load
   const [glossy = []] = await samplePixels(page, [above]);
   test.info().annotations.push({
     type: "letters",

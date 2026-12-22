@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { samplePixels, waitForScene } from "./pixels.ts";
+import { drawn, samplePixels, waitForScene } from "./pixels.ts";
 
 // Night and glare (roadmap 9.2, 9.3). Night: a room lit only by its lamps.
 // Away from every lamp the page falls to near-black; in a lamp's pool it
@@ -26,12 +26,15 @@ test("night: far from the lamp the room is dark, in its pool the page keeps its 
   const far: [number, number] = [1270, 790];
   const [dayPool = [], dayFar = []] = await samplePixels(page, [pool, far]);
   // The lamp alone (the lab's sky would fill the dark in: see the next test).
-  await page.evaluate(([x, y]) => {
-    const scene = (window as unknown as { penumbra: Scene }).penumbra;
-    scene.setLights([{ type: "point", x, y, height: 220, size: 40, radius: 1100, strength: 0.7 }]);
-    scene.setNight(1);
-  }, pool);
-  await page.waitForTimeout(800);
+  await drawn(page, () =>
+    page.evaluate(([x, y]) => {
+      const scene = (window as unknown as { penumbra: Scene }).penumbra;
+      scene.setLights([
+        { type: "point", x, y, height: 220, size: 40, radius: 1100, strength: 0.7 },
+      ]);
+      scene.setNight(1);
+    }, pool),
+  );
   const [nightPool = [], nightFar = []] = await samplePixels(page, [pool, far]);
   test.info().annotations.push({
     type: "night",
@@ -54,16 +57,20 @@ test("night fill: a sky light keeps the dark readable, and moonlight lights a da
   const lamp = { type: "point", x: -400, y: -400, height: 200, radius: 600, strength: 0.5 };
   // Encoded (sRGB) value of the page, averaged over its channels.
   const encoded = (c: number[]) => ((c[0] ?? 0) + (c[1] ?? 0) + (c[2] ?? 0)) / 765;
-  await page.evaluate(() => (window as unknown as { penumbra: Scene }).penumbra.setLights([]));
-  await page.waitForTimeout(800);
+  await drawn(page, () =>
+    page.evaluate(() => (window as unknown as { penumbra: Scene }).penumbra.setLights([])),
+  );
   const day = encoded((await samplePixels(page, [at]))[0] ?? []);
   const light = async (lights: object[]) => {
-    await page.evaluate((ls) => {
-      const scene = (window as unknown as { penumbra: Scene }).penumbra;
-      scene.setLights(ls);
-      scene.setNight(1);
-    }, lights);
-    await page.waitForTimeout(800);
+    // Night's shading is loaded and compiled at its first use: on a slow host
+    // that outlasted a fixed wait, and "dark" was sampled in daylight.
+    await drawn(page, () =>
+      page.evaluate((ls) => {
+        const scene = (window as unknown as { penumbra: Scene }).penumbra;
+        scene.setLights(ls);
+        scene.setNight(1);
+      }, lights),
+    );
     return encoded((await samplePixels(page, [at]))[0] ?? []);
   };
   const dark = await light([lamp]);

@@ -1076,6 +1076,12 @@ decision: the visible fault first (27.1), then the budget a phone misses (27.2, 
   - First lit frame on `/fixture.html`: 668 ms against 683 locally. On a slow phone connection (150 ms, 1.6 Mbit/s) 1511 against 1372: one round trip more, over the 5 % aimed for. See the Log.
   - **Test:** `lazy.spec.ts` "a page on the fallback never downloads the WebGPU renderer", "a WebGPU renderer that fails to load leaves the page to the fallback"; `compact.test.ts`, `robustness.test.ts`. Pages built from the published files match the source build exactly (eleven pages: every optional shader, and the fallback).
 
+### Checkpoint: Phase 27
+
+- Full browser suite on CI: after 27.2 and 27.3, every test passed but one, `night.spec.ts` "night fill": it sampled the dark page before night's shader had compiled. That file and `gloss.spec.ts` now wait for the frame (`drawn`) rather than a fixed time, and pass with those shaders held back for 3 s. After 27.4: 68 tests near the change locally; the full suite is CI's run of the commit that added this line.
+- Unit: core 484, MCP 43, bench 8; lint and types clean. Core and renderer 30.20 KB gzip with WebGPU, 18.45 without (budget 31).
+- ADR 0042; HOW_IT_WORKS, REBRIEF, performance.md, api.md and llms.txt updated. Owner check added.
+
 (Phase 28 was done on a branch at the same time as Phase 26 and merged after it, so it is finished while Phase 27 is still open.)
 
 ## Phase 28 — Lighting that keeps up with a fast scroll, and designing with light
@@ -1114,7 +1120,12 @@ decision: room first, since 29.2 needs it; then what the owner sees while scroll
   - **Done:** `scripts/compact.ts` takes them out after the build and moves the source maps to match; 30.89 → 29.81 KB. decision: this before splitting `dom-sync.ts`, since it takes nothing from anyone. An app that bundles Penumbra already lost the whitespace, so there the size is unchanged; what gets smaller is the file served from npm or a CDN. A full minify would save 3 KB but drops the `@__PURE__` marks bundlers need.
   - **Test:** `compact.test.ts`: template literals and marks survive, and a mapping still points at its source after the move. Every file in `dist` parses.
 - [ ] **29.2 A screen-fixed layer.** Fixed casters and viewport-fixed lights drawn on a second canvas fixed to the screen, only on pages that have them. Test: a fixed header's shadow stays within 1 px of it in the same task as a scroll (today it moves with the page until the next frame).
-  - Before starting: the lights combine (k = 1 − Σ w·(1 − v) / (1 + Σ w), so each fills the others' shadows), so a fixed element's shadow can't be cut out and drawn alone on a second canvas: over a page already in shade it would darken twice. Work out what the second canvas draws where both have something (a ratio of the two results, drawn as a multiply, is one way) and check it against today's single image first.
+  - What the two canvases draw (worked out 2026-12-22, not built). The lights combine (each fills the others' shadows), so a fixed element's shadow can't be drawn alone on top: over a page already in shade it would darken twice.
+    - **Page canvas, A:** the scene without the fixed elements, and nothing where one of them is the top surface (else a card's shadow scrolling under a header is drawn on the header, and the second canvas could only darken it further). It no longer depends on the viewport, so a touch screen can skip frames again.
+    - **Fixed canvas, B:** only as large as the fixed elements' influence boxes. Each pixel works out today's full result F and A's result, and draws what turns one into the other: with "over" out = rgb + page · (1 − a), 1 − a = k_F(1 − L_F) / (k_A(1 − L_A)) and rgb = L_F − L_A(1 − a). Taking light away only ever makes k smaller, so the ratio is ≤ 1 and can be drawn; clamp rgb at 0.
+    - That argument holds for fixed *elements*. A light fixed to the viewport (the cursor) also fills other shadows, where the ratio passes 1, so leave those lights in A for now.
+    - B shades twice per pixel at full resolution: for a header and its shadow (about 15 % of the screen) that is roughly one more shading pass. Measure it on the bench page with a fixed header before deciding whether it needs a low-resolution pass too.
+    - At rest A and B together must match today's image within 2 levels: write that test first.
 - [x] **29.4 The same contrast check on any page, from the terminal.** `npx penumbra-light check <url>` opens a page that runs Penumbra, compares each line of text with the lighting on and off, and lists what was readable and no longer is.
   - **Done:** it uses the project's own Playwright (its browser, else an installed Chrome or Edge), so the package gains no dependency. decision: it checks a page that already runs Penumbra; lighting a page that doesn't is `preview_depth`. The measuring code moved from the MCP package to `design-look.ts`, used by both.
   - **Test:** `check-page.spec.ts`: the flashlight scenario has text in the dark (exit 2; 17 of 23 lines, "Rye loaf" 12.3:1 → 1.6:1), the index page is all readable (0), a page with no scene says so (1).
@@ -1122,8 +1133,19 @@ decision: room first, since 29.2 needs it; then what the owner sees while scroll
   - **Done:** the paste is shown in a frame of its own (`directions-page.html`) whose content policy allows only this site's script files, so neither scripts nor event handlers in it run. decision: a policy the browser enforces rather than cleaning the HTML ourselves.
   - **Test:** `directions.spec.ts` "a pasted page is lit, and nothing in it runs": the card gets its height and shadow; a script in the head, one in the body, `onload` and `onerror` all stay silent.
 
-Handoff (2026-12-21): Phase 26 and its checkpoint are done (ADR 0040). Phase 27: 27.1 is done; next 27.2. Phase 29: 29.2 is left. Notes:
-- Full browser suite on the merged code (2 workers): 276 of 281 passed in 52 min. The five: `home` (three scenes on one software GPU), `temperature` and `caustics` (a fixed wait), alpha icons and quality auto (load); see the Log.
+## Phase 30 — The first light sooner, and more to design with
+
+Plan: Phase 27 left the renderer's file one round trip behind the core on a slow connection (30.1). Then the design tools: a direction in a brand's own colour (30.2), and a saved lighting brief that the checker can hold a page to (30.3).
+
+decision: the wait first, since every page with WebGPU has it; then what helps people and assistants make a page that looks like theirs.
+
+- [ ] **30.1 The renderer's file before the scene is made.** An app often creates its scene late (after React mounts, after its data arrives), and only then is the renderer asked for. Ask for it, and for the GPU, when the core is first imported in a browser with WebGPU, unless the page is on the fallback; check that a page which imports Penumbra and never creates a scene isn't worse off. Test: with `createScene` called 500 ms after the import, the file is requested before the call; first lit frame on a slow connection (150 ms, 1.6 Mbit/s) within 5 % of 1372 ms in that case.
+- [ ] **30.2 A direction in your own colour.** `composeDirection` takes an accent colour and gives the direction's coloured lights that hue, keeping their brightness and what the light is (a window stays daylight; the sign on the street takes the colour). Also in the terminal, the MCP tool and `/directions.html`. Test: every direction with six accents passes the critique and leaves no text under 4.5:1 in the preview.
+- [ ] **30.3 A brief the checker reads.** The skill keeps decisions in `LIGHTING.md`. Give it a small fixed part (the source, the heights by role, the colours) that `npx penumbra-light check` compares with the page: a card at a height the brief doesn't have, a second light source, a colour from nowhere. Test: a page that follows its brief is clean; one change of each kind is reported by name.
+
+Handoff (2026-12-22): Phase 27 and its checkpoint are done (ADR 0042). Next: 29.2 (its item says what the two canvases draw), then Phase 30. Notes:
+- To judge a change that should not alter the picture, build the pages before and after, serve both, and compare screenshots pixel by pixel at `quality=medium`, once `#status` says ready and the fade is over. Four pages matched while icons had holes: include one with an icon on a card.
+- Software timings vary by 15 % from run to run: alternate the two builds and take medians.
 - Build before any browser test (they run on the built pages), and run the full suite from a second checkout (`git worktree`, its own `PW_PORT`) so work can go on in the first. Use no other browser meanwhile.
 - CI is the full browser run now (six machines, ~15 minutes): run the tests near a change locally, push, and read CI. Pushing again cancels the run in progress.
 - Two sessions ran at once on 2026-12-21 and did three items twice. Push a "Work in progress" commit when a phase starts, not when it ends, and look at every recent branch (`git for-each-ref --sort=-committerdate refs/remotes`), not only `main`.
