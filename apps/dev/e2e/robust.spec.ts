@@ -59,6 +59,43 @@ test("an element cut by a scroll box is square where it is cut", async ({ page }
   expect(Math.abs(lum(corner ?? []) - lum(face ?? []))).toBeLessThan(6);
 });
 
+test("what a card clips casts its shadow on the card only", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=sun&theme=light&haze=0");
+  // A high button at the lower edge of a card that clips: its shadow would
+  // reach the page far under the card's own.
+  const put = (overflow: string) =>
+    drawn(page, () =>
+      page.evaluate((overflow) => {
+        const stage = document.querySelector<HTMLElement>(".stage");
+        if (!stage) return;
+        stage.className = "stage";
+        stage.innerHTML = `<div id="clip" data-depth="6" style="position:absolute;left:200px;top:200px;width:300px;height:200px;background:#fff;overflow:${overflow}">
+          <div id="b" data-depth="40" style="position:absolute;left:100px;top:80px;width:180px;height:60px;background:#fff"></div></div>`;
+        const { penumbra } = window as unknown as { penumbra: { setLights(l: object[]): void } };
+        penumbra.setLights([
+          { type: "directional", angle: 90, elevation: 45, strength: 0.7, softness: 0.05 },
+        ]);
+      }, overflow),
+    );
+  /** How much darker the page is beside the card, level with the button and not. */
+  const beside = async () => {
+    const [card, b] = [await box(page, "#clip"), await box(page, "#b")];
+    const [at, off, on, face] = await samplePixels(page, [
+      [card.right + 16, b.cy],
+      [card.right + 16, card.y + 30],
+      [b.right + 10, b.cy],
+      [card.x + 30, card.y + 30],
+    ]);
+    return [lum(off ?? []) - lum(at ?? []), lum(face ?? []) - lum(on ?? [])];
+  };
+  await put("visible");
+  expect((await beside())[0]).toBeGreaterThan(40);
+  await put("hidden");
+  const [outside, inside] = await beside();
+  expect(Math.abs(outside ?? 99)).toBeLessThan(3);
+  expect(inside).toBeGreaterThan(40); // on the card it is still there
+});
+
 test("a scroll box's content keeps its shadows when the box scrolls", async ({ page }) => {
   await waitForScene(page, "/robust.html");
   await page.waitForTimeout(600);

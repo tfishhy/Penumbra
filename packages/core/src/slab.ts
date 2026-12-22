@@ -29,6 +29,11 @@ export interface Slab {
    */
   fixed?: boolean;
   /**
+   * It is in a box that clips, itself a slab: the height of that. Nothing
+   * lower gets its shadow, as CSS would clip it. Whole px. Default 0.
+   */
+  floor?: number | undefined;
+  /**
    * The most the overlay may lighten this slab's top (0..1, default 1: no
    * limit), so its own text stays readable (contrast.ts, roadmap 9.1). The
    * DOM sync sets it from the element's text and surface colours.
@@ -160,8 +165,9 @@ export const SLAB_FLOATS = 16;
  * Pack slabs into the GPU layout. Per slab, four vec4f:
  *
  *   [0..3]   centre.x, centre.y, halfWidth, halfHeight
- *   [4..7]   radius, z, fixed + 2 × glow cap (0 or 1, plus the cap in
- *            1/255 steps; slabCenter and slabGlowCap in common.wgsl),
+ *   [4..7]   radius, z, fixed + 2 × glow cap + 512 × floor (0 or 1, the
+ *            cap in 1/255 steps, px; slabCenter and slabGlowCap in
+ *            common.wgsl, visibility in shadows.wgsl),
  *            opacity
  *   [8..11]  albedo r, g, b, material slot (table index + 16 × knobs;
  *            packMaterialSlot in material.ts)
@@ -208,7 +214,8 @@ export function packSlabs(
     // The glow cap rides on the fixed flag: fixed + 2 × (cap in 255ths),
     // exact in a float. The default, 255 (cap 1), is no limit.
     const cap = Math.round(Math.min(Math.max(s.glowCap ?? 1, 0), 1) * 255);
-    data[o + 6] = (s.fixed ? 1 : 0) + 2 * cap;
+    // The floor goes over both, in steps of 512 (whole px).
+    data[o + 6] = (s.fixed ? 1 : 0) + 2 * cap + 512 * (s.floor ?? 0);
     const material = s.material ?? 0;
     data[o + 7] = opacityOf(s) * (s.opacity ?? 1);
     const [r, g, b] = s.albedo ?? [1, 1, 1];

@@ -242,8 +242,9 @@ fn visibility(p: vec2f, z: f32, tile: u32, l: Light, lp: vec2f, owner: i32) -> v
   for (var i = 0u; i < count; i++) {
     let index = tileSlabs[tile * MAX_PER_TILE + i];
     let s = slab(index);
-    if (s.params.y <= z || i32(index) == owner) {
-      continue; // level with or below the receiver (or the light itself)
+    if (s.params.y <= z || i32(index) == owner || z < floor(s.params.z / 512.0)) {
+      continue; // level with or below the receiver, or the light itself, or
+      // in a box that clips it, and the receiver is lower than that: outside
     }
     var sh = castShadow(s, l, z, lp);
     if (TILT && slabs[index].look.z >= 2.0) {

@@ -228,7 +228,7 @@ fn rotatedExtent(s: Slab, h: vec2f) -> vec2f {
 // contrast (src/contrast.ts): packed as 2 × the cap in 255ths on top of the
 // fixed flag (packSlabs). 1 = no limit.
 fn slabGlowCap(s: Slab) -> f32 {
-  return floor(s.params.z * 0.5) / 255.0;
+  return (floor(s.params.z * 0.5) % 256.0) / 255.0;
 }
 
 fn lookOf(i: u32) -> Look {

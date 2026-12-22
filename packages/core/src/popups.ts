@@ -45,6 +45,9 @@ export interface Standing {
   z: number;
   fixed: boolean;
   sticky: boolean;
+  clippers: readonly Element[];
+  /** Set by raise: the height of the lit element that clips it, or 0. */
+  floor?: number | undefined;
 }
 
 export interface Popups {
@@ -241,6 +244,17 @@ export function createPopups(
   // shadows ran across it. It stands over the highest that can pass there,
   // and does so all the time: its shadow doesn't jump as they come and go.
   const raise = (all: readonly Standing[]) => {
+    lift(all);
+    // What a lit box clips has its shadow in there only, as in CSS: it casts
+    // none on what is lower than the box, which is what is outside of it.
+    const byEl = new Map(all.map((e) => [e.el, e]));
+    for (const e of all) {
+      const on = e.on && byEl.get(e.on);
+      const clips = on && e.clippers.some((c) => on.el.contains(c));
+      e.floor = clips ? Math.max(Math.floor(on.z + (higher.get(on.el) ?? 0)), 0) : on?.floor;
+    }
+  };
+  const lift = (all: readonly Standing[]) => {
     higher = new Map();
     if (!all.some((e) => e.fixed || e.sticky)) return;
     // The highest first: the search ends at the first that passes under it.

@@ -93,6 +93,10 @@ describe("fixed flag", () => {
     expect(packSlabs([{ ...slab, fixed: true }])[6]).toBe(511);
     expect(packSlabs([{ ...slab, glowCap: 0.2 }])[6]).toBe(2 * 51);
     expect(packSlabs([{ ...slab, fixed: true, glowCap: 0.2 }])[6]).toBe(2 * 51 + 1);
+    // And over both, the height below which it casts nothing (a box that clips).
+    expect(packSlabs([{ ...slab, fixed: true, glowCap: 0.2, floor: 10 }])[6]).toBe(
+      5120 + 2 * 51 + 1,
+    );
   });
 });
 

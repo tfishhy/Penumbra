@@ -95,6 +95,8 @@ interface Entry {
    * entirely: content scrolled out of a scroll box casts no shadow.
    */
   clippers: Element[];
+  /** The height of the lit element that clips it (popups.ts), or 0. */
+  floor?: number | undefined;
   /** One of its clippers can scroll: re-read it when a scroll box scrolls. */
   scrolls: boolean;
   /** Inside content-visibility: auto: it has no box while the browser skips that. */
@@ -765,6 +767,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       height,
       radius,
       z: zNow(e),
+      floor: e.floor,
       fixed,
       material: e.material,
       albedo: e.albedo,
