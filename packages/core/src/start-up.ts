@@ -84,6 +84,8 @@ const FACE = 0.35;
 const faceFrames = (kind: StartUp): Keyframe[] =>
   Array.from({ length: 41 }, (_, i) => ({
     filter: `brightness(${(FACE + (1 - FACE) * startLevel(kind, (i / 40) * START_MS[kind])).toFixed(3)})`,
+    // The halo's, where CSS draws it (css-glow.ts).
+    "--penumbra-lit": startLevel(kind, (i / 40) * START_MS[kind]),
   }));
 
 /** The start-up of an element that is a light (data-light-start). */

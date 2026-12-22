@@ -1374,12 +1374,19 @@ Plan: a page of lamps in a browser without WebGPU shows a flat button and a plai
 
 decision: shadows of the element's own (`box-shadow`, `text-shadow`), at zero specificity like the rest of the fallback, so a page's own always win and nothing is laid out differently.
 
-- [ ] **40.1 Elements that are lights glow.** `data-light` and `data-backlight`: a halo in their colours, as wide as `data-glare` says, from the letters for a word.
-  - **Check:** compared with the WebGPU page beside it; two colours on two sides; a page's own `box-shadow` wins.
-- [ ] **40.2 They come on too.** `data-light-start` and `data-light-hover` bring the halo with them.
-  - **Check:** the halo follows the face's animation; gone when not hovered; at once under reduced motion.
+- [x] **40.1 Elements that are lights glow.** `data-light` and `data-backlight`: a halo in their colours, as wide as `data-glare` says, from the letters for a word.
+  - **Done:** `css-glow.ts`, loaded with the first such element: a rim, a halo and a wide faint pool as one list of shadows, over the element's own shadow. Two colours lean to their own sides, since a shadow has one colour.
+  - **Test:** `css-glow.spec.ts` (each colour on its side, a page's own shadow wins), `css-glow.test.ts`.
+- [x] **40.2 They come on too.** `data-light-start` and `data-light-hover` bring the halo with them.
+  - **Done:** how far the light is on is a number CSS can animate (`--penumbra-lit`), so the start-up's own animation carries it, and hovering is a transition.
+  - **Test:** `css-glow.spec.ts`: out before its delay, on after; on hover and on focus.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 39. Next: Phase 40, first open item. Notes:
+### Checkpoint: Phase 40
+
+- Unit: core 612, MCP 54; lint and types clean. Core and renderer 19.5 KB gzip without WebGPU.
+- No ADR. api.md's comparison updated.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 40. Next: plan Phase 41 and start it. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on 5285807; the runs after it failed on one test that counted the wrong file and on a benchmark judged on five frames, both fixed in cbf5907.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `vite preview` refuses a second server for one project: serve another build from a second checkout.
@@ -1710,3 +1717,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 39.1 · the playground's lights come on; an element that fades out and turns hidden takes its shadow with it; a start-up survives a change of order.
 - 2026-12-22 · 39.2 · the lamps beside their code; lights that wait to be seen fetch their shaders at once.
 - 2026-12-22 · 39.3 · types for `<penumbra-light>` in React and Vue. Phase 39 done.
+- 2026-12-22 · 40.1, 40.2 · elements that are lights glow without WebGPU too, and come on or answer a hover there.

@@ -98,6 +98,8 @@ test("without WebGPU its face still comes on, and is left alone", async ({ page 
       const el = document.querySelector(".sign") as HTMLElement;
       return [getComputedStyle(el).filter, el.getAnimations().length];
     });
+  // Its value says `view`: it waits, dimmed, until half of it is on screen.
+  await page.evaluate(() => document.querySelector(".sign")?.scrollIntoView({ block: "center" }));
   await expect.poll(face, { timeout: 15_000 }).toEqual(["none", 0]);
 });
 

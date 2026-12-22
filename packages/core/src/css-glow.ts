@@ -1,0 +1,148 @@
+// Elements that are lights, without WebGPU: they can't light the page there,
+// but the halo round the element itself is most of what makes it look
+// switched on. Loaded by css-renderer.ts with the first one. Each gets its
+// halo as a custom property, a list of shadows, which the stylesheet's
+// box-shadow (a word's text-shadow) begins with.
+import { type ElementStart, elementStart } from "./start-up.ts";
+
+const LIGHTS = "[data-depth]:is([data-light], [data-backlight], [data-light-hover])";
+const HALO = "--penumbra-light";
+/** How far a light is on, 0..1: animated as it comes on (start-up.ts), or by hovering. */
+const LIT = "--penumbra-lit";
+/** A light without a glare still glows a little. */
+const PLAIN = 0.3;
+
+const RULES = `@property ${LIT} { syntax: "<number>"; inherits: false; initial-value: 1; }
+:where([data-light-hover]:not([data-light], [data-backlight])) { ${LIT}: 0; transition: ${LIT} 0.18s; }
+:where([data-light-hover]):is(:focus-visible, :active) { ${LIT}: 1; }
+@media (hover: hover) { :where([data-light-hover]):hover { ${LIT}: 1; } }
+@media (prefers-reduced-motion: reduce) { :where([data-light-hover]) { transition: none; } }`;
+
+/** `value`'s colours: one or two, each a word with or without brackets. */
+export const colorsIn = (value: string): string[] =>
+  (value.match(/[^\s(]+(\([^)]*\))?/g) ?? []).slice(0, 2);
+
+const at = (color: string, share: number) =>
+  `color-mix(in srgb, ${color} calc(var(${LIT}) * ${Math.round(share * 100)}%), transparent)`;
+
+/**
+ * The halo as a list of shadows. `glare` is data-glare's: how strong, how far
+ * its halo spreads (px). For a box: a tight rim (none for a backlight, which
+ * is under it) in a wide halo. Two colours each lean to their own side. For
+ * letters: round each stroke, and a halo as tall as they are. Last, wide and
+ * faint, the light it would throw on the page around it.
+ */
+export function haloOf(
+  colors: readonly string[],
+  glare: readonly number[],
+  kind: "box" | "behind" | "letters",
+): string {
+  const [first = "transparent", second = first] = colors;
+  const between = first === second ? first : `color-mix(in srgb, ${first}, ${second})`;
+  const k = Math.min(Math.max(glare[0] ?? PLAIN, 0), 1);
+  const size = Math.max(glare[1] ?? 60, 4);
+  const two = first !== second;
+  // Two colours share the middle: each gives a little less.
+  const share = two ? 0.75 : 1;
+  const lean = two ? 1 : 0;
+  const pool = (x: number, color: string) =>
+    `${Math.round(x * size)}px 0 ${Math.round(2.6 * size)}px ${at(color, 0.3 * share)}`;
+  const pools = [pool(-lean, first), ...(two ? [pool(lean, second)] : [])];
+  if (kind === "letters")
+    return [
+      `0 0 0.06em ${at(between, k)}`,
+      `${-0.12 * lean}em 0 0.22em ${at(first, k * share)}`,
+      ...(two ? [`0.12em 0 0.22em ${at(second, k * share)}`] : []),
+      `0 0 ${size}px ${at(between, 0.6 * k)}`,
+      ...pools,
+    ].join(", ");
+  const halo = (x: number, color: string) =>
+    `${Math.round(0.3 * x * size)}px 0 ${size}px ${Math.round(size / 8)}px ${at(color, 0.8 * k * share)}`;
+  return [
+    ...(kind === "box" ? [`0 0 12px 1px ${at(between, k)}`] : []),
+    halo(-lean, first),
+    ...(two ? [halo(lean, second)] : []),
+    ...pools,
+  ].join(", ");
+}
+
+export interface CssGlow {
+  destroy(): void;
+}
+
+/** Keeps the halos of `root`'s lights as they are in the markup. */
+export function createCssGlow(root: Element): CssGlow {
+  const style = document.createElement("style");
+  style.dataset.penumbraFallback = "glow";
+  style.textContent = RULES;
+  document.head.append(style);
+  const starts = new Map<HTMLElement, ElementStart | null>();
+
+  const scan = () => {
+    const now = new Set(
+      [...(root.matches(LIGHTS) ? [root] : []), ...root.querySelectorAll(LIGHTS)].filter(
+        (el): el is HTMLElement => el instanceof HTMLElement,
+      ),
+    );
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    for (const [el, start] of starts)
+      if (!now.has(el)) {
+        start?.stop();
+        el.style.removeProperty(HALO);
+        starts.delete(el);
+      }
+    for (const el of now) {
+      const { light, backlight, lightHover, lightStart, glare, emission, depthShape } = el.dataset;
+      const value = light ?? backlight ?? lightHover ?? "";
+      const colors = colorsIn(value);
+      if (!colors.length) colors.push(emission || getComputedStyle(el).backgroundColor);
+      const halo = haloOf(
+        colors,
+        glare?.trim() ? glare.trim().split(/\s+/).map(Number) : [],
+        depthShape === "text"
+          ? "letters"
+          : light === undefined && backlight !== undefined
+            ? "behind"
+            : "box",
+      );
+      if (el.style.getPropertyValue(HALO) !== halo) el.style.setProperty(HALO, halo);
+      const was = starts.get(el);
+      if (was?.raw === lightStart && starts.has(el)) continue;
+      was?.stop();
+      if (lightStart === undefined || still) starts.set(el, null);
+      else {
+        const begin = () => start.begin(performance.now());
+        const start = elementStart(el, lightStart, begin);
+        starts.set(el, start);
+        begin();
+      }
+    }
+  };
+  const observer = new MutationObserver(scan);
+  observer.observe(root, {
+    subtree: true,
+    childList: true,
+    attributeFilter: [
+      "data-depth",
+      "data-depth-shape",
+      "data-light",
+      "data-backlight",
+      "data-light-hover",
+      "data-light-start",
+      "data-glare",
+      "data-emission",
+    ],
+  });
+  scan();
+  return {
+    destroy() {
+      observer.disconnect();
+      style.remove();
+      for (const [el, start] of starts) {
+        start?.stop();
+        el.style.removeProperty(HALO);
+      }
+      starts.clear();
+    },
+  };
+}

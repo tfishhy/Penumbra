@@ -662,6 +662,10 @@ export function cssReflection(gap: number, gloss: number, background: string): s
   return `0 ${round(REFLECT_DROP * gap)}px ${round(blur)}px rgb(${r} ${g} ${b} / ${Math.round(a * 1000) / 1000})`;
 }
 
+/** An element that is a light, and its halo (css-glow.ts): over its shadow, which it outshines. */
+const LIGHT = ":is([data-light], [data-backlight], [data-light-hover])";
+const HALO = `var(--penumbra-light, ${NO_SHADOW}), `;
+
 /** Materials that let light through: their shadows need their own rules. */
 const TRANSMISSIVE = MATERIAL_NAMES.filter((name) => lightThrough(MATERIALS[name]) > 0);
 
@@ -676,6 +680,7 @@ export function fallbackStylesheet(
   lights: readonly Light[],
   glow: number,
   glossy = false,
+  shining = false,
 ): string {
   // With lamps on, each element's own lamp shadow goes first in its list;
   // on a glossy page its reflection (cssReflection) goes over everything,
@@ -689,6 +694,12 @@ export function fallbackStylesheet(
     '@property --penumbra-lamp { syntax: "*"; inherits: false; }',
     ...(glossy ? ['@property --penumbra-reflection { syntax: "*"; inherits: false; }'] : []),
     `:where([data-depth]) { box-shadow: ${lamp}var(--penumbra-shadow, ${NO_SHADOW}); }`,
+    ...(shining
+      ? [
+          '@property --penumbra-light { syntax: "*"; inherits: false; }',
+          `:where([data-depth]${LIGHT}) { box-shadow: ${HALO}${lamp}var(--penumbra-shadow, ${NO_SHADOW}); }`,
+        ]
+      : []),
   ];
   const depths = new Set<string>();
   const special: [string, (typeof TRANSMISSIVE)[number]][] = [];
@@ -709,9 +720,10 @@ export function fallbackStylesheet(
   // and sky layers (they have no spread, so they are valid text-shadows);
   // the lit edge is an inset box-shadow and has no text equivalent.
   for (const depth of depths) {
-    rules.push(
-      `:where([data-depth="${depth}"][data-depth-shape="text"]) { box-shadow: none; text-shadow: ${cssShadow(Number(depth), 1, lights, null, false)}; }`,
-    );
+    const shadow = cssShadow(Number(depth), 1, lights, null, false);
+    const letters = `[data-depth="${depth}"][data-depth-shape="text"]`;
+    rules.push(`:where(${letters}) { box-shadow: none; text-shadow: ${shadow}; }`);
+    if (shining) rules.push(`:where(${letters}${LIGHT}) { text-shadow: ${HALO}${shadow}; }`);
   }
   for (const [depth, material] of special) {
     const opacity = 1 - lightThrough(MATERIALS[material]);
@@ -723,9 +735,12 @@ export function fallbackStylesheet(
     // Last, at the same (zero) specificity: emissive elements keep their
     // shadow and add the glow (its colour is set per element).
     const size = round(GLOW_PX * glow);
-    rules.push(
-      `:where([data-depth][data-material="emissive"]) { box-shadow: ${lamp}var(--penumbra-shadow, ${NO_SHADOW}), 0 0 ${size}px ${round(size / 6)}px var(--penumbra-glow, transparent); }`,
-    );
+    const list = `${lamp}var(--penumbra-shadow, ${NO_SHADOW}), 0 0 ${size}px ${round(size / 6)}px var(--penumbra-glow, transparent)`;
+    rules.push(`:where([data-depth][data-material="emissive"]) { box-shadow: ${list}; }`);
+    if (shining)
+      rules.push(
+        `:where([data-depth][data-material="emissive"]${LIGHT}) { box-shadow: ${HALO}${list}; }`,
+      );
   }
   return rules.join("\n");
 }
@@ -1560,7 +1575,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   // --penumbra-shadow, which beats the zero-specificity rule.
   const stained = new Set<HTMLElement>();
   const write = () => {
-    const text = fallbackStylesheet(pairs.values(), lights, glow, gloss > 0);
+    const text = fallbackStylesheet(pairs.values(), lights, glow, gloss > 0, !!halos);
     if (style.textContent !== text) style.textContent = text;
     const now = new Set<HTMLElement>();
     for (const e of lit) {
@@ -1757,15 +1772,46 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     relayout();
   };
 
-  const observer = new MutationObserver(scan);
   let alive = true;
+  // Elements that are lights glow (css-glow.ts), loaded with the first.
+  let halos: import("./css-glow.ts").CssGlow | null = null;
+  let halosLoading = false;
+  const findLights = () => {
+    if (
+      halosLoading ||
+      !document.querySelector("[data-light], [data-backlight], [data-light-hover]")
+    )
+      return;
+    halosLoading = true;
+    import("./css-glow.ts").then(
+      (m) => {
+        if (!alive) return;
+        halos = m.createCssGlow(root);
+        write();
+      },
+      (error: unknown) => console.warn("penumbra: the lights' glow failed to load", error),
+    );
+  };
+  const observer = new MutationObserver(() => {
+    scan();
+    findLights();
+  });
   observer.observe(root, {
     subtree: true,
     childList: true,
     attributes: true,
-    attributeFilter: ["data-depth", "data-material", "data-emission", "data-transmission"],
+    attributeFilter: [
+      "data-depth",
+      "data-material",
+      "data-emission",
+      "data-transmission",
+      "data-light",
+      "data-backlight",
+      "data-light-hover",
+    ],
   });
   scan();
+  findLights();
   write();
 
   return {
@@ -1831,6 +1877,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     refresh: scan,
     destroy() {
       alive = false;
+      halos?.destroy();
       observer.disconnect();
       resizes.disconnect();
       window.removeEventListener("resize", relayout);
