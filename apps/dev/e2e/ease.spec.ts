@@ -1,5 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { advance, type Rgb, samplePixels, waitForScene, waitForStillScene } from "./pixels.ts";
+import {
+  advance,
+  drawn,
+  type Rgb,
+  samplePixels,
+  waitForScene,
+  waitForStillScene,
+} from "./pixels.ts";
 
 // Roadmap 12.4: setNight and setLights with a duration ease from what is
 // shown to the new setting instead of cutting. "In between" is checked
@@ -101,8 +108,10 @@ test("under reduced motion the change is immediate", async ({ page }) => {
   await page.waitForTimeout(600);
   const far: [number, number][] = [[1200, 120]];
   const [day = 0] = (await samplePixels(page, far)).map(luma);
-  await page.evaluate(() => (window as unknown as Win).penumbra.setNight(1, { duration: 20000 }));
-  await page.waitForTimeout(1200);
+  // Once night's shader is there: well before the 20 s it was asked to take.
+  await drawn(page, () =>
+    page.evaluate(() => (window as unknown as Win).penumbra.setNight(1, { duration: 20000 })),
+  );
   const [after = 0] = (await samplePixels(page, far)).map(luma);
   test.info().annotations.push({ type: "night", description: `${day} → ${after}` });
   expect(after).toBeLessThan(day - 60);

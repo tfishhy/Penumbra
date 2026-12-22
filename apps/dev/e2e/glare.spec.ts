@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { drawn, type Rgb, samplePixels, waitForScene } from "./pixels.ts";
+import { drawn, quiet, type Rgb, samplePixels, waitForScene } from "./pixels.ts";
 
 // Roadmap 31.4: the glow of a light where it hangs: a small core, nearly
 // white, in a wide halo of the light's colour that deepens as it fades. In
@@ -146,4 +146,43 @@ test("text in the glow keeps 4.5:1, and a glowing element isn't ringed", async (
   expect(sum(further)).toBeLessThan(sum(rim));
   expect(sum(further)).toBeGreaterThan(80);
   expect(Math.abs(sum(further) - sum(diagonal))).toBeLessThan(12);
+});
+
+// Roadmap 37.1: a word that is a light glows from its letters.
+test("letters glow along their strokes, a box from its outline", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=spot&theme=dark&haze=0");
+  await drawn(page, () =>
+    page.evaluate(() => {
+      document.querySelector("#toolbar")?.remove();
+      const stage = document.querySelector<HTMLElement>(".stage");
+      if (stage) stage.className = "";
+      // Two bars with a wide gap, drawn as text: "I" twice in a heavy sans.
+      if (stage)
+        stage.innerHTML = `<h2 id="word" data-depth="8" data-depth-shape="text" data-light="#30ff90" data-glare="0.9 60" style="position:absolute;left:200px;top:200px;margin:0;color:#e8fff2;font:900 140px/1.2 Arial,sans-serif;white-space:pre">I    I</h2>`;
+      const { penumbra } = window as unknown as { penumbra: { setLights(l: object[]): void } };
+      penumbra.setLights([{ type: "ambient", strength: 0.2 }]);
+    }),
+  );
+  // The letters are drawn once their font is there, then the lighting again.
+  await quiet(page);
+  const box = await page.evaluate(() => {
+    const r = (document.querySelector("#word") as HTMLElement).getBoundingClientRect();
+    // Where the first letter's ink ends (its box is wider).
+    const ctx = document.createElement("canvas").getContext("2d") as CanvasRenderingContext2D;
+    ctx.font = "900 140px Arial, sans-serif";
+    const end = r.left + ctx.measureText("I").actualBoundingBoxRight;
+    return { y: r.top + r.height / 2, middle: r.left + r.width / 2, end };
+  });
+  const green = async (points: [number, number][]) =>
+    (await samplePixels(page, points)).map(([r, g]) => g - r);
+  const [beside = 0, near = 0, gap = 0] = await green([
+    [box.end + 3, box.y],
+    [box.end + 12, box.y],
+    [box.middle, box.y],
+  ]);
+  test.info().annotations.push({ type: "green", description: `${beside} ${near} ${gap}` });
+  console.log(beside, near, gap);
+  // Inside the word's box all three: only the letters tell them apart.
+  expect(beside).toBeGreaterThan(near + 10);
+  expect(near).toBeGreaterThan(gap + 5);
 });

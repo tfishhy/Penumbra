@@ -17,8 +17,18 @@
 //         the faint outer glow is the most saturated.
 //
 // Both only fall with r, so their sum has no ring.
+//
+// Letters that glow (an element that is a light and has a mask of its shape):
+// the core is their mask blurred by LETTER_GLOW and by three times that, each
+// a read of the mask's own blurred copies (maskCover), so it hugs each stroke
+// and gathers where strokes are close, as real tubes light each other. The
+// halo is that of a line through their middle, fainter: further away than the
+// letters are tall nobody can tell it from theirs, and from their box, level
+// all over it, it showed as a rectangle.
 const GLARE_WHITE = 1.6;
 const GLARE_HALO = 0.28; // light text on a dark page keeps 4.5:1 in it
+const LETTER_GLOW = 0.045; // σ of the tight one, of the box's height
+const LETTER_HALO = 0.5; // how bright the halo is beside a box's
 
 fn glareAt(l: Light, index: u32, p: vec2f, lp: vec2f, top: i32) -> Glare {
   let glow = lightShapes[index].glow;
@@ -27,19 +37,27 @@ fn glareAt(l: Light, index: u32, p: vec2f, lp: vec2f, top: i32) -> Glare {
   let g = lightGlare(l) * min(l.color.w, 1.0);
   var r2 = dot(p - lp, p - lp);
   let owner = lightOwner(index);
+  var letters = -1.0; // how much the letters glow at p; < 0: not letters
   if (owner >= 0) {
     // A glowing element glows from its outline, round corners and all.
     let s = slab(u32(owner));
     let local = toLocal(s, p - slabCenter(s));
     let sd = max(sdRoundedBox(local, s.rect.zw, cornerRadius(s, local)), 0.0);
     r2 = sd * sd;
+    if (FRAME && s.mask >= 0) {
+      let line = vec2f(max(abs(local.x) - max(s.rect.z - s.rect.w, 0.0), 0.0), local.y);
+      r2 = dot(line, line);
+      let sigma = LETTER_GLOW * 2.0 * s.rect.w;
+      letters = 0.5 * maskCover(s.mask, local, s.rect.zw, sigma)
+        + 1.0 * maskCover(s.mask, local, s.rect.zw, 3.0 * sigma);
+    }
   }
   let end = 8.0 * glow.y;
   if (g <= 0.0 || r2 >= end * end || (owner >= 0 && owner == top)) {
     // (Its own face is its light already, with a label on it.)
     return Glare(vec3f(0.0), vec3f(0.0));
   }
-  let core = exp(-r2 / (glow.x * glow.x));
+  let core = select(exp(-r2 / (glow.x * glow.x)), letters, letters >= 0.0);
   let edge = 1.0 - r2 / (end * end);
   let halo = pow(1.0 + r2 / (glow.y * glow.y), -glow.z) * edge * edge;
   let color = warmFade(l.color.rgb, lightWarmth(l), halo);
@@ -48,5 +66,6 @@ fn glareAt(l: Light, index: u32, p: vec2f, lp: vec2f, top: i32) -> Glare {
   // An element's face shows its colour, not white: nor does its rim, or it
   // would be a ring brighter than what glows.
   let source = select(l.color.rgb + GLARE_WHITE, 0.7 * l.color.rgb, owner >= 0);
-  return Glare(g * core * source, g * GLARE_HALO * halo * deep);
+  let far = select(1.0, LETTER_HALO, letters >= 0.0);
+  return Glare(g * core * source, g * GLARE_HALO * far * halo * deep);
 }

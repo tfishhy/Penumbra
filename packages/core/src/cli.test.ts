@@ -62,7 +62,7 @@ describe("penumbra-light check, directions and move", () => {
     expect(exec(["lamp", "sign"]).stdout).toContain('data-light-start="neon view"');
     const r = exec(["lamp", "torch"]);
     expect(r.status).toBe(1);
-    expect(r.stderr).toContain("sign, picture-light");
+    expect(r.stderr).toContain("sign, neon-word");
   });
 
   it("exits 0 on clean files and 1 on a missing path", () => {

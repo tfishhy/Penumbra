@@ -30,6 +30,19 @@ export const LAMPS: readonly Lamp[] = [
 }`,
   },
   {
+    id: "neon-word",
+    title: "Neon word",
+    says: "A short heading whose letters are the light. It strikes, then holds.",
+    html: `<h2 class="neon" data-depth="8" data-depth-shape="text"
+    data-light="#ff4fa0 #4f8bff" data-glare="0.8 60" data-light-start="neon view">Open late</h2>`,
+    css: `.neon {
+  width: fit-content;
+  margin: 0;
+  color: light-dark(#a01560, #ffe6f4);
+  font: 700 72px/1.2 system-ui, sans-serif;
+}`,
+  },
+  {
     id: "picture-light",
     title: "Picture light",
     says: "A slim bar over a picture or a quote, lighting it from above. It warms up like a bulb.",

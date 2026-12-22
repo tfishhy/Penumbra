@@ -18,6 +18,6 @@ describe("lamps to copy", () => {
   it("prints one with all a page needs, and names them when asked for another", () => {
     expect(lampCode("reading-line")).toContain('import "penumbra-light/element"');
     expect(lampCode("sign")).not.toContain("penumbra-light/element");
-    expect(() => lampCode("torch")).toThrow(/sign, picture-light/);
+    expect(() => lampCode("torch")).toThrow(/sign, neon-word/);
   });
 });

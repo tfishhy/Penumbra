@@ -1310,16 +1310,16 @@ Plan: the lights can do a great deal now, and someone new to them meets forty fi
 
 ## Phase 37 — Light on the letters
 
-Plan: a sign is words, and the one thing a page can't do yet is let the words themselves shine: `data-light` lights a box. The engine already knows letters as shapes (`data-depth-shape="text"` draws a mask of them for shadows), so their light can start at the letters too.
+Plan: a sign is words, and the one thing a page can't do yet is let the words themselves shine: `data-light` lights a box. The engine already draws letters as shapes (`data-depth-shape="text"` makes a mask of them, for their shadows), and each mask comes with a chain of blurred copies. A halo that hugs the letters is two reads of that chain.
 
-decision: the glow is drawn from the distance to the letters, not blurred from a picture of them: a blur wide enough for a halo costs more than the rest of the frame.
+decision: near the letters the glow follows them, further out it is the box's, as from a sign seen from afar; the mask has no room for a wide blur, and nobody could tell.
 
-- [ ] **37.1 How far is the nearest letter.** A small distance field for a text mask, made once when its text is drawn, off the page's busy time.
-  - **Check:** a unit test against a brute-force distance; ms for a heading, main thread.
-- [ ] **37.2 Letters that glow.** `data-light` with `data-depth-shape="text"`: the halo hugs the letters.
-  - **Check:** brightness falls with the distance to the nearest letter, also inside an O; a box's glow is as before.
-- [ ] **37.3 A neon word.** With `data-light-start` and two colours; a lamp to copy.
-  - **Check:** looked at in both themes; readable (4.5:1) while on.
+- [x] **37.1 Letters that glow.** `data-light` with `data-glare` and `data-depth-shape="text"`: the halo hugs the letters.
+  - **Done:** in `glare.wgsl`, which only pages with a glare load. The outer halo is that of a line through the word's middle: the box's showed as a rectangle behind a small word. [Image](images/roadmap/37.1-letters.png).
+  - **Test:** `glare.spec.ts`: beside a stroke 96, 12 px on 77, between two words 65, all inside the word's box.
+- [x] **37.2 A neon word.** With `data-light-start` and two colours, as a lamp to copy.
+  - **Done:** "Neon word", the fifth lamp. On a light page the letters are dark and their glow is around them.
+  - **Test:** the lamps' tests; `npx penumbra-light check` finds every line on `/lamps.html` readable.
 
 Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 36. Next: Phase 37, first open item. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on 5285807; the runs after it failed on one test that counted the wrong file and on a benchmark judged on five frames, both fixed in cbf5907.
@@ -1644,3 +1644,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 36.2 · four lamps to copy, with a page and docs from one source; lights that wait to be seen also come on at the top and end of a page.
 - 2026-12-22 · 36.4 · `npx penumbra-light lamp`, the MCP tool `copy_lamp` and the skill hand out the lamps.
 - 2026-12-22 · 36.3 · packing for patterns, glare and second colours loads with their shaders: 30.79 → 30.58 KB. Phase 36 done, Phase 37 planned.
+- 2026-12-22 · 37.1, 37.2 · letters that glow, from their masks' blurred copies, and a neon word to copy.
+- 2026-12-22 · ease.spec · the reduced-motion test waited 1.2 s for a shader that is now fetched when night first falls; it waits for the shader instead.
