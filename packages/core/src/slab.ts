@@ -170,7 +170,8 @@ export const SLAB_FLOATS = 16;
  *            common.wgsl, visibility in shadows.wgsl),
  *            opacity
  *   [8..11]  albedo r, g, b, material slot (table index + 16 × knobs;
- *            packMaterialSlot in material.ts)
+ *            packMaterialSlot in material.ts); how it leans rides on the colour (packLean in
+ *            tilt-gpu.ts)
  *   [12..15] cos(rotation) + 4·(mask slot + 1), sin(rotation),
  *            radii TL+TR, radii BR+BL
  *
@@ -222,22 +223,6 @@ export function packSlabs(
     data[o + 8] = r;
     data[o + 9] = g;
     data[o + 10] = b;
-    if (s.lean) {
-      // How it leans rides on them, in steps of 2 (leanOf in tilt.wgsl).
-      const [x = 0, y = 0, bend = 0, along = 0, slant] = s.lean;
-      data[o + 8] = r + 2 * Math.round(1024 + 1000 * x);
-      data[o + 9] = g + 2 * Math.round(1024 + 1000 * y);
-      data[o + 10] =
-        b +
-        2 +
-        2 *
-          Math.round(
-            (slant === undefined
-              ? Math.min(2e5 * bend, 1000)
-              : 1524 + 500 * Math.min(Math.max(slant, -1), 1)) +
-              2048 * along,
-          );
-    }
     data[o + 11] = packMaterialSlot(material, s.knobs);
     const angle = s.rotation ?? 0;
     data[o + 12] = Math.cos(angle) + (s.mask === undefined ? 0 : 4 * (s.mask + 1));

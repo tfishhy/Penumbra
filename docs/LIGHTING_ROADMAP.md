@@ -1849,13 +1849,14 @@ Plan: seen in 64.4. A button half out of a table that scrolls had round corners 
   - decision: one number for each element, over two others in `params.z`, not a clip rectangle, which would be four more floats in every shadow loop. It needs the box to have a `data-depth`, or to be in something that has. Beside the box, something as high as it still gets the shadow.
   - decision: for `overflow: hidden` too, as CSS does it, not only for what scrolls.
   - **Test:** `robust.spec.ts`, "what a card clips".
-- [ ] **65.3 Room in the core.** 0.01 KB left under the budget.
+- [x] **65.3 Room in the core.** 30.99 to 30.92 KB: how an element leans is packed by code that comes with the shader for it (`tilt-gpu.ts`).
+  - **Test:** `tilt-gpu.test.ts`; `tilt.spec.ts` passes as it was.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 to 63. So is Phase 64. Next: 65.3. Notes:
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 to 63. So is Phase 64. So are 65.1 to 65.3. Next: go on with Phase 65 or plan the next. Notes:
 - Read CI for the last commit on `main` first.
 - `popups.ts` marks what opens over the page and lifts bars over what scrolls under them. When a test finds something lit that it didn't mark, start there. Try a change to it on real libraries: a page for each with esbuild, outside of the repository, takes minutes.
 - `playwright test home` runs everything when the checkout is under `/home`: name files as `e2e/home.spec.ts`.
-- Nothing is half done. The core has 0.01 KB left under its budget, so room comes first (65.3).
+- Nothing is half done. The core has 0.08 KB left under its budget, so room comes first if the phase touches it.
 - What cost a lot to find on 2026-12-22: in WGSL `select()` runs both sides, so guard costly code with `if`; `gpu` in `stats()` is the last frame drawn, so change something before each reading; a page's canvas is not finished when its frame is counted (`quiet` and `advance` in `e2e/pixels.ts` wait for the GPU).
 - Try new work on real libraries, not only on test pages: Shoelace and Material showed most of the faults of Phases 54 and 62.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
@@ -2245,3 +2246,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · checkpoint: phase 64.
 - 2026-12-22 · 65.1 · what a scroll box cuts off is square there.
 - 2026-12-22 · 65.2 · the shadow of what a card clips stays on the card.
+- 2026-12-22 · 65.3 · room in the core.

@@ -351,6 +351,7 @@ export function createShadowPass(
   let longCode = false;
   let packBeam: PackBeam | null = null; // with the beams' shader
   let packExtras: PackExtras | null = null;
+  let packLean: typeof import("./tilt-gpu.ts").packLean | null = null; // with the shader for it
   let haze: Haze | null = null; // with its shader
   const withPack = (code: Promise<{ default: string }>) =>
     Promise.all([code, import("./pack-extras.ts")]).then(([shader, m]) => {
@@ -384,7 +385,13 @@ export function createShadowPass(
     night: extra(nightStub, () => import("./shaders/night.wgsl?raw")),
     reflect: extra(reflectStub, () => import("./shaders/reflect.wgsl?raw")),
     spot: extra(spotStub, () => import("./shaders/spot.wgsl?raw")),
-    tilt: extra(tiltStub, () => import("./shaders/tilt.wgsl?raw")),
+    tilt: extra(tiltStub, () =>
+      import("./tilt-gpu.ts").then((m) => {
+        packLean = m.packLean;
+        if (!destroyed) pass.setSlabs(lastSlabs);
+        return m;
+      }),
+    ),
     ends: extra(endsStub, () => withPack(import("./shaders/ends.wgsl?raw"))),
     mask: extra(maskStub, () => import("./shaders/mask.wgsl?raw")),
     matx: extra(matxStub, () => import("./shaders/matx.wgsl?raw")),
@@ -940,11 +947,12 @@ export function createShadowPass(
     });
   };
 
-  return {
+  const pass: ShadowPass = {
     setSlabs(slabs) {
       const grew = !slabBuffer || slabs.length > slabCapacity;
       ensureSlabCapacity(slabs.length);
       scratch = packSlabs(slabs, scratch);
+      packLean?.(slabs, scratch);
       // Element lights: re-packed only when one appears, moves or changes.
       lastSlabs = slabs;
       const lightsChanged = readElements();
@@ -1276,4 +1284,5 @@ export function createShadowPass(
       destroyed = true;
     },
   };
+  return pass;
 }
