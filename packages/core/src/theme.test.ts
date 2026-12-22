@@ -17,6 +17,11 @@ describe("adaptLights", () => {
     expect(adaptLights([sun, cursor, sky], { ...none, reducedMotion: true })).toEqual([sun, sky]);
   });
 
+  it("lights a tube all along instead of running, for reduced motion", () => {
+    const tube = resolveLight({ type: "tube", chase: 2 });
+    const [still] = adaptLights([tube], { moreContrast: false, reducedMotion: true });
+    expect(still).toMatchObject({ chase: 0, intensity: tube.intensity });
+  });
   it("stills flickering and pulsing lights for reduced motion", () => {
     const candle = { ...resolveLight({ type: "point" }), flicker: 0.5, pulse: 0.3 };
     expect(adaptLights([candle], { ...none, reducedMotion: true })).toEqual([

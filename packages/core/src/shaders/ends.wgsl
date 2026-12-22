@@ -1,4 +1,5 @@
-// Lights of two colours (`colorEnd`): appended once a page has one. Every
+// Lights that differ along their length, in colour (`colorEnd`) or because
+// one runs along them (`chase`): appended once a page has one. Every
 // loop over the lights then takes them from here (shadeCode in
 // shadow-pass.ts puts `lightAt(li, p)` for its `lights[li]`), so whatever a light does at p
 // (its pool, tint, highlight, glare, haze) is in its colour there.
@@ -18,12 +19,44 @@
 // The two are mixed as light, not as the numbers a screen is sent: those go
 // about with the square root of the light, so √((1 − t)·a² + t·b²). Mixed as
 // numbers, the middle of pink and blue would be darker than either.
+//
+// A running light: with s how far along the tube p is and h where the light
+// is now, b = fract(h − s) is how far behind it p lies, and the brightness
+// there CHASE_REST + (1 − CHASE_REST)·e^(−CHASE_TAIL·b), rising with a
+// Gaussian of σ = CHASE_NOSE ahead of it, where b comes round from 1. That is
+// wider by as much as p is away from the tube: light from the head reaches as
+// far ahead as aside, and without that it stopped at a straight wall across
+// the page. From the end of its reach on it is the mean over a run, so a page
+// that is only dimmed by the tube (its pool) doesn't waver.
 const END_AT = 0.65;
+const CHASE_REST = 0.12;
+const CHASE_TAIL = 4.5;
+const CHASE_NOSE = 0.018;
+const CHASE_MEAN = 0.335;
+
+fn chased(s: f32, away: f32, h: f32, reach: f32, long: f32) -> f32 {
+  let b = fract(h - s);
+  let ahead = (1.0 - b) / (CHASE_NOSE + 0.75 * away / long);
+  let nose = exp(-0.5 * ahead * ahead);
+  let k = mix(CHASE_REST, 1.0, max(exp(-CHASE_TAIL * b), nose));
+  return mix(k, CHASE_MEAN, smoothstep(0.75, 1.0, away / reach));
+}
 
 fn lightAt(i: u32, p: vec2f) -> Light {
   var l = lights[i];
   // 1 + the colour as one number, 0xrrggbb; 0: the light has one colour.
   let code = u32(lightShapes[i].glow.w);
+  let run = lightShapes[i].bar.w;
+  if (run >= 1.0 && lightShapes[i].spot.z <= 0.0 && lightShapes[i].spot.w == 0.0) {
+    let along = lightShapes[i].bar.xy;
+    let d = p - lightPos(l);
+    let s = saturate(0.5 + 0.5 * dot(d, along) / max(dot(along, along), 1e-6));
+    let away = distance(d, along * (2.0 * s - 1.0));
+    let k = chased(s, away, run - 1.0, select(600.0, l.params.w, l.params.w > 0.0),
+      2.0 * length(along));
+    l.color.w *= k;
+    l.params.y *= k;
+  }
   if (code == 0u) {
     return l;
   }

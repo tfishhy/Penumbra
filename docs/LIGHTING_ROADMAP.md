@@ -1424,7 +1424,26 @@ decision: a preview shows the lights on, whatever their entrance: it answers "ho
 - Unit: core 619, MCP 57; lint and types clean. Core and renderer 30.66 KB gzip with WebGPU, 19.64 without (budget 31).
 - No ADR. api.md, agents.md, the skill and the MCP README say thirteen.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 42. Next: plan Phase 43 and start it. Notes:
+## Phase 43 — A light that runs
+
+Plan: lights can flicker, breathe and come on, but not travel. On an LED strip, a theatre's marquee or a loading bar the light runs along. Every light is already asked for its colour at each point of the page (`lightAt`), so its brightness can depend on where along it that point is.
+
+decision: tubes only, one light running from the first end to the second and round again. Rows of bulbs that take turns are several lights with delays; that exists.
+
+- [x] **43.1 `chase` on a tube.** Seconds for one run: a bright head with a tail behind it, on the page, in the glare and in the shadows it casts.
+  - **Done:** in `ends.wgsl`, beside the second colour. Ahead of the head the light spreads as far as it does aside; at first it stopped at a straight wall across the page. [Image](images/roadmap/43.1-chase.png).
+  - **Test:** `two-colours.spec.ts`: an eighth of the tube on at each eighth of a run, and round; the page 500 px away doesn't change by a level.
+- [x] **43.2 Without WebGPU, and in the tools.** An even tube there; the checker, the critique ("restless") and the lamps know it: a loading bar to copy.
+  - **Done:** "Loading bar", the seventh lamp; the critique counts it among lights that move.
+  - **Test:** `light.test.ts`, `theme.test.ts` (reduced motion), the lamps' tests.
+
+### Checkpoint: Phase 43
+
+- Unit: core 623, MCP 57; lint and types clean. Core and renderer 30.69 KB gzip with WebGPU (budget 31).
+- Bench since Phase 32 (software, n=100, medium, three runs each): GPU p50 432, 454 and 419 ms, against 541, 556 and 470.
+- No ADR. api.md, lamps.md, the skill and the MCP README updated.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 43. Next: plan Phase 44 and start it. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on 5285807; the runs after it failed on one test that counted the wrong file and on a benchmark judged on five frames, both fixed in cbf5907.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `vite preview` refuses a second server for one project: serve another build from a second checkout.
@@ -1762,3 +1781,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 41.1, 41.2 · marks that glow from their outline, with WebGPU and without; icons no longer cast a square in the fallback. A sixth lamp.
 - 2026-12-22 · 42.1 to 42.3 · previews show lights on; a direction with a glowing headline; briefs read two colours and lights in the markup.
 - 2026-12-22 · the site · found "Directions" missing from the published site (its menu link is a 404); the fix is one line in the Pages workflow, left to the owner (Owner checks).
+- 2026-12-22 · 43.1, 43.2 · `chase`: a light that runs along a tube, and a loading bar to copy. The plain page is about 17 % faster than at the start of Phase 32.

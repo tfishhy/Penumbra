@@ -534,6 +534,16 @@ describe("warmFade", () => {
 });
 
 describe("packLights: glare and warmth", () => {
+  it("pack where a tube's running light is", () => {
+    const tube = resolveLight({ type: "tube", chase: 4 });
+    expect(isAnimated(tube)).toBe(true);
+    const at = (t: number) =>
+      packLights([animateLight(tube, t)], null, ...NONE, packExtras).shapes[3];
+    expect([at(0), at(1), at(4), at(7)]).toEqual([1, 1.25, 1, 1.75]);
+    expect(packLights([resolveLight({ type: "tube" })], null, ...NONE, packExtras).shapes[3]).toBe(
+      0,
+    );
+  });
   it("put the glare's size and the second colour in the light's shape slot", () => {
     const tube = resolveLight({ type: "tube", size: 40, glare: 0.5, colorEnd: "#0102ff" });
     const { shapes } = packLights([tube], null, ...NONE, packExtras);

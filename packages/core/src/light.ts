@@ -364,6 +364,14 @@ export interface TubeLight extends HungLight {
   y2: number;
   /** Its colour at the second end: from `color` it goes over into this one. */
   colorEnd?: string;
+  /**
+   * The light runs along the tube, from its first end to its second and
+   * round again: how many seconds one run takes (default 0: it is lit all
+   * along). Even under prefers-reduced-motion, and without WebGPU.
+   */
+  chase?: number;
+  /** Where the running light is, 0..1 of the way; set by animateLight. */
+  chasePhase?: number;
 }
 
 /** What a beam's light is cut to; see BeamLight. */
@@ -738,7 +746,8 @@ export function warmFade(
  * common.wgsl), LIGHT_SHAPE_FLOATS per light, four vec4s:
  *   bar     xy = direction × half length, z = half width (all 0 for a
  *           point light; see lightPoint), w = a spotlight's cos(inner), or
- *           for an element light −(its slab index + 1).
+ *           for an element light −(its slab index + 1), or for a tube with a
+ *           running light 1 + where that is (0..1; ends.wgsl).
  *   spot    xyz = a spotlight's unit axis, w = cos(outer half-angle); all
  *           0 for other lights (no cone).
  *           A beam (BeamLight) uses both, see packBeam in beam.ts; its
@@ -905,6 +914,9 @@ export function skyShadow(lights: readonly Light[]): string | null {
   return `#${hex}`;
 }
 
+/** How long the light takes to run along a tube, s; 0: it doesn't. */
+export const chaseOf = (light: Light): number => (light as TubeLight).chase ?? 0;
+
 /** The colour a light of two colours ends in. */
 export const endOf = (light: Light): string | undefined => (light as TubeLight).colorEnd;
 
@@ -914,6 +926,7 @@ export function isAnimated(light: Light): boolean {
     (light.flicker ?? 0) > 0 ||
     (light.pulse ?? 0) > 0 ||
     (light.pattern?.motion ?? 0) > 0 ||
+    chaseOf(light) > 0 ||
     (hasDust(light) && light.dustPhase === undefined)
   );
 }

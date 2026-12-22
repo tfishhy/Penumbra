@@ -1,5 +1,12 @@
 import { expect, type Page, test } from "@playwright/test";
-import { drawn, type Rgb, samplePixels, waitForScene } from "./pixels.ts";
+import {
+  advance,
+  drawn,
+  type Rgb,
+  samplePixels,
+  waitForScene,
+  waitForStillScene,
+} from "./pixels.ts";
 
 // Roadmap 34.3: a tube and a beam that go from one colour to another.
 test.use({ viewport: { width: 1000, height: 640 } });
@@ -93,3 +100,44 @@ for (const [name, attr, radius] of [
     for (let i = 1; i < by.length; i++)
       expect((by[i - 1] ?? 0) - (by[i] ?? 0)).toBeLessThan(0.6 * way);
   });
+
+// Roadmap 43.1: a light that runs along a tube.
+test("a running light goes from end to end, and far away the page holds still", async ({
+  page,
+}) => {
+  await waitForStillScene(page, "/lab.html?light=spot&theme=light&haze=0");
+  await page.evaluate(async () => {
+    document.querySelector("#toolbar")?.remove();
+    const stage = document.querySelector<HTMLElement>(".stage");
+    if (stage) stage.innerHTML = "";
+    const { penumbra } = window as unknown as {
+      penumbra: { setLights(l: object[]): void; settled(): Promise<void> };
+    };
+    penumbra.setLights([
+      { type: "tube", x1: 200, y1: 80, x2: 800, y2: 80, color: "#ff8a30", radius: 260, chase: 4 },
+      { type: "ambient", strength: 0.3 },
+    ]);
+    await penumbra.settled();
+  });
+  await advance(page, 64);
+  await page.evaluate(() =>
+    (window as unknown as { penumbra: { settled(): Promise<void> } }).penumbra.settled(),
+  );
+  await page.waitForTimeout(500);
+  const along = Array.from({ length: 25 }, (_, i): [number, number] => [200 + 25 * i, 110]);
+  const brightest: number[] = [];
+  const far: number[] = [];
+  for (let i = 0; i < 8; i++) {
+    await advance(page, 500); // an eighth of a run
+    const px = await samplePixels(page, [...along, [500, 600]]);
+    const tint = px.slice(0, 25).map(warm);
+    brightest.push(tint.indexOf(Math.max(...tint)));
+    far.push((px[25] ?? [0, 0, 0])[1]);
+  }
+  test.info().annotations.push({ type: "brightest", description: brightest.join(" ") });
+  console.log(brightest.join(" "), "|", far.join(" "));
+  // Each step about three points on (25 points, an eighth), and round once.
+  const steps = brightest.slice(1).map((b, i) => (b - (brightest[i] ?? 0) + 25) % 25);
+  for (const step of steps) expect(Math.abs(step - 3)).toBeLessThanOrEqual(2);
+  expect(Math.max(...far) - Math.min(...far)).toBeLessThanOrEqual(1);
+});

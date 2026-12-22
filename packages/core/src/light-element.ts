@@ -34,7 +34,7 @@ type Said<V> =
  * /vue tell their frameworks.
  */
 export type PenumbraLightAttributes = {
-  [K in FieldOf<Light> as K extends "pattern" | "dustPhase" ? never : Dashed<K>]?:
+  [K in FieldOf<Light> as K extends "pattern" | "dustPhase" | "chasePhase" ? never : Dashed<K>]?:
     | Said<ValueOf<Light, K>>
     | undefined;
 } & {

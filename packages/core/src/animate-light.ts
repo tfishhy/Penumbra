@@ -1,4 +1,4 @@
-import { hasDust, type Light } from "./light.ts";
+import { chaseOf, hasDust, type Light } from "./light.ts";
 
 // Light animation (flicker, pulse, moving patterns, drifting dust): loaded by
 // the scene the first time a light is animated (roadmap 18.4), so pages
@@ -21,6 +21,8 @@ export function animateLight(light: Light, t: number): Light {
     // The pattern moves (leaves sway, water ripples) at its motion's pace.
     light = { ...light, pattern: { ...light.pattern, phase: t * motion } };
   }
+  const chase = chaseOf(light);
+  if (chase > 0 && light.type === "tube") light = { ...light, chasePhase: (t / chase) % 1 };
   if (hasDust(light) && light.dustPhase === undefined) {
     light = { ...light, dustPhase: t }; // the motes drift
   }

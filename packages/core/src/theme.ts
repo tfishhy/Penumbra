@@ -15,6 +15,7 @@
 
 import {
   type AmbientLight,
+  chaseOf,
   type DirectionalLight,
   followsCursor,
   isAnimated,
@@ -96,6 +97,7 @@ export function adaptLights(
             ...l,
             flicker: 0,
             pulse: 0,
+            ...(chaseOf(l) > 0 ? { chase: 0 } : {}), // lit all along
             ...(l.pattern ? { pattern: { ...l.pattern, motion: 0 } } : {}),
             ...(l.dust ? { dustPhase: 0 } : {}), // the motes hang still
           }

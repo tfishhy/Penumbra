@@ -7,7 +7,7 @@
  */
 import type { DesignOptions } from "./design-directions.ts";
 import { keyLight, NIGHT_FILL, PATTERN_BLUR_MAX, patternBlur } from "./design-moves.ts";
-import { type Light, resolveLight } from "./light.ts";
+import { chaseOf, type Light, resolveLight } from "./light.ts";
 import { parseColor } from "./material.ts";
 
 export interface SceneFinding {
@@ -128,6 +128,7 @@ export function critiqueScene(options: DesignOptions): SceneFinding[] {
     (l) =>
       (l.flicker ?? 0) > 0 ||
       (l.pulse ?? 0) > 0 ||
+      chaseOf(l) > 0 ||
       (l.pattern?.motion ?? 0) > 0 ||
       (l.dust ?? 0) > 0,
   );

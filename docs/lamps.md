@@ -150,6 +150,28 @@ A small lamp that runs down a list and stays beside the step being read.
 
 ![Reading line, in a light and a dark theme](images/lamps/reading-line.png)
 
+## Loading bar
+
+A light that runs along a line while something loads. Take it out of the page when it has.
+
+```html
+<div class="loading" role="progressbar" aria-label="Loading">
+  <penumbra-light type="tube" x1="-150" x2="150" y1="0" y2="0" chase="1.8" size="6" height="60"
+    radius="240" strength="0.2" color="#ffb04a" color-end="#ff4d55" glare="0.6"></penumbra-light>
+</div>
+```
+
+```css
+.loading {
+  width: 300px;
+  height: 4px;
+  border-radius: 2px;
+  background: light-dark(#e2ddd3, #33333c);
+}
+```
+
+![Loading bar, in a light and a dark theme](images/lamps/loading-bar.png)
+
 ## Cards that light up
 
 A row of choices. The one you are on, with the pointer or the keyboard, lights its neighbours.

@@ -29,6 +29,7 @@ Every light, material and effect, each with a picture rendered by the engine (cl
 | `beam` with a `shape` | The same light as a fan, a ray, a half circle, a ring, a rectangle or an outline of your own. | <a href="images/roadmap/31.2-shapes.png"><img src="images/roadmap/31.2-shapes.png" alt="beam shapes" width="240"></a> |
 | `glare` | The light itself glows: white at the core, deeper in colour outside. | <a href="images/roadmap/31.4-glow.png"><img src="images/roadmap/31.4-glow.png" alt="glare" width="240"></a> |
 | `colorEnd` | A tube or a beam that goes from one colour to another. | <a href="images/roadmap/34.3-two-colours.png"><img src="images/roadmap/34.3-two-colours.png" alt="two colours" width="240"></a> |
+| `chase` | A light that runs along a tube. | <a href="images/roadmap/43.1-chase.png"><img src="images/roadmap/43.1-chase.png" alt="chase" width="240"></a> |
 | `tube` | A neon tube: shadows fall away on both sides, its colour on the page. | <a href="images/roadmap/2.5-tube.png"><img src="images/roadmap/2.5-tube.png" alt="tube" width="240"></a> |
 | `ambient` | Sky light: contact shadows; `gradient` brightens the top. | <a href="images/roadmap/2.7-sky-gradient.png"><img src="images/roadmap/2.7-sky-gradient.png" alt="ambient" width="240"></a> |
 | `data-light` | An element that glows as a real light. | <a href="images/roadmap/2.6-element-light.png"><img src="images/roadmap/2.6-element-light.png" alt="data-light" width="240"></a> |
@@ -237,6 +238,8 @@ scene.setLights([
   { type: "tube", x1: 200, y1: 90, x2: 900, y2: 90, color: "#ff3fa4", colorEnd: "#2f7bff", glare: 0.8 },
 ]);
 ```
+
+**A light that runs:** a `tube` takes `chase`: its light runs from the first end to the second and round again, that many seconds a run, a bright head with a tail behind it, on the page and in the glare, as on an LED strip or a marquee. For something that is loading, or a line under a header; one on a page. It redraws 30 times a second while it runs. Lit all along under `prefers-reduced-motion` and without WebGPU.
 
 **Patterns:** any light but a sky light takes `pattern: { shape, size, distance, angle, motion }`: it shines through something on its way to the page. `shape` is `"window"` (panes crossed by the frame's bars), `"blinds"` (slats of light), `"leaves"` (dappled light through a canopy) or `"water"` (the net of light off a pool). `size` is one cell in px (a pane, a slat, a gap in the leaves, a ripple; defaults 160, 28, 70, 90), `distance` how far above the page the pattern hangs (default 300 px), `angle` turns it (degrees), and `motion` (0..1) makes leaves sway and water ripple. The pattern lands where the light's rays do: a sun throws it along its shadows, a lamp magnifies it, and it blurs with distance like any shadow (by the sun's `softness` or the lamp's `size`); raised elements catch it offset. Its dark parts are the light's shadow, in its shadow colour, filled by the other lights; at `night` only its open parts light the room. Motion holds still under `prefers-reduced-motion`. WebGPU only (the CSS fallback ignores it); pages without a pattern run none of its code.
 

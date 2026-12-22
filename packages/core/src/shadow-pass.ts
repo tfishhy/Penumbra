@@ -3,6 +3,7 @@ import type { ElementLights } from "./element-light.ts";
 import type { GpuTimer } from "./gpu-timer.ts";
 import {
   beamDust,
+  chaseOf,
   endOf,
   LIGHT_FLOATS,
   LIGHT_KIND,
@@ -957,7 +958,7 @@ export function createShadowPass(
     selectFeatures({
       haze: hazeWanted && (auto?.haze ?? true),
       hue: lights.some((l) => l.type !== "ambient" && (!!endOf(l) || saturation(l) > SATURATED)),
-      ends: lights.some(endOf),
+      ends: lights.some((l) => endOf(l) || chaseOf(l)),
       // A bar or panel (a shape's first three floats); a spot's cone lives
       // in the rest.
       shaped: packed.shapes.some((v, i) => v !== 0 && i % LIGHT_SHAPE_FLOATS < 3),
