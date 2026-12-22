@@ -68,6 +68,8 @@ export interface Slab {
    * itself is left unlit by it (see elementLight in element-light.ts).
    */
   lightBehind?: boolean;
+  /** How much of its light it gives, 0..1 (default 1): data-light-hover fades it in. */
+  lightAmount?: number;
   /**
    * An element light's glare and warmth (`data-glare`, `data-warmth`; see
    * LightBase). The glare alone, or with its halo's size and falloff.

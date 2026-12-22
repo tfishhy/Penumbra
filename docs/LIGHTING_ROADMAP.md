@@ -1225,7 +1225,9 @@ decision: attributes over an API for the simple cases, since that is how heights
 - [x] **33.2 A light that follows focus.** `at: ":focus-visible"`, `target: "li:hover"`: selectors whose match changes with no change of markup.
   - **Done:** `hang.ts` listens for focus, hover, choices and the address's `#`, only while a selector asks. `follow` (ms) on the light: it goes to the next match over that time, and when nothing matches it fades out where it was.
   - **Test:** `hang.spec.ts`: tabbing through three buttons puts the lamp on each within 1 px, and it goes out on blur; with `follow` it is still on its way after 1.5 s of 4 and arrives; under reduced motion it is there at once.
-- [ ] **33.3 Light on hover, in markup.** `data-light-hover` on a card: it is lit while the pointer or the keyboard is on it, with the same fade as `data-depth-hover`. Test: the card's neighbours get its light on hover and on focus, and lose it after; touch doesn't leave it on.
+- [x] **33.3 Light on hover, in markup.** `data-light-hover` on a card: it is lit while the pointer or the keyboard is on it, with the same fade as `data-depth-hover`.
+  - **Done:** the light is the one `data-light` makes, times how far it has faded in. `lift.ts` already follows hover, focus and presses for depths and now eases this too. decision: on a touch screen only a press or focus lights it, since a tap leaves `:hover` behind.
+  - **Test:** `light-hover.spec.ts`: the page beside the card takes its colour on hover and on focus and loses it after; on a touch screen a tap leaves nothing on.
 - [ ] **33.4 Lamps in markup.** `<penumbra-light type="beam" from="bottom" spread="60">` inside any element: a light hung from its parent. Works without a framework, takes no space, and goes with the element when it goes. Test: the same picture as the same light in `lights`; removing the parent removes the light.
 
 Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So is all of Phase 32. Next: 33.1, 33.2, 33.3, 33.4. Notes:
@@ -1530,3 +1532,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 32.5, 32.6 · (this commit) · sticky headers keep their shadow while stuck; the scrolling docs brought up to date. Phase 32 done, Phase 33 planned.
 - 2026-12-22 · 33.1 · (this commit) · element lights' code loads with the first one. Core and WebGPU renderer 30.73 KB gzip (30.96).
 - 2026-12-22 · 33.2 · (this commit) · lights can follow focus, hover and choices, with no code.
+- 2026-12-22 · 33.3 · (this commit) · `data-light-hover`: a card that shines while you are on it. Core and WebGPU renderer 30.8 KB gzip.

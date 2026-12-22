@@ -113,6 +113,8 @@ export interface DepthActionOptions {
   light?: boolean | string;
   /** A light hidden under it: true for its own colour, or a colour (data-backlight). */
   backlight?: boolean | string;
+  /** It shines only while hovered, focused or pressed: true for its own colour, or a colour (data-light-hover). */
+  lightHover?: boolean | string;
   /** Embossed text: true, or "engraved" (data-depth-text). */
   text?: boolean | "engraved";
 }
@@ -128,6 +130,7 @@ const ATTRIBUTES: Record<keyof DepthActionOptions, string> = {
   shape: "data-depth-shape",
   light: "data-light",
   backlight: "data-backlight",
+  lightHover: "data-light-hover",
   text: "data-depth-text",
 };
 

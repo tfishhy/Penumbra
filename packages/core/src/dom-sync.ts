@@ -105,6 +105,8 @@ interface Entry {
   light: [number, number, number] | null;
   /** data-backlight: the light hides under the element instead of over it. */
   lightBehind: boolean;
+  /** data-light-hover: it shines only while hovered, focused or pressed. */
+  lightHover: boolean;
   /**
    * A <video>, <img> or <canvas> with a bare data-light: it shines in the
    * average colour of what it shows (media-light.ts), re-sampled while live.
@@ -263,7 +265,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         // class, style and hidden restyle the target and its subtree only
         // (sibling and :has() selectors aside: see refresh()).
         return r.attributeName?.startsWith("data-depth") ||
-          r.attributeName === "data-light" ||
+          r.attributeName?.startsWith("data-light") ||
           r.attributeName === "data-backlight" ||
           r.attributeName === "data-glare" ||
           r.attributeName === "data-warmth" ||
@@ -315,6 +317,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       "data-material",
       "data-emission",
       "data-light",
+      "data-light-hover",
       "data-backlight",
       "data-glare",
       "data-warmth",
@@ -518,6 +521,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         frame: frameOf(style),
         light: null,
         lightBehind: false,
+        lightHover: false,
         media: null,
         lightGlare: [],
         lightWarmth: 0,
@@ -528,9 +532,11 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       nextScanned.set(el, { z, entry });
       // data-backlight: a light hidden under the element (an underglow); it
       // shines its own value, else the element's colour. data-light wins.
-      const behind = el.dataset.light === undefined && el.dataset.backlight !== undefined;
-      if (el.dataset.light !== undefined || behind) {
-        const value = behind ? el.dataset.backlight : el.dataset.light;
+      const { light, backlight, lightHover } = el.dataset;
+      const behind = light === undefined && backlight !== undefined;
+      const value = light ?? backlight ?? lightHover;
+      if (value !== undefined) {
+        entry.lightHover = light === undefined && !behind;
         entry.light = parseColor(value ?? "") ?? entry.albedo;
         entry.lightBehind = behind;
         if (!value && isMedia(el)) {
@@ -559,7 +565,11 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         a;
         a = a.parentElement?.closest<HTMLElement>(SELECTOR) ?? null
       ) {
-        if (a.dataset.depthHover !== undefined || a.dataset.depthPress !== undefined) {
+        if (
+          a.dataset.depthHover !== undefined ||
+          a.dataset.depthPress !== undefined ||
+          a.dataset.lightHover !== undefined
+        ) {
           e.chain.push(a);
           liftEls.add(a);
         }
@@ -680,8 +690,10 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     };
     if (e.glowCap < 1) slab.glowCap = e.glowCap;
     if (frame && frame.angle !== 0) slab.rotation = frame.angle;
-    if (e.light) {
+    const lit = e.lightHover ? (lifts?.glow(e.el) ?? 0) : 1;
+    if (e.light && lit > 0) {
       slab.light = e.light;
+      if (lit < 1) slab.lightAmount = lit;
       if (e.lightBehind) slab.lightBehind = true;
       if (e.lightGlare[0]) slab.lightGlare = e.lightGlare;
       if (e.lightWarmth > 0) slab.lightWarmth = e.lightWarmth;
@@ -713,7 +725,12 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         let changed = false;
         for (let i = 0; i < entries.length; i++) {
           const e = entries[i] as Entry;
-          if (e.animated || (scrollDirty && e.sticky) || (innerScrollDirty && e.scrolls)) {
+          if (
+            e.animated ||
+            (lifted && e.lightHover) ||
+            (scrollDirty && e.sticky) ||
+            (innerScrollDirty && e.scrolls)
+          ) {
             slabs[i] = toSlab(e, scrollX, scrollY);
             changed = true;
           } else if (lifted && e.chain.length > 0 && slabs[i]) {

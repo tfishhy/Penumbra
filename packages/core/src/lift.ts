@@ -16,6 +16,8 @@
 export interface Lift {
   offset: number;
   target: number;
+  /** How lit it is (data-light-hover), 0..1, eased the same way. */
+  glow?: Lift;
 }
 
 /** Time constant of the hover/press ease, ms: 95% there after ~180 ms. */
@@ -46,6 +48,9 @@ const depthNumber = (raw: string | undefined) => {
   return Number.isFinite(v) ? v : undefined;
 };
 
+const ON = ":hover, :focus-visible, :active";
+const ON_TOUCH = ":focus-visible, :active";
+
 const EVENTS = [
   "pointerover",
   "pointerout",
@@ -61,6 +66,8 @@ export interface Lifts {
   set(els: Set<HTMLElement>): void;
   /** An element's current offset from its resting depth. */
   offset(el: HTMLElement): number;
+  /** How much of its light an element with data-light-hover gives now, 0..1. */
+  glow(el: HTMLElement): number;
   /** Advance every moving lift by one frame; whether any moved. */
   step(): boolean;
   /** Whether some lift is still easing. */
@@ -75,8 +82,11 @@ export function createLifts(onDirty: () => void): Lifts {
   let lastStep = 0;
   const reducedMotion = () =>
     window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+  const canHover = () => window.matchMedia?.("(hover: hover)").matches ?? true;
+  let recheck: ReturnType<typeof setTimeout> | undefined;
   const update = () => {
     let changed = false;
+    let pressed = false;
     for (const [el, l] of lifts) {
       const target = liftTarget(
         depthNumber(el.dataset.depth) ?? 0,
@@ -84,11 +94,24 @@ export function createLifts(onDirty: () => void): Lifts {
         depthNumber(el.dataset.depthPress),
         { hovered: el.matches(":hover, :focus-visible"), pressed: el.matches(":active") },
       );
+      pressed ||= el.matches(":active");
       if (target !== l.target) {
         l.target = target;
         changed = true;
       }
+      // Its light: also while pressed. A tap leaves :hover behind on a touch
+      // screen, which would leave the light on, so there only :active counts.
+      const lit = el.dataset.lightHover === undefined ? 0 : +el.matches(canHover() ? ON : ON_TOUCH);
+      l.glow ??= { offset: 0, target: 0 };
+      if (lit !== l.glow.target) {
+        l.glow.target = lit;
+        changed = true;
+      }
     }
+    // After a tap the browser presses the element for a moment (with the
+    // click it makes up) and sends no event when that ends: ask again.
+    clearTimeout(recheck);
+    if (pressed) recheck = setTimeout(update, 80);
     if (changed && !moving) {
       moving = true;
       lastStep = performance.now();
@@ -107,6 +130,7 @@ export function createLifts(onDirty: () => void): Lifts {
       update();
     },
     offset: (el) => lifts.get(el)?.offset ?? 0,
+    glow: (el) => lifts.get(el)?.glow?.offset ?? 0,
     step() {
       if (!moving) return false;
       const now = performance.now();
@@ -117,7 +141,8 @@ export function createLifts(onDirty: () => void): Lifts {
       let still = false;
       for (const l of lifts.values()) {
         if (stepLift(l, dt, instant)) moved = true;
-        if (l.offset !== l.target) still = true;
+        if (l.glow && stepLift(l.glow, dt, instant)) moved = true;
+        if (l.offset !== l.target || (l.glow && l.glow.offset !== l.glow.target)) still = true;
       }
       moving = still;
       return moved;
@@ -126,6 +151,7 @@ export function createLifts(onDirty: () => void): Lifts {
       return moving;
     },
     destroy() {
+      clearTimeout(recheck);
       for (const type of EVENTS) document.removeEventListener(type, onEvent, { capture: true });
       lifts.clear();
     },

@@ -156,6 +156,8 @@ type DepthOwnProps<T extends ElementType> = {
   light?: boolean | string;
   /** A light hidden under it, a halo round its edges (data-backlight): true or a CSS colour. */
   backlight?: boolean | string;
+  /** It shines only while hovered, focused or pressed: true for its own colour, or a colour (data-light-hover). */
+  lightHover?: boolean | string;
   /** The element to render. Default "div". */
   as?: T;
 };
@@ -177,6 +179,7 @@ export function Depth<T extends ElementType = "div">({
   shape,
   light,
   backlight,
+  lightHover,
   as,
   ...rest
 }: DepthProps<T>): ReactNode {
@@ -193,5 +196,6 @@ export function Depth<T extends ElementType = "div">({
     "data-depth-shape": shape === "box" ? undefined : shape,
     "data-light": flag(light),
     "data-backlight": flag(backlight),
+    "data-light-hover": flag(lightHover),
   });
 }
