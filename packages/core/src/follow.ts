@@ -6,7 +6,7 @@
 
 import type { Components } from "./components.ts";
 import { hasComponents } from "./has-components.ts";
-import { createPopups } from "./popups.ts";
+import { createPopups, type Popups } from "./popups.ts";
 
 /** Keyframe entries that change neither where an element is nor how much of it there is to see. */
 const STILL =
@@ -29,6 +29,9 @@ export interface Follow {
    * picture of it on its way; undefined when it is where it is.
    */
   place(el: Element): DOMRect | undefined;
+  /** Bars that stand higher than they were given, over what passes under them (popups.ts). */
+  raise: Popups["raise"];
+  raised: Popups["raised"];
   /** What opened over the page outside of the root, lit like the rest (popups.ts). */
   outside(): HTMLElement[];
   /** Whether anything is: then there has to be a next frame. */
@@ -179,6 +182,8 @@ export function createFollow(
       return ready;
     },
     outside: popups.outside,
+    raise: popups.raise,
+    raised: popups.raised,
     step() {
       popups.step();
       near = false;

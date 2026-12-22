@@ -8,7 +8,8 @@
 // follow.ts, after the first frame.
 //
 // It has to look like something that opens, not like a part of the page:
-//  - it appears after the scene does, or is at the end of <body> already;
+//  - it appears after the scene does, or is at the end of <body> already and
+//    says it is a dialog, a menu or a list;
 //  - it is out of the flow (fixed or absolute) and over the rest (z-index,
 //    or its place in the document);
 //  - there is something lit for it to be over.
@@ -19,6 +20,8 @@ const LIT = "[data-depth]";
 /** Not ours to mark: the lighting itself, what asks to be left alone, what is above the lighting. */
 const LEAVE =
   "canvas, svg, [data-unlit], [data-unlit] *, :modal, :modal *, :popover-open, :popover-open *";
+/** What says of itself that it opens over the page. */
+const OPENS = ":is([role$=dialog], [role=menu], [role=listbox], [aria-modal=true])";
 /** The lowest it is, and how far it is above the highest it covers, px. */
 const LOWEST = 14;
 const ABOVE = 10;
@@ -26,12 +29,32 @@ const ABOVE = 10;
 const SMALL = [24, 16] as const;
 /** The shadow of something this near can fall on it, px. */
 const REACH = 24;
+/** How far a bar that stays while the page scrolls is above what passes under it, px. */
+const OVER = 3;
 /** Elements looked at for each that is put in: a menu's box is near its top. */
 const MAX_LOOKED = 80;
+/** Elements of the page asked at the start whether they are over it. */
+const MAX_KNOWN = 4000;
 /** Changed elements looked at per frame. More is a page being built, not a menu. */
 const MAX_CHANGED = 200;
 
+/** What is needed of a lit element to find what passes under it (dom-sync.ts has the rest). */
+export interface Standing {
+  el: HTMLElement;
+  on: HTMLElement | null;
+  z: number;
+  fixed: boolean;
+  sticky: boolean;
+}
+
 export interface Popups {
+  /**
+   * After the page's lit elements were gone over, in its order: works out
+   * which bars have to stand higher than they were given.
+   */
+  raise(all: readonly Standing[]): void;
+  /** How much higher an element stands than it was given, px. */
+  raised(el: Element): number;
   /** Before the page is read: marks what has opened since. */
   step(): void;
   /** Those that are not in the scene's root. */
@@ -54,8 +77,14 @@ export function createPopups(
   /** The children <body> has after the page's own: over that by their place. */
   const late = new WeakSet<Element>();
 
+  /** What was over the page when the scene started. */
+  const standing = new WeakSet<Element>();
+  const isPlaced = (s: CSSStyleDeclaration) => s.position === "fixed" || s.position === "absolute";
+  const isShown = (el: Element) =>
+    el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+
   const isOut = (el: Element, s: CSSStyleDeclaration) =>
-    (s.position === "fixed" || s.position === "absolute") &&
+    isPlaced(s) &&
     (Number.parseInt(s.zIndex, 10) > 0 ||
       [...body.children].some((c) => late.has(c) && c.contains(el)));
 
@@ -90,7 +119,8 @@ export function createPopups(
   const opened = (el: Element, fresh: boolean): HTMLElement[] => {
     if (!el.isConnected || !body.contains(el) || el.contains(root) || el.matches(LEAVE)) return [];
     const s = getComputedStyle(el);
-    if (s.display === "none") return [];
+    // (Or it is there and can't be seen yet: a class will show it.)
+    if (s.display === "none" || (!fresh && !isShown(el))) return [];
     settled.add(el);
     if (isOut(el, s)) return boxesIn(el);
     if (!fresh) return [];
@@ -118,8 +148,10 @@ export function createPopups(
         })
       : [];
 
+  /** Bars, and what is on them (raise). */
+  let higher = new Map<Element, number>();
   const zOf = (el: Element): number => {
-    let z = 0;
+    let z = higher.get(el.closest(LIT) ?? el) ?? 0;
     for (let a: Element | null = el.closest(LIT); a; a = a.parentElement?.closest(LIT) ?? null)
       z +=
         Number.parseFloat(inStyle((a as HTMLElement).dataset.depth ?? "", getComputedStyle(a))) ||
@@ -158,7 +190,8 @@ export function createPopups(
     for (const { type, target, addedNodes, removedNodes, attributeName } of records) {
       if (type === "attributes") {
         const el = target as Element;
-        if (el.matches(LIT) || (attributeName === "style" && settled.has(el))) continue;
+        if (el.matches(LIT) || standing.has(el) || (attributeName === "style" && settled.has(el)))
+          continue;
         if (!changed.has(el)) changed.set(el, false);
       }
       for (const node of addedNodes) {
@@ -178,15 +211,72 @@ export function createPopups(
     childList: true,
     attributeFilter: ["class", "style", "hidden", "open"],
   });
-  // Open before the scene was there, as a dialog in the page's first render.
+  // Open before the scene was there, as a dialog in the page's first render: it
+  // has to say so, as a panel at the end of the page may be a part of it.
   let after = false;
   for (const child of body.children) {
-    if (after) late.add(child);
+    if (after && (child.matches(OPENS) || child.querySelector(OPENS))) {
+      late.add(child);
+      changed.set(child, true);
+    }
     after ||= child.contains(root) || !!child.querySelector(LIT);
-    changed.set(child, true);
   }
+  // What is over the page from the start is a part of it, as a header that was
+  // left unlit: a class it gets later doesn't open it.
+  for (const el of [...body.querySelectorAll("*")].slice(0, MAX_KNOWN))
+    if (!late.has(el) && isPlaced(getComputedStyle(el)) && isShown(el)) standing.add(el);
+
+  /** What holds an element in place while the page scrolls: it, or something it is in. */
+  const holderOf = (el: Element, position: string) => {
+    let a: Element | null = el;
+    while (a && getComputedStyle(a).position !== position) a = a.parentElement;
+    return a;
+  };
+
+  // A header is painted over the cards that scroll under it, whatever its
+  // height: at 7, over a card at 8 with a button at 12, their edges and
+  // shadows ran across it. It stands over the highest that can pass there,
+  // and does so all the time: its shadow doesn't jump as they come and go.
+  const raise = (all: readonly Standing[]) => {
+    higher = new Map();
+    if (!all.some((e) => e.fixed || e.sticky)) return;
+    // The highest first: the search ends at the first that passes under it.
+    const tallest = [...all].sort((a, b) => b.z - a.z);
+    const rects = new Map(all.map((e) => [e.el, e.el.getBoundingClientRect()]));
+    for (const e of all) {
+      const already = e.on && higher.get(e.on);
+      if (already) higher.set(e.el, already);
+      if (already || !(e.fixed || e.sticky) || ours.has(e.el)) continue;
+      const holder = holderOf(e.el, e.fixed ? "fixed" : "sticky");
+      const r = rects.get(e.el);
+      if (!holder || !r) continue;
+      const level = Number.parseInt(getComputedStyle(holder).zIndex, 10) || 0;
+      for (const under of tallest) {
+        const o = rects.get(under.el);
+        if (under.z + OVER <= e.z) break;
+        if (under.fixed || under.sticky || !o) continue;
+        // Never side by side with it, or in it, or what it is in.
+        if (o.right <= r.left || o.left >= r.right || o.width === 0) continue;
+        if (holder.contains(under.el) || under.el.contains(holder)) continue;
+        // (A sticky one stays in what it is in, and meets nothing else.)
+        if (!e.fixed && !holder.parentElement?.contains(under.el)) continue;
+        if (ours.has(under.el) || isAbove(under.el, level)) continue;
+        higher.set(e.el, under.z + OVER - e.z);
+        break;
+      }
+    }
+  };
+  /** A menu of the page's own, over the bar it opened from. */
+  const isAbove = (el: Element, level: number) => {
+    const s = getComputedStyle(el);
+    return s.position === "absolute" && Number.parseInt(s.zIndex, 10) >= Math.max(level, 1);
+  };
+  // (The page was gone over before this code was here.)
+  reread(null);
 
   return {
+    raise,
+    raised: (el) => higher.get(el) ?? 0,
     step() {
       if (!changed.size) return;
       const now = [...changed].slice(0, MAX_CHANGED);

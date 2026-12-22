@@ -61,7 +61,7 @@ On a page with nothing fixed to the screen, expect a frame only when the canvas 
 | You see | Likely cause |
 |---|---|
 | Shadows slide only inside a scroll box moved by a script | The box moves with `transform`, without a scroll event. Put `data-depth-animated` on what moves while it moves. |
-| Lighting drawn over a sticky header | The lighting is above everything. Give the header a greater `data-depth` than what passes under it, or lower the scene's `zIndex` below the header's. |
+| Lighting drawn over a sticky header | The header has no `data-depth`: the lighting is above everything. Give it one, and it stands above what passes under it, whatever the number. Or lower the scene's `zIndex` below the header's. |
 | An unlit strip at the edge during a very fast flick | The flick outran the canvas's spare height; it is lit again within a frame or two. |
 | Scrolling is slow on a phone | Look at the page's own costs first: large `backdrop-filter` blurs and `position: sticky` tables usually cost more than the lighting. |
 

@@ -112,6 +112,15 @@ test("what is outside of the scene's root", async ({ page }) => {
   expect(Math.max(...seen) - Math.min(...seen)).toBeLessThan(4);
 });
 
+test("a bar that was left unlit stays so, whatever class it gets", async ({ page }) => {
+  // The lab's own toolbar: fixed, with a face and a z-index, there from the start.
+  await waitForScene(page, "/lab.html?light=sun&theme=light&haze=0");
+  await quiet(page);
+  await page.evaluate(() => document.querySelector("#toolbar")?.classList.add("scrolled"));
+  await quiet(page);
+  expect(await page.locator("#toolbar[data-depth], #toolbar [data-depth]").count()).toBe(0);
+});
+
 test("parts of the page are left as they are", async ({ page }) => {
   await cards(page);
   const parts = [
@@ -127,4 +136,54 @@ test("parts of the page are left as they are", async ({ page }) => {
   );
   await quiet(page);
   expect(await page.locator("[data-depth]").count()).toBe(2);
+});
+
+/** A bar over the top of the cards, scrolled so that a card's edge is under it. */
+const bar = async (page: Page, css: string, inner = "") => {
+  await cards(page);
+  await drawn(page, () =>
+    page.evaluate(
+      ({ css, inner }) => {
+        const stage = document.querySelector<HTMLElement>(".stage");
+        if (!stage) return;
+        stage.style.height = "2000px";
+        for (const card of stage.querySelectorAll(".card"))
+          card.innerHTML =
+            '<div data-depth="5" style="position:absolute;left:60px;top:20px;width:90px;height:40px;background:#fff"></div>';
+        stage.insertAdjacentHTML(
+          "afterbegin",
+          `<div id="bar" data-depth="7" style="z-index:10;top:0;height:60px;background:#fff;${css}">${inner}</div>`,
+        );
+        window.scrollTo(0, 80 + stage.getBoundingClientRect().top);
+      },
+      { css, inner },
+    ),
+  );
+};
+for (const position of ["fixed", "sticky"])
+  test(`cards pass under a ${position} bar that is lower than they are`, async ({ page }) => {
+    await bar(page, `position:${position};left:0;width:100%`);
+    const { y, height } = await box(page, "#bar");
+    // Along two lines of its face: over a card's edge, and over its button's.
+    const points = [0.35, 0.8].flatMap((t) =>
+      Array.from({ length: 40 }, (_, i): [number, number] => [170 + i * 12, y + height * t]),
+    );
+    const seen = (await samplePixels(page, points)).map((c) => c[1]);
+    expect(Math.max(...seen) - Math.min(...seen)).toBeLessThan(4);
+  });
+
+test("a bar beside the cards keeps the height it was given", async ({ page }) => {
+  await bar(page, "position:fixed;left:0;width:150px;height:400px");
+  // Beside it, in the gap between the two cards.
+  const y = (await box(page, ".card")).bottom + 20;
+  const shadow = async () => (await samplePixels(page, [[164, y]]))[0]?.[1] ?? 0;
+  const beside = await shadow();
+  // With a card that passes under it, it is higher: a longer shadow.
+  await drawn(page, () =>
+    page.evaluate(() => {
+      const card = document.querySelector<HTMLElement>(".card");
+      if (card) card.style.left = "100px";
+    }),
+  );
+  expect(beside - (await shadow())).toBeGreaterThan(20);
 });

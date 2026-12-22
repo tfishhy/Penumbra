@@ -28,7 +28,7 @@ async function open(page: Page, position: string, theme: string, lights: object[
         const card = (x: number, y: number, z: number) =>
           `<div data-depth="${z}" style="position:absolute;left:${x}px;top:${y}px;width:200px;height:120px;border-radius:14px;background:var(--card)"></div>`;
         stage.innerHTML = `<div style="height:3000px"></div>
-          ${card(60, 60, 20)}${card(380, 20, 8)}${card(700, 90, 34)}${card(420, 330, 12)}
+          ${card(60, 60, 20)}${card(380, 20, 8)}${card(700, 90, 22)}${card(420, 330, 12)}
           <div id="bar" data-depth="26" style="position:${position};left:40px;top:24px;width:900px;height:64px;border-radius:18px;background:var(--card)"></div>`;
         const { penumbra } = window as unknown as { penumbra: { setLights(l: object[]): void } };
         penumbra.setLights(lights);

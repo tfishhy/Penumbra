@@ -472,7 +472,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
   };
   /** An entry's current height: its resting z plus its chain's lifts. */
   const zNow = (e: Entry) => {
-    let z = e.z;
+    let z = e.z + (follow?.raised(e.el) ?? 0);
     if (lifts) for (const el of e.chain) z += lifts.offset(el);
     return z;
   };
@@ -647,6 +647,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     syncLifts();
 
     entries = next;
+    follow?.raise(next);
     animatedCount = next.filter((e) => e.animated).length;
     const shown = next.flatMap((e) => (e.lamp?.media ? e.lamp : []));
     if (shown.length) media ??= lamps?.createMediaWatcher(markDirty);

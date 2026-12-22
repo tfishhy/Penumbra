@@ -81,7 +81,7 @@ Light with a source reads as a place. Light without one reads as an effect, and 
 | Button (secondary, ghost) | `2` or none | A ghost button stays flat. |
 | Text input, select, search field | — | Inputs sit *in* the surface; leave them flat. |
 | Toggle knob, slider thumb | `3`–`6` | Over a flat track. `plastic` or `metal`. |
-| Top bar, nav (sticky or fixed) | `6`–`8` | Fixed and sticky elements are handled. |
+| Top bar, nav (sticky or fixed) | `6`–`8` | It stands above what scrolls under it by itself, whatever the number. |
 | Floating action button | `14`, hover `20`, press `6` | |
 | Tooltip | `12` | |
 | Dropdown, menu, popover | `16` | Above whatever opened it. One a library puts at the end of `<body>` needs no mark: it gets a height by itself. |

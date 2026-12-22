@@ -1810,9 +1810,11 @@ Plan: Phases 54 and 62 tried design systems made of web components. Most React p
 
 - [x] **63.1 Menus, dialogs and toasts of component libraries.** What opens over the page gets a height over whatever it covers (`popups.ts`), [before and after](images/roadmap/opened-over-the-page.png). In the page's own markup too, shown by a class, and outside of the scene's root. `data-unlit` leaves an element alone.
   - **Test:** `popups.spec.ts`. Tried on the four libraries themselves.
-- [ ] **63.2 The same pages while something moves:** a menu opened after a scroll, a dialog that fades in and out, a tooltip that follows its button.
-- [ ] **63.3 Without WebGPU, and at night:** the same pages with `renderer: "css"`, and with a lamp on a dark page.
-- [ ] **63.4 The checker and the skill:** what they say about menus and dialogs of a library.
+- [x] **63.2 A bar over the cards.** Found with the same pages, scrolled: a sticky bar at 7 had the edges of the cards at 10 across it, and the heights the skill gives (7 for a bar, 8 for a card, 4 for a button on it) do the same. A fixed or sticky element stands 3 px above the highest that can pass under it (`raise` in `popups.ts`), all the time, so its shadow doesn't jump as they come and go.
+  - **Test:** `popups.spec.ts`, "cards pass under a bar", and one for a bar beside the cards.
+- [ ] **63.3 The same pages while something moves:** a menu opened after a scroll, a dialog that fades in and out, a tooltip that follows its button.
+- [ ] **63.4 Without WebGPU, and at night:** the same pages with `renderer: "css"`, and with a lamp on a dark page.
+- [ ] **63.5 The checker and the skill:** what they say about menus and dialogs of a library.
 
 Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 and 62. Next: plan Phase 63. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on ddb81b7.
@@ -2198,3 +2200,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 62.1 · design systems' dialogs have their shadow.
 - 2026-12-22 · 62.2 · a list that opens out of a component is over what it covers.
 - 2026-12-22 · 63.1 · menus and dialogs of component libraries are lit above what they cover. decision: they are marked by the engine.
+- 2026-12-22 · 63.2 · a fixed or sticky bar stands above what scrolls under it. decision: the page's number is the least it is.
