@@ -274,4 +274,25 @@ test.describe("without WebGPU", () => {
     expect(off.sort((a, b) => a - b)[Math.floor(off.length * 0.8)]).toBeLessThan(12);
     expect(off[0]).toBeLessThan(1);
   });
+
+  test("it is as large as the element under CSS zoom", async ({ page }) => {
+    await waitForScene(page, "/outlines.html?renderer=css");
+    await page.evaluate(() => {
+      const badge = document.querySelector<HTMLElement>("#badge");
+      if (!badge) return;
+      badge.style.zoom = "1.5";
+      document.querySelector("main")?.replaceChildren(badge);
+    });
+    await expect(page.locator(shade)).toHaveCount(1);
+    // Its shadow is beside it, and none of it on its face.
+    await expect(async () => {
+      const b = await box(page, "#badge");
+      const [beside, face] = await at(page, [
+        [b.cx + 60, b.bottom - 27],
+        [b.cx + 52, b.cy + 40],
+      ]);
+      expect(beside).toBeLessThan(150);
+      expect(Math.abs(face - light([47, 93, 80]))).toBeLessThan(3);
+    }).toPass({ timeout: 15_000 });
+  });
 });

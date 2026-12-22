@@ -11,7 +11,7 @@
  * so the element is not touched. It lies over everything (as shade does with
  * WebGPU), what stands higher and happens to be in the way included.
  */
-import { createDocumentAnchor } from "./anchor.ts";
+import { createDocumentAnchor, zoomOf } from "./anchor.ts";
 import { type CutLayer, cutLayers, round } from "./css-layers.ts";
 import { CURL_REACH, curlHeight, curlOf } from "./curl.ts";
 import type { Light } from "./light.ts";
@@ -143,7 +143,11 @@ export function createCssOutlines(zIndex = 2147483645) {
       const el = e.shown;
       const r = el.getBoundingClientRect();
       if (!(r.width && r.height) || !el.checkVisibility?.({ visibilityProperty: true })) return [];
-      const curl = curlOf(e.curl);
+      // Its layout's px are k of the page's (CSS zoom). The SVG is drawn in
+      // its own, so what is in the page's, heights and shadows, is over k.
+      const k = zoomOf(el);
+      const [up, corners] = curlOf(e.curl);
+      const curl: [number, number] = [up / k, corners];
       const { path = "" } = outlineOf(el);
       if (!path && !curl[0]) return [];
       const css = getComputedStyle(el);
@@ -152,7 +156,7 @@ export function createCssOutlines(zIndex = 2147483645) {
         cx: r.left + r.width / 2 + window.scrollX,
         cy: r.top + r.height / 2 + window.scrollY,
       };
-      const depth = e.z - e.receiverZ;
+      const depth = (e.z - e.receiverZ) / k;
       const shades = (height: number) =>
         cutLayers(height, lights, at).map((l) => ({
           ...l,
@@ -185,7 +189,7 @@ export function createCssOutlines(zIndex = 2147483645) {
         });
       }
       const place =
-        `left:${at.cx - w / 2 - anchor.left}px;top:${at.cy - h / 2}px;width:${w}px;height:${h}px;` +
+        `left:${at.cx - (w * k) / 2 - anchor.left}px;top:${at.cy - (h * k) / 2}px;width:${w * k}px;height:${h * k}px;` +
         `z-index:${zIndex};opacity:${opacity};transform:${css.transform};rotate:${css.rotate};scale:${css.scale};` +
         (cut.some((v) => v > -9999)
           ? `clip-path:inset(${cut.map((v) => `${v}px`).join(" ")});`
@@ -231,6 +235,7 @@ export function createCssOutlines(zIndex = 2147483645) {
       const html =
         (path && `${shadowFilter(id, layers, w, h)}<g filter="url(#${id})">${path}</g>`) +
         (curl[0] ? curlShadows(id, curl, depth, unit, w, h) : "");
+      d.svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
       if (html !== d.html) d.svg.innerHTML = d.html = html;
       if (place !== d.place) d.svg.style.cssText = d.place = place;
     }
