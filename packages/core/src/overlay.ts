@@ -37,8 +37,7 @@ export interface OverlayOptions {
    * The lighting's stacking level (CSS z-index). Default 2147483647, above
    * everything. Lower it to keep some of the page's own chrome above the
    * light: a sticky header or a floating toolbar with a higher z-index is
-   * then drawn over the lighting, unlit, and never lags behind a scroll
-   * (screen-fixed things drawn into the lighting can, by a frame).
+   * then drawn over the lighting, unlit.
    */
   zIndex?: number;
 }

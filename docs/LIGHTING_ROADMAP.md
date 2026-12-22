@@ -1202,10 +1202,29 @@ decision: 29.2 stays under its own number, after 32.3: it changes how every fram
   - **Done:** both worked but for one thing: a pattern now turns with its beam, so blinds stay parallel to the opening when the light goes sideways. `angle` in the pattern turns it from there.
   - **Test:** `beam.spec.ts`: along a beam going right the slats alternate by over 60 levels, across it by under 8; dust changes nothing beside the beam (under 2 levels) and over 30 inside.
 
-- [ ] **32.5 Sticky elements too.** Most headers are `position: sticky`: they are placed on the page and only sometimes stuck, so their shadow still trails by a frame. While one is stuck, hand it to the fixed layer. Test: 29.2's, with a sticky bar, stuck and not.
-- [ ] **32.6 The docs' other promises about fixed things.** `zIndex`, scrolling.md and troubleshooting.md say that what is fixed can lag; bring them up to date once 32.5 is in.
+- [x] **32.5 Sticky elements too.** Most headers are `position: sticky`: placed on the page, and only sometimes stuck.
+  - **Done:** `dom-sync.ts` notices when the page has scrolled and a sticky element hasn't, and from then on treats it as fixed, until it moves with the page again. Found by looking, not by working out `top` and the containing block, so it holds for any kind of sticking.
+  - **Test:** `fixed-layer.spec.ts`: loose, the bar is on the page's canvas; stuck, its shadow is as far from it as when loose, also in the task of a scroll.
+- [x] **32.6 The docs' other promises about fixed things.** scrolling.md, troubleshooting.md, api.md and the option's comment say what is true now, with the cases that still trail.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. Next: 32.5, 32.6, then plan Phase 33. Notes:
+### Checkpoint: Phase 32
+
+- CI: every test passed on 60ffee3 (32.1 to 32.3); the runs after it cover the rest.
+- Unit: core 564; lint and types clean. Core and renderer 30.96 KB gzip with WebGPU, 19.9 without (budget 31).
+- ADR 0044; HOW_IT_WORKS, REBRIEF, api.md, scrolling.md, troubleshooting.md and llms.txt updated. Owner check added.
+
+## Phase 33 — Light that answers
+
+Plan: the lights can now be any shape, hang from elements and point at them. What is missing is the everyday use of that: lighting that reacts to what someone does, without code (33.2, 33.3), and lights in markup, so a page's author can place a lamp where the lamp is (33.4). The core has 0.04 KB left, so room again first (33.1), properly this time.
+
+decision: attributes over an API for the simple cases, since that is how heights already work and what people and assistants write most reliably.
+
+- [ ] **33.1 Room, by splitting the first download.** The renderer's file holds the layout reader's rarer parts: clipping boxes, uneven corners, masks' registry hooks, letters. Move out what a page of plain cards never runs. Test: at most 30.3 KB with WebGPU; screenshots of the pages of 32.1 match exactly.
+- [ ] **33.2 A light that follows focus.** `target: ":focus-visible"` should work by itself: a selector whose match changes with no change of markup (`:focus`, `:hover`, `:checked`, `:target`). Watch the events behind them. With `duration` on the light itself (`follow: 300`) it swings there. Test: tabbing through three buttons moves the light to each within 1°; reduced motion jumps.
+- [ ] **33.3 Light on hover, in markup.** `data-light-hover` on a card: it is lit while the pointer or the keyboard is on it, with the same fade as `data-depth-hover`. Test: the card's neighbours get its light on hover and on focus, and lose it after; touch doesn't leave it on.
+- [ ] **33.4 Lamps in markup.** `<penumbra-light type="beam" from="bottom" spread="60">` inside any element: a light hung from its parent. Works without a framework, takes no space, and goes with the element when it goes. Test: the same picture as the same light in `lights`; removing the parent removes the light.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So is all of Phase 32. Next: 33.1, 33.2, 33.3, 33.4. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on 5285807; the runs after it failed on one test that counted the wrong file and on a benchmark judged on five frames, both fixed in cbf5907.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `drawn` and `quiet` in `e2e/pixels.ts` wait for shaders and frames; in the fallback nothing counts frames, so wait for the stylesheet to change (see `beam.spec.ts`, "without WebGPU").
@@ -1504,3 +1523,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 32.2, 32.3 · (this commit) · lights that hang from an element or point at one. Core and WebGPU renderer 30.71 KB gzip; the rest loads with the first such light.
 - 2026-12-22 · 32.4 · (this commit) · a pattern across a beam turns with it; dust in a beam checked.
 - 2026-12-22 · 29.2 · (this commit) · a fixed header's shadow stays with it while the page scrolls. Core and WebGPU renderer 30.9 KB gzip.
+- 2026-12-22 · 32.5, 32.6 · (this commit) · sticky headers keep their shadow while stuck; the scrolling docs brought up to date. Phase 32 done, Phase 33 planned.

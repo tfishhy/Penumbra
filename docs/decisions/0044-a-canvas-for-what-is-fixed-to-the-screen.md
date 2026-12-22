@@ -25,5 +25,5 @@ No existing shader changes. The layer stands in for the shadow pass with the sam
 - At rest the two canvases match one to within 2 levels, on 20,000 points, under a sun and under a lamp on a dark page.
 - A page with a full-width fixed bar draws about 40 % more (software, 24 cards: 540 and 599 ms a frame to 791 and 803). Pages without a fixed element load nothing and draw the same.
 - One canvas is still used with bounce light, haze, a light on a fixed element, in the rendering worker, when the fixed elements and their shadows cover over half the screen, and once automatic quality has started to switch effects off.
-- Sticky elements still trail by a frame: they are placed on the page, and only sometimes stuck.
+- A sticky element counts as fixed while the page scrolls and it doesn't. For the first frame after it sticks, it is still on the page's canvas.
 - Between two frames of a scroll the page's canvas moves with its holes. For that moment a strip of the page beside the bar has the light it had before.

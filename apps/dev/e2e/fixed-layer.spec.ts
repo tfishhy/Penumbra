@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { drawn, type Rgb, samplePixels, waitForScene } from "./pixels.ts";
+import { drawn, quiet, type Rgb, samplePixels, waitForScene } from "./pixels.ts";
 
 // Roadmap 29.2: what is fixed to the screen is drawn on a canvas of its own,
 // fixed too, so its shadow doesn't slide off it between two frames of a scroll.
@@ -62,6 +62,53 @@ for (const [name, theme, lights] of [
     expect(over / off.length).toBeLessThan(0.002);
     expect(off[worst]).toBeLessThan(16);
   });
+
+// Roadmap 32.5: a sticky bar is placed on the page until it sticks.
+test("a sticky bar's shadow stays with it while it is stuck, and goes when it isn't", async ({
+  page,
+}) => {
+  await open(page, "sticky", "light", [SUN, SKY]);
+  await page.evaluate(() => {
+    const bar = document.querySelector("#bar") as HTMLElement;
+    bar.style.cssText += ";top:10px;left:0;margin:0 40px";
+    const stage = document.querySelector(".stage, main") as HTMLElement;
+    stage.prepend(bar);
+    bar.style.marginTop = "100px"; // on the page at 100, stuck from a scroll of 90
+  });
+  // (A scroll with nothing stuck may need no new frame: only wait for quiet.)
+  const scroll = async (y: number) => {
+    await page.evaluate(async (y) => {
+      window.scrollTo(0, y);
+      for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+    }, y);
+    await quiet(page);
+  };
+  /** Rows from the bar's lower edge to where its shadow is half gone. */
+  const edge = async () => {
+    const bottom = await page.evaluate(
+      () => (document.querySelector("#bar") as HTMLElement).getBoundingClientRect().bottom,
+    );
+    const line = Array.from({ length: 60 }, (_, i): [number, number] => [660, bottom + 1 + i]);
+    const v = (await samplePixels(page, line)).map(luma);
+    const [dark, light] = [Math.min(...v), v.at(-1) ?? 0];
+    expect(light - dark).toBeGreaterThan(20);
+    return v.length - 1 - [...v].reverse().findIndex((l) => l < (dark + light) / 2);
+  };
+  await scroll(20);
+  await expect(layer(page)).toHaveCount(0); // it scrolls with the page
+  const loose = await edge();
+  await scroll(600);
+  await scroll(620);
+  await expect(layer(page)).toHaveCount(1); // stuck
+  expect(Math.abs((await edge()) - loose)).toBeLessThanOrEqual(1);
+  await page.evaluate(() => {
+    const raf = window.requestAnimationFrame.bind(window);
+    Object.assign(window, { raf });
+    window.requestAnimationFrame = () => 0;
+    window.scrollBy(0, 14);
+  });
+  expect(Math.abs((await edge()) - loose)).toBeLessThanOrEqual(1);
+});
 
 test("a fixed bar's shadow stays with it before the page's next frame", async ({ page }) => {
   await open(page, "fixed", "light", [SUN, SKY]);

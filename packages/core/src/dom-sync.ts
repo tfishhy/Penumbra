@@ -615,6 +615,20 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     return b;
   };
 
+  // A sticky element is stuck while the page scrolls and it doesn't: then it
+  // is fixed to the screen, like the elements that always are. Remembered
+  // by element, since a rescan makes new entries: where it was, at which
+  // scroll, and whether it was stuck.
+  const held = new WeakMap<Element, [left: number, top: number, scroll: number, stuck: boolean]>();
+  const isStuck = (el: Element, left: number, top: number, scroll: number) => {
+    const was = held.get(el);
+    const stuck =
+      !!was &&
+      (scroll === was[2] ? was[3] : Math.abs(left - was[0]) + Math.abs(top - was[1]) < 0.5);
+    held.set(el, [left, top, scroll, stuck]);
+    return stuck;
+  };
+
   const toSlab = (e: Entry, scrollX: number, scrollY: number): Slab | null => {
     let r: Box & { width: number; height: number } = e.el.getBoundingClientRect();
     if (e.clippers.length > 0) {
@@ -635,8 +649,9 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     }
     // Document space for normal elements (so scrolling changes nothing);
     // viewport space for fixed ones (the shader adds scroll back).
-    const sx = e.fixed ? 0 : scrollX;
-    const sy = e.fixed ? 0 : scrollY;
+    const fixed = e.fixed || (e.sticky && isStuck(e.el, r.left, r.top, scrollX + scrollY));
+    const sx = fixed ? 0 : scrollX;
+    const sy = fixed ? 0 : scrollY;
     // An animated element's transform can change every frame: re-read it.
     const frame = e.animated ? frameOf(getComputedStyle(e.el)) : e.frame;
     let width = r.width;
@@ -659,7 +674,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       height,
       radius,
       z: zNow(e),
-      fixed: e.fixed,
+      fixed,
       material: e.material,
       albedo: e.albedo,
     };

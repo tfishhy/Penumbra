@@ -11,13 +11,15 @@ The canvas is part of the document, not fixed to the screen, so the browser scro
 - **While it stays put, most pages draw nothing.** The image already holds that part of the document.
 - **While a light animates over a still page**, only the part near the viewport is drawn. The rest is drawn once it rests or the page scrolls.
 
-A few things are placed on the screen rather than in the document, and their shadows change as the page moves under them. With any of these the GPU redraws on every scrolled frame, and what is fixed to the screen can trail by a frame:
+A few things are placed on the screen rather than in the document, and their shadows change as the page moves under them. With any of these the GPU redraws on every scrolled frame:
 
 - a lit `position: fixed` or `sticky` element (a header with `data-depth`);
 - a `cursor`, `overhead` or `edge` light, or a sun with `parallax`;
 - bounce light (any element that glows).
 
-For a sticky header or a floating toolbar the simplest answer is to keep it out of the scene: pass a lower `zIndex` to `createScene`, give the header a higher one, and draw its shadow in CSS.
+A fixed element, or a sticky one while it is stuck, is drawn on a second canvas that is fixed to the screen, so its shadow holds still with it. That canvas costs about 40 % more drawing for a full-width header, and isn't used with haze, bounce light or a light on the fixed element itself, in worker mode, once quality `"auto"` has started to switch effects off, or when the fixed elements and their shadows cover over half the screen. Then their shadows, like the cursor's light always, can trail a fast scroll by a frame.
+
+A header that needn't be lit is cheaper still: pass a lower `zIndex` to `createScene`, give the header a higher one, and draw its shadow in CSS.
 
 With `worker: true` or your own `parent`, the canvas is fixed to the screen and can trail a scroll by a frame.
 
