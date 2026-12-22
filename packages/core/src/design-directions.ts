@@ -56,7 +56,8 @@ export interface Direction {
   avoid: string;
   /**
    * The lights (by index) whose colour is somebody's choice, a sign's or a
-   * stage lamp's: these take DesignFrame.accent.
+   * stage lamp's: these take DesignFrame.accent, and so do the colours in
+   * `elements`. Empty: only those.
    */
   chosen?: readonly number[];
   compose(frame: DesignFrame): DesignOptions;
@@ -391,6 +392,46 @@ export const DIRECTIONS: readonly Direction[] = [
         ],
       };
     },
+  },
+  {
+    id: "after-hours",
+    name: "After hours",
+    motive: "The bar has closed and the street is blue, but the word over the door is still lit.",
+    suits:
+      "Bars, venues, bakeries before dawn, a launch with a short name, a page with one word to say.",
+    page: "dark",
+    elements: {
+      hero: { "data-depth": "14" },
+      // Its headline: two or three words, set large, in a pale tint of the light.
+      word: {
+        "data-depth": "6",
+        "data-depth-shape": "text",
+        "data-light": "#ffb04a #ff4d55",
+        "data-glare": "0.75 70",
+        "data-light-start": "neon view",
+      },
+      card: { "data-depth": "7" },
+      button: { "data-depth": "4", "data-depth-hover": "10", "data-depth-press": "1" },
+    },
+    chosen: [],
+    avoid: "A second sign. Everything else on the page is only there because the word lights it.",
+    compose: () => ({
+      theme: "dark",
+      night: 0.3,
+      lights: [
+        // The street, through the window: cool, low and weak, so that things
+        // have a shadow away from the sign too.
+        {
+          type: "edge",
+          side: "left",
+          height: 220,
+          color: "#a9bfdc",
+          strength: 0.35,
+          intensity: 0.45,
+        },
+        sky(0.36, { color: "#93a7c8" }),
+      ],
+    }),
   },
   {
     id: "door-ajar",

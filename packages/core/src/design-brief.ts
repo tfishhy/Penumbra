@@ -16,7 +16,7 @@
 import type { DesignOptions, Direction } from "./design-directions.ts";
 import { describe, lineOf, parseHtml } from "./design-html.ts";
 import type { Finding } from "./design-lint.ts";
-import { parseColor } from "./material.ts";
+import { colorsIn, parseColor } from "./material.ts";
 
 export interface Brief {
   /** Light types, one for each light; "data-light" and "data-backlight" for elements that are lights. */
@@ -49,6 +49,9 @@ export function parseBrief(markdown: string): Brief | null {
   return brief;
 }
 
+/** A light's `colorEnd`, if it has two colours. */
+const secondOf = (l: object) => (l as { colorEnd?: string }).colorEnd;
+
 /** The block for a scene and its elements, to paste into LIGHTING.md. */
 export function writeBrief(options: DesignOptions, elements: Direction["elements"] = {}): string {
   const attributes = Object.entries(elements);
@@ -65,8 +68,10 @@ export function writeBrief(options: DesignOptions, elements: Direction["elements
       .map(([role, a]) => `${a["data-depth"]} ${role}`),
     materials: unique(attributes.map(([, a]) => a["data-material"])),
     colors: unique([
-      ...lights.map((l) => (l.temperature ? `${l.temperature}K` : l.color)),
-      ...attributes.flatMap(([, a]) => ["data-emission", ...glows].map((k) => a[k])),
+      ...lights.flatMap((l) => [l.temperature ? `${l.temperature}K` : l.color, secondOf(l)]),
+      ...attributes.flatMap(([, a]) =>
+        ["data-emission", ...glows].flatMap((k) => colorsIn(a[k] ?? "")),
+      ),
     ]),
   };
   const body = KEYS.filter((k) => lines[k].length).map((k) => `${k}: ${lines[k].join(", ")}`);
@@ -148,7 +153,13 @@ export function checkBrief(source: string, brief: Brief): Finding[] {
       );
     for (const k of ["data-light", "data-backlight"]) if (el.attrs.has(k)) light(k, el.start, name);
     for (const k of ["data-emission", "data-light", "data-backlight"])
-      color(el.attrs.get(k) ?? "", el.start, name);
+      for (const c of colorsIn(el.attrs.get(k) ?? "")) color(c, el.start, name);
+    if (el.tag === "penumbra-light" && !el.attrs.has("off")) {
+      light(el.attrs.get("type") ?? "point", el.start, name);
+      for (const k of ["color", "color-end"]) color(el.attrs.get(k) ?? "", el.start, name);
+      const kelvin = el.attrs.get("temperature");
+      if (kelvin) color(`${kelvin}K`, el.start, name);
+    }
   }
   if (SCENE.test(source)) {
     const code = source.replace(/\/\*[\s\S]*?\*\/|(?<=^|\s)\/\/[^\n]*/g, (c) =>
@@ -168,8 +179,8 @@ export function checkBrief(source: string, brief: Brief): Finding[] {
         end++;
       }
       const body = rest.slice(0, end);
-      const c = /\bcolor["']?\s*:\s*["']([^"']+)["']/.exec(body);
-      if (c) color(c[1] ?? "", m.index + c.index, `${type} light`);
+      for (const c of body.matchAll(/\bcolor(?:End)?["']?\s*:\s*["']([^"']+)["']/g))
+        color(c[1] ?? "", m.index + c.index, `${type} light`);
       const k = /\btemperature["']?\s*:\s*(\d+)/.exec(body);
       if (k) color(`${k[1]}K`, m.index + k.index, `${type} light`);
     });

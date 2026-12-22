@@ -134,6 +134,17 @@ const LOOKS: Record<string, Look> = {
     ],
     colors: ["#2b363c", "#e6eef0", "#3a2620", "#ffe9dc", "#34424a", "#ff6a3d", "#2b0f05"],
   },
+  "after-hours": {
+    title: "Bar Nove",
+    body: "Closed at two. Back at six with the lemons cut and the good glasses out.",
+    cta: "Book a stool",
+    cards: [
+      ["Negroni", "Stirred, one rock"],
+      ["Bitter orange", "No alcohol, no less"],
+      ["Olives", "Warm, from the oven"],
+    ],
+    colors: ["#1b2029", "#dfe5ee", "#222833", "#fff1e4", "#262d39", "#ffe2c4", "#2a1710"],
+  },
   "door-ajar": {
     title: "They saved you a place",
     body: "The talking has started, the coats are on the bed. Come through whenever you like.",
@@ -207,6 +218,7 @@ const options = (): DesignOptions => applyMoves(compose()?.options ?? {}, moves)
 function dress() {
   const elements = compose()?.direction.elements ?? {};
   setAttributes(hero, elements.hero);
+  setAttributes($("title"), elements.word);
   setAttributes($("cta"), elements.button);
   // A button that glows is in the colour of its glow.
   const [, , , , , cta] = (LOOKS[current.id] as Look).colors;

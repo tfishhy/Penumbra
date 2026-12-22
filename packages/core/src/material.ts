@@ -421,6 +421,10 @@ export function packMaterials(): Float32Array<ArrayBuffer> {
   return out;
 }
 
+/** One colour or two in an attribute (`data-light`), each a word with or without brackets. */
+export const colorsIn = (value: string): string[] =>
+  (value.match(/[^\s(]+(\([^)]*\))?/g) ?? []).slice(0, 2);
+
 /**
  * Parse a CSS colour as computed styles report it ("rgb(…)", "rgba(…)",
  * also "#rgb"/"#rrggbb" for light colours given in JS) to linear-ish 0..1

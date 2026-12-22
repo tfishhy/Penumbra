@@ -120,6 +120,20 @@ export function launchOptions(software: boolean, url?: string): LaunchOptions {
   return { args };
 }
 
+/** Scene options with every light on from the start. */
+const lightsOn = (options: Record<string, unknown>) =>
+  Array.isArray(options.lights)
+    ? {
+        ...options,
+        lights: options.lights.map((l) => ({
+          ...l,
+          startUp: undefined,
+          delay: undefined,
+          when: undefined,
+        })),
+      }
+    : options;
+
 /**
  * Light the page and let it settle on a held clock. The page's clock was
  * installed before it loaded (Playwright's fake timers, running in real
@@ -139,9 +153,18 @@ async function light(
   const base = `${new URL(page.url()).origin}${BUNDLE}`;
   // A string, not a function: a function's import() would be rewritten by
   // whatever compiled this file (a test runner's module loader, a bundler).
+  // The picture is of the page once its lights are on: how they come on is
+  // taken away first, or a sign that waits to be seen, or was about to
+  // strike, would look like one that is broken.
   const script = `(async () => {
     const m = await import(${JSON.stringify(`${base}index.js`)});
-    const scene = m.createScene(${JSON.stringify(options)});
+    for (const el of document.querySelectorAll("[data-light-start]"))
+      el.removeAttribute("data-light-start");
+    const lamps = document.querySelectorAll("penumbra-light");
+    for (const el of lamps)
+      for (const name of ["start-up", "delay", "when"]) el.removeAttribute(name);
+    if (lamps.length) await import(${JSON.stringify(`${base}element.js`)});
+    const scene = m.createScene(${JSON.stringify(lightsOn(options))});
     globalThis.__penumbraPreview = scene;
     return scene.ready;
   })()`;

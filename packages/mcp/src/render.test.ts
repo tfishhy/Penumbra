@@ -153,6 +153,43 @@ describe("renderPreview", () => {
     60_000,
   );
 
+  // Roadmap 42.1: a preview is of the page once its lights are on.
+  it.runIf(existsSync(join(distDir(), "index.js")))(
+    "shows lights on that would still be coming on, or waiting to be seen",
+    async () => {
+      const page = (start: string, more: string) => `<style>body{margin:0;background:#15151a}
+        b{position:absolute;left:60px;top:60px;width:160px;height:60px;background:#ff4fa0}</style>
+        <b data-depth="8" data-light="#ff4fa0" ${start}></b>
+        <div style="position:absolute;left:300px;top:40px;width:40px;height:20px"><penumbra-light radius="200" color="#40a0ff" ${more}></penumbra-light></div>`;
+      const view = (html: string, startUp?: string) =>
+        renderPreview({
+          html,
+          width: 420,
+          height: 200,
+          software: true,
+          options: {
+            theme: "dark",
+            lights: [
+              { type: "ambient", strength: 0.3 },
+              { type: "point", x: 380, y: 160, radius: 120, startUp, delay: 9000 },
+            ],
+          },
+        });
+      const [on, starting] = [
+        await view(page("", "")),
+        await view(
+          page('data-light-start="neon 4000 view"', 'start-up="bulb" delay="5000" when="view"'),
+          "fade",
+        ),
+      ];
+      expect(starting.after.equals(on.after)).toBe(true);
+      // And <penumbra-light> is there at all: without it the page differs.
+      const without = await view(page("", 'off=""'));
+      expect(without.after.equals(on.after)).toBe(false);
+    },
+    60_000,
+  );
+
   // Roadmap 23.4: an animated light (dust in a spotlight, a flickering
   // lamp) asks for a frame every 33 ms, and a software frame takes about a
   // second, so a preview that let the clock run waited behind the GPU. The

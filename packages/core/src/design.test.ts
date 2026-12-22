@@ -36,7 +36,7 @@ describe("directions", () => {
         Object.entries(d.elements[role] ?? {})
           .map(([k, v]) => `${k}="${v}"`)
           .join(" ");
-      const html = `<section ${attrs("hero")}></section><article ${attrs("card")}></article><button ${attrs("button")}>Go</button>`;
+      const html = `<section ${attrs("hero")}></section><article ${attrs("card")}></article><button ${attrs("button")}>Go</button><h1 ${attrs("word")}>Open</h1>`;
       const serious = lintHtml(html).filter((f) => f.severity !== "info");
       expect(serious, d.id).toEqual([]);
     }
@@ -89,6 +89,16 @@ describe("directions", () => {
           else if (l.type !== "ambient") expect(l.color).toBe(was?.color); // daylight, a flame
         });
       }
+    });
+
+    it("puts a sign's two colours in the accent's hue", () => {
+      const word = (accent?: string) =>
+        composeDirection("after-hours", { ...frame, ...(accent && { accent }) })?.direction.elements
+          .word?.["data-light"] ?? "";
+      expect(word()).toBe("#ffb04a #ff4d55");
+      const colors = word("#1f3fff").split(" ");
+      expect(colors.length).toBeLessThanOrEqual(2);
+      for (const c of colors) expect(apart(c, "#1f3fff")).toBeLessThan(4);
     });
 
     it("keeps a light as bright as it was, whatever the colour", () => {

@@ -3,6 +3,7 @@
 // switched on. Loaded by css-renderer.ts with the first one. Each gets its
 // halo as a custom property, a list of shadows, which the stylesheet's
 // box-shadow (a word's text-shadow) begins with.
+import { colorsIn } from "./material.ts";
 import { type ElementStart, elementStart } from "./start-up.ts";
 
 const LIGHTS = "[data-depth]:is([data-light], [data-backlight], [data-light-hover])";
@@ -17,10 +18,6 @@ const RULES = `@property ${LIT} { syntax: "<number>"; inherits: false; initial-v
 :where([data-light-hover]):is(:focus-visible, :active) { ${LIT}: 1; }
 @media (hover: hover) { :where([data-light-hover]):hover { ${LIT}: 1; } }
 @media (prefers-reduced-motion: reduce) { :where([data-light-hover]) { transition: none; } }`;
-
-/** `value`'s colours: one or two, each a word with or without brackets. */
-export const colorsIn = (value: string): string[] =>
-  (value.match(/[^\s(]+(\([^)]*\))?/g) ?? []).slice(0, 2);
 
 const at = (color: string, share: number) =>
   `color-mix(in srgb, ${color} calc(var(${LIT}) * ${Math.round(share * 100)}%), transparent)`;

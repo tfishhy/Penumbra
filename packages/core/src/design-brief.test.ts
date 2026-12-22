@@ -88,6 +88,25 @@ describe("the brief in LIGHTING.md", () => {
     expect(checkBrief(PAGE, {})).toEqual([]);
   });
 
+  it("counts lights in the markup, and reads both colours of a light", () => {
+    const brief = parseBrief(
+      "```penumbra\nlights: beam, tube, data-light\ncolors: 2800K, #ff4fa0, #4f8bff\n```",
+    );
+    const ok = `<penumbra-light type="beam" temperature="2800"></penumbra-light>
+      <penumbra-light type="tube" color="#ff4fa0" color-end="#4f8bff"></penumbra-light>
+      <b data-light="#ff4fa0 #4f8bff"></b>`;
+    expect(checkBrief(ok, brief ?? {})).toEqual([]);
+    const rules = (html: string) => checkBrief(html, brief ?? {}).map((f) => f.rule);
+    expect(rules("<penumbra-light></penumbra-light>")).toEqual(["brief-light"]); // a point
+    expect(rules('<penumbra-light type="beam" off></penumbra-light>')).toEqual([]);
+    expect(rules('<b data-light="#ff4fa0 #00ff00"></b>')).toEqual(["brief-color"]);
+    expect(
+      rules(
+        '<script>setLights([{ type: "tube", color: "#ff4fa0", colorEnd: "#00ff00" }])</script>',
+      ),
+    ).toEqual(["brief-color"]);
+  });
+
   it("is written for every direction, which then follows it", () => {
     for (const d of DIRECTIONS) {
       const c = composeDirection(d.id, { width: 1280, height: 800 });
@@ -102,7 +121,8 @@ describe("the brief in LIGHTING.md", () => {
         )
         .join("");
       const page = `${html}<script>createScene(${JSON.stringify(c.options)})</script>`;
-      expect(own?.heights?.length, d.id).toBe(3);
+      expect(own?.heights?.length, d.id).toBe(Object.keys(d.elements).length);
+      for (const c of own?.colors ?? []) expect(c, d.id).not.toMatch(/\s/);
       expect(checkBrief(page, own ?? {}), d.id).toEqual([]);
     }
   });

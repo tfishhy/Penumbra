@@ -6,7 +6,7 @@
  */
 import type { DesignOptions, Direction } from "./design-directions.ts";
 import type { LightInput } from "./light.ts";
-import { parseColor } from "./material.ts";
+import { colorsIn, parseColor } from "./material.ts";
 
 type Rgb = readonly [number, number, number];
 const hex = (c: Rgb) =>
@@ -71,21 +71,22 @@ export function withAccent(
   accent: string,
 ): { direction: Direction; options: DesignOptions } {
   const chosen = direction.chosen ?? [];
+  // A value of one colour or two; anything else stays as it is.
+  const recolour = (value: string) => {
+    const words = colorsIn(value);
+    if (!direction.chosen || !words.length || !words.every((w) => parseColor(w))) return value;
+    return [...new Set(words.map((w) => chosenHue(w, accent)))].join(" ");
+  };
   const lights = options.lights?.map((l, i): LightInput => {
     if (chosen.includes(i)) return { ...l, color: chosenHue(l.color ?? "#ffffff", accent) };
     // Next to a coloured lamp the fill stays what it is: the other colour.
-    if (l.type !== "ambient" || chosen.length) return l;
+    if (l.type !== "ambient" || direction.chosen) return l;
     return { ...l, color: inHue(l.color ?? "#ffffff", accent, WALLS) };
   });
   const elements = Object.fromEntries(
     Object.entries(direction.elements).map(([role, attributes]) => [
       role,
-      Object.fromEntries(
-        Object.entries(attributes).map(([k, v]) => [
-          k,
-          chosen.length && parseColor(v) ? chosenHue(v, accent) : v,
-        ]),
-      ),
+      Object.fromEntries(Object.entries(attributes).map(([k, v]) => [k, recolour(v)])),
     ]),
   );
   return {

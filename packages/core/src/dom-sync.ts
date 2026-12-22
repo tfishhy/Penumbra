@@ -1,6 +1,6 @@
 import { glowCap } from "./contrast.ts";
 import { type MaskImage, type MaskRegistry, wantsMask } from "./mask.ts";
-import { type MaterialKnobs, materialId, parseColor, parseUnit } from "./material.ts";
+import { colorsIn, type MaterialKnobs, materialId, parseColor, parseUnit } from "./material.ts";
 import type { MediaWatcher } from "./media-light.ts";
 import type { Slab } from "./slab.ts";
 
@@ -546,8 +546,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       const value = light ?? backlight ?? lightHover;
       if (value !== undefined) {
         entry.lightMoves = (light === undefined && !behind) || lightStart !== undefined;
-        // One colour or two, each a word with or without brackets.
-        const [first, second] = value.match(/[^\s(]+(\([^)]*\))?/g) ?? [];
+        const [first, second] = colorsIn(value);
         entry.light = parseColor(first) ?? entry.albedo;
         entry.lightEnd = parseColor(second);
         entry.lightBehind = behind;

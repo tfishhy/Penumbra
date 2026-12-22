@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { colorsIn, haloOf } from "./css-glow.ts";
+import { haloOf } from "./css-glow.ts";
 import { fallbackStylesheet } from "./css-renderer.ts";
+import { colorsIn } from "./material.ts";
 
 describe("the halo of an element that is a light, in CSS", () => {
   it("reads one colour or two, in any notation", () => {

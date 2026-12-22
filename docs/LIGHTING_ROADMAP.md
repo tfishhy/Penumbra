@@ -1404,7 +1404,27 @@ decision: CSS `drop-shadow` for shapes: it follows what is drawn, and icons are 
 - Unit: core 615, MCP 54; lint and types clean.
 - No ADR. lamps.md and its pictures redone, api.md updated; owner check added.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 41. Next: plan Phase 42 and start it. Notes:
+## Phase 42 — Assistants that see and use the new lights
+
+Plan: an assistant designs with three things: the preview it looks at, the directions it picks from and the checker that holds it to its brief. None of them knew the lights of this week.
+
+decision: a preview shows the lights on, whatever their entrance: it answers "how does the page look", and a sign caught between two strikes looks like a bug.
+
+- [x] **42.1 A preview with the lights on.** The held clock jumps to the end in one go, so a start-up began there: a sign was dark in the picture. And `<penumbra-light>` wasn't defined.
+  - **Done:** how lights come on is taken away before the picture, waiting to be seen too.
+  - **Test:** `render.test.ts`: the same picture, to the byte, as the page without start-ups; fails without the fix.
+- [x] **42.2 A direction with a sign.** "After hours": the headline is the only lamp in a closed bar.
+  - **Done:** the thirteenth. Directions can now name a `word` among their elements, and a brand colour reaches both colours of a sign. In `/directions.html`.
+  - **Test:** `design.test.ts`: it holds up to the critique, the checker and six accents.
+- [x] **42.3 A brief that reads them.** `LIGHTING.md` and `check`: a light in two colours is two colours, and `<penumbra-light>` is a light.
+  - **Test:** `design-brief.test.ts`.
+
+### Checkpoint: Phase 42
+
+- Unit: core 619, MCP 57; lint and types clean. Core and renderer 30.66 KB gzip with WebGPU, 19.64 without (budget 31).
+- No ADR. api.md, agents.md, the skill and the MCP README say thirteen.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 42. Next: plan Phase 43 and start it. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on 5285807; the runs after it failed on one test that counted the wrong file and on a benchmark judged on five frames, both fixed in cbf5907.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `vite preview` refuses a second server for one project: serve another build from a second checkout.
@@ -1738,3 +1758,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 39.3 · types for `<penumbra-light>` in React and Vue. Phase 39 done.
 - 2026-12-22 · 40.1, 40.2 · elements that are lights glow without WebGPU too, and come on or answer a hover there.
 - 2026-12-22 · 41.1, 41.2 · marks that glow from their outline, with WebGPU and without; icons no longer cast a square in the fallback. A sixth lamp.
+- 2026-12-22 · 42.1 to 42.3 · previews show lights on; a direction with a glowing headline; briefs read two colours and lights in the markup.
