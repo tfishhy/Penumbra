@@ -73,3 +73,47 @@ test("ribs show across the light and not along it, and turn with it", async ({ p
   await setLights(page, 180, 35); // from above, along them
   expect(spread(await levels(page, 0))).toBeLessThan(1.5);
 });
+
+test("without WebGPU a texture is behind the text, lit from where the light is", async ({
+  page,
+}) => {
+  await waitForScene(page, "/notebook.html?renderer=css");
+  const cover = page.locator(".cover");
+  await expect(cover).toHaveAttribute("data-penumbra-grain", /\d/, { timeout: 30_000 });
+  const image = () => cover.evaluate((el) => getComputedStyle(el).backgroundImage.slice(0, 22));
+  expect(await image()).toContain("data:image/png");
+  // On the leather it varies; on the paper that lies on it, it doesn't.
+  const b = await page.evaluate(() => {
+    const c = (document.querySelector(".cover") as HTMLElement).getBoundingClientRect();
+    const l = (document.querySelector(".label") as HTMLElement).getBoundingClientRect();
+    return { x: c.left, y: c.top, lx: l.left, ly: l.top };
+  });
+  const row = async (x: number, y: number, n: number) =>
+    spread(
+      (
+        await samplePixels(
+          page,
+          Array.from({ length: n }, (_, k): [number, number] => [x + k, y]),
+        )
+      ).map(([r]) => r),
+    );
+  expect(await row(b.x + 60, b.y + 220, 120)).toBeGreaterThan(2);
+  expect(await row(b.lx + 60, b.ly + 8, 60)).toBeLessThan(1.5);
+  // One with a picture of its own keeps it.
+  await page.evaluate(() => {
+    const el = document.createElement("div");
+    el.id = "own";
+    el.dataset.depth = "4";
+    el.dataset.texture = "linen";
+    el.style.cssText = "background: linear-gradient(red, blue); width: 80px; height: 80px";
+    document.querySelector(".desk")?.append(el);
+  });
+  await page.waitForTimeout(300);
+  await expect(page.locator("#own")).not.toHaveAttribute("data-penumbra-grain", /./);
+  // Gone with the scene.
+  await page.evaluate(() =>
+    (window as unknown as { penumbra: { destroy(): void } }).penumbra.destroy(),
+  );
+  await expect(cover).not.toHaveAttribute("data-penumbra-grain", /./);
+  expect(await image()).toBe("none");
+});

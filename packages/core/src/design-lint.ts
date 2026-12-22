@@ -11,6 +11,7 @@
 import { hueOf } from "./design-critique.ts";
 import { describe, type HtmlDocument, type HtmlElement, lineOf, parseHtml } from "./design-html.ts";
 import { AUTO_INTERACTION, DEEPEST, DEPTH_RANGE, FIELD_TAGS, TEXT_TAGS } from "./design-ladder.ts";
+import { TEXTURES } from "./texture-names.ts";
 
 export type Severity = "error" | "warning" | "info";
 
@@ -83,14 +84,8 @@ const DEFAULTS: Required<LintOptions> = {
 };
 
 const num = (v: string | undefined) => (v === undefined ? Number.NaN : Number(v.trim()));
-/** As TEXTURES in texture-gpu.ts, which would bring its shader along. */
-export const TEXTURE_NAMES: readonly string[] = [
-  "linen",
-  "leather",
-  "hammered",
-  "ribbed",
-  "plaster",
-];
+/** The textures there are. */
+export const TEXTURE_NAMES: readonly string[] = TEXTURES;
 
 const inLadder = (z: number) => Number.isFinite(z) && z >= -DEEPEST && z <= DEPTH_RANGE.max;
 

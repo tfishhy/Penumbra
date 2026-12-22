@@ -1525,6 +1525,7 @@ const WATCHED: MutationObserverInit = {
     "data-depth",
     "data-material",
     "data-bevel",
+    "data-texture",
     "data-emission",
     "data-transmission",
     "data-light",
@@ -1710,6 +1711,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     for (const el of stained) if (!now.has(el)) el.style.removeProperty("--penumbra-shadow");
     stained.clear();
     for (const el of now) stained.add(el);
+    paintTextures();
   };
 
   // `box-shadow: none` is not a shadow of the page's own to be left alone: a
@@ -1758,6 +1760,23 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   let lit: Lit[] = [];
   const shadeOf = (e: Lit) => glassShade(e.opacity, e.albedo, pageRgb);
   let lampsOn = false;
+  // Surfaces with a grain (css-texture.ts), loaded with the page's first.
+  let textures: ReturnType<typeof import("./css-texture.ts").createCssTextures> | null = null;
+  let texturesLoading = false;
+  const paintTextures = () => {
+    if (textures) textures.paint(lit, lights);
+    else if (!texturesLoading && lit.some((e) => e.el.dataset.texture)) {
+      texturesLoading = true;
+      import("./css-texture.ts").then(
+        (m) => {
+          if (!alive) return;
+          textures = m.createCssTextures();
+          paintTextures();
+        },
+        (error: unknown) => console.warn("penumbra: textures failed to load", error),
+      );
+    }
+  };
   // Lamps or a coloured sun: the elements' boxes are measured and the
   // layers repainted on scroll (the sun's shadow cut-outs, roadmap 23.2,
   // sit in viewport px under a fixed tint layer).
@@ -1796,6 +1815,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     const t0 = performance.now();
     const view = viewNow();
     if (night > 0 || tracking || nightStyle.textContent) writeNight(view);
+    if (lampsOn) paintTextures(); // by where each element is from the lamp
     const at = pointer ? ([pointer.x + view.scrollX, pointer.y + view.scrollY] as const) : null;
     for (const e of lit) {
       const box = e.box && e.albedo ? { ...e.box, ...shadeOf(e) } : e.box;
@@ -1969,6 +1989,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     // Always: a glass element's colour, or an element's own transmission,
     // may have changed (its own shadow).
     if (changed || stained.size || lit.some((e) => e.albedo || e.own || !asked.has(e.el))) write();
+    else paintTextures();
     relayout();
   };
 
@@ -2086,6 +2107,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     destroy() {
       alive = false;
       halos?.destroy();
+      textures?.destroy();
       observer.disconnect();
       parts?.destroy();
       componentStyles?.destroy();

@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { packSlabs, type Slab } from "./slab.ts";
-import { pack, TEXTURES, textureCode } from "./texture-gpu.ts";
+import { pack } from "./texture-gpu.ts";
+import { TEXTURES, textureCode } from "./texture-names.ts";
 
 it("reads a texture's name, with a size before or after it", () => {
   expect(TEXTURES.map(textureCode)).toEqual([1, 2, 3, 4, 5]);

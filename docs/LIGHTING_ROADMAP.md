@@ -1987,7 +1987,21 @@ Plan: whoever designs with the directions, or in React, Vue or Svelte, should me
 - [x] **72.2 `bevel` and `texture` as props** of `<Depth>` in React and Vue and of Svelte's `use:depth`.
   - **Test:** `react.test.ts`, `vue.test.ts`, `svelte.test.ts`.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 to 63. So is Phase 64. So is Phase 65. So are Phases 66 to 71. So is Phase 72. Next: plan Phase 73. Notes:
+## Phase 73 — Textures without WebGPU
+
+Plan: the fallback has the holes and the round edges, and every surface in it is smooth.
+
+- [x] **73.1 A tile behind the content.** The shader's formulas in TypeScript (its reference, too), lit for the light at each element, as a background that repeats. Beside the WebGPU page it is hard to tell which is which.
+  - decision: behind the content and not a layer over the page, as the pools are: text isn't touched, and it moves and is cut with its element. It takes the place of `background-image`, so an element with one of its own is left alone.
+  - The first version took 180 ms for a tile. The slopes are kept now, the random numbers come from a table, and a cell gets 18 dots at most: 10 to 47 ms once for each texture, 2 to 11 for each new direction of the light (15° steps).
+  - **Test:** `css-texture.test.ts` (level on the whole, no seam, lit from the right side); `texture.spec.ts`, "without WebGPU".
+
+### Checkpoint: Phases 72 and 73
+
+- Core and renderer 30.85 KB gzip with WebGPU, 22.11 KB without.
+- No ADR. HOW_IT_WORKS, api.md, recipes.md, REBRIEF and the skill updated.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 to 63. So is Phase 64. So is Phase 65. So are Phases 66 to 71. So are Phases 72 and 73. Next: plan Phase 74. Notes:
 - Read CI for the last commit on `main` first: the full browser suite has not finished on anything since ac89acd (65.2, a change in the shadow loop). What failed in CI before it is fixed (65.5).
 - `popups.ts` marks what opens over the page and lifts bars over what scrolls under them. When a test finds something lit that it didn't mark, start there. Try a change to it on real libraries: a page for each with esbuild, outside of the repository, takes minutes.
 - `playwright test home` runs everything when the checkout is under `/home`: name files as `e2e/home.spec.ts`.
@@ -2401,3 +2415,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 70.3, 70.4 · a leather notebook with no image on the page. checkpoint: phase 70.
 - 2026-12-22 · 71.1 · seven controls to copy. checkpoint: phase 71.
 - 2026-12-22 · 72.1, 72.2 · two directions with the new shapes; bevel and texture in the bindings.
+- 2026-12-22 · 73.1 · textures without WebGPU. checkpoint: phases 72 and 73.

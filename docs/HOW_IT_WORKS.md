@@ -517,3 +517,5 @@ Leather isn't a pattern of light and dark. It is a pattern of slopes, which ligh
 **Seams.** "The nearest point" changes at once where two are as near, and that hard line comes out jagged when light is worked out for every other pixel. Instead all nine points around are averaged with weights `e^(−k·d²)`: the nearest wins nearly everywhere, and hands over softly.
 
 **Too fine to draw.** A thread of 3 px can't be drawn with a texel every 2 px; it would turn into a coarser pattern that isn't there, and crawl. The relief flattens as a thread nears a texel and a half.
+
+**Without WebGPU.** The same formulas, in TypeScript, give the slopes for one small square. Each dot gets black or white, as strong as the shade that slope has under the light at the element, and the square is repeated as the element's background, behind its text. For that it has to meet itself without a seam, so the random numbers repeat after as many cells as the square is wide. The slopes don't depend on the light and are kept: a lamp that moves costs one pass over the square, not the whole relief again.

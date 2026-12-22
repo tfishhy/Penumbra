@@ -392,7 +392,7 @@ A cover, a cloth, a strap and a pen, and not one image: each is a colour with a 
 </main>
 ```
 
-The page itself isn't lit as a surface, so the cloth is an element as large as the page, 1 px up. The lamp is low and to one side: a grain needs light that comes along it. Put what is to be read on something smooth, as the paper is here. The title is a darker brown than the leather, so that it reads without WebGPU too, where nothing has a grain. The whole page is `apps/dev/notebook.html`.
+The page itself isn't lit as a surface, so the cloth is an element as large as the page, 1 px up. The lamp is low and to one side: a grain needs light that comes along it. Put what is to be read on something smooth, as the paper is here. The title is a darker brown than the leather, so that it reads without WebGPU too, where the leather has its grain but letters are not cut in. The whole page is `apps/dev/notebook.html`.
 
 ![A leather notebook on a linen cloth, with paper cards and a brass pen](images/recipes/notebook.png)
 

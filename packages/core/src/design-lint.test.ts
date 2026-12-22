@@ -9,7 +9,7 @@ import {
   TEXTURE_NAMES,
 } from "./design-lint.ts";
 import { MAX_LIGHTS as ENGINE_MAX_LIGHTS, type LightInput, resolveLight } from "./light.ts";
-import { TEXTURES } from "./texture-gpu.ts";
+import { TEXTURES } from "./texture-names.ts";
 
 const ids = (html: string, opts?: Parameters<typeof lintHtml>[1]) =>
   lintHtml(html, opts).map((f) => f.rule);

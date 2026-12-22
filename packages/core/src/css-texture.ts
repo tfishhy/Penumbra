@@ -1,0 +1,233 @@
+/**
+ * Textures (data-texture) without WebGPU: loaded by the CSS fallback with a
+ * page's first. The relief is that of shaders/texture.wgsl, written again
+ * here (so it is also the reference for its tests), lit once for the
+ * direction of the light at its element, and drawn as a small tile behind
+ * the element's content: black and white, in the strength of the shade.
+ *
+ * Behind the content, so nothing on it changes, not even its text. The tile
+ * repeats without a seam since its random numbers do (`wrap`).
+ */
+import type { Light } from "./light.ts";
+import { shadowStep } from "./light.ts";
+import { TEXTURES, textureCode } from "./texture-names.ts";
+
+type Pair = readonly [number, number];
+
+/** px a thread, pebble or dent takes, and the sizes' factors (texture.wgsl). */
+const CELL = [5, 10, 26, 9, 16];
+const SIZE = [1, 0.6, 1.8];
+/** Cells to a tile's side: even, for the weave; whole for plaster's finer grain too. */
+const CELLS = [20, 14, 8, 10, 10];
+/** How much of a slope's light is shown (LEAN in shadows.wgsl). */
+const LEAN = 0.5;
+
+const fract = (v: number) => v - Math.floor(v);
+const wrap = (v: number, n: number) => ((v % n) + n) % n;
+/** The random pairs of an n × n grid that repeats, worked out once (a sine is most of a dot's cost). */
+const tables = new Map<number, Pair[]>();
+const noise = (x: number, y: number, n: number): Pair => {
+  let table = tables.get(n);
+  if (!table) {
+    table = Array.from({ length: n * n }, (_, i): Pair => {
+      const [a, b] = [i % n, Math.floor(i / n)];
+      return [
+        fract(Math.sin(a * 127.1 + b * 311.7) * 43758.5453),
+        fract(Math.sin(a * 269.5 + b * 183.3) * 43758.5453),
+      ];
+    });
+    tables.set(n, table);
+  }
+  return table[wrap(y, n) * n + wrap(x, n)] as Pair;
+};
+
+/** From the middle of the irregular cell (x, y) is in, in cells (grainCell). */
+function fromCell(x: number, y: number, n: number): Pair {
+  let [sx, sy, sw] = [0, 0, 1e-6];
+  for (let i = 0; i < 9; i++) {
+    const cx = Math.floor(x) + (i % 3) - 1;
+    const cy = Math.floor(y) + Math.floor(i / 3) - 1;
+    const [jx, jy] = noise(cx, cy, n);
+    const dx = x - cx - 0.15 - 0.7 * jx;
+    const dy = y - cy - 0.15 - 0.7 * jy;
+    const w = Math.exp(-16 * (dx * dx + dy * dy));
+    sx += dx * w;
+    sy += dy * w;
+    sw += w;
+  }
+  return [sx / sw, sy / sw];
+}
+
+/** The slope of a smooth random relief (grainSlope). */
+function slope(x: number, y: number, n: number): Pair {
+  const [ix, iy] = [Math.floor(x), Math.floor(y)];
+  const [fx, fy] = [x - ix, y - iy];
+  const s = (f: number) => f * f * (3 - 2 * f);
+  const d = (f: number) => 6 * f * (1 - f);
+  const [a] = noise(ix, iy, n);
+  const [b] = noise(ix + 1, iy, n);
+  const [c] = noise(ix, iy + 1, n);
+  const [e] = noise(ix + 1, iy + 1, n);
+  const twist = a - b - c + e;
+  return [d(fx) * (b - a + twist * s(fy)), d(fy) * (c - a + twist * s(fx))];
+}
+
+/** How far the surface leans at (x, y), in cells, right and down, as sines; repeats every `n` cells. */
+export function grain(kind: number, x: number, y: number, n: number): Pair {
+  const k = (v: Pair, by: number): Pair => [v[0] * by, v[1] * by];
+  if (kind === 0) {
+    const over = wrap(Math.floor(x) + Math.floor(y), 2) === 0;
+    const by = 0.32 * (0.6 + 0.8 * noise(Math.floor(x), Math.floor(y), n)[0]);
+    return over ? [by * (2 * fract(x) - 1), 0] : [0, by * (2 * fract(y) - 1)];
+  }
+  if (kind === 1) return k(fromCell(x, y, n), 0.42);
+  if (kind === 2) return k(fromCell(x, y, n), -0.36);
+  if (kind === 3) return [0.4 * Math.sin(2 * Math.PI * x), 0];
+  // (3.7 times as fine on the GPU; 4 here, to repeat with the rest.)
+  const [bx, by] = slope(x, y, n);
+  const [fx, fy] = slope(x * 4 + 17, y * 4 + 17, n * 4);
+  return [-0.16 * bx - 0.12 * fx, -0.16 * by - 0.12 * fy];
+}
+
+/** What a slope gets of a light more, or less, than a level top (leanLight): −1..1. */
+export function leanLight([x, y]: Pair, [lx, ly, lz]: readonly number[]): number {
+  const up = Math.sqrt(Math.max(1 - x * x - y * y, 0));
+  return LEAN * (x * (lx ?? 0) + y * (ly ?? 0) + up * (lz ?? 0) - (lz ?? 0));
+}
+
+interface Textured {
+  el: HTMLElement;
+  box: { cx: number; cy: number } | null;
+}
+
+/** The unit vector to the light that shows most on an element, and how bright it is; null: only sky. */
+export function lightOn(lights: readonly Light[], box: Textured["box"]): number[] | null {
+  let best: number[] | null = null;
+  let most = 0;
+  for (const l of lights) {
+    let to: number[];
+    if (l.type === "directional") {
+      const [sx, sy] = shadowStep(l); // away from it, per px of height
+      const len = Math.hypot(sx, sy, 1);
+      to = [-sx / len, -sy / len, 1 / len];
+    } else if ("x" in l && box) {
+      const d = [l.x - box.cx, l.y - box.cy, l.height];
+      const len = Math.hypot(...d);
+      to = d.map((v) => v / len);
+    } else continue;
+    const shows = l.strength * Math.min(l.intensity, 1.5);
+    if (shows <= most) continue;
+    most = shows;
+    best = [...to, Math.min(l.intensity, 1.5)];
+  }
+  return best;
+}
+
+/** Dots to a cell, at most: a dent of 26 px needs no more of them than a pebble. */
+const DOTS = 18;
+/** A tile's slopes, two numbers a dot: the same whatever the light, so they are kept. */
+const reliefs = new Map<string, Float32Array>();
+export function relief(kind: number, cells: number, dots: number): Float32Array {
+  const key = `${kind},${dots}`;
+  let all = reliefs.get(key);
+  if (!all) {
+    all = new Float32Array(2 * dots * dots);
+    for (let i = 0; i < dots * dots; i++) {
+      const at = grain(
+        kind,
+        ((i % dots) + 0.5) * (cells / dots),
+        (Math.floor(i / dots) + 0.5) * (cells / dots),
+        cells,
+      );
+      all.set(at, 2 * i);
+    }
+    reliefs.set(key, all);
+  }
+  return all;
+}
+
+const tiles = new Map<string, string>();
+/** The tile as the rest of a `background`, one for each texture and direction (in steps, so they are shared). */
+function tile(code: number, light: readonly number[]): string {
+  const [x = 0, y = 0, z = 1, bright = 1] = light;
+  const turn = Math.round(Math.atan2(y, x) / (Math.PI / 12)); // 15°
+  const up = Math.min(Math.max(Math.round(Math.asin(z) / (Math.PI / 24)), 1), 12); // 7.5°
+  const gain = Math.round(bright * 5) / 5;
+  const key = [code, turn, up, gain].join();
+  const known = tiles.get(key);
+  if (known !== undefined) return known;
+  const kind = (code - 1) % TEXTURES.length;
+  const px = (CELL[kind] ?? 10) * (SIZE[Math.floor((code - 1) / TEXTURES.length)] ?? 1);
+  const cells = CELLS[kind] ?? 10;
+  const side = Math.round(px * cells);
+  const dots = Math.min(side * (window.devicePixelRatio > 1 ? 2 : 1), cells * DOTS);
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = dots;
+  const ctx = canvas.getContext?.("2d");
+  let made = "";
+  if (ctx) {
+    const [a, e] = [(turn * Math.PI) / 12, (up * Math.PI) / 24];
+    const to = [Math.cos(a) * Math.cos(e), Math.sin(a) * Math.cos(e), Math.sin(e)];
+    const slopes = relief(kind, cells, dots);
+    const image = ctx.createImageData(dots, dots);
+    for (let i = 0; i < dots * dots; i++) {
+      const more = leanLight([slopes[2 * i] ?? 0, slopes[2 * i + 1] ?? 0], to);
+      const level = more > 0 ? 255 : 0;
+      const share = Math.min(Math.abs(more) * (more > 0 ? gain : 1), 1);
+      image.data.set([level, level, level, Math.round(255 * share)], 4 * i);
+    }
+    ctx.putImageData(image, 0, 0);
+    made = `url("${canvas.toDataURL()}") 0 0 / ${side}px ${side}px`;
+  }
+  if (tiles.size >= 24) tiles.clear(); // a lamp that is dragged about
+  tiles.set(key, made);
+  return made;
+}
+
+const MARK = "data-penumbra-grain";
+
+export function createCssTextures() {
+  const style = document.createElement("style");
+  // Elements with a picture or a gradient of their own keep it, and no grain.
+  const own = new WeakSet<HTMLElement>();
+  let marked = new Set<HTMLElement>();
+  return {
+    /** Draws every element's texture for the lights as they are. */
+    paint(all: readonly Textured[], lights: readonly Light[]) {
+      const rules = new Map<string, number>();
+      const now = new Set<HTMLElement>();
+      for (const { el, box } of all) {
+        const code = textureCode(el.dataset.texture ?? "");
+        if (!code || own.has(el)) continue;
+        if (!marked.has(el) && getComputedStyle(el).backgroundImage !== "none") {
+          own.add(el);
+          continue;
+        }
+        const light = lightOn(lights, box);
+        const image = light && tile(code, light);
+        if (!image) continue;
+        if (!rules.has(image)) rules.set(image, rules.size);
+        const id = String(rules.get(image));
+        if (el.getAttribute(MARK) !== id) el.setAttribute(MARK, id);
+        now.add(el);
+      }
+      for (const el of marked) if (!now.has(el)) el.removeAttribute(MARK);
+      marked = now;
+      // In the fallback's layer, where !important goes over a `background`
+      // of the page's that names a colour alone and so clears the image.
+      const text = [...rules]
+        .map(([image, id]) => {
+          const [url, rest = ""] = image.split(") ");
+          return `[${MARK}="${id}"] { background-image: ${url}) !important; background-size: ${rest.split("/ ")[1]} !important; background-repeat: repeat !important; }`;
+        })
+        .join("\n");
+      const wrote = text && `@layer penumbra {\n@media not print {\n${text}\n}\n}`;
+      if (style.textContent !== wrote) style.textContent = wrote;
+      if (!style.isConnected) document.head.append(style);
+    },
+    destroy() {
+      for (const el of marked) el.removeAttribute(MARK);
+      style.remove();
+    },
+  };
+}
