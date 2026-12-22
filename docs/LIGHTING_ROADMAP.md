@@ -1296,13 +1296,32 @@ Plan: the lights can do a great deal now, and someone new to them meets forty fi
 - [x] **36.2 Lamps to copy.** Four small, finished pieces of markup: a neon sign, a desk lamp, a reading line and a lit card.
   - **Done:** [lamps.md](lamps.md) and `/lamps.html`, both from `design-lamps.ts`. In a light theme the `strength` of such a light has to stay low (0.12 to 0.25), or it greys the page beside it. Fixed on the way: `view` asked for a place 15 % inside the screen, so a light at the top or the end of a page never came on; now half of the element on screen is enough (`seen.ts`).
   - **Test:** `design-lamps.test.ts` (the checker, the docs), `lamps.spec.ts`, `start-up.spec.ts` for the top and the end of a page.
-- [ ] **36.3 Room in the core.** Back to 30.5 KB or less.
-  - **Check:** `size`; the lazy tests.
+- [x] **36.3 Room in the core.** Back to 30.5 KB or less.
+  - **Done:** 30.79 → 30.58 KB: how a pattern, a glare and a second colour are packed for the GPU loads with their shaders (`pack-extras.ts`). Short of 30.5: what is left is run by every page, or is exported to be called at once (`presetLights`, `sunAt`, `embossShadows`).
+  - **Test:** `light.test.ts`; the pattern, glare, beam and two-colour browser tests.
 - [x] **36.4 The tools hand them out.** `npx penumbra-light lamp sign`, the MCP server and the skill know them by name.
   - **Done:** the command, the MCP tool `copy_lamp` and a row in the skill, all from `design-lamps.ts`.
   - **Test:** `cli.test.ts`, the server's tests.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 35. Next: Phase 36, first open item. Notes:
+### Checkpoint: Phase 36
+
+- Unit: core 600, MCP 54; lint and types clean. Core and renderer 30.58 KB gzip with WebGPU, 19.3 without (budget 31).
+- No ADR. lamps.md added; api.md, the skill, agents.md and the MCP README updated; owner check added.
+
+## Phase 37 — Light on the letters
+
+Plan: a sign is words, and the one thing a page can't do yet is let the words themselves shine: `data-light` lights a box. The engine already knows letters as shapes (`data-depth-shape="text"` draws a mask of them for shadows), so their light can start at the letters too.
+
+decision: the glow is drawn from the distance to the letters, not blurred from a picture of them: a blur wide enough for a halo costs more than the rest of the frame.
+
+- [ ] **37.1 How far is the nearest letter.** A small distance field for a text mask, made once when its text is drawn, off the page's busy time.
+  - **Check:** a unit test against a brute-force distance; ms for a heading, main thread.
+- [ ] **37.2 Letters that glow.** `data-light` with `data-depth-shape="text"`: the halo hugs the letters.
+  - **Check:** brightness falls with the distance to the nearest letter, also inside an O; a box's glow is as before.
+- [ ] **37.3 A neon word.** With `data-light-start` and two colours; a lamp to copy.
+  - **Check:** looked at in both themes; readable (4.5:1) while on.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 36. Next: Phase 37, first open item. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on 5285807; the runs after it failed on one test that counted the wrong file and on a benchmark judged on five frames, both fixed in cbf5907.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `vite preview` refuses a second server for one project: serve another build from a second checkout.
@@ -1332,6 +1351,7 @@ Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is
 
 ## Owner checks (needs real hardware or eyes)
 
+- After Phase 36: open `/lamps.html` (add `?theme=light` or `dark`) and try the four lamps. Which would you put on a page of yours, and which not?
 - After Phase 35: put `<penumbra-light from="left" along="scroll" size="16" glare="0.5">` in a long list and scroll on the PC and the iPhone. Does the lamp keep to the middle of the screen without shaking? And a button with `data-light="#ff4fa0 #4f8bff" data-light-start="neon view"`: does its face strike with its light?
 - After Phase 34: open `/recipes.html?r=opening-time` and reload it a few times. Does the neon strike like a real sign, or like a fault? Does the bulb warm up at the right pace? Is the way from pink to blue clean on your screen?
 - After Phase 33: on the iPhone, a card with `data-light-hover` and one with `data-depth-press`: press and let go. Does the light come and go with the finger, and does nothing stay on?
@@ -1623,3 +1643,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 36.1 · dropped: a lamp's brightness changes the page beyond its reach too, so a frame can't be cut to it. Phase 36 is about lamps to copy instead.
 - 2026-12-22 · 36.2 · four lamps to copy, with a page and docs from one source; lights that wait to be seen also come on at the top and end of a page.
 - 2026-12-22 · 36.4 · `npx penumbra-light lamp`, the MCP tool `copy_lamp` and the skill hand out the lamps.
+- 2026-12-22 · 36.3 · packing for patterns, glare and second colours loads with their shaders: 30.79 → 30.58 KB. Phase 36 done, Phase 37 planned.

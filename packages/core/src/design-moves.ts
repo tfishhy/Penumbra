@@ -10,8 +10,9 @@
  * shadows' length or softness.
  */
 import type { DesignOptions } from "./design-directions.ts";
-import { type Light, type LightInput, PATTERN_SIZE, resolveLight } from "./light.ts";
+import { type Light, type LightInput, resolveLight } from "./light.ts";
 import { parseColor } from "./material.ts";
+import { PATTERN_SIZE } from "./pack-extras.ts";
 
 export interface Move {
   id: string;

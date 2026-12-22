@@ -161,22 +161,6 @@ export interface LightPattern {
   phase?: number;
 }
 
-/** Pattern shapes on the GPU (gobo.x). Must match GOBO_* in shadows.wgsl. */
-export const PATTERN_SHAPE = { window: 1, blinds: 2, leaves: 3, water: 4 } as const;
-/** Default cell size per pattern, px. */
-export const PATTERN_SIZE = { window: 160, blinds: 28, leaves: 70, water: 90 } as const;
-
-/** A light's pattern as the shader's gobo vec4 (see LightShape in common.wgsl). */
-export function packPattern(pattern: LightPattern, by = 0): [number, number, number, number] {
-  const turn = (((((pattern.angle ?? 0) + by) / 360) % 1) + 1) % 1;
-  return [
-    PATTERN_SHAPE[pattern.shape] + Math.min(turn, 0.999),
-    Math.max(pattern.size ?? PATTERN_SIZE[pattern.shape], 2),
-    Math.max(pattern.distance ?? 300, 0),
-    pattern.phase ?? 0,
-  ];
-}
-
 export interface DirectionalLight extends LightBase {
   type: "directional";
   /**
@@ -993,6 +977,9 @@ export type PackBeam = (
   used: number,
 ) => number;
 
+/** pack-extras.ts's packExtras, loaded with the shader of a pattern, a glare or a second colour. */
+export type PackExtras = typeof import("./pack-extras.ts").packExtras;
+
 /**
  * Pack lights into `out` (resized as needed). Cursor lights use `pointer`
  * (viewport CSS px); with no pointer position yet, they're left out. Edge
@@ -1010,6 +997,7 @@ export function packLights(
   viewport: { width: number; height: number } | null = null,
   elements: ReadonlyMap<Light, { slab: number; fixed: boolean }> | null = null,
   packBeam: PackBeam | null = null,
+  packExtras: PackExtras | null = null,
 ): {
   data: Float32Array<ArrayBuffer>;
   shapes: Float32Array<ArrayBuffer>;
@@ -1165,27 +1153,10 @@ export function packLights(
       const glare = Math.round(Math.min(Math.max(light.glare ?? 0, 0), 1) * 1000);
       const warmth = Math.round(Math.min(Math.max(light.warmth ?? 0, 0), 1) * 1000);
       out[o + 3] = (out[o + 3] ?? 0) + 2 * (glare + 1001 * warmth);
-      if (glare) {
-        // An element glows from its outline, so its core is a thin rim.
-        const core = element ? 8 : Math.max((out[o + 6] ?? 0) / 2, 6);
-        const falloff = Math.min(Math.max(light.glareFalloff ?? 3, 0.5), 8);
-        shapes.set(
-          [core, Math.max(light.glareSize ?? 40 + 5 * core, 1), falloff / 2],
-          n * LIGHT_SHAPE_FLOATS + 12,
-        );
-      }
     }
     out.set([...(parseColor(light.color) ?? [1, 1, 1]), Math.max(light.intensity, 0)], o + 8);
-    const end = parseColor(endOf(light));
-    if (end)
-      shapes[n * LIGHT_SHAPE_FLOATS + 15] =
-        1 + end.reduce((code, v) => code * 256 + Math.round(v * 255), 0);
     out[o + 12] = Math.min(Math.max(light.haze ?? 0, 0), 1);
-    if (light.pattern && light.type !== "ambient") {
-      // Across a beam, a pattern turns with it (as drawn, the light goes down).
-      const by = light.type === "beam" ? light.angle - 180 : 0;
-      shapes.set(packPattern(light.pattern, by), n * LIGHT_SHAPE_FLOATS + 8);
-    }
+    packExtras?.(light, out[o + 6] ?? 0, !!element, shapes, n * LIGHT_SHAPE_FLOATS);
     out.set(parseColor(light.shadowColor) ?? [0, 0, 0], o + 13);
     n++;
   }

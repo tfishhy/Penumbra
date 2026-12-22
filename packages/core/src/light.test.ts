@@ -32,7 +32,6 @@ import {
   MAX_SHADOW_SCALE,
   nightPool,
   packLights,
-  packPattern,
   resolveLight,
   SKY_SHIFT,
   type SpotLight,
@@ -46,6 +45,7 @@ import {
   warmFade,
 } from "./light.ts";
 import { parseColor } from "./material.ts";
+import { packExtras, packPattern } from "./pack-extras.ts";
 import { lightPoint, pointShadow } from "./shadow.ts";
 
 const light = (angle: number, elevation: number) => ({ ...DEFAULT_LIGHT, angle, elevation });
@@ -534,6 +534,13 @@ describe("warmFade", () => {
 });
 
 describe("packLights: glare and warmth", () => {
+  it("put the glare's size and the second colour in the light's shape slot", () => {
+    const tube = resolveLight({ type: "tube", size: 40, glare: 0.5, colorEnd: "#0102ff" });
+    const { shapes } = packLights([tube], null, ...NONE, packExtras);
+    expect([...shapes.slice(12, 16)]).toEqual([20, 140, 1.5, 1 + 0x0102ff]);
+    // Their shaders aren't there yet either, before this code is.
+    expect([...packLights([tube], null).shapes.slice(12, 16)]).toEqual([0, 0, 0, 0]);
+  });
   it("pack into a positioned light's geom.w beside its viewport flag", () => {
     const { data } = packLights([resolveLight({ type: "cursor", glare: 0.5, warmth: 0.25 })], {
       x: 10,
@@ -567,6 +574,9 @@ describe("skyShadow", () => {
   });
 });
 
+/** packLights' other arguments, left at their defaults. */
+const NONE = [undefined, undefined, null, null, null] as const;
+
 describe("patterns (gobos)", () => {
   it("pack as shape + turn, size, distance, phase", () => {
     const [x, size, distance, phase] = packPattern({ shape: "blinds", angle: 90 });
@@ -580,7 +590,7 @@ describe("patterns (gobos)", () => {
   it("go in the light's shape slot, and only for lights that cast", () => {
     const sun = resolveLight({ type: "directional", pattern: { shape: "leaves", size: 50 } });
     const sky = resolveLight({ type: "ambient", pattern: { shape: "leaves" } });
-    const { shapes } = packLights([sun, sky], null);
+    const { shapes } = packLights([sun, sky], null, ...NONE, packExtras);
     expect(shapes[8]).toBe(3);
     expect(shapes[9]).toBe(50);
     expect(shapes[LIGHT_SHAPE_FLOATS + 8]).toBe(0);
@@ -692,6 +702,7 @@ describe("beam light", () => {
       null,
       null,
       packBeam,
+      packExtras,
     );
 
   it("packs apart from a spotlight, with no lamp's falloff", () => {

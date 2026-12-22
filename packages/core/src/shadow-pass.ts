@@ -11,6 +11,7 @@ import {
   MAX_LIGHTS,
   needsViewport,
   type PackBeam,
+  type PackExtras,
   packLights,
 } from "./light.ts";
 import { MASK_COLUMNS, MASK_MIPS, MASK_ROWS, MASK_SLOT_PX, type MaskImage } from "./mask.ts";
@@ -364,8 +365,15 @@ export function createShadowPass(
     loading: false,
   });
   let packBeam: PackBeam | null = null; // with the beams' shader
+  let packExtras: PackExtras | null = null;
+  const withPack = (code: Promise<{ default: string }>) =>
+    Promise.all([code, import("./pack-extras.ts")]).then(([shader, m]) => {
+      packExtras = m.packExtras;
+      if (!destroyed) uploadLights();
+      return shader;
+    });
   const extras = {
-    gobo: extra(goboStub, () => import("./shaders/gobo.wgsl?raw")),
+    gobo: extra(goboStub, () => withPack(import("./shaders/gobo.wgsl?raw"))),
     grounded: extra(groundedStub, () => import("./shaders/grounded.wgsl?raw")),
     glass: extra(causticsStub, () => import("./shaders/caustics.wgsl?raw")),
     bloom: extra(bloomStub, () => import("./shaders/bloom.wgsl?raw")),
@@ -378,11 +386,11 @@ export function createShadowPass(
         return m;
       }),
     ),
-    glare: extra(glareStub, () => import("./shaders/glare.wgsl?raw")),
+    glare: extra(glareStub, () => withPack(import("./shaders/glare.wgsl?raw"))),
     rim: extra(rimStub, () => import("./shaders/rim.wgsl?raw")),
     night: extra(nightStub, () => import("./shaders/night.wgsl?raw")),
     reflect: extra(reflectStub, () => import("./shaders/reflect.wgsl?raw")),
-    ends: extra("", () => import("./shaders/ends.wgsl?raw")),
+    ends: extra("", () => withPack(import("./shaders/ends.wgsl?raw"))),
     mask: extra(maskStub, () => import("./shaders/mask.wgsl?raw")),
     matx: extra(matxStub, () => import("./shaders/matx.wgsl?raw")),
   };
@@ -933,6 +941,7 @@ export function createShadowPass(
       packedViewport,
       elements.sources,
       packBeam,
+      packExtras,
     );
     lightData = packed.data;
     shapeData = packed.shapes;
