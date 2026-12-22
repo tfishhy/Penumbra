@@ -13,7 +13,20 @@ export interface Frame {
   lean: Slab["lean"];
   /** From the middle of its bounding box to its own middle, px: apart in perspective. */
   offset: readonly [number, number];
+  /** Its sides aren't square: lit as an outline in its bounding box (skewOf). */
+  skewed?: boolean;
 }
+
+/**
+ * How an element whose sides aren't square to each other is turned: `skewX()`,
+ * or one that is turned inside of something stretched. No box has that shape,
+ * so it is a cut-out in its bounding box (mask-outline.ts), and this is the
+ * matrix that is drawn with.
+ */
+const skews = new WeakMap<Element, DOMMatrix>();
+export const skewOf = (el: Element): DOMMatrix | undefined => skews.get(el);
+/** Less of a slant than this (a cosine, about 1°) is taken for square. */
+const SQUARE = 0.02;
 
 /**
  * What an element's own CSS does to it and to what is in it, as a matrix;
@@ -60,6 +73,24 @@ export function frameOf(m: DOMMatrix, el: HTMLElement): Frame | null {
   const scaleY = Math.hypot(c, d);
   const mirrored = Math.sign(a * d - b * c) || 1;
   const angle = Math.atan2(mirrored * b - c, mirrored * a + d);
+  // (Letters and icons are drawn as they are, not as outlines.)
+  skews.delete(el);
+  const skewed =
+    m.is2D &&
+    Math.abs(a * c + b * d) > SQUARE * scaleX * scaleY &&
+    !/alpha|text/.test(el.dataset.depthShape ?? "");
+  if (skewed) {
+    skews.set(el, m);
+    const [w, h] = [el.offsetWidth || 1, el.offsetHeight || 1];
+    return {
+      angle: 0,
+      scaleX: (Math.abs(a) * w + Math.abs(c) * h) / w,
+      scaleY: (Math.abs(b) * w + Math.abs(d) * h) / h,
+      lean: undefined,
+      offset: [0, 0],
+      skewed,
+    };
+  }
   const turned = Math.abs(angle) >= 1e-4;
   if (!turned && scaleX === 1 && scaleY === 1) return null;
   const frame = { angle: turned ? angle : 0, scaleX, scaleY };

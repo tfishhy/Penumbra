@@ -166,9 +166,10 @@ export interface Outline {
 
 /**
  * The element's outline as an SVG, in the px of its layout; or none, if a box
- * will do, and by how much its corners' radii change then (`round`).
+ * will do, and by how much its corners' radii change then (`round`). `skew`: how
+ * CSS slants it, for one drawn in its bounding box.
  */
-export function outlineOf(el: HTMLElement): Outline {
+export function outlineOf(el: HTMLElement, skew?: DOMMatrix): Outline {
   const style = getComputedStyle(el);
   const w = el.offsetWidth;
   const h = el.offsetHeight;
@@ -232,7 +233,7 @@ export function outlineOf(el: HTMLElement): Outline {
   } else if (legend > 0) {
     // A fieldset is drawn from the middle of its legend's height down.
     path = outlinePath(w, h - legend, cornersOf(w, h - legend), 0, legend);
-  } else if (clip === "none" && !mask && !corners.some(isBent)) {
+  } else if (clip === "none" && !mask && !skew && !corners.some(isBent)) {
     return { round: corners.map((c) => roundFor(c.bend)) };
   }
   // A clip from the page's own SVG comes along.
@@ -248,6 +249,15 @@ export function outlineOf(el: HTMLElement): Outline {
   let drawn = `<path d="${path}"${frame ? ' fill-rule="evenodd"' : ""} style="${quoted}"/>`;
   if (mitre)
     drawn = `<clipPath id="${mitre}"><path d="${sides}"/></clipPath><g clip-path="url(#${mitre})">${drawn}</g>`;
+  if (skew) {
+    // In its bounding box, about the middle of both.
+    const { a, b, c, d } = skew;
+    const [W, H] = [Math.abs(a) * w + Math.abs(c) * h, Math.abs(b) * w + Math.abs(d) * h];
+    const [x, y] = [(W - a * w - c * h) / 2, (H - b * w - d * h) / 2];
+    const turned = `<g transform="matrix(${[a, b, c, d, x, y].map((v) => +v.toFixed(4)).join(" ")})">${drawn}</g>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W * SCALE}" height="${H * SCALE}" viewBox="0 0 ${W} ${H}">${def}${turned}</svg>`;
+    return { svg, path: drawn, round: [] };
+  }
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w * SCALE}" height="${h * SCALE}" viewBox="0 0 ${w} ${h}">${def}${drawn}</svg>`;
   return { svg, path: drawn, round: [] };
 }

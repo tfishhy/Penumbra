@@ -310,3 +310,39 @@ test.describe("without WebGPU", () => {
     }).toPass({ timeout: 15_000 });
   });
 });
+
+test("a card CSS slants is lit in its slanted shape, and so is its shadow", async ({ page }) => {
+  // It was lit as a turned one: a plate that isn't there stuck out behind it.
+  await waitForScene(page, "/lab.html?light=sun&theme=light&haze=0");
+  await page.evaluate(() => {
+    document.querySelector("#toolbar")?.remove();
+    const stage = document.querySelector<HTMLElement>(".stage");
+    if (!stage) return;
+    stage.className = "";
+    stage.innerHTML = `<div data-depth="20" style="position:absolute;left:300px;top:200px;width:240px;height:160px;
+      background:#fff;transform:skewX(-20deg)"></div>`;
+    const { penumbra } = window as unknown as { penumbra: { setLights(l: object[]): void } };
+    penumbra.setLights([
+      { type: "directional", angle: 90, elevation: 45, strength: 0.7, softness: 0.1 },
+    ]);
+  });
+  // Its right side runs from (569, 200) down to (511, 360), and the sun throws
+  // its shadow 20 px to the right of that.
+  const read = async () => {
+    const [bare = [], ...px] = await samplePixels(page, [
+      [700, 280],
+      [579, 210], // beside the upper end: in the shadow
+      [526, 350], // beside the lower end: in the shadow
+      [560, 350], // in its bounding box, but past the shadow
+      [290, 210], // the same at the upper left: bare page
+    ]);
+    return px.map((c) => (bare[1] ?? 0) - (c[1] ?? 0));
+  };
+  await expect.poll(async () => (await read())[1], { timeout: 30_000 }).toBeGreaterThan(40);
+  await quiet(page);
+  const [upper, lower, past, corner] = await read();
+  expect(upper).toBeGreaterThan(40);
+  expect(lower).toBeGreaterThan(40);
+  expect(past).toBeLessThan(6);
+  expect(Math.abs(corner ?? 0)).toBeLessThan(6);
+});

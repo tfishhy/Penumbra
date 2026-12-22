@@ -2260,6 +2260,9 @@ Plan: the light itself, on whatever a page is made of. A page of odd but common 
   - **Test:** `glass-dark.spec.ts`, all four. Image: `92.4-metal.png`.
 - [x] **92.5 The checker reads stylesheets.** `npx penumbra-light check` and the MCP server's `lint_depth` read `--lit-` properties in .css, .scss and `<style>` blocks. A rule describes an element, so it is written as one and the checks for markup say what they would; on top come misspelt names (with the one that was meant), scene settings outside `:root`, and a `box-shadow` beside the light's own. The brief in `LIGHTING.md` counts for them too.
   - **Test:** `design-css.test.ts`, `cli.test.ts`, the MCP server's.
+- [x] **92.6 Slanted boxes.** `skewX()`, or a card that is turned inside of something stretched, has corners that aren't square; it was lit as a turned box, which stuck out behind it, and so did its shadow. Now it is an outline in its bounding box (Phase 85), with the element's own matrix on it: `clip-path` and frames in it are right as well.
+  - Not done: one block over several columns (`columns: 2`) is still lit as one box, gaps included. To know it, every element's ancestors would have to be asked for one more style, and the core has no room.
+  - **Test:** `outlines.spec.ts`, "a card CSS slants".
 
 Handoff (2026-12-22): Phases 29 to 91 are done; nothing is half done. Next: plan Phase 92, on the lighting itself (see "Scope" at the top: no more props such as paper or cut-outs). Notes:
 - What found the most on 2026-12-22 was a page of odd but common CSS (a header flush in a rounded card, a mark over two lines, a mask, every material on one shape), looked at in a screenshot. It takes minutes: a page in `apps/dev` served by `vite`, deleted afterwards.
@@ -2723,3 +2726,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 92.3 · lighting in the stylesheet, `penumbra-light/css`.
 - 2026-12-22 · 92.4 · dark pages and metal: no frame inside cards at night, no outline round glass shadows, glare that keeps its colour, brass that looks like brass.
 - 2026-12-22 · 92.5 · the checker reads lighting in stylesheets.
+- 2026-12-22 · 92.6 · slanted boxes (`skew`) are lit in their own shape.

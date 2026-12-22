@@ -614,7 +614,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         texture: inStyle(texture, own),
         radii,
         zoom: zoomOf(el),
-        odd,
+        odd: odd || !!frame?.skewed,
         inline: style.display === "inline",
         fixed,
         sticky,

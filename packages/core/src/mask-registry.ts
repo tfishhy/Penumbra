@@ -2,6 +2,7 @@
 // rasterising of each shape into its slot. Loaded the first time a page has
 // an element with data-depth-shape (dom-sync.ts), so pages without shapes
 // don't carry it.
+import { skewOf } from "./frame.ts";
 import {
   MASK_COLUMNS,
   MASK_CONTENT_PX,
@@ -171,7 +172,7 @@ export function createMaskRegistry(onReady: () => void): MaskRegistry {
       let slot: number | undefined;
       if (wantsMask(el)) slot = slotFor(el);
       else if (box instanceof HTMLElement) {
-        const outline = outlineOf(box);
+        const outline = outlineOf(box, skewOf(box));
         if (outline.svg) {
           slot = outlineFor(el, outline.svg, box.offsetWidth, box.offsetHeight);
           // The bright rim a box has comes from its formula. A shape gets
