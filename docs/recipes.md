@@ -396,35 +396,6 @@ The cloth is the page itself (`floor: { texture: "linen" }` in JavaScript). The 
 
 ![A leather notebook on a linen cloth, with paper cards and a brass pen](images/recipes/notebook.png)
 
-## A board with notes
-
-Paper lies down almost everywhere, and stands off the board at a corner. That is all it takes: `data-curl` on a sheet that is hardly raised, and light from low enough on one side.
-
-```html
-<penumbra-scene theme="light">
-  <penumbra-light type="ambient" strength="0.25"></penumbra-light>
-  <penumbra-light type="directional" angle="140" elevation="38" strength="0.38" temperature="4800"></penumbra-light>
-
-  <article class="note" data-depth="1" data-curl="24 bottom right" data-curl-hover="40">
-    <i class="pin" data-depth="10" data-bevel="9" data-material="gloss"></i>
-    <h2>Bring the good umbrella</h2>
-  </article>
-  <article class="photo" data-depth="1" data-curl="14">…</article>
-  <article class="note blue" data-depth="1" data-curl-hover="20 bottom right">…</article>
-</penumbra-scene>
-```
-
-```css
-.note { rotate: -3deg; background: #f6dd72; }
-.photo { rotate: 2.5deg; padding: 14px 14px 52px; background: #fff; }
-.note.blue { rotate: 2deg; background: #cfe0ea; }
-.pin { width: 18px; height: 18px; border-radius: 50%; background: #b3372a; }
-```
-
-No two sheets alike: one with a corner up, one curled all round (a photograph), one that has just been put there and is flat. Square corners, since paper has them, and a turn of two or three degrees. A pin is an 18 px disc whose edge is all round (`data-bevel` as large as its radius): a ball. For a ticket or a stamp among them, take one from the [cut-outs](cut-outs.md). The whole page is `apps/dev/pinboard.html`; the [direction](api.md#deciding-how-a-page-is-lit-penumbra-lightdesign) is `noticeboard`.
-
-![Two notes and a photo on a board, their corners lifting off it](images/readme-pinboard.webp)
-
 ## A dialog that dims the room
 
 No grey over the page: a dialog opens, the day goes down, and a lamp comes up over the question. Closed, it is day again.

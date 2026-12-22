@@ -1527,7 +1527,6 @@ const WATCHED: MutationObserverInit = {
     "data-material",
     "data-bevel",
     "data-texture",
-    "data-curl",
     "data-emission",
     "data-transmission",
     "data-light",
@@ -1704,11 +1703,9 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       const shade = e.albedo ? shadeOf(e) : null;
       if (!shade?.tint && !e.own) continue;
       now.add(e.el);
-      const shadow = e.curl
-        ? NO_SHADOW // drawn beside it (css-outline.ts)
-        : shade?.tint
-          ? cssShadow(e.z - e.receiverZ, shade.opacity, lights, shade.tint, true, e.bevel)
-          : cssShadow(e.z - e.receiverZ, e.opacity, lights, null, true, e.bevel);
+      const shadow = shade?.tint
+        ? cssShadow(e.z - e.receiverZ, shade.opacity, lights, shade.tint, true, e.bevel)
+        : cssShadow(e.z - e.receiverZ, e.opacity, lights, null, true, e.bevel);
       if (e.el.style.getPropertyValue("--penumbra-shadow") !== shadow)
         e.el.style.setProperty("--penumbra-shadow", shadow);
     }
@@ -1758,8 +1755,6 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     bevel: number;
     /** Its grain (data-texture). */
     texture: string;
-    /** Its corners that are up (data-curl). */
-    curl: string;
     /** Glass's colour (for its tinted shadow), else null. */
     albedo: Rgb | null;
     box: LampBox | null;
@@ -1873,7 +1868,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     const at = pointer ? ([pointer.x + view.scrollX, pointer.y + view.scrollY] as const) : null;
     for (const e of lit) {
       const box = e.box && e.albedo ? { ...e.box, ...shadeOf(e) } : e.box;
-      const shadow = lampsOn && box && !e.curl ? lampShadow(box, lights, at, view) : "";
+      const shadow = lampsOn && box ? lampShadow(box, lights, at, view) : "";
       if (shadow === e.shadow) continue;
       e.shadow = shadow;
       if (shadow) e.el.style.setProperty("--penumbra-lamp", shadow);
@@ -2007,10 +2002,9 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
         z,
         receiverZ,
         opacity,
-        own: token || transmission !== undefined || bevel > 0 || !!el.dataset.curl,
+        own: token || transmission !== undefined || bevel > 0,
         bevel,
         texture: style(el.dataset.texture),
-        curl: el.dataset.curl ?? "",
         albedo,
         box: null,
         shadow: old?.shadow ?? "",
@@ -2037,7 +2031,6 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     }
     cutOut = lit.filter(({ shown, el, z, receiverZ, opacity }) => {
       if (z <= receiverZ || !opacity || el.dataset.depthShape) return false;
-      if (el.dataset.curl) return true;
       const { clipPath, maskImage } = getComputedStyle(shown);
       return `${clipPath}${maskImage}` !== "nonenone";
     });

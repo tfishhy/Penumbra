@@ -35,7 +35,6 @@ Full recipes: `docs/frameworks.md` in the repo.
 | A landing page, a launch, a portfolio, "make it memorable" | **Find the light first**, below, then *Steps*. |
 | A lamp, a neon sign, a glowing button, "something that lights up" | `npx penumbra-light lamp` lists nine finished ones; `lamp sign` prints one. Restyle it to the page and keep its light. One or two on a page. |
 | A form, settings, a switch, "tactile", "skeuomorphic" | `npx penumbra-light control` lists eight: a field, a switch, a slider, a choice, a key, a checkbox, a meter, a drop zone. Restyle them to the page; keep the input underneath and its focus ring. |
-| An event, a sale, an order, a certificate, "paper", "cut out" | `npx penumbra-light cut` lists six: a ticket, a stamp, a price tag, a seal, a name plate, a receipt. One on a page. Keep its shape, change its words and colours. |
 | "Bolder", "calmer", "warmer", "softer", "darker", "too much" | A **move**: [reference/moves.md](reference/moves.md). Change the lights, not the layout. |
 | "Does this look good?", "critique", "review", "polish" | [reference/critique.md](reference/critique.md): score it, rank what to fix, fix the top one. |
 | "Something creative", "surprise me" | [reference/ideas.md](reference/ideas.md): things only real lighting can do. |
@@ -47,7 +46,7 @@ Light with a source reads as a place. Light without one reads as an effect, and 
 
 1. **Write one sentence: where does the light come from?** Something in the subject's own world. A bakery has a window at 6 am. A cinema has a projector. "A soft purple glow" is not a source.
 2. **Name the hero:** the one element the page is about. The light is aimed at it; the rest gets what spills.
-3. **Pick a direction, or write your own the same way.** `npx penumbra-light directions` lists sixteen (morning-window, blinds, candle-table, follow-spot, poolside, canopy, jeweller, eclipse, wet-street, after-hours, door-ajar, picture-light, raking-light, bookbinder, instrument-panel, noticeboard). `npx penumbra-light directions candle-table --page 1280x800 --hero 340,220,600,320` prints the scene options and markup composed around your hero's box. Don't take the first that fits any page; take the one that could only be this one.
+3. **Pick a direction, or write your own the same way.** `npx penumbra-light directions` lists fifteen (morning-window, blinds, candle-table, follow-spot, poolside, canopy, jeweller, eclipse, wet-street, after-hours, door-ajar, picture-light, raking-light, bookbinder, instrument-panel). `npx penumbra-light directions candle-table --page 1280x800 --hero 340,220,600,320` prints the scene options and markup composed around your hero's box. Don't take the first that fits any page; take the one that could only be this one.
    A brand colour goes in with `--accent "#2f6bff"`: a sign, a stage lamp or a halo takes it, while a window stays daylight and only the fill is tinted.
 4. **Give it a ground.** The page's own colour carries half the mood: candlelight on white is a stain. A direction marked dark needs a mid-dark, coloured page (not `#000`: a black page has nothing to light).
 5. **Save the decision** in `LIGHTING.md` at the project root, and read that file first if it exists: the source in one sentence, the hero, what to leave alone, and this block, which `check` holds the page to (`directions <id>` prints it as `brief`; leave out a line to leave it open):
@@ -133,9 +132,7 @@ The edge: `data-bevel="8"` rounds it over that many px. A key or a chunky button
 
 The grain: `data-texture="linen"`, `leather`, `hammered`, `ribbed` or `plaster`, with `fine` or `coarse`. It is relief, not a picture: light from the side shows it, light from above doesn't, so give it a low sun (30° to 40°) or a lamp beside it. One texture on a page, on the thing the page is about or the ground everything lies on, and with a reason: a notebook is leather, a menu is linen. Short labels on it, no paragraphs. For the ground everything lies on: `texture="linen"` on `<penumbra-scene>`, or `floor: { texture: "linen" }`. Give the element a plain colour, not a gradient: without WebGPU the grain takes the place of a background image.
 
-The outline: whatever CSS cuts is lit as it is cut, with nothing to add. A price tag (`clip-path: polygon(…)`), a ticket (`corner-shape: scoop`), a bevelled plate (`corner-shape: bevel`), a squircle. One shape that says what the thing is beats ten plain cards; keep the rest rectangles. Up to 16 different ones on a page. It works without WebGPU too.
-
-Paper: `data-curl="14"` on a note, a photo or a receipt with `data-depth="1"` lifts its corners off the page (`"20 bottom right"` one of them). Two or three on a page, each curled differently, turned by a degree or three (`rotate`), one of them flat. Not on cards of an interface: a settings panel isn't paper.
+The outline: whatever CSS cuts is lit as it is cut, with nothing to add. `clip-path`, a `mask` of gradients, `corner-shape`, ovals, text over several lines. Up to 16 different ones on a page. It works without WebGPU too.
 
 ## Lights
 

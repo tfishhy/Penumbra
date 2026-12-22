@@ -424,49 +424,6 @@ export const RULES: readonly LintRule[] = [
       }),
   },
   {
-    id: "curl-value",
-    severity: "warning",
-    summary: "data-curl is a number of px, up to 63, and which corners: top, bottom, left, right.",
-    check: ({ lit, at }) =>
-      lit.flatMap((el) =>
-        ["data-curl", "data-curl-hover"].flatMap((name) => {
-          const raw = el.attrs.get(name);
-          if (raw === undefined) return [];
-          const [px = "", ...sides] = raw.trim().toLowerCase().split(/\s+/);
-          const ok =
-            /^\d+(\.\d+)?(px)?$/.test(px) &&
-            Number.parseFloat(px) <= 63 &&
-            sides.every((s) => ["top", "bottom", "left", "right"].includes(s)) &&
-            !(sides.includes("top") && sides.includes("bottom")) &&
-            !(sides.includes("left") && sides.includes("right"));
-          return ok
-            ? []
-            : at(
-                el,
-                `${name}="${raw}" isn't a height and corners, such as "12", "12 bottom" or "16 bottom right".`,
-              );
-        }),
-      ),
-  },
-  {
-    id: "curls-alike",
-    severity: "info",
-    summary: "Three sheets or more with the same data-curl: no pile of paper lies like that.",
-    check: ({ lit, at }) => {
-      const curled = lit.filter((el) => el.attrs.has("data-curl"));
-      const [first] = curled;
-      const same = new Set(curled.map((el) => el.attrs.get("data-curl")?.trim())).size === 1;
-      return first && same && curled.length > 2
-        ? [
-            at(
-              first,
-              `and ${curled.length - 1} more all have data-curl="${first.attrs.get("data-curl")}". Give each its own corners and height, and leave one flat.`,
-            ),
-          ]
-        : [];
-    },
-  },
-  {
     id: "texture-name",
     severity: "warning",
     summary:

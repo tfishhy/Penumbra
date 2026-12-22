@@ -177,9 +177,8 @@ test("a beam cut to an outline, and its glow, are the same in the worker", async
   }).toPass({ timeout: 45_000 });
 });
 
-// Roadmap 85 to 88: outlines are drawn on the page and sent over; curls are
-// worked out in the worker's shaders.
-test("cut-outs, glowing shapes and curled paper are the same in the worker", async ({ page }) => {
+// Roadmap 85: outlines are drawn on the page and sent over.
+test("cut and glowing shapes are the same in the worker", async ({ page }) => {
   const shot = async (query: string) => {
     await waitForScene(page, `/fixture.html?theme=light${query}`);
     await page.evaluate(() => {
@@ -191,8 +190,6 @@ test("cut-outs, glowing shapes and curled paper are the same in the worker", asy
         <div data-depth="12" style="height:120px;background:#fff;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)"></div>
         <div data-depth="12" style="height:120px;background:#fff;mask:radial-gradient(circle,#000 50px,#0000 51px)"></div>
         <div data-depth="12" data-material="emissive" style="height:120px;background:#ff5a8a;clip-path:circle(40%)"></div>
-        <div data-depth="1" data-curl="22 bottom right" style="height:120px;background:#fff"></div>
-        <div data-depth="2" data-curl="14" style="height:120px;background:#fff"></div>
         <div data-depth="12" style="height:90px;background:#fff;border-radius:50%"></div>`;
       document.body.append(stage);
     });

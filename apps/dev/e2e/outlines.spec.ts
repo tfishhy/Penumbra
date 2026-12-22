@@ -188,6 +188,20 @@ test("a fieldset stands from its border down, not from the top of its legend", a
   expect(above).toBeGreaterThan(beside + 60);
 });
 
+test("a shape of paper glows at its edge and not all over", async ({ page }) => {
+  await waitForScene(page, "/outlines.html");
+  await drawn(page, () =>
+    page.evaluate(() => {
+      const stamp = document.querySelector<HTMLElement>("#stamp");
+      if (stamp) stamp.dataset.material = "paper";
+    }),
+  );
+  const s = await box(page, "#stamp");
+  const [ink = []] = await samplePixels(page, [[s.cx, s.y + 32]]);
+  // Its blue is rgb(58, 110, 165): the glow of an edge would pale it.
+  expect(ink[0]).toBeLessThan(80);
+});
+
 test.describe("without WebGPU", () => {
   const shade = "[data-penumbra-cutout]";
   const under = async (page: Page) => {

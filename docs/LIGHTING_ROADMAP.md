@@ -14,7 +14,7 @@ Read the brief fully, then `CLAUDE.md`, then `docs/REBRIEF.md` (what exists), th
 2. **Then range.** Many lights, materials, angles and effects, so a card or a page can be lit in many different ways.
 
 **Scope (owner, 2026-12-22): a tool for light, like a new part of CSS.** People build what they want with it. So the work goes into the lighting itself: how real it looks, what can be said with it, that it is right on any page, how fast it is, and a small, clear API.
-- No more themed objects or props: no sticky notes, paper, tickets or other things to copy, and no new demo pages, directions or recipes about them. What exists stays as it is and is not extended.
+- No more themed objects or props: no sticky notes, paper, tickets or other things to copy, and no new demo pages, directions or recipes about them. The ones made on 2026-12-22 (the pinboard, `noticeboard`, the six cut-outs to copy, `data-curl`; Phases 86 to 91) were taken out again; what they found in the lighting itself stayed.
 - A new attribute or option has to be a general property of light, surface or shape that fits any design, not one look.
 
 ---
@@ -2139,7 +2139,7 @@ Plan: `clip-path` was ignored (1.7), and browsers have `corner-shape` now. A tag
 
 Plan: the outlines of Phase 85 are most use to someone who doesn't know how a mask makes a stamp. Give them ready-made, as the lamps and the controls are.
 
-- [x] **86.1 Six cut-outs:** a ticket, a stamp, a price tag, a seal, a name plate, a receipt. `npx penumbra-light cut`, the MCP server's `copy_cut`, [docs](cut-outs.md), and live on `/cut-outs.html`.
+- [x] **86.1 Six cut-outs:** a ticket, a stamp, a price tag, a seal, a name plate, a receipt. `npx penumbra-light cut`, the MCP server's `copy_cut`, docs, and live on `/cut-outs.html`.
   - decision: `mask` and `clip-path` only. `corner-shape` isn't in every browser.
   - **Test:** `cut-outs.spec.ts`, `design-cuts.test.ts`.
 - [x] **86.2 How deep inside a shape.** The stamp came out pale: a shape knew only that a point was inside, not how far, so `paper` and `acrylic` glowed all over it as they do at an edge, icons and letters too. The depth is worked out from the blurred shape now.
@@ -2170,7 +2170,7 @@ Plan: the cut-outs are the one thing the fallback had nothing for.
 
 Plan: a note, a photo and a receipt are on many pages, and all of them are flat plates here. What makes paper look like paper is that its corners don't lie down.
 
-- [x] **88.1 `data-curl`:** the corners of a sheet lift off the page, all or those named (`"16 bottom right"`). Its shadow is close where it lies and opens under them, and they are lit by the way they face. `/pinboard.html`, [image](images/roadmap/88.1-curl.png).
+- [x] **88.1 `data-curl`:** the corners of a sheet lift off the page, all or those named (`"16 bottom right"`). Its shadow is close where it lies and opens under them, and they are lit by the way they face. `/pinboard.html`.
   - decision: height by a straight fold across the corner and not by the distance from it. Paper doesn't bend into a dome.
   - decision: the element's own shape stays as it is. A real corner would look a little shorter from above, but moving pixels of the page is not for this engine.
   - Its code is a part of what leaning cards load (`tilt.wgsl`); a page without either has none of it. `curl` in React, Vue and Svelte; the rule `curl-value` in the checker.
@@ -2691,3 +2691,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 91.2 · the edge glow of paper shapes fades without a step.
 - 2026-12-22 · 91.3 · cut-outs and curls under CSS zoom, without WebGPU. checkpoint: phase 91.
 - 2026-12-22 · decision (owner): Penumbra is a tool for light, like a new part of CSS. No more sticky notes and other props; the work goes into the lighting.
+- 2026-12-22 · decision (owner): the pinboard, the `noticeboard` direction, the notes recipe, the six cut-outs to copy and `data-curl` are removed. Kept: light by an element's CSS outline, in both renderers, and the fixes that came with it.

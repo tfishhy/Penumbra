@@ -28,9 +28,8 @@ fn box_main(@builtin(global_invocation_id) id: vec3u) {
     return;
   }
   var s = slabFrameAt(id.x);
-  let lean = slabs[id.x].look.z;
-  if (lean >= 2.0) { // it leans (tilt.wgsl): its near side is higher, or a corner
-    s.params.y += select(0.5 * max(s.rect.z, s.rect.w), lean * 0.5 % 64.0, lean >= 8192.0);
+  if (slabs[id.x].look.z >= 2.0) {
+    s.params.y += 0.5 * max(s.rect.z, s.rect.w); // it leans (tilt.wgsl): its near side is higher
   }
   slabBoxes[id.x] = influenceBox(s);
 }

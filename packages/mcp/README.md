@@ -7,11 +7,10 @@ An MCP server for assistants adding depth to a UI with [penumbra-light](../core)
 | [`preview_depth`](#preview_depth) | Renders a page twice, as it is and lit, and returns both screenshots, so the assistant can see what it did. | Chromium |
 | [`annotate_depth`](#annotate_depth) | Adds `data-depth` (and obvious materials) to HTML by each element's role, and says what it marked and why. | — |
 | [`lint_depth`](#lint_depth) | Warns about depth markup that reads badly once lit. | — |
-| `lighting_direction` | Sixteen ways to light a page, each with a source of light, composed around the hero element. Start here for a page that should be memorable. | — |
+| `lighting_direction` | Fifteen ways to light a page, each with a source of light, composed around the hero element. Start here for a page that should be memorable. | — |
 | `adjust_scene` | Changes scene options with words (bolder, quieter, softer…) and reviews the result, worst first. | — |
 | `copy_lamp` | A finished piece of markup with a light in it (a neon sign, a neon word, a lit mark, a picture light, a reading line, a loading bar, cards that light up), to paste and restyle. | — |
 | `copy_control` | A form's control cut into the page or standing out of it (a field, a switch, a choice of three, a key, a checkbox, a meter, a place to drop files), with no script, to paste and restyle. | — |
-| `copy_cut` | A thing cut from card (a ticket, a postage stamp, a price tag, a seal, a name plate, a receipt), lit with the shadow of its own outline, to paste and restyle. | — |
 | [`scene_options`](#scene_options) | Composes `createScene` options for a mood (time of day, indoors or out, dark page, gloss, lamps). | — |
 
 Not published: run it from this repository.
@@ -103,8 +102,6 @@ It returns one line per finding: severity, rule id, line, element and advice. Th
 | `switch-target` | info | A light's `switch` (or `data-light-switch`, `night-switch`) names an id that isn't in the markup. |
 | `chase-many` | info | More than one `data-light-chase`. |
 | `bevel-value` | warning | `data-bevel` isn't a number from 1 to 63, or its element has no `data-depth`. |
-| `curl-value` | warning | `data-curl` or `data-curl-hover` isn't a height up to 63 and corners (`12`, `16 bottom right`). |
-| `curls-alike` | info | Three sheets or more with the same `data-curl`: no pile of paper lies like that. |
 | `texture-name` | warning | `data-texture` isn't one the engine has. |
 | `text-on-texture` | info | A paragraph on a textured surface. |
 | `too-many-levels` | info | More than `maxLevels` distinct heights; depth reads as hierarchy. |

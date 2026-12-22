@@ -189,17 +189,6 @@ const LOOKS: Record<string, Look> = {
     ],
     colors: ["#cfcac0", "#24221e", "#efeae0", "#24221e", "#bdb7aa", "#b04220", "#fff"],
   },
-  noticeboard: {
-    title: "The hut opens on Saturday",
-    body: "Bring a torch, dry socks and something for the pot. Marit has the key.",
-    cta: "I'll be there",
-    cards: [
-      ["The bus", "8:10, by the church"],
-      ["The pot", "Barley, leeks, smoke"],
-      ["The rain", "Yes, probably"],
-    ],
-    colors: ["#c9b592", "#2c2822", "#f6dd72", "#2c2822", "#fdf8ea", "#9c3324", "#fff"],
-  },
   "raking-light": {
     title: "Set by hand",
     body: "Two hundred sheets of cotton paper, one colour, one pull each. You can feel every letter.",

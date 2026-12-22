@@ -52,9 +52,7 @@ const USAGE = `Usage: npx penumbra-light <command>
                             neon sign, a picture light...). With an id, print
                             it with its CSS and what the page needs.
   control [id]              The same for a form's controls, cut into the page
-                            and standing out of it (a field, a switch, a key...).
-  cut [id]                  The same for things cut from card (a ticket, a
-                            stamp, a price tag...), each with its own shadow.`;
+                            and standing out of it (a field, a switch, a key...).`;
 
 const args = process.argv.slice(2);
 const flags = {};
@@ -95,7 +93,6 @@ else if (command === "move") await move(rest);
 else if (command === "critique") await critique();
 else if (command === "lamp") await lamp(rest[0]);
 else if (command === "control") await control(rest[0]);
-else if (command === "cut") await cut(rest[0]);
 else {
   console.log(USAGE);
   process.exit(1);
@@ -320,11 +317,6 @@ async function lamp(id) {
 async function control(id) {
   const { CONTROLS, controlCode } = await design();
   piece(CONTROLS, controlCode, id);
-}
-
-async function cut(id) {
-  const { CUTS, cutCode } = await design();
-  piece(CUTS, cutCode, id);
 }
 
 /** Lists pieces to copy, or prints one. */
