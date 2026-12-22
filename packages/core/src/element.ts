@@ -15,6 +15,8 @@
  *   theme       "light" | "dark" | "auto" | "page"   → setTheme
  *   quality     "low" | "medium" | "high" | "auto"   → setQuality
  *   night       0..1 (present but empty: 1)          → setNight (eased)
+ *   time        "17:30", "now", or "7 20" (the day passes with the scroll)
+ *                                                    → setTime
  *   night-switch  a selector: the page's switch for the room's light.
  *               On, it is day; off, `night` (default 1). A slider: between
  *   preset      a preset name (presets.ts)           → setPreset (eased)
@@ -79,6 +81,7 @@ export class PenumbraSceneElement extends Base {
     "quality",
     "night",
     "night-switch",
+    "time",
     "preset",
     "gloss",
     "transition",
@@ -139,6 +142,8 @@ export class PenumbraSceneElement extends Base {
     const n = this.#night();
     this.#shown = n;
     if (n !== null) options.night = n;
+    const time = this.getAttribute("time");
+    if (time) options.time = time;
     const p = preset(this.getAttribute("preset"));
     if (p) options.preset = p;
     const g = unit(this.getAttribute("gloss"), 1);
@@ -202,6 +207,9 @@ export class PenumbraSceneElement extends Base {
         scene.setNight(n, this.#ease());
         break;
       }
+      case "time":
+        scene.setTime(value || null);
+        break;
       case "preset": {
         // Removing it leaves the lights the preset gave (as setLights would).
         const p = preset(value);

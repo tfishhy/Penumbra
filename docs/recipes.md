@@ -1,6 +1,6 @@
 # Recipes
 
-Penumbra has no mood presets to pick from: it has tools (lights, materials, heights, gloss, night) that you compose into the mood your page needs. Here are eleven, built from those tools, ten of them on the same small page. Run them at `apps/dev/recipes.html?r=<name>` (`pnpm --filter @penumbra/dev dev`); `?r=off` shows the page unlit.
+Penumbra has no mood presets to pick from: it has tools (lights, materials, heights, gloss, night) that you compose into the mood your page needs. Here are twelve, built from those tools, ten of them on the same small page. Run them at `apps/dev/recipes.html?r=<name>` (`pnpm --filter @penumbra/dev dev`); `?r=off` shows the page unlit.
 
 Positions are in CSS px of the page; adjust them to where your lights should hang. The page's heading is text-shaped throughout (`data-depth-shape="text"`), so it casts and mirrors its letters rather than a box.
 
@@ -234,6 +234,40 @@ body { background: light-dark(#ece5d9, #17120f); transition: background-color 0.
 The whole page is `apps/dev/switches.html`.
 
 ![A room with switches: lamp and sign; the room's light too; the lamp alone; the sign alone](images/recipes/switches.png)
+
+## A day that passes
+
+A story in five sections, from half past six in the morning to half past nine at night. The sun rises with the first line, stands high over the middle of the page, and is gone by the last, where a lamp comes on.
+
+```html
+<penumbra-scene theme="page" time="6:30 21:30" night="0.6">
+  …
+  <section>
+    <div class="card" data-depth="14">
+      <penumbra-light from="top" y="-46" temperature="2500" height="130" size="24" radius="760"
+                      glare="0.6" start-up="bulb" when="view"></penumbra-light>
+      The bar. One lamp, five stools.
+    </div>
+  </section>
+</penumbra-scene>
+```
+
+The page's own colours follow the scroll in CSS, and `theme="page"` takes the lights along:
+
+```css
+@supports (animation-timeline: scroll()) {
+  body { animation: day linear both; animation-timeline: scroll(root); }
+}
+@keyframes day {
+  0%   { background-color: #f4e3d3; }  35%  { background-color: #f6f3ec; }
+  75%  { background-color: #f5cfae; }  84%  { background-color: #dcb096; }
+  91%  { background-color: #2c2630; }  100% { background-color: #14151d; }
+}
+```
+
+Let the text change colour quickly, and between two sections, or it can't be read on the way. For a page without a story, `time="now"` gives each visitor the light of their own hour. The whole page is `apps/dev/day.html`.
+
+![A day that passes: morning, forenoon, evening and night](images/recipes/a-day.png)
 
 ## Making your own
 

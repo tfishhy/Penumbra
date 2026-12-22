@@ -1608,7 +1608,25 @@ decision: followed without being asked. An attribute for it is one more thing to
 - [x] **51.3 With a real library.** Motion (Framer Motion's own `animate` and `inView`) and AOS on a page of ten sections, thirty cards and thirty buttons, with the published build: how many frames, how much time per frame.
   - **Done:** with both, nothing of a card shows before it comes in, its shadow comes in with it, and the page is at rest after. Main thread while three cards arrive (software, low): 0.9 ms a frame with Motion, 1.0 with AOS, 0.6 and 0.7 of it reading the page.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 50. Next: Phase 51, first open item. Notes:
+### Checkpoint: Phase 51
+
+- Unit: core 649, MCP 57; lint and types clean.
+- CI's bench caught what 51.2 cost: asking the page for its animations within a frame brings its styles up to date first, 1.7 ms on a page of 500 elements whose text changes (engine CPU p50 3.1 ms, budget 1). It is asked just after a frame now: 0.4 ms.
+- No ADR. api.md, frameworks.md, performance.md, troubleshooting.md and the skill updated.
+
+## Phase 52 — The time of day
+
+Plan: `sunAt()` knows where the sun is at any hour, and has been used for one hour at a time. A page is read from top to bottom, as a day is lived from morning to night: a story, a product through a day, a menu from breakfast to the last round.
+
+decision: an option of the scene (`time`), not a light: it moves the page's own sun, and says how much of its `night` has come. No page has to know about scrolling, the visitor's clock or the moon.
+
+- [x] **52.1 `time`.** An hour, `"now"`, or two hours, the first at the top of the page and the second at its end. On `<penumbra-scene>`, in React, Vue and Svelte too; `scene.setTime()`.
+  - **Done:** `day.ts`, loaded with the first. `sunAt()` goes from sun to moon at once; here each fades out before the other appears. [Recipe](recipes.md#a-day-that-passes), [image](images/recipes/a-day.png).
+  - **Test:** `day.spec.ts`: shadows to the right, down and to the left as the page is read, the theme with them, back again, and at rest after, with WebGPU and without; reduced motion; the visitor's clock. `day.test.ts`: no jump in 24 hours.
+- [x] **52.2 Animations tied to the scroll.** They run all the time (`animation-timeline`), so Phase 51 would never have let such a page rest. They are read again when it scrolls, and so is the page's own colour if that is what they change.
+- [ ] **52.3 An hour for the assistants.** `scene_options` takes a time already; the directions and the brief could say `time` where a direction is a day.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 51. Next: Phase 52, first open item. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on a86fbe2.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `vite preview` refuses a second server for one project: serve another build from a second checkout.
@@ -1967,3 +1985,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 50.1 · the checker knows shadow classes, unlit dialogs, switches without a control.
 - 2026-12-22 · 50.2 · `check` on a running page names elements with a shadow of their own.
 - 2026-12-22 · 51.1, 51.2 · shadows fade and move with their elements, without an attribute.
+- 2026-12-22 · 51.3, 52.1, 52.2 · Motion and AOS tried; `time`: a day that passes as the page is read.

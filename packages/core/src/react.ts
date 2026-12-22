@@ -101,6 +101,16 @@ export function DepthProvider({
       scene.setPreset(options.preset);
     }
   }, [scene, options.preset]);
+  // So does a time of day.
+  const timeKey = JSON.stringify(options.time ?? null);
+  const timeAtMount = useRef(timeKey);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed by value
+  useEffect(() => {
+    if (scene && timeKey !== timeAtMount.current) {
+      timeAtMount.current = timeKey;
+      scene.setTime(options.time ?? null);
+    }
+  }, [scene, timeKey]);
   useEffect(() => {
     if (scene && options.theme) scene.setTheme(options.theme);
   }, [scene, options.theme]);

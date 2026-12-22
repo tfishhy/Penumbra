@@ -42,6 +42,15 @@ export function watchPage(onChange: () => void): PageTheme {
   };
   const events = ["transitionend", "load"];
   for (const type of events) document.addEventListener(type, onEvent, true);
+  // Colours tied to the scroll (animation-timeline) say nothing as they change.
+  let later: ReturnType<typeof setTimeout> | undefined;
+  const onScroll = () => {
+    later ??= setTimeout(() => {
+      later = undefined;
+      check();
+    }, 100);
+  };
+  addEventListener("scroll", onScroll, { passive: true });
   const system = matchMedia("(prefers-color-scheme: dark)");
   system.addEventListener("change", check);
   return {
@@ -52,6 +61,8 @@ export function watchPage(onChange: () => void): PageTheme {
       watch.disconnect();
       for (const type of events) document.removeEventListener(type, onEvent, true);
       system.removeEventListener("change", check);
+      removeEventListener("scroll", onScroll);
+      clearTimeout(later);
     },
   };
 }

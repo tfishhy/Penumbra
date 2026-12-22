@@ -1,3 +1,4 @@
+import type { DayTime } from "./day.ts";
 import { embossShadows, keyShadowDirection } from "./emboss.ts";
 import { requestDevice } from "./gpu-device.ts";
 import {
@@ -100,6 +101,13 @@ export interface SceneOptions extends OverlayOptions {
    * around each positioned light.
    */
   night?: number;
+  /**
+   * The time of day the page's sun is at: hours (17.5) or "17:30", "now" for
+   * the visitor's clock, or two of them, ["7:00", "20:00"], for a day that
+   * passes as the page is scrolled. `night` is then how dark it gets once the
+   * sun is down. The sun is the theme's, or the first directional light.
+   */
+  time?: DayTime;
   /**
    * Elements as solid blocks standing on the surface below them, rather
    * than plates floating at their height (default false). A block's shadow
@@ -206,6 +214,8 @@ export interface Scene {
    * with `duration` (ms), ease there, as setLights does.
    */
   setNight(night: number, options?: TransitionOptions): void;
+  /** Change the time of day (see SceneOptions.time); null leaves the sun where it is. */
+  setTime(time: DayTime | null): void;
   /** Elements as solid blocks or floating plates (see SceneOptions.grounded). */
   setGrounded(grounded: boolean): void;
   /** Change the page's surface (see SceneOptions.floor). */
@@ -265,7 +275,10 @@ export function createScene(options: SceneOptions = {}): Scene {
   // A preset's rig, placed for the current viewport; its theme applies
   // unless the app chose one.
   let themeChosen = options.theme !== undefined;
-  let night = options.night ?? 0;
+  // As dark as asked for, and as it is: by day (`time`) it isn't.
+  let darkest = options.night ?? 0;
+  let dusk = options.time === undefined ? 1 : 0;
+  let night = darkest * dusk;
   let grounded = options.grounded ?? false;
   const glossOf = (floor: FloorOptions | undefined) =>
     Math.min(Math.max(floor?.gloss ?? 0, 0), 1) || 0;
@@ -573,6 +586,39 @@ export function createScene(options: SceneOptions = {}): Scene {
     sent = lights;
     send(lights);
   }
+  const setSun = (next: Partial<DirectionalLight>) => {
+    if (!explicit) {
+      sunOverride = { ...sunOverride, ...next };
+    } else {
+      const i = explicit.findIndex((l) => l.type === "directional");
+      const current = explicit[i] ?? DEFAULT_LIGHT;
+      const updated = resolveLight({ ...current, ...next, type: "directional" });
+      explicit = i >= 0 ? explicit.map((l, j) => (j === i ? updated : l)) : [updated, ...explicit];
+    }
+    applyLights();
+  };
+  // The time of day (day.ts): it moves the sun, and says how much of the
+  // night has come.
+  let time: DayTime | null = null;
+  let stopDay: (() => void) | undefined;
+  const setTime = (next: DayTime | null) => {
+    time = next;
+    stopDay?.();
+    stopDay = undefined;
+    if (next === null) return;
+    load(import("./day.ts"), (m) => {
+      if (time !== next) return;
+      stopDay = m.followDay(next, root, (sun, dark) => {
+        dusk = dark;
+        if (night !== darkest * dusk) {
+          night = nightSent = darkest * dusk;
+          nightFade = null;
+          renderer?.setNight(night);
+        }
+        setSun(sun);
+      });
+    });
+  };
   // On paper, and for readers whose system sets the colours (Windows' high
   // contrast), the page is shown without lighting: it would only take
   // contrast away, and a night would print as a dark sheet. (Hidden, not
@@ -585,6 +631,7 @@ export function createScene(options: SceneOptions = {}): Scene {
     readMarkup();
     document.addEventListener("penumbra-lights", onMarkup);
   }
+  if (options.time !== undefined) setTime(options.time);
   applyLights();
 
   // Start the renderer: WebGPU if wanted and available, else the fallback.
@@ -762,18 +809,7 @@ export function createScene(options: SceneOptions = {}): Scene {
       slabs = next;
       renderer?.setSlabs(next);
     },
-    setLight(next) {
-      if (!explicit) {
-        sunOverride = { ...sunOverride, ...next };
-      } else {
-        const i = explicit.findIndex((l) => l.type === "directional");
-        const current = explicit[i] ?? DEFAULT_LIGHT;
-        const updated = resolveLight({ ...current, ...next, type: "directional" });
-        explicit =
-          i >= 0 ? explicit.map((l, j) => (j === i ? updated : l)) : [updated, ...explicit];
-      }
-      applyLights();
-    },
+    setLight: setSun,
     get theme() {
       return currentTheme();
     },
@@ -804,16 +840,18 @@ export function createScene(options: SceneOptions = {}): Scene {
       renderer?.setGloss(gloss);
     },
     setNight(next, options) {
-      night = next;
+      darkest = next;
+      night = next * dusk;
       if (startEase(options?.duration)) {
         nightFade = { from: nightSent, t0: performance.now(), ms: options?.duration ?? 0 };
         applyLights();
       } else {
-        nightSent = next;
-        renderer?.setNight(next);
+        nightSent = night;
+        renderer?.setNight(night);
         applyLights(); // a resting cursor follows night (18.2)
       }
     },
+    setTime,
     stats() {
       return (
         renderer?.stats() ?? {
@@ -844,6 +882,7 @@ export function createScene(options: SceneOptions = {}): Scene {
       if (typeof document !== "undefined")
         document.removeEventListener("penumbra-lights", onMarkup);
       prefs.stop();
+      stopDay?.();
       if (page && page !== true) page.stop();
       renderer?.destroy();
       renderer = null;

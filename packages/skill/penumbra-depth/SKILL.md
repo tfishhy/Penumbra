@@ -109,7 +109,7 @@ Fine control, each 0..1: `data-roughness`, `data-metalness`, `data-transmission`
 
 ## Lights
 
-Start with **no `lights`**: the theme's sun (upper left) and sky fit almost every app. Use `theme: "auto"` to follow the user's dark mode, or `theme: "page"` if the site has a theme switch of its own (a `dark` class on `<html>`, say): it follows what the page shows. Give a light the brand's colour with the variable it already has: `data-light="var(--brand)"`. Then, only with a reason:
+Start with **no `lights`**: the theme's sun (upper left) and sky fit almost every app. Use `theme: "auto"` to follow the user's dark mode, or `theme: "page"` if the site has a theme switch of its own (a `dark` class on `<html>`, say): it follows what the page shows. Give a light the brand's colour with the variable it already has: `data-light="var(--brand)"`. For a story told down the page, `time: ["6:30", "21:30"]` lets the sun cross it with the scroll; `time: "now"` is the visitor's own hour. Then, only with a reason:
 
 - A hero or product shot: one `point` lamp near it (`{ type: "point", x, y, height: 300 }`, document px).
 - Playful, interactive: a `cursor` light (off under reduced motion automatically).

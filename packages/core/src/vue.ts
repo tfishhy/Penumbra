@@ -73,6 +73,7 @@ const sceneProps: { [K in keyof SceneOptions]-?: ReturnType<typeof option<SceneO
   quality: option(),
   bounce: option(),
   night: option(),
+  time: option(),
   grounded: option(),
   floor: option(),
   renderer: option(),
@@ -163,6 +164,10 @@ export const DepthProvider = defineComponent({
       (night) => {
         if (scene.value && night !== undefined) scene.value.setNight(night, eased());
       },
+    );
+    watch(
+      () => json(props.time),
+      () => scene.value?.setTime(toRaw(props.time) ?? null),
     );
     watch(
       () => props.grounded,

@@ -82,6 +82,7 @@ export function scene(
       if (next.quality && changed("quality")) s.setQuality(next.quality);
       if (next.bounce !== undefined && changed("bounce")) s.setBounce(next.bounce);
       if (next.night !== undefined && changed("night")) s.setNight(next.night, ease);
+      if (changed("time")) s.setTime(next.time ?? null);
       if (next.grounded !== undefined && changed("grounded")) s.setGrounded(next.grounded);
       if (next.floor !== undefined && changed("floor")) s.setFloor(next.floor);
     },

@@ -33,6 +33,7 @@ export default defineConfig({
         vue: resolve(import.meta.dirname, "vue.html"),
         lab: resolve(import.meta.dirname, "lab.html"),
         switches: resolve(import.meta.dirname, "switches.html"),
+        day: resolve(import.meta.dirname, "day.html"),
         presets: resolve(import.meta.dirname, "presets.html"),
         robust: resolve(import.meta.dirname, "robust.html"),
         contrast: resolve(import.meta.dirname, "contrast.html"),
