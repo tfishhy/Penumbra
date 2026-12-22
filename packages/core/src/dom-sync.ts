@@ -596,17 +596,14 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
 
       const style = box === el ? own : getComputedStyle(box);
       // Its outline, if that is no rounded box: a shape, cut by CSS, or with corners that aren't round (mask-registry.ts sees to it).
-      let odd =
-        /alpha|text/.test(el.dataset.depthShape ?? "") ||
+      // (And a fieldset: its legend stands half out of it.)
+      const odd =
+        /alpha|text|FIELDSET/.test(el.dataset.depthShape + box.tagName) ||
         style.clipPath + style.maskImage !== "nonenone" ||
-        box.tagName === "FIELDSET"; // (its legend stands half out of it)
+        style.borderRadius.includes("/") ||
+        // (Round, or a browser without it.)
+        !/^$|^\S+\(1\)$/.test((style as { cornerShape?: string }).cornerShape ?? "");
       const radii = cornersOf(style);
-      if (
-        /[1-9]/.test(style.borderRadius) &&
-        (style.borderRadius.includes("/") ||
-          !/^$|^\S+\(1\)$/.test((style as { cornerShape?: string }).cornerShape ?? ""))
-      )
-        odd = true;
       const frame = frameOf(el, box, turns);
       // (On something that leans: it casts its shadow along that.)
       if (frame?.lean && litParent && nextScanned.get(litParent)?.entry?.frame?.lean)
@@ -967,17 +964,14 @@ export function holdsFixed(
 const radiusIn = (css: string | undefined, size: number): number =>
   (Number.parseFloat(css ?? "") || 0) * (css?.includes("%") ? size / 100 : 1);
 
-// The four corners' `border-radius`. Most elements have one for all, and each
-// style read costs about as much as measuring a box: the shorthand first.
-const cornersOf = (style: CSSStyleDeclaration): string[] =>
-  /^\S*$/.test(style.borderRadius)
-    ? Array(4).fill(style.borderRadius)
-    : [
-        style.borderTopLeftRadius,
-        style.borderTopRightRadius,
-        style.borderBottomRightRadius,
-        style.borderBottomLeftRadius,
-      ];
+// The four corners' `border-radius`, from the shorthand: one style read, which
+// costs about as much as measuring a box. As CSS has it, what isn't said is as
+// the corner across from it, or the first. (What is after a slash makes them
+// elliptical: mask-outline.ts.)
+const cornersOf = (style: CSSStyleDeclaration): string[] => {
+  const [a = "", b = a, c = a, d = b] = style.borderRadius.replace(/ \/.*/, "").split(" ");
+  return [a, b, c, d];
+};
 
 /** An element's opaque background colour, or null if it has none (or is see-through). */
 function backgroundOf(el: Element | null): [number, number, number] | null {

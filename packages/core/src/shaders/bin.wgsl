@@ -30,7 +30,7 @@ fn box_main(@builtin(global_invocation_id) id: vec3u) {
   var s = slabFrameAt(id.x);
   let lean = slabs[id.x].look.z;
   if (lean >= 2.0) { // it leans (tilt.wgsl): its near side is higher, or a corner
-    s.params.y += select(0.5 * max(s.rect.z, s.rect.w), f32(u32(lean * 0.5) & 63u), lean >= 8192.0);
+    s.params.y += select(0.5 * max(s.rect.z, s.rect.w), lean * 0.5 % 64.0, lean >= 8192.0);
   }
   slabBoxes[id.x] = influenceBox(s);
 }
@@ -103,8 +103,7 @@ fn bin_main(@builtin(global_invocation_id) id: vec3u) {
     if (b.x <= hi.x + 2.0 * texel && lo.x - 2.0 * texel <= b.z && b.y <= hi.y + 2.0 * texel && lo.y - 2.0 * texel <= b.w) {
       // One that leans is a little off its box, seen in perspective (tilt.wgsl).
       let half = slabs[i].rect.zw;
-      let lean = slabs[i].look.z; // (A curled one is where its box is.)
-      let off = select(0.0, 0.1 * max(half.x, half.y), lean >= 2.0 && lean < 8192.0);
+      let off = select(0.0, 0.1 * max(half.x, half.y), slabs[i].look.z >= 2.0);
       edges |= edgeCells(slabFrameAt(i), lo, size, texel, bevel + off);
     }
   }

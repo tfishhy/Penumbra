@@ -72,10 +72,10 @@ GPU time against the same page without, in software (medium, 100 elements, scrol
 | A quarter of the elements cut in (`data-depth` below 0) | +7 to 14 % |
 | A round edge on every card (`data-bevel`) | 0 to +11 % |
 | Leather on every card (`data-texture`) | 0 to +18 % |
-| Curled corners on every card (`data-curl`), 24 cards | about +75 % |
-| A `clip-path` on every card, 24 cards | about +100 % |
+| Curled corners (`data-curl`) on 2 of 24 cards, on all of them | +40 to 80 %, about +75 % |
+| A `clip-path` on 2 of 24 cards, on all of them | +45 %, +100 to 150 % |
 
-The last two are for a page full of them. Two notes or one ticket cost a few percent: the work is done around each. Software rendering also overstates cut shapes, since it runs the whole shader for pixels that a graphics card skips.
+For the last two the first one costs the most: every element near a pixel is then asked whether it is one of them. (Any card that leans in 3D has paid for that already.) Software rendering overstates cut shapes, since it runs the whole shader for pixels that a graphics card skips; no graphics card has been measured yet.
 
 Each comes with its own part of the shader, fetched with the page's first (0.5 to 0.9 KB). A page without them draws the same pixels, at the same cost, as before there were any. Without WebGPU a texture is drawn once on the page's own thread, 10 to 47 ms, and again in 2 to 11 ms when the light at the element has turned by 15°; holes and round edges are more `box-shadow`s in the same list.
 
