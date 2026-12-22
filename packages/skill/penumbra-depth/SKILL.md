@@ -123,7 +123,7 @@ Start with **no `lights`**: the theme's sun (upper left) and sky fit almost ever
 - Two brand colours in one light: `color` and `colorEnd` on a `tube` or `beam`. One such light on a page; keep the second a neighbour of the first on the colour wheel, or it passes through grey.
 - Warmth: `temperature: 2700` on a lamp; a time of day: `sunAt("18:30")`.
 
-Up to 8 lights. Effects such as `haze` and `dust` are for atmosphere, not dashboards.
+Up to 8 lights on screen at once (a long page can have more: those near the screen are drawn). Effects such as `haze` and `dust` are for atmosphere, not dashboards.
 
 ## Don't
 

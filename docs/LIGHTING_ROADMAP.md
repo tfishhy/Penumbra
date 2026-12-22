@@ -1522,10 +1522,35 @@ decision: the light names the control, not the other way round, so nothing about
 - [x] **47.1 `switch` on `<penumbra-light>`.** On while a checkbox is checked, a button is pressed or a `<details>` is open; dimmed by a slider; several in a row.
   - **Done:** all of it with the element, nothing in the core. "Lamp with a switch" is the eighth [lamp to copy](lamps.md). The checker takes a `<label>` round its control for the panel it is.
   - **Test:** `switch.spec.ts`: checkbox and slider with WebGPU and without, a button, a `<details>`, one that comes after its lamp, and no frame while nobody touches it. `light-element.test.ts`.
-- [ ] **47.2 Elements too.** `data-light-switch="#open"` for a sign that is a light itself: its face goes dark with it, and strikes again.
-- [ ] **47.3 The room's own light.** A control for the scene's `night`, so that a page can have a main switch: room light out, lamp on.
+- [x] **47.2 Elements too.** `data-light-switch="#open"` for a sign that is a light itself: its face goes dark with it, and strikes again. In React, Vue and Svelte: `lightSwitch`.
+  - **Done:** `switch.ts`, loaded with the first; it stands in for an element's start-up, so neither renderer knows the difference.
+  - **Test:** `switch.spec.ts`: a neon sign off, on, off and on again, face and page, with WebGPU and without; it strikes the second time too.
+- [x] **47.3 The room's own light.** `night-switch="#room"` on `<penumbra-scene>`: day while the page's switch is on, `night` while it is off, eased over `transition`; a slider for in between.
+  - **Test:** `element.spec.ts`.
+- [x] **47.4 Something to look at.** A room with a main switch, a lamp and a sign, each worked by a plain control, and a [recipe](recipes.md#a-room-with-switches) for it.
+  - **Done:** `switches.html`, without a script of its own: the room's switch turns the page's theme in CSS (`:has`), and `theme="page"` takes the lights along. [Image](images/recipes/switches.png).
+- [x] **47.5 A dark page got lighter at night.** Found on that page: what was left of the default sun as it set was added to a dark page as moonlight, a grey veil all over it.
+  - **Done:** the default sun leaves none; a sun or a moon the page gives itself still does. A page of #17120f at night 0, 0.55 and 1: 23, 44 and 13 before, 23, 22 and 13 now.
+  - **Test:** `default-night.spec.ts`: never lighter from one step of night to the next; the room's switch turns theme and lights.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 46. Next: Phase 47, first open item. Notes:
+### Checkpoint: Phase 47
+
+- Unit: core 642, MCP 57; lint and types clean. Core and renderer 30.95 KB gzip with WebGPU.
+- No ADR. api.md, recipes.md, lamps.md and the skill updated.
+
+## Phase 48 — As many lights as a page wants
+
+Plan: the eighth lamp to copy was the ninth light on the page of lamps, and one of them never came on. Every lit button and sign down a page is a light, so this happens to anyone who likes them; and only a few are ever in view together.
+
+decision: the shaders keep their eight. Which eight is decided for each frame, by whose light reaches the screen.
+
+- [x] **48.1 The lights near the screen.** With more than 8, those whose reach ends on the screen (or up to 200 px beyond) are drawn, in the order given; the console says so only if more than 8 reach it together.
+  - **Done:** `pick-lights.ts`, loaded with the first page that has too many. All lights still decide which shaders are needed, so a scroll compiles nothing. The checker's error is a warning now.
+  - **Test:** `many-lights.spec.ts`: 14 signs and 7 lamps down a long page, each as bright as the first when it is reached, on the main thread and in a worker. `pick-lights.test.ts`.
+- [ ] **48.2 What a long page of lights costs.** Bench a scroll past 40 lit elements against the same without, and look for steps in the frame times where a light comes in.
+- [ ] **48.3 Without a radius.** A lamp without one reaches everywhere, so it is chosen by its distance and can come on in view. See whether its light there is ever enough to notice.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 47. Next: Phase 48, first open item. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on 5285807; the runs after it failed on one test that counted the wrong file and on a benchmark judged on five frames, both fixed in cbf5907.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `vite preview` refuses a second server for one project: serve another build from a second checkout.
@@ -1876,3 +1901,6 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 46.6, 46.7 · a Tailwind page: a page's own shadow wins from a cascade layer too.
 - 2026-12-22 · 47.1 · `switch`: a lamp turned on and dimmed by the page's own checkbox and slider.
 - 2026-12-22 · CI · the paper test compared coloured edges of letters, which only the CI machines' fonts have: text is smoothed in grey in all browser tests now.
+- 2026-12-22 · 47.2, 47.3 · switches for elements that are lights, and for the room.
+- 2026-12-22 · 47.4, 47.5 · a room with switches; a dark page no longer gets lighter as its night falls.
+- 2026-12-22 · 48.1 · more than 8 lights on a page: those near the screen are drawn.

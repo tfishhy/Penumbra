@@ -29,6 +29,7 @@ import {
   parseColor,
 } from "./material.ts";
 import type { FrameInfo } from "./overlay.ts";
+import type { PickView } from "./pick-lights.ts";
 import { lightingScale, lightingSize, type Quality, type QualityLevel } from "./quality.ts";
 import beamStub from "./shaders/beam-stub.wgsl?raw";
 import binSource from "./shaders/bin.wgsl?raw";
@@ -321,7 +322,9 @@ export function dropWarner(): (dropped: number) => void {
   return (dropped) => {
     if (dropped > 0 && !warned) {
       warned = true;
-      console.warn(`[penumbra] ${dropped} light(s) dropped: at most ${MAX_LIGHTS} per scene`);
+      console.warn(
+        `[penumbra] ${dropped} light(s) dropped: at most ${MAX_LIGHTS} at once on screen`,
+      );
     }
   };
 }
@@ -915,9 +918,29 @@ export function createShadowPass(
 
   ensureSlabCapacity(1);
 
+  // More lights than fit: those near the screen are drawn (pick-lights.ts),
+  // chosen again as it moves.
+  let crowded = false;
+  let pick: typeof import("./pick-lights.ts").pickLights | null = null;
+  let picking = false;
+  let seenView: PickView | null = null;
   const uploadLights = () => {
     if (!lastLights) return;
-    const lights = [...lastLights.lights, ...elements.lights];
+    const all = [...lastLights.lights, ...elements.lights];
+    crowded = all.length > MAX_LIGHTS;
+    let lights = all;
+    if (crowded && pick && seenView) {
+      const isFixed = (l: Light) => !!elements.sources.get(l)?.fixed;
+      const chosen = pick(all, seenView, isFixed);
+      ({ lights } = chosen);
+      warnDropped(chosen.missed);
+    } else if (crowded && !picking) {
+      picking = true;
+      track(import("./pick-lights.ts")).then((m) => {
+        pick = m.pickLights;
+        onChange?.();
+      });
+    }
     const packed = packLights(
       lights,
       lastLights.pointer,
@@ -932,27 +955,27 @@ export function createShadowPass(
     shapeData = packed.shapes;
     device.queue.writeBuffer(lightShapesBuffer, 0, shapeData);
     lightCount = packed.count;
-    warnDropped(packed.dropped);
     device.queue.writeBuffer(lightsBuffer, 0, lightData);
-    hazeWanted = lights.some((l) => (l.haze ?? 0) > 0 && l.type !== "ambient");
-    lightsPage = hazeWanted || lights.some((l) => l.type !== "ambient" && l.type !== "directional");
-    const dust = beamDust(lights);
+    // (What any of them needs, so that a scroll compiles nothing.)
+    hazeWanted = all.some((l) => (l.haze ?? 0) > 0 && l.type !== "ambient");
+    lightsPage = hazeWanted || all.some((l) => l.type !== "ambient" && l.type !== "directional");
+    const dust = beamDust(all);
     uniformF32[17] = dust.dust;
     uniformF32[18] = dust.time;
     selectFeatures({
       haze: hazeWanted && (auto?.haze ?? true),
-      hue: lights.some((l) => l.type !== "ambient" && (!!endOf(l) || saturation(l) > SATURATED)),
-      ends: lights.some((l) => endOf(l) || chaseOf(l)),
+      hue: all.some((l) => l.type !== "ambient" && (!!endOf(l) || saturation(l) > SATURATED)),
+      ends: all.some((l) => endOf(l) || chaseOf(l)),
       // A bar or panel (a shape's first three floats); a spot's cone lives
       // in the rest.
       shaped: packed.shapes.some((v, i) => v !== 0 && i % LIGHT_SHAPE_FLOATS < 3),
-      spot: lights.some((l) => l.type === "spot"),
-      beam: lights.some((l) => l.type === "beam"),
-      sky: lights.some((l) => l.type === "ambient" && (l.gradient ?? 0) > 0),
-      glare: lights.some(
+      spot: all.some((l) => l.type === "spot"),
+      beam: all.some((l) => l.type === "beam"),
+      sky: all.some((l) => l.type === "ambient" && (l.gradient ?? 0) > 0),
+      glare: all.some(
         (l) => (l.glare ?? 0) > 0 && l.type !== "ambient" && l.type !== "directional",
       ),
-      gobo: lights.some((l) => l.pattern && l.type !== "ambient"),
+      gobo: all.some((l) => l.pattern && l.type !== "ambient"),
     });
   };
 
@@ -1067,6 +1090,10 @@ export function createShadowPass(
       ) {
         packedViewport = viewport;
         if (lastLights?.lights.some(needsViewport)) uploadLights();
+      }
+      if (crowded && pick) {
+        seenView = { x: view?.x ?? scrollX, y: view?.y ?? scrollY, ...viewport };
+        uploadLights();
       }
       let tilesX = 0;
       let tilesY = 0;
@@ -1288,7 +1315,7 @@ export function createShadowPass(
     },
 
     get followsView() {
-      if (anyFixed || bounceActive()) return true;
+      if (anyFixed || crowded || bounceActive()) return true;
       for (let i = 0; i < lightCount; i++) {
         const o = i * LIGHT_FLOATS;
         // Positioned lights (params.x ≈ 1) flag viewport px in geom.w's

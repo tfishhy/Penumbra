@@ -226,7 +226,7 @@ The renderer is a chunk of its own, asked for when the scene is created. If your
 - [ ] Leave `quality: "auto"` on, unless you've measured a fixed level on your target devices.
 - [ ] Mark only what needs depth. Element count matters little to the GPU, but every rescan reads each lit element's style.
 - [ ] Give positioned lights a `radius`. A light costs in proportion to the area it reaches.
-- [ ] Use `data-backlight` and `data-light` within the 8-light limit. Each costs only the pixels within its reach (17.4), but each takes one of the 8 light slots.
+- [ ] Keep `data-backlight` and `data-light` to 8 on a screen, the scene's own lights included. Each costs only the pixels within its reach (17.4), but each takes one of the 8 light slots.
 - [ ] Use emissive elements on purpose: one on the page turns on bounce light's whole-frame passes. If you don't need the tint, set `bounce: false`.
 - [ ] Add haze only where it shows (0.2–0.4), on as few lights as possible.
 - [ ] Only mark an element `data-depth-animated` while it actually moves. Remove the attribute afterwards.

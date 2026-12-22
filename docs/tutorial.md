@@ -167,7 +167,7 @@ Beside the sun, each card now casts two shadows: the sun's, falling to the lower
 
 ![Step 5: the default sun and a warm lamp over the middle of the card grid; each card casts the sun's shadow to the lower right and a softer one away from the lamp, and the page is brightest under the lamp](images/tutorial/step-5.png)
 
-Up to 8 lights per scene. There are also spotlights, softboxes, neon tubes, window and ceiling lights, and six ready rigs (`createScene({ preset: "desk-lamp" })`); see [Lights](api.md#lights).
+Up to 8 lights are drawn at once, those near the screen. There are also spotlights, softboxes, neon tubes, window and ceiling lights, and six ready rigs (`createScene({ preset: "desk-lamp" })`); see [Lights](api.md#lights).
 
 ## Step 6: dark theme and night, with text that stays readable
 

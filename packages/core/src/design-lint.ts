@@ -224,8 +224,8 @@ export const RULES: readonly LintRule[] = [
   },
   {
     id: "too-many-lights",
-    severity: "error",
-    summary: `At most ${MAX_LIGHTS} lights per scene, the app's own first; element lights past that aren't lit.`,
+    severity: "warning",
+    summary: `At most ${MAX_LIGHTS} lights are drawn at once, those whose light reaches the screen, the app's own first.`,
     check: ({ doc, options, at }) => {
       // Lights in the markup are the scene's own: they come first.
       const lights = [
@@ -238,7 +238,7 @@ export const RULES: readonly LintRule[] = [
         .map((el, k) =>
           at(
             el,
-            `element light ${room + k + 1} of ${lights.length}: with ${options.sceneLights} scene light(s), only ${room} fit in the ${MAX_LIGHTS}; this one won't shine.`,
+            `element light ${room + k + 1} of ${lights.length}: with ${options.sceneLights} scene light(s), ${room} can be drawn at once, those near the screen; if they are all on one screen, this one won't shine.`,
           ),
         );
     },
