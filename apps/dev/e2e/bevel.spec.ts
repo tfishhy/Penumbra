@@ -74,3 +74,18 @@ test("a round element that is all edge is a ball", async ({ page }) => {
   const all = [...across, ...beyond.slice(1)];
   for (let i = 1; i < all.length; i++) expect(all[i]).toBeLessThan((all[i - 1] ?? 0) - 2);
 });
+
+test("letters and icons are round by their own outline, not by their box", async ({ page }) => {
+  await put(
+    page,
+    // A ring: an outline inside as well, and a middle that isn't there.
+    `<svg data-depth="12" data-depth-shape="alpha" data-bevel="16" width="200" height="200" viewBox="0 0 200 200" style="position:absolute;left:100px;top:120px"><path fill="#909090" fill-rule="evenodd" d="M100 0a100 100 0 1 0 0 200a100 100 0 1 0 0-200zM100 56a44 44 0 1 1 0 88a44 44 0 1 1 0-88z"/></svg>`,
+  );
+  const row = (x: number) => red(page, [[x, 220]]).then(([r]) => r);
+  // The light is on the left. Of each side of the ring the left edge is
+  // bright and the right one dark: also on the edges of the hole.
+  await expect
+    .poll(async () => (await row(105)) - (await row(150)), { timeout: 30_000 })
+    .toBeGreaterThan(12);
+  expect((await row(249)) - (await row(294))).toBeGreaterThan(12);
+});

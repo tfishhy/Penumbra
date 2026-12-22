@@ -35,7 +35,18 @@ fn leanAt(i: i32, p: vec2f) -> vec2f {
   let local = toLocal(s, p - slabCenter(s));
   let r = cornerRadius(s, local);
   var n: vec2f;
-  if (r > b) {
+  if (FRAME && s.mask >= 0) {
+    // Letters, or an icon: there is no formula for how far the outline is,
+    // but the shape blurred over the edge's width falls from 1 inside to 0
+    // outside, and the way it falls is the way the edge turns.
+    let e = 0.5 * b;
+    let x = vec2f(e, 0.0);
+    let falls = vec2f(
+      maskCover(s.mask, local - x, s.rect.zw, 0.5 * e) - maskCover(s.mask, local + x, s.rect.zw, 0.5 * e),
+      maskCover(s.mask, local - x.yx, s.rect.zw, 0.5 * e) - maskCover(s.mask, local + x.yx, s.rect.zw, 0.5 * e),
+    );
+    n = falls;
+  } else if (r > b) {
     let g = sdgRoundedBox(local, s.rect.zw, r);
     let t = saturate(1.0 + g.x / b);
     n = g.yz * t * t;

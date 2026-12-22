@@ -2030,7 +2030,20 @@ Plan: they fail in ways of their own (a texture with no light along it, a hole t
   - **Test:** `design-lint.test.ts`, `design.test.ts`.
 - [x] **76.2 Troubleshooting and performance:** six symptoms with their causes, and what each shape costs.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 to 63. So is Phase 64. So is Phase 65. So are Phases 66 to 71. So are Phases 72 to 76. Next: plan Phase 77. Notes:
+## Phase 77 — Letters with round edges
+
+Plan: `data-bevel` on letters or an icon rounded the edges of their box, which isn't there.
+
+- [x] **77.1 By their own outline.** The slope comes from the shape itself, blurred over the edge's width: cast metal, enamel, a puffed icon; cut in, a stamped one. [Image](images/roadmap/77.1-round-letters.png).
+  - decision: not without WebGPU. A `text-shadow` can't be drawn inside of a letter.
+  - **Test:** `bevel.spec.ts`, "letters and icons are round".
+
+### Checkpoint: Phases 76 and 77
+
+- Core and renderer 30.90 KB gzip with WebGPU, 22.12 KB without.
+- No ADR. HOW_IT_WORKS, api.md, performance.md, troubleshooting.md and the skill updated.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 to 63. So is Phase 64. So is Phase 65. So are Phases 66 to 71. So are Phases 72 to 77. Next: plan Phase 78. Notes:
 - Read CI for the last commit on `main` first: the full browser suite has not finished on anything since ac89acd (65.2, a change in the shadow loop). What failed in CI before it is fixed (65.5).
 - `popups.ts` marks what opens over the page and lifts bars over what scrolls under them. When a test finds something lit that it didn't mark, start there. Try a change to it on real libraries: a page for each with esbuild, outside of the repository, takes minutes.
 - `playwright test home` runs everything when the checkout is under `/home`: name files as `e2e/home.spec.ts`.
@@ -2448,3 +2461,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 74.1 to 74.3 · the new shapes on component libraries, in a worker, on a scroll; pages without them are the same pixel by pixel.
 - 2026-12-22 · 75.1 · the page itself takes a texture. checkpoint: phases 74 and 75.
 - 2026-12-22 · 76.1, 76.2 · what goes wrong with holes, edges and textures, in the checker and the docs.
+- 2026-12-22 · 77.1 · letters and icons with round edges of their own. checkpoint: phases 76 and 77.
