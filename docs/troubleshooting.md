@@ -33,7 +33,7 @@ createScene({ clearColor: { r: 0.1, g: 0, b: 0, a: 0.1 } }); // a faint red shee
 | Height is 0 | The element is listed but casts nothing | `data-depth="0"` casts nothing. Heights are relative to the nearest lit ancestor, so a child needs its own non-zero value. |
 | Hidden element | `display: none` or `visibility: hidden` | These elements are skipped (`dom-sync.ts`). Content clipped away by an `overflow` ancestor casts nothing either. |
 | No WebGPU | `scene.mode === "css"` | Working as designed: the CSS fallback draws `box-shadow`s. They're fainter and simpler (no highlights, haze, patterns, `data-light` or `data-backlight`; see "Renderers compared" in [api.md](api.md#renderers-compared)). |
-| Your own `box-shadow` wins | Fallback mode only | The fallback's rules use `:where()` (zero specificity), so any `box-shadow` you set on an element replaces its fallback shadow. Remove yours, or scope it to browsers without WebGPU. |
+| Your own `box-shadow` wins | Fallback mode only | The fallback's rules use `:where()` (zero specificity), so any `box-shadow` you set on an element replaces its fallback shadow (`box-shadow: none` doesn't: the element keeps the engine's). Remove yours, or scope it to browsers without WebGPU. |
 | `renderer: "webgpu"` without WebGPU | `scene.mode === "none"` | Use `renderer: "auto"` (the default) so it can fall back to CSS. |
 | Read too early | `mode` is `"starting"` | `createScene()` returns at once and starts asynchronously. Wait for `scene.ready` before you read the mode or `gpu`. |
 | Created before `<body>` exists | Error at `createScene()` | `root` and `parent` default to `document.body`. Create the scene from a module script (deferred by default) or after `DOMContentLoaded`. |

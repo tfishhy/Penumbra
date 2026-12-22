@@ -48,6 +48,30 @@ test("the page's own box-shadow wins over the fallback", async ({ page }) => {
   expect(await shadowOf(page, ".card")).toBe("rgb(255, 0, 0) 0px 0px 0px 3px");
 });
 
+test("a card a library draws flat has the engine's shadow", async ({ page }) => {
+  // Material UI's elevation={0}, in a stylesheet of its own.
+  await page.evaluate(() => {
+    const css = document.createElement("style");
+    css.textContent = ".flat { box-shadow: none; background: #fff; width: 90px; height: 40px }";
+    document.head.append(css);
+    document
+      .querySelector("main")
+      ?.insertAdjacentHTML("beforeend", '<div class="flat" data-depth="8"><p>Text</p></div>');
+  });
+  await expect.poll(() => shadowOf(page, ".flat")).toBe(await shadowOf(page, ".card"));
+  expect(await shadowOf(page, ".flat p")).toBe("none");
+  // It goes with the light, and with the scene.
+  const before = await shadowOf(page, ".flat");
+  await (await scene(page)).evaluate((s) => s.setLight({ angle: 315 }));
+  expect(await shadowOf(page, ".flat")).not.toBe(before);
+  // And, as every shadow, not on paper.
+  await page.emulateMedia({ media: "print" });
+  expect(await shadowOf(page, ".flat")).toBe("none");
+  await page.emulateMedia({ media: "screen" });
+  await (await scene(page)).evaluate((s) => s.destroy());
+  expect(await shadowOf(page, ".flat")).toBe("none");
+});
+
 test("lights and new elements update the stylesheet", async ({ page }) => {
   const before = await shadowOf(page, ".card");
   await (await scene(page)).evaluate((s) => s.setLight({ angle: 315 })); // toward the top-left

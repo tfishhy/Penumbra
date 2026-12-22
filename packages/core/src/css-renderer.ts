@@ -1446,6 +1446,20 @@ export interface CssRendererOptions {
 /** Elements that are lights. */
 const LAMPS = "[data-light], [data-backlight], [data-light-hover]";
 /** What of the page decides how it is lit. */
+/** An element the page says has no shadow (findBare in createCssRenderer). */
+const BARE = "data-penumbra-flat";
+
+/**
+ * The rules, for elements marked BARE too. In a layer an `!important` rule
+ * goes over the page's own; it draws the list the element's own rule would,
+ * which each rule keeps in a property for it.
+ */
+export function overNone(rules: string): string {
+  return `${rules.replace(/box-shadow: (?!none)([^;}]+);/g, "$& --penumbra-list: $1;")}
+:where([${BARE}]) { box-shadow: var(--penumbra-list) !important; }
+@media ${PLAIN} { :where([${BARE}]) { box-shadow: none !important; } }`;
+}
+
 const WATCHED: MutationObserverInit = {
   subtree: true,
   childList: true,
@@ -1614,10 +1628,15 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   // 24.1), so it can't share its depth's rule: each gets its own
   // --penumbra-shadow, which beats the zero-specificity rule.
   const stained = new Set<HTMLElement>();
-  const write = () => {
-    const text = `@layer penumbra {\n${fallbackStylesheet(pairs.values(), lights, glow, gloss > 0, !!halos)}\n}`;
+  const write = (): void => {
+    const rules = fallbackStylesheet(pairs.values(), lights, glow, gloss > 0, !!halos);
+    const text = `@layer penumbra {\n${bare.size ? overNone(rules) : rules}\n}`;
     const wrote = componentStyles?.write(text) ?? text;
     if (style.textContent !== wrote) style.textContent = wrote;
+    if (findBare()) {
+      write();
+      return;
+    }
     const now = new Set<HTMLElement>();
     for (const e of lit) {
       // Its own transmission (25.2) can't share its depth's rule either.
@@ -1633,6 +1652,29 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     for (const el of stained) if (!now.has(el)) el.style.removeProperty("--penumbra-shadow");
     stained.clear();
     for (const el of now) stained.add(el);
+  };
+
+  // `box-shadow: none` is not a shadow of the page's own to be left alone: a
+  // library writes it on the cards and buttons it is asked to draw flat
+  // (elevation={0}), as the docs ask for, and with WebGPU they have the
+  // engine's. Such an element is told to draw its rule's list all the same.
+  // Asked once of each, when the rules are there.
+  const asked = new WeakSet<HTMLElement>();
+  const bare = new Set<HTMLElement>();
+  const findBare = () => {
+    const found = lit.filter(({ el }) => {
+      // (Letters and icons have none: their shadow has their own shape.)
+      if (asked.has(el)) return false;
+      asked.add(el);
+      if (el.dataset.depthShape) return false;
+      return getComputedStyle(el).boxShadow === "none";
+    });
+    for (const { el, shown } of found) {
+      if (shown !== el) continue; // a component's box: components.ts
+      bare.add(el);
+      el.setAttribute(BARE, "");
+    }
+    return found.some(({ el }) => bare.has(el));
   };
 
   // Lamps. Each lit element's heights and material (from the scan), its box
@@ -1863,7 +1905,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     pairs = next;
     // Always: a glass element's colour, or an element's own transmission,
     // may have changed (its own shadow).
-    if (changed || stained.size || lit.some((e) => e.albedo || e.own)) write();
+    if (changed || stained.size || lit.some((e) => e.albedo || e.own || !asked.has(e.el))) write();
     relayout();
   };
 
@@ -1996,6 +2038,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       anchor.destroy();
       for (const el of glowing) el.style.removeProperty("--penumbra-glow");
       glowing.clear();
+      for (const el of bare) el.removeAttribute(BARE);
       for (const el of reflecting) el.style.removeProperty("--penumbra-reflection");
       reflecting.clear();
       for (const e of lit) e.el.style.removeProperty("--penumbra-lamp");
