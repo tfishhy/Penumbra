@@ -1,0 +1,147 @@
+import { expect, type Page, test } from "@playwright/test";
+import { framesDrawn, quiet, samplePixels, waitForScene } from "./pixels.ts";
+
+// Roadmap 51: elements that fade and move, as on any page whose sections
+// come in as it scrolls.
+test.use({ viewport: { width: 900, height: 600 } });
+
+const put = (page: Page, html: string, css = "") =>
+  page.evaluate(
+    ({ html, css }) => {
+      document.querySelector("#toolbar")?.remove();
+      const style = document.createElement("style");
+      style.textContent = `.box { position: absolute; left: 100px; top: 200px; width: 160px;
+        height: 120px; background: #fff } ${css}`;
+      document.head.append(style);
+      const stage = document.querySelector<HTMLElement>(".stage");
+      if (!stage) return;
+      stage.className = "";
+      stage.innerHTML = html;
+      const { penumbra } = window as unknown as { penumbra: { setLights(l: object[]): void } };
+      penumbra.setLights([
+        { type: "directional", angle: 90, elevation: 45, strength: 0.7, softness: 0.2 },
+      ]);
+    },
+    { html, css },
+  );
+/** How dark the page is just right of a box whose right edge is at x. */
+const shadowAt = async (page: Page, x: number, y = 260) => {
+  const [near = [0, 0, 0], far = [0, 0, 0]] = await samplePixels(page, [
+    [x + 6, y],
+    [x + 130, y],
+  ]);
+  return far[1] - near[1];
+};
+/** Where the white box is now, and the shadow beside it, in one picture. */
+async function moving(page: Page) {
+  const row = await samplePixels(
+    page,
+    Array.from({ length: 900 }, (_, x): [number, number] => [x, 260]),
+  );
+  const right = row.findLastIndex((c) => Math.min(...c) >= 254);
+  const near = row[right + 7] ?? [0, 0, 0];
+  const page0 = row[880] ?? [0, 0, 0];
+  return { right, shadow: page0[1] - near[1] };
+}
+
+test("a shadow is as faint as what casts it", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=sun&theme=light&haze=0");
+  const box = (x: number, opacity: number, inner = "") =>
+    `<div style="opacity:${opacity}"><div class="box" data-depth="14" style="left:${x}px;${inner}"></div></div>`;
+  await put(page, box(40, 1) + box(320, 0.5) + box(600, 0));
+  await page.waitForTimeout(200);
+  await quiet(page);
+  const full = await shadowAt(page, 200);
+  const half = await shadowAt(page, 480);
+  expect(full).toBeGreaterThan(40);
+  expect(half / full).toBeGreaterThan(0.35);
+  expect(half / full).toBeLessThan(0.65);
+  expect(Math.abs(await shadowAt(page, 760))).toBeLessThanOrEqual(1);
+});
+
+const WAYS = {
+  "a CSS transition": () => document.querySelector(".box")?.classList.add("there"),
+  "a CSS animation": () => document.querySelector(".box")?.classList.add("float"),
+  "element.animate()": () =>
+    document
+      .querySelector(".box")
+      ?.animate([{ transform: "none" }, { transform: "translateX(500px)" }], {
+        duration: 6000,
+        fill: "forwards",
+      }),
+};
+for (const [name, start] of Object.entries(WAYS))
+  test(`a shadow keeps up with ${name}`, async ({ page }) => {
+    await waitForScene(page, "/lab.html?light=sun&theme=light&haze=0&quality=low");
+    await put(
+      page,
+      `<section><div class="box" data-depth="14"></div></section>`,
+      `.box { transition: transform 6s linear } .there { transform: translateX(500px) }
+       .float { animation: go 6s linear forwards } @keyframes go { to { transform: translateX(500px) } }`,
+    );
+    await page.waitForTimeout(200);
+    await quiet(page);
+    const rest = await moving(page);
+    expect(rest.shadow).toBeGreaterThan(40);
+    await page.evaluate(start);
+    await page.waitForTimeout(1500);
+    for (let i = 0; i < 2; i++) {
+      const now = await moving(page);
+      expect(now.right).toBeGreaterThan(rest.right + 40);
+      expect(now.right).toBeLessThan(rest.right + 499);
+      expect(now.shadow).toBeGreaterThan(rest.shadow * 0.6);
+      await page.waitForTimeout(500);
+    }
+    // There, and at rest: nothing more is drawn.
+    await expect
+      .poll(async () => (await moving(page)).right, { timeout: 15_000 })
+      .toBe(rest.right + 500);
+    await quiet(page);
+    expect((await moving(page)).shadow).toBeGreaterThan(rest.shadow * 0.9);
+    const frames = await framesDrawn(page);
+    await page.waitForTimeout(1200);
+    expect(await framesDrawn(page)).toBe(frames);
+  });
+
+test("a section that fades in brings its shadow along", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=sun&theme=light&haze=0&quality=low");
+  await put(
+    page,
+    `<section class="in"><div class="box" data-depth="14"></div></section>`,
+    ".in { opacity: 0; transition: opacity 4s linear } .seen { opacity: 1 }",
+  );
+  await page.waitForTimeout(200);
+  await quiet(page);
+  expect(Math.abs(await shadowAt(page, 260))).toBeLessThanOrEqual(1);
+  await page.evaluate(() => document.querySelector(".in")?.classList.add("seen"));
+  const levels: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    await page.waitForTimeout(700);
+    levels.push(await shadowAt(page, 260));
+  }
+  await page.waitForTimeout(1800);
+  await quiet(page);
+  const full = await shadowAt(page, 260);
+  test.info().annotations.push({ type: "levels", description: `${levels.join(" ")} | ${full}` });
+  expect(full).toBeGreaterThan(40);
+  expect(levels.some((l) => l > full * 0.15 && l < full * 0.85)).toBe(true);
+});
+
+test("one that floats for ever is followed only on the screen", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=sun&theme=light&haze=0&quality=low");
+  await put(
+    page,
+    `<div class="box" data-depth="14"></div><div style="height:3000px"></div>`,
+    ".box { animation: up 3s ease-in-out infinite alternate } @keyframes up { to { translate: 0 -30px } }",
+  );
+  await page.waitForTimeout(800);
+  const before = await framesDrawn(page);
+  await page.waitForTimeout(1000);
+  expect(await framesDrawn(page)).toBeGreaterThan(before + 2);
+  await page.evaluate(() => window.scrollTo(0, 2000));
+  await page.waitForTimeout(400);
+  await quiet(page);
+  const frames = await framesDrawn(page);
+  await page.waitForTimeout(1200);
+  expect(await framesDrawn(page)).toBe(frames);
+});

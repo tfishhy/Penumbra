@@ -70,6 +70,8 @@ export interface Slab {
    * itself is left unlit by it (see elementLight in element-light.ts).
    */
   lightBehind?: boolean;
+  /** How much of the element there is to see, 0..1 (CSS `opacity`): its shadow fades with it. */
+  opacity?: number;
   /** Its light runs round its outline (data-light-chase): where it is now, 0..1. */
   lightRun?: number;
   /** How much of its light it gives, 0..1 (default 1): data-light-hover fades it in. */
@@ -199,7 +201,7 @@ export function packSlabs(
     const cap = Math.round(Math.min(Math.max(s.glowCap ?? 1, 0), 1) * 255);
     data[o + 6] = (s.fixed ? 1 : 0) + 2 * cap;
     const material = s.material ?? 0;
-    data[o + 7] = opacityOf(s);
+    data[o + 7] = opacityOf(s) * (s.opacity ?? 1);
     const [r, g, b] = s.albedo ?? [1, 1, 1];
     data[o + 8] = r;
     data[o + 9] = g;

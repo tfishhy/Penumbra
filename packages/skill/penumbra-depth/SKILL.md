@@ -137,7 +137,7 @@ Up to 8 lights on screen at once (a long page can have more: those near the scre
 - Don't stack depths to fake hierarchy: nested depths add up.
 - Don't add `box-shadow` for elevation too; with WebGPU it doubles, and in the fallback yours wins anyway.
 - Don't use z-index to say what is higher: heights come only from `data-depth`. Where an element paints over a taller one, give it the greater depth.
-- Don't animate `data-depth` by hand for hover; use `data-depth-hover` (it respects reduced motion). For CSS animations that move an element, add `data-depth-animated`.
+- Don't animate `data-depth` by hand for hover; use `data-depth-hover` (it respects reduced motion). Elements that fade or slide in (CSS, `element.animate()`, Framer Motion) need nothing: their shadows follow.
 
 The engine never changes layout, focus order or accessibility; it is safe to add to any page and to remove (`scene.destroy()`).
 

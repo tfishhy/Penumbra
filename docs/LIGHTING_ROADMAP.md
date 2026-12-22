@@ -1586,9 +1586,28 @@ Plan: Phases 44 to 49 found what goes wrong on pages other people build: Tailwin
 
 - [x] **50.1 Four rules.** `class-shadow`, `unlit-dialog`, `switch-target` and `chase-many`; and the bindings' `lightHover`, `lightStart`, `lightSwitch` and `lightChase` are read as the attributes they become.
   - **Test:** `design-lint.test.ts`.
-- [ ] **50.2 The same on a running page.** `check http://…` measures text; it could also say which lit elements have a `box-shadow` of their own from a stylesheet, which the markup doesn't show.
+- [x] **50.2 The same on a running page.** `check http://…` measures text; it says now which lit elements have a soft `box-shadow` of their own from any stylesheet, one of each kind.
+  - **Test:** `check-page.spec.ts`: a page with a shadow in a cascade layer, twice, beside a ring and an unlit element: named once.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 49. Next: Phase 50, first open item. Notes:
+### Checkpoint: Phase 50
+
+- Unit: core 648, MCP 57; lint and types clean.
+- No ADR. The MCP README and agents.md updated.
+
+## Phase 51 — Pages that move
+
+Plan: on most landing pages sections fade and slide in as they are reached. With WebGPU a card at `opacity: 0` cast its whole shadow, so such a page showed the shadows of everything still to come; and a card that slid in left its shadow where it started until it arrived, unless someone had known to write `data-depth-animated`.
+
+decision: followed without being asked. An attribute for it is one more thing to know, and the browser can say what is running (`document.getAnimations()`), whoever started it.
+
+- [x] **51.1 A shadow as faint as what casts it.** `opacity`, the element's own and that of all it is in, scales its shadow and its light; under 0.02 it isn't there.
+  - **Test:** `follow.spec.ts`: at 1, 0.5 and 0 inside a faded wrapper (all three as dark before).
+- [x] **51.2 Along with what moves.** CSS transitions, CSS animations and `element.animate()`, on a lit element or anything it is in, are read again frame by frame while they run.
+  - **Done:** `follow.ts`, loaded after the first frame. Looked for when one says it starts, after a change in the page and shortly after a scroll, since libraries that use `element.animate()` say nothing. Those that change only colours or filters don't count, and one without an end is followed only near the screen.
+  - **Test:** `follow.spec.ts`: a card on its way in each of the three has its shadow beside it, and the page rests once it is there; a section that fades in; one that floats for ever, on the screen and off it.
+- [ ] **51.3 With a real library.** Framer Motion's `whileInView` and AOS on a long page, with the published build: how many frames, how much time per frame.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 50. Next: Phase 51, first open item. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on a86fbe2.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
 - `vite preview` refuses a second server for one project: serve another build from a second checkout.
@@ -1945,3 +1964,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 48.2 to 48.4 · a scroll past 40 lit signs costs what one past six does.
 - 2026-12-22 · 49.1 to 49.3 · a light that runs round an element; two coloured lights add up on a dark page.
 - 2026-12-22 · 50.1 · the checker knows shadow classes, unlit dialogs, switches without a control.
+- 2026-12-22 · 50.2 · `check` on a running page names elements with a shadow of their own.
+- 2026-12-22 · 51.1, 51.2 · shadows fade and move with their elements, without an attribute.

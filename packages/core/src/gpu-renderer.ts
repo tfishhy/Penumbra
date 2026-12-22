@@ -106,29 +106,34 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
       })
     : Promise.resolve();
 
+  // The page's elements as they are now, told to the pass if any changed:
+  // reads first (no DOM writes), then GPU work. Returns how many were sent.
+  const readPage = (sync: DomSync): number => {
+    const slabs = sync.read(seen);
+    readOnce();
+    // Shapes rasterised since last frame go up before the slabs that
+    // point at them are drawn.
+    for (const mask of sync.takeMasks()) {
+      tell("setMask", mask);
+      sceneDirty = true;
+    }
+    if (!slabs) return 0;
+    tell("setPageColor", sync.pageColor);
+    const uploaded = tell("setSlabs", slabs);
+    layer(slabs);
+    // Removing the last slab changes the count without uploading anything.
+    if (uploaded > 0 || slabs.length !== slabCount) sceneDirty = true;
+    slabCount = slabs.length;
+    return uploaded;
+  };
+
   overlay.setFrameCallback((encoder, frame) => {
     const start = performance.now();
     let readMs = 0;
     let uploaded = 0;
-    // Read phase first (layout reads, no DOM writes), then GPU work.
     if (sync) {
-      const slabs = sync.read(seen);
-      readOnce();
+      uploaded = readPage(sync);
       readMs = performance.now() - start;
-      // Shapes rasterised since last frame go up before the slabs that
-      // point at them are drawn.
-      for (const mask of sync.takeMasks()) {
-        tell("setMask", mask);
-        sceneDirty = true;
-      }
-      if (slabs) {
-        tell("setPageColor", sync.pageColor);
-        uploaded = tell("setSlabs", slabs);
-        layer(slabs);
-        // Removing the last slab changes the count without uploading anything.
-        if (uploaded > 0 || slabs.length !== slabCount) sceneDirty = true;
-        slabCount = slabs.length;
-      }
     }
     // Animated elements move without any event telling us: keep polling
     // while any exist. Otherwise the engine goes fully idle.
@@ -224,7 +229,12 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
       // a hidden tab (or a test's held clock) draws none.
       if (afterRead) {
         await firstRead;
-        await sync?.settled();
+        // What elements that are lights need is known once they are read
+        // again: here, since a hidden tab may draw no frame.
+        if (sync?.loaded) {
+          await sync.loaded;
+          if (!stopped) readPage(sync);
+        }
       }
       await layerCode;
       await shadows.settled();

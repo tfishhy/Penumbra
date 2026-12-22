@@ -62,8 +62,8 @@ Without a `worker-src` directive, browsers use `script-src` (then `default-src`)
 | Shadows longer than expected | Heights add up: `data-depth` is relative to the nearest lit ancestor. A `data-depth="12"` inside a `data-depth="12"` stands 24 px above the page. | Use smaller heights for nested elements (buttons 4 on cards 8, and so on). |
 | A dropdown paints over a card but the card's shadow lands on it | `z-index` and stacking contexts are ignored. Heights come from `data-depth` only. | Give the element on top the greater depth, or make it a `popover`: those are put above what they cover (`top-layer.ts`). |
 | A dialog's buttons have no shadow | The dialog is in the browser's top layer, above the lighting, which follows only dialogs and popovers with `data-depth` of their own, and none whose `::backdrop` has a `backdrop-filter`. | Put `data-depth` on the `<dialog>`; dim the backdrop with a colour instead of a blur. |
-| Shadows stay behind after a CSS animation, or jump at its end | The engine re-reads at `transitionend` and `animationend`, but not in between. | `data-depth-animated` (see [the next section](#elements-flicker-or-lag-while-animating)). |
-| Shadow from content you can't see | Clipping applies only to `overflow` ancestors that aren't `visible`. `clip-path` is ignored, and so are masks and opacity. | Give the clipper `overflow: hidden` or `clip`, or remove `data-depth` from the hidden content. |
+| Shadows stay behind something that moves | CSS transitions, CSS animations and `element.animate()` are followed (`follow.ts`), and so are inline styles a script writes inside the scene's root. Anything else tells the engine nothing. | `data-depth-animated` (see [the next section](#elements-flicker-or-lag-while-animating)). |
+| Shadow from content you can't see | Clipping applies only to `overflow` ancestors that aren't `visible`. `clip-path` is ignored, and so are masks. (`opacity` counts: a shadow is as faint as its element.) | Give the clipper `overflow: hidden` or `clip`, or remove `data-depth` from the hidden content. |
 | Shadows inside a scroll box lag or stay put | Scroll boxes are re-read when they scroll. The engine listens for scroll in the capture phase on the document (`gpu-renderer.ts`), so this works for any box. If content moves without a scroll event (a JS carousel moving it with `transform`), nothing tells the engine. | Mark the moving track `data-depth-animated` while it moves. |
 | `position: fixed` element's shadow slides when you scroll | Fixed elements are kept in viewport space and never re-read on scroll (`dom-sync.ts`). A "fixed" element inside a `transform`, `translate`/`rotate`/`scale`, `perspective`, `filter`, `backdrop-filter`, `contain: paint`/`layout`, `container-type` or matching `will-change` ancestor is handled: the browser positions it relative to that ancestor, so the engine treats it as scrolling with it (`holdsFixed`, checked at scan time). Anything else that makes an ancestor its containing block (`content-visibility: auto`, `-webkit-` prefixed properties) isn't detected. | Add `data-depth-animated` to it (it's re-read every frame), or move it out of that ancestor. |
 | `position: sticky` | Handled: sticky elements are re-read when the page scrolls. | — |
@@ -74,11 +74,10 @@ Without a `worker-src` directive, browsers use `script-src` (then `default-src`)
 
 ## Elements flicker or lag while animating
 
-The engine is event-driven ([ADR 0003](decisions/0003-live-sync-and-half-res-lighting.md)). It re-reads layout when an observer reports a change: DOM mutations, resizes, fonts and images loading, `transitionend` and `animationend`. Movement that fires none of these isn't seen until the next one:
+The engine is event-driven ([ADR 0003](decisions/0003-live-sync-and-half-res-lighting.md)). It re-reads layout when an observer reports a change: DOM mutations, resizes, fonts and images loading. While a CSS transition, a CSS animation or an `element.animate()` moves or fades a lit element, or something it is in, it is read again at every frame by itself. What fires none of these isn't seen until the next one:
 
-- CSS transitions and `@keyframes` of `transform`, `top`, `left` and so on, between start and end;
-- the Web Animations API;
-- JS libraries that animate through `transform` on a parent, or on a canvas.
+- a script that writes `transform`, `top` or `left` on an element outside the scene's `root`;
+- content moved inside a `<canvas>`.
 
 Fix: mark the moving element. It and its lit descendants are re-read every frame, but only while such elements exist:
 
@@ -90,12 +89,7 @@ Fix: mark the moving element. It and its lit descendants are re-read every frame
 <Depth z={16} animated className="drawer">…</Depth>
 ```
 
-A marked element costs work on every frame, even when it's still. For one-off animations, set the attribute only while the animation runs. The attribute change is observed:
-
-```js
-el.dataset.depthAnimated = "";
-el.addEventListener("transitionend", () => delete el.dataset.depthAnimated, { once: true });
-```
+A marked element costs work on every frame, even when it's still: set the attribute only while it moves.
 
 For hover and press, use `data-depth-hover` / `data-depth-press` instead of animating `data-depth` yourself. Those ease in about 0.2 s and stop by themselves.
 

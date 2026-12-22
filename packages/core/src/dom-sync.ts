@@ -51,8 +51,8 @@ export interface DomSync {
    * else white (a canvas's default). Read at each rescan.
    */
   readonly pageColor: readonly [number, number, number];
-  /** Until the lights of its elements are read, once their code is here. */
-  settled(): Promise<void> | undefined;
+  /** The code that reads elements' lights, if the page has any: then read again. */
+  readonly loaded: Promise<void> | undefined;
   /** Alpha masks rasterised since the last call, to upload (see mask.ts). */
   takeMasks(): MaskImage[];
   destroy(): void;
@@ -95,6 +95,8 @@ interface Entry {
   material: number;
   /** Computed background colour (0..1 RGB), or white if it has none. */
   albedo: [number, number, number];
+  /** CSS opacity, its ancestors' included. */
+  opacity: number;
   /** Its text colour, if it has text of its own (else null). */
   ink: [number, number, number] | null;
   /** Its own opaque background colour, or null if transparent. */
@@ -125,6 +127,8 @@ function hasText(el: Element): boolean {
 }
 
 const SELECTOR = "[data-depth]";
+/** Less of an element than this is not there. */
+const FAINT = 0.02;
 /** Elements that are lights. */
 const LAMPS = "[data-light], [data-backlight], [data-light-hover]";
 
@@ -211,16 +215,25 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
   let lamps: typeof import("./lamp-attributes.ts") | null = null;
   let media: MediaWatcher | undefined;
   let loaded: Promise<void> | undefined;
-  let lampsRead = () => {};
   const loadLamps = () => {
     loaded ??= import("./lamp-attributes.ts").then((m) => {
       lamps = m;
       markRescan();
-      return new Promise((resolve) => {
-        lampsRead = resolve;
-      });
     });
   };
+
+  // What moves by itself (follow.ts), loaded once the page is read.
+  let follow: import("./follow.ts").Follow | undefined;
+  const loadFollow = () => {
+    if (following || !document.getAnimations) return;
+    following = true;
+    void import("./follow.ts").then((m) => {
+      if (destroyed) return;
+      follow = m.createFollow(root, containsLit, markRescanIn, markDirty);
+      markDirty();
+    });
+  };
+  let following = false;
 
   // --- Triggers: each only marks dirty --------------------------------------
 
@@ -336,7 +349,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
 
   // Window size, web fonts finishing (text reflows), images loading (they
   // grow), CSS transitions/animations finishing (elements end up somewhere
-  // new; for intermediate frames, mark the element data-depth-animated).
+  // new; follow.ts follows them on the way).
   // These events don't bubble, so listen in the capture phase, on the whole
   // document: an image loading *above* the root shifts it too. A stylesheet
   // finishing loading can restyle lit elements, so it rescans.
@@ -353,8 +366,9 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     const { target } = e;
     const faded = (e as TransitionEvent).propertyName ?? "";
     if (target instanceof HTMLLinkElement || /^(visib|disp)/.test(faded)) markRescan();
-    // The colours it is lit by, or the page's own.
-    else if (/color$/.test(faded) && containsLit(target as Node)) markRescanIn(target as Node);
+    // The colours it is lit by, or the page's own; how much of it there is.
+    else if (/color$|^opacity/.test(faded) && containsLit(target as Node))
+      markRescanIn(target as Node);
     else markDirty();
   };
   const capture = { capture: true, passive: true } as const;
@@ -402,45 +416,28 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     const roots = rescanAll ? null : [...rescanRoots];
     const nextScanned = new Map<Element, { z: number; entry: Entry | null }>();
 
-    // Ancestor positioning is looked up per element up to the root; cache
-    // the answer per ancestor so shared ancestors are only checked once.
-    const positionOf = new Map<Element, string>();
-    const position = (el: Element) => {
-      let p = positionOf.get(el);
-      if (p === undefined) {
-        p = getComputedStyle(el).position;
-        positionOf.set(el, p);
-      }
-      return p;
+    // Ancestors are looked up per element up to the root; what they answer
+    // is kept, so shared ones are only asked once.
+    const once = <T>(read: (style: CSSStyleDeclaration) => T) => {
+      const known = new Map<Element, T>();
+      return (el: Element) => {
+        if (!known.has(el)) known.set(el, read(getComputedStyle(el)));
+        return known.get(el) as T;
+      };
     };
-
-    // An ancestor's overflow, folded to one value: "visible" unless either
-    // axis clips; "auto"/"scroll" if either scrolls. Cached like position.
-    const overflowOf = new Map<Element, string>();
-    const overflow = (el: Element) => {
-      let o = overflowOf.get(el);
-      if (o === undefined) {
-        const st = getComputedStyle(el);
-        const axes = [st.overflowX, st.overflowY];
-        o = axes.every((v) => v === "visible")
-          ? "visible"
-          : (axes.find((v) => v === "auto" || v === "scroll" || v === "overlay") ?? "hidden");
-        overflowOf.set(el, o);
-      }
-      return o;
-    };
-
+    const position = once((s) => s.position);
+    const opacity = once((s) => Number(s.opacity));
+    // Overflow, folded to one value: "visible" unless either axis clips;
+    // "auto"/"scroll" if either scrolls.
+    const overflow = once((s): string => {
+      const axes = [s.overflowX, s.overflowY];
+      return axes.every((v) => v === "visible")
+        ? "visible"
+        : (axes.find((v) => v === "auto" || v === "scroll" || v === "overlay") ?? "hidden");
+    });
     // Whether an ancestor holds its fixed descendants (see holdsFixed).
-    // Only asked above fixed elements, and cached like position.
-    const holdsOf = new Map<Element, boolean>();
-    const holds = (el: Element) => {
-      let h = holdsOf.get(el);
-      if (h === undefined) {
-        h = holdsFixed(getComputedStyle(el));
-        holdsOf.set(el, h);
-      }
-      return h;
-    };
+    // Only asked above fixed elements.
+    const holds = once(holdsFixed);
 
     const zOf = new Map<Element, number>();
     const next: Entry[] = [];
@@ -473,6 +470,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       let sticky = false;
       const clippers: Element[] = [];
       let scrolls = false;
+      let shown = 1;
       for (let a: Element | null = el; a && a !== document.documentElement; a = a.parentElement) {
         // A transformed (filtered, contained…) ancestor of a fixed element
         // is its containing block: it then scrolls (and clips) with that
@@ -487,10 +485,14 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
             if (o !== "hidden" && o !== "clip") scrolls = true;
           }
         }
+        shown *= opacity(a);
         const p = position(a);
         if (p === "fixed") fixed = true;
         if (p === "sticky") sticky = true;
       }
+
+      // Faded out, by itself or with what it is in: nothing there to light.
+      if (shown < FAINT) continue;
 
       // Each corner can be "12px", "50%", or elliptical "10px 20px": take
       // its first value (slab corners are circular).
@@ -522,6 +524,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         ink: hasText(el) ? parseColor(style.color) : null,
         surface: parseColor(style.backgroundColor),
         glowCap: -1,
+        opacity: shown,
         frame: frameOf(style),
         lamp: null,
         knobs: knobsOf(el),
@@ -585,7 +588,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     rescanAll = false;
     rescanRoots.clear();
     scanned = nextScanned;
-    if (lamps) lampsRead();
+    loadFollow();
   };
 
   // --- Read: one batched pass over getBoundingClientRect --------------------
@@ -680,6 +683,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       albedo: e.albedo,
     };
     if (e.glowCap < 1) slab.glowCap = e.glowCap;
+    if (e.opacity < 1) slab.opacity = e.opacity;
     if (frame && frame.angle !== 0) slab.rotation = frame.angle;
     if (e.lamp) lamps?.lampOn(slab, e.lamp, e.el, lifts);
     if (e.knobs) slab.knobs = e.knobs;
@@ -696,6 +700,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
 
   return {
     read(seen = true) {
+      follow?.step();
       if (needsRescan) rescan();
       const { scrollX, scrollY } = window;
       clipBoxes = new Map();
@@ -742,7 +747,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     },
 
     get animating() {
-      return animatedCount > 0 || (lifts?.moving ?? false);
+      return animatedCount > 0 || !!lifts?.moving || !!follow?.moving;
     },
 
     refresh() {
@@ -750,7 +755,9 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       markRescan();
     },
 
-    settled: () => loaded,
+    get loaded() {
+      return loaded;
+    },
 
     takeMasks() {
       return maskRegistry?.takeReady() ?? [];
@@ -766,6 +773,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
 
     destroy() {
       media?.watch([]);
+      follow?.destroy();
       mutations.disconnect();
       resizes.disconnect();
       window.removeEventListener("resize", markDirty);

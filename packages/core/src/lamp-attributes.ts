@@ -67,7 +67,7 @@ export function readLamp(el: HTMLElement, style: CSSStyleDeclaration, albedo: Rg
 
 /** Puts the light on the element's slab as it is now. */
 export function lampOn(slab: Slab, lamp: Lamp, el: HTMLElement, lifts: Lifts | null): void {
-  const lit = lamp.moves ? (lifts?.glow(el) ?? 0) : 1;
+  const lit = (lamp.moves ? (lifts?.glow(el) ?? 0) : 1) * (slab.opacity ?? 1);
   // (One that is to come on is there from the start, at nothing: what it
   // needs is compiled by then.)
   if (!(lit > 0 || el.dataset.lightStart !== undefined)) return;

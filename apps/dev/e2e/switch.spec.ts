@@ -110,7 +110,7 @@ for (const query of ["", "&renderer=css"])
     const levels = await page.evaluate(async () => {
       const el = document.querySelector("#sign") as HTMLElement;
       const out: number[] = [];
-      for (let t = performance.now(); performance.now() - t < 900; ) {
+      for (let t = performance.now(); performance.now() - t < 1800; ) {
         out.push(Number(/brightness\(([\d.]+)\)/.exec(getComputedStyle(el).filter)?.[1] ?? 1));
         await new Promise((r) => setTimeout(r, 10));
       }

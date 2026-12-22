@@ -40,6 +40,7 @@ Work that does run while the page looks still:
 | What | Cost while it lasts |
 |---|---|
 | `data-depth-animated` elements | A layout read every frame, and a draw whenever they moved. Only while such elements exist. |
+| Lit elements under a CSS transition or animation | They are read again and drawn each frame while it runs; one that never ends, while it is near the screen. |
 | Lights with `flicker`, `pulse`, pattern `motion` or `dust` | The lights are re-sent and the scene redraws at most 30 times a second, whatever the screen's refresh rate (`MOTION_MS` in `scene.ts`); scrolling and the pointer still redraw at full rate. They hold still, and stop costing, under `prefers-reduced-motion`. |
 | Easing (`setLights`/`setNight` with `duration`, `<DepthProvider transition>`) | A draw every frame, for the duration only. |
 | Hover and press lifts | A frame per step while the depth eases (about 0.2 s), then nothing. |

@@ -194,7 +194,7 @@ createScene({ theme: "page" }); // light or dark with your `dark` class
 
 - **`shadow-*`**: take it off what has `data-depth`, or there are two shadows, and only one of them follows the light.
 - **`ring-*`** is a `box-shadow` too. With WebGPU it stays. Without, it replaces the engine's shadow, like every shadow of your own: use `border` or `outline` on lit elements to have both.
-- **`transition`** on a lit element's colours or its size is fine. For one that moves for longer than a moment, add `data-depth-animated`.
+- **`transition`**, `animate-*` and libraries that fade or slide things in need nothing: shadows and lights follow.
 - **`z-*`** says what is painted on top, `data-depth` how high it is. A sticky header needs both.
 
 ## The live scene
