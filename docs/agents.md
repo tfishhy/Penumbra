@@ -48,6 +48,7 @@ npx penumbra-light check http://localhost:3000      # text your lighting makes h
 npx penumbra-light directions                       # the twelve directions
 npx penumbra-light directions blinds > scene.json   # one, as scene options and markup
 npx penumbra-light move bolder warmer < scene.json  # change it with words
+npx penumbra-light lamp sign                        # a small piece of markup with a light in it
 npx penumbra-light critique < scene.json            # review its lights
 ```
 

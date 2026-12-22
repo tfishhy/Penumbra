@@ -11,7 +11,17 @@ describe("penumbra MCP server", () => {
     return client;
   };
 
-  it("offers its six tools", async () => {
+  it("hands out a lamp as the docs have it", async () => {
+    const client = await connect();
+    const text = async (args: object) => {
+      const r = await client.callTool({ name: "copy_lamp", arguments: { ...args } });
+      return (r.content as { text: string }[])[0]?.text ?? "";
+    };
+    expect(await text({})).toContain("- sign:");
+    expect(await text({ id: "reading-line" })).toContain('along="scroll"');
+  });
+
+  it("offers its seven tools", async () => {
     const client = await connect();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toEqual([
@@ -21,6 +31,7 @@ describe("penumbra MCP server", () => {
       "scene_options",
       "lighting_direction",
       "adjust_scene",
+      "copy_lamp",
     ]);
     const props = Object.keys(
       (tools[0]?.inputSchema as { properties?: object } | undefined)?.properties ?? {},

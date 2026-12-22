@@ -1298,8 +1298,9 @@ Plan: the lights can do a great deal now, and someone new to them meets forty fi
   - **Test:** `design-lamps.test.ts` (the checker, the docs), `lamps.spec.ts`, `start-up.spec.ts` for the top and the end of a page.
 - [ ] **36.3 Room in the core.** Back to 30.5 KB or less.
   - **Check:** `size`; the lazy tests.
-- [ ] **36.4 The tools hand them out.** `npx penumbra-light lamp sign`, the MCP server and the skill know them by name.
-  - **Check:** each prints the markup of the docs, from one source.
+- [x] **36.4 The tools hand them out.** `npx penumbra-light lamp sign`, the MCP server and the skill know them by name.
+  - **Done:** the command, the MCP tool `copy_lamp` and a row in the skill, all from `design-lamps.ts`.
+  - **Test:** `cli.test.ts`, the server's tests.
 
 Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 35. Next: Phase 36, first open item. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on 5285807; the runs after it failed on one test that counted the wrong file and on a benchmark judged on five frames, both fixed in cbf5907.
@@ -1621,3 +1622,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · checkpoint: phase 35 · elements that light up: start-ups, two colours, the lab, a light along the reading. Phase 36 planned.
 - 2026-12-22 · 36.1 · dropped: a lamp's brightness changes the page beyond its reach too, so a frame can't be cut to it. Phase 36 is about lamps to copy instead.
 - 2026-12-22 · 36.2 · four lamps to copy, with a page and docs from one source; lights that wait to be seen also come on at the top and end of a page.
+- 2026-12-22 · 36.4 · `npx penumbra-light lamp`, the MCP tool `copy_lamp` and the skill hand out the lamps.

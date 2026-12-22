@@ -24,6 +24,9 @@ import {
   type DesignOptions,
   DIRECTION_IDS,
   DIRECTIONS,
+  LAMP_IDS,
+  LAMPS,
+  lampCode,
   MOVE_IDS,
   MOVES,
   writeBrief,
@@ -408,6 +411,26 @@ export function createServer(): McpServer {
         return failure("adjust_scene", error);
       }
     },
+  );
+
+  server.registerTool(
+    "copy_lamp",
+    {
+      title: "A lamp to copy",
+      description:
+        "A small, finished piece of markup with a light in it, to paste into a page and restyle. Without " +
+        "an id, lists them. One or two on a page. " +
+        LAMPS.map((l) => `${l.id}: ${l.says}`).join(" "),
+      inputSchema: { id: z.enum(LAMP_IDS as [string, ...string[]]).optional() },
+    },
+    async ({ id }) => ({
+      content: [
+        {
+          type: "text",
+          text: id ? lampCode(id) : LAMPS.map((l) => `- ${l.id}: ${l.says}`).join("\n"),
+        },
+      ],
+    }),
   );
   return server;
 }
