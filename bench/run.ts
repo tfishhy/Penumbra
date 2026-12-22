@@ -90,12 +90,13 @@ const HARDWARE_FLAGS = [
 // per-frame main-thread work must stay small.
 const BUDGET_ENGINE_CPU_P50_MS = 1;
 /**
- * Reading the page after one card turned. Its layout is in there, which the
- * browser owes the page anyway, and software rendering keeps every core busy:
- * 2.3 ms for 500 elements here, where a walk over the others came to 12. The
- * least of the few turns there is time for: another program can only add.
+ * Reading the page after one card turned, 500 elements at most. Its layout is
+ * in there, which the browser owes the page anyway, the code is cold, and
+ * software rendering keeps every core busy: the least of the three or four
+ * turns there is time for is 1 to 3 ms on a desktop and up to 11 on CI. So
+ * this catches what goes over the page again and again, not a slow millisecond.
  */
-const BUDGET_TURN_READ_MS = 6;
+const BUDGET_TURN_READ_MS = 20;
 
 interface BenchResult {
   env: Record<string, unknown>;
