@@ -1,7 +1,7 @@
 # Penumbra — rebrief (state of the project)
 
 Hand this file to any AI or person to explain what the product is and where it stands.
-`PROJECT_BRIEF.md` is the original brief; `docs/decisions/` holds the architecture decision records (ADRs 0001–0048); `docs/api.md` is the API.
+`PROJECT_BRIEF.md` is the original brief; `docs/decisions/` holds the architecture decision records (ADRs 0001–0049); `docs/api.md` is the API.
 
 ## What it is
 

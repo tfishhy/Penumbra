@@ -2304,8 +2304,23 @@ Plan: the same page, under each kind of light, with WebGPU and without, side by 
   - If the shape was drawn after its element was read, the light stayed that of the box: it was remembered by all but the shape.
   - Without WebGPU a backlight lit its own face, which it is under, and a lit box had a disc in it.
   - **Test:** `lights-range.spec.ts`, "a glowing shape lights the page round it"; `element-light.test.ts`.
+### Checkpoint: Phase 93
 
-Handoff (2026-12-22, evening): Phases 29 to 92 are done, and 93 up to 93.5; nothing is half done. Next: go on with Phase 93 (what else differs between the two renderers), then its checkpoint. Notes:
+- Unit: core 792, MCP 61; lint and types clean. Core and renderer 30.99 KB gzip with WebGPU, 23.40 KB without. GPU time as at the start of the day: 445 to 497 ms against 438 to 455 in turns, 1260 against 1298 with every effect (software, n=100, medium).
+- ADR 0049 (one set of curves for both renderers). HOW_IT_WORKS ("Night without WebGPU", "A pattern without WebGPU"), api.md ("Renderers compared"), compatibility.md, REBRIEF and both READMEs updated.
+
+## Phase 94 — Light on what shines
+
+Plan: gloss, metal and chrome are where a lamp shows most, and where the two renderers still differ most. Then the shapes the engine still takes for boxes.
+
+- [ ] **94.1 A lamp's sheen on gloss and metal, without WebGPU.** With it, a glossy card near a lamp has a soft bright patch on the lamp's side. A radial gradient behind the content, where the lamp is seen in the card, by the material's `sheen` and `shininess`; like the metals' face it can live in `css-texture.ts`. Not for the cursor: it would restyle every card at every move.
+- [ ] **94.2 A bar's and a panel's reflection.** On chrome and gloss a softbox or a window is a point's highlight today; it should be as long as the light is.
+- [ ] **94.3 One block over several columns** is lit as one box, gaps included (92.6). Needs some room in the core first.
+- [ ] **94.4 The same page once more,** with text in every size on every material under every light: what is hard to read, and where the text limit still shows.
+
+decision: polish on materials before new kinds of light. There are eleven kinds, and all of them now work in both renderers.
+
+Handoff (2026-12-22, evening): Phases 29 to 93 are done; nothing is half done. Next: Phase 94, from 94.1. Notes:
 - What found the most this time: one page under every kind of light, with WebGPU and without, next to each other in one picture (`?renderer=css`, or `navigator.gpu` undefined before the scene starts). Text formulas agree where pictures don't. What is left there: a rim's highlight and sheen (only metals have a gradient), light that falls on the sides of cards near a glowing element, and shadows of cards inside of a spotlight's shade.
 - The fallback's lamps share one curve with the shaders (`poolShapes`, by day and by night). A new layer goes in `writeNight`; what needs a picture goes through `beam-image.ts`.
 - Run the browser tests from a second checkout that nothing else builds in. A run whose pages were rebuilt under it says nothing, and once let a fault through to `main` for six minutes. To stop a run, stop its whole process tree: the wrapper alone leaves the browsers running, and later tests time out.
@@ -2349,7 +2364,9 @@ Handoff (2026-12-22, evening): Phases 29 to 92 are done, and 93 up to 93.5; noth
 
 ## Owner checks (needs real hardware or eyes)
 
-- After Phase 90: on the PC and the iPhone, what does `penumbra.stats().gpu` say on `/pinboard.html` and `/outlines.html`, next to `/fixture.html`? In software a few curls or cut-outs make a frame half as long again; a graphics card should mind far less.
+- After Phase 90: on the PC and the iPhone, what does `penumbra.stats().gpu` say on `/outlines.html`, next to `/fixture.html`? In software a few cut-outs make a frame half as long again; a graphics card should mind far less.
+- After Phase 92: do metals look right on a real screen? They run from light to dark along the light now, on pages that exist already. `/showcase.html` and `/controls.html`.
+- After Phase 93: a page in Safari or Firefox without WebGPU, at night and with blinds (`/lab.html?renderer=css&night=1`, `/scenarios.html?s=blinds&renderer=css`): masks and screens are only tested in Chromium here.
 
 - After Phase 85: open `/outlines.html` on the PC and the iPhone. Does each shape have a shadow of its own outline there, the stamp too? (Safari draws the outlines by itself, and no Safari has been tried.) Are the edges clean on your screen?
 
@@ -2780,3 +2797,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 93.3 · halos fade all the way on cards with text; without WebGPU what glows stays bright, and glows further.
 - 2026-12-22 · 93.4 · spotlights and beams have an edge on dark pages without WebGPU.
 - 2026-12-22 · 93.5 · glowing words and icons light the page round them at night, not in a rectangle.
+- 2026-12-22 · checkpoint: phase 93. decision: Phase 94 is about materials, not new lights.
