@@ -1187,8 +1187,22 @@ decision: next in line, before 29.2 and the rest of Phase 30, since it is what t
 - Two directions that use the beam, `door-ajar` and `picture-light`, in the page, the terminal and the MCP server; the skill names the beam, its shapes and the glow.
 - ADR 0043; HOW_IT_WORKS, REBRIEF, README, api.md and llms.txt updated. Owner check added.
 
-Handoff (2026-12-22): Phase 27 and its checkpoint are done (ADR 0042). 30.1 is done too, taken early because it fitted the time left. Next: Phase 31, starting with 31.1 (light in any shape, what the owner asked to focus on; no lamp drawings, no drag handles), then 29.2 (its item says what the two canvases draw), then 30.2. Notes:
-- First read CI for the last commit on `main`: the run after 30.1 failed on two timing faults, fixed in f5dcacc, whose own run failed only on formatting. The full suite has not passed since 9c2d8ae.
+## Phase 32 — Lights that belong to elements, and a header that keeps its shadow
+
+Plan: a light's place is given in px of the page, so on a page that reflows a beam drawn from a lamp's picture stays behind when the picture moves. Lights should be able to say which element they hang from or point at (32.2, 32.3). The core has 0.15 KB left, so room comes first (32.1). Then the second canvas for fixed elements, which has waited since Phase 29 (29.2).
+
+decision: 29.2 stays under its own number, after 32.3: it changes how every frame is put together and deserves a session of its own, while the rest builds on what Phase 31 just added.
+
+- [ ] **32.1 Room in the core.** `pnpm --filter penumbra-light size --breakdown` lists each module's share. Candidates: `packLights` is a chain of near-identical `out.set` calls; lights' packing for types a page doesn't use could load with them, as a beam's does. Test: core and WebGPU renderer at most 30.4 KB, every light's packed numbers unchanged.
+- [ ] **32.2 A light hung from an element.** `at: "#lamp"` (a selector or an element) on any positioned light, with `x` and `y` then measured from the element's middle, or from a named edge for a beam. It moves with the element: reflow, resize, scroll inside a box. Test: after the element moves, the light's pool is on it within 1 px, with and without WebGPU; no layout read on a frame where nothing moved.
+- [ ] **32.3 A light that points at an element.** `target: "#next"` on `spot` and `beam`: it turns to face it and, with a `duration`, swings from one target to the next. Under reduced motion it jumps. Test: the brightest direction is within 1° of the target's middle, before and after it moves.
+- [ ] **32.4 A beam's air.** Dust in a beam (it takes `dust`, but hasn't been judged by eye), and a pattern across one: blinds in a door's light. Test: motes only inside the outline; a pattern's slats stay parallel to the opening.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. Next: 32.1, 32.2, 32.3, then 29.2. Notes:
+- Read CI for the last commit on `main` first. The full browser suite passed on 5285807; the runs after it failed on one test that counted the wrong file and on a benchmark judged on five frames, both fixed in cbf5907.
+- For 29.2: two instances of the shadow pass may do it without touching the shaders, one given the slabs without the fixed ones. Draw both over the fixed elements' boxes at full resolution, then a small shader draws the ratio its item describes. Only that shader and the wiring are new, and they can load with the first fixed element.
+- `drawn` and `quiet` in `e2e/pixels.ts` wait for shaders and frames; in the fallback nothing counts frames, so wait for the stylesheet to change (see `beam.spec.ts`, "without WebGPU").
+- A new light field that a shader needs has room in `lightShapes[i].glow.w`; past that, a record is four vec4s and the outlines come after the lights' own.
 - Check the exit code of `./node_modules/.bin/biome check .`; its last lines look the same with an error among the warnings.
 - To judge a change that should not alter the picture, build the pages before and after, serve both, and compare screenshots pixel by pixel at `quality=medium`, once `#status` says ready and the fade is over. Four pages matched while icons had holes: include one with an icon on a card.
 - Software timings vary by 15 % from run to run: alternate the two builds and take medians.
@@ -1477,3 +1491,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 30.2 · (this commit) · a lighting direction in your own colour. Purple is no longer reported as a cliché when it was asked for.
 - 2026-12-22 · 30.3 · (this commit) · `LIGHTING.md` can hold a brief that `npx penumbra-light check` compares the page with. Phase 30 done.
 - 2026-12-22 · CI · (this commit) · two failures on the run of the phase 31 checkpoint: the beam's loading test counted the file its shader shares with the fallback, and the benchmark's 1 ms budget was judged on the median of five frames (1.2 ms; both builds measure 0.2 to 0.4 here). The benchmark now draws at least 12 frames, or 8 s more, before it says anything.
+- 2026-12-22 · recipes · (this commit) · two more moods, "Under a lamp's shade" and "A logo made of light"; beams checked in the rendering worker (within 2 levels of the main thread). Phase 32 planned.

@@ -1,6 +1,6 @@
 # Recipes
 
-Penumbra has no mood presets to pick from: it has tools (lights, materials, heights, gloss, night) that you compose into the mood your page needs. Here are seven, each built from those tools on the same small page. Run them at `apps/dev/recipes.html?r=<name>` (`pnpm --filter @penumbra/dev dev`); `?r=off` shows the page unlit.
+Penumbra has no mood presets to pick from: it has tools (lights, materials, heights, gloss, night) that you compose into the mood your page needs. Here are nine, each built from those tools on the same small page. Run them at `apps/dev/recipes.html?r=<name>` (`pnpm --filter @penumbra/dev dev`); `?r=off` shows the page unlit.
 
 Positions are in CSS px of the page; adjust them to where your lights should hang. The page's heading is text-shaped throughout (`data-depth-shape="text"`), so it casts and mirrors its letters rather than a box.
 
@@ -142,6 +142,44 @@ createScene({
 The glass's colour is its background colour; `data-transmission="0.2"` on a panel makes it block more of the light (a darker, deeper-coloured shadow), on both renderers.
 
 ![Stained glass under a lamp: WebGPU above, the CSS fallback below](images/recipes/stained-glass.png)
+
+## Under a lamp's shade
+
+Light that leaves an opening and spreads down the page: a `beam`. The haze makes the cone itself visible on a dark page, and `glare` lights up the opening, so you can see where it comes from.
+
+```js
+createScene({
+  theme: "dark",
+  night: 0.5,
+  lights: [
+    { type: "beam", x: 420, y: 66, opening: 170, spread: 62, radius: 760, temperature: 2800,
+      intensity: 1.2, haze: 0.28, glare: 0.7, glareSize: 70, height: 170 },
+    { type: "ambient", strength: 0.4 },
+  ],
+});
+```
+
+`angle` turns it (90 = to the right), `feather` softens its edges, `radius` is how far it reaches. Try the sliders in the light lab: `/lab.html?light=beam&panel=1`.
+
+![Under a lamp's shade](images/recipes/lamp-shade.png)
+
+## A logo made of light
+
+The same light cut to a shape of your own: `outline` takes an SVG path. Everything on the page still casts its shadow in it.
+
+```js
+createScene({
+  lights: [
+    { type: "beam", outline: "M13 2L4 14h6l-2 8 10-13h-6z", x: 420, y: 330, opening: 400,
+      feather: 0.06, strength: 0.35, color: "#ffe2b0" },
+    { type: "ambient", strength: 0.25 },
+  ],
+});
+```
+
+`shape: "ring"`, `"half"` and `"rect"` are ready-made; see [beam shapes](api.md#lights).
+
+![A logo made of light](images/recipes/logo-light.png)
 
 ## Making your own
 

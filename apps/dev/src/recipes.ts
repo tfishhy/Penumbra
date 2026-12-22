@@ -1,6 +1,6 @@
 import { createScene, type LightInput, type SceneOptions, sunAt } from "penumbra-light";
 
-// Seven moods composed from Penumbra's tools (roadmap 14.5). Each recipe is
+// Nine moods composed from Penumbra's tools (roadmap 14.5). Each recipe is
 // the createScene options plus the markup it adds; docs/recipes.md shows
 // the same code. ?r=<name>; ?r=off for the page unlit.
 
@@ -114,6 +114,49 @@ export const RECIPES: Record<string, Recipe> = {
         // the outer panels' shadows lean outward, coloured.
         lamp(W / 2, 90, { height: 220, color: "#ffd9a8", intensity: 1.3 }),
         { type: "ambient", strength: 0.2 },
+      ],
+    },
+  },
+  "lamp-shade": {
+    title: "Under a lamp's shade",
+    dark: true,
+    options: {
+      theme: "dark",
+      night: 0.5,
+      lights: [
+        {
+          type: "beam",
+          x: 420,
+          y: 66,
+          opening: 170,
+          spread: 62,
+          radius: 760,
+          temperature: 2800,
+          intensity: 1.2,
+          haze: 0.28,
+          glare: 0.7,
+          glareSize: 70,
+          height: 170,
+        },
+        { type: "ambient", strength: 0.4 },
+      ],
+    },
+  },
+  "logo-light": {
+    title: "A logo made of light",
+    options: {
+      lights: [
+        {
+          type: "beam",
+          outline: "M13 2L4 14h6l-2 8 10-13h-6z",
+          x: 420,
+          y: 330,
+          opening: 400,
+          feather: 0.06,
+          strength: 0.35,
+          color: "#ffe2b0",
+        },
+        { type: "ambient", strength: 0.25 },
       ],
     },
   },

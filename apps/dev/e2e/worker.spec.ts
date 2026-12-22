@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { box, type Rgb, samplePixels, waitForScene } from "./pixels.ts";
+import { box, quiet, type Rgb, samplePixels, waitForScene } from "./pixels.ts";
 
 // createScene({ worker: true }): the GPU work runs in a worker on an
 // OffscreenCanvas. It must draw what the main-thread renderer draws.
@@ -138,4 +138,41 @@ test("a worker the page may not start falls back to the main thread", async ({ p
   });
   expect(state).toEqual({ mode: "webgpu", mainThread: true });
   await expect(page.locator("canvas[data-penumbra-overlay]")).toHaveCount(1);
+});
+
+// Roadmap 31: beams and their glow load their own code, in the worker too
+// (an outline's path is read there, where there is no DOM).
+test("a beam cut to an outline, and its glow, are the same in the worker", async ({ page }) => {
+  const light = async () => {
+    await page.evaluate(() => {
+      const card = document.querySelector(".card")?.getBoundingClientRect();
+      const { penumbra } = window as unknown as { penumbra: { setLights(l: object[]): void } };
+      penumbra.setLights([
+        {
+          type: "beam",
+          outline: "M0 0L20 0L10 30Z",
+          x: (card?.left ?? 0) + 60,
+          y: (card?.top ?? 0) + 40,
+          opening: 260,
+          strength: 0.7,
+          color: "#ffb46b",
+          glare: 0.6,
+        },
+      ]);
+    });
+    await page.evaluate(() =>
+      (window as unknown as { penumbra: { settled(): Promise<void> } }).penumbra.settled(),
+    );
+  };
+  await waitForScene(page, "/fixture.html?theme=dark");
+  const plain = await grid(page, ".card");
+  await light();
+  await quiet(page);
+  const main = await grid(page, ".card");
+  expect(maxDiff(plain, main)).toBeGreaterThan(40);
+  await waitForScene(page, "/fixture.html?theme=dark&worker");
+  await light();
+  await expect(async () => {
+    expect(maxDiff(main, await grid(page, ".card"))).toBeLessThanOrEqual(2);
+  }).toPass({ timeout: 45_000 });
 });

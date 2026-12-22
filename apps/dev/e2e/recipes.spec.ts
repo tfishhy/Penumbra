@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { samplePixels } from "./pixels.ts";
 
-// Recipes (roadmap 14.5): each of the five moods in docs/recipes.md runs on
+// Recipes (roadmap 14.5): each of the moods in docs/recipes.md runs on
 // WebGPU and visibly changes the page from its unlit state.
 
 test.use({ viewport: { width: 1000, height: 720 } });
@@ -14,6 +14,8 @@ const RECIPES = [
   "neon-street",
   "desk-at-noon",
   "stained-glass",
+  "lamp-shade",
+  "logo-light",
 ];
 // Open page, the card faces and the space below the cards.
 const POINTS: [number, number][] = [
