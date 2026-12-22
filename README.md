@@ -57,6 +57,10 @@ On the left, the sun comes in low through a window and you can see the frame on 
 |---|---|
 | ![A radio's front with its dial, keys, switches and grille sunk into it, each shaded by its own walls, and the dial lit at night](docs/images/readme-radio.webp) | ![A leather notebook on a linen cloth under a lamp, its title pressed into the cover, with paper cards and a brass pen beside it](docs/images/readme-notebook.webp) |
 
+| Paper whose corners lift off the board | Whatever CSS cuts has a shadow of its own shape |
+|---|---|
+| ![Two notes and a photo on a board, their corners lifting off it with shadows that open under them](docs/images/readme-pinboard.webp) | ![A ticket with two notches, a receipt with a torn edge, a perforated postage stamp, a toothed seal and a price tag with a hole, each with the shadow of its own outline](docs/images/readme-cut-outs.webp) |
+
 ```html
 <penumbra-scene theme="page" time="6:30 21:30" night="0.6">…</penumbra-scene>
 

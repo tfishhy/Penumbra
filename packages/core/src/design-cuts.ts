@@ -154,7 +154,9 @@ export const CUTS: readonly Lamp[] = [
   box-sizing: border-box;
   width: 256px;
   padding: 26px 24px 34px;
-  background: light-dark(#fffdf8, #dcd8cf);
+  /* A px short of the end: turned, its edge would show as a line under the teeth. */
+  border-bottom: 1px solid #0000;
+  background: light-dark(#fffdf8, #dcd8cf) padding-box;
   color: #2a2824;
   font: 400 15px/1.5 ui-monospace, Menlo, monospace;
   /* Teeth 16 px wide: a right angle, standing on its corner, over and over. */
