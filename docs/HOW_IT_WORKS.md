@@ -477,3 +477,12 @@ The page's canvas scrolls with the page. That is right for cards and wrong for a
 What goes on it? Not the header's shadow: shadows under several lights aren't separate layers. The canvas below has already made of the page `P` the colour `P·(1 − aₐ) + Lₐ`. It should be `P·(1 − a_f) + L_f`. A layer with colour C and opacity b on top gives `C + (1 − b)·(P·(1 − aₐ) + Lₐ)`. For that to be right whatever P is, the parts with P and the parts without must match separately: `1 − b = (1 − a_f)/(1 − aₐ)`, and `C = L_f − (1 − b)·Lₐ`. An element only takes light from what is below it, so the ratio never passes 1.
 
 **Lights that belong to elements.** `at` and `target` name an element. Asking the browser where it is costs a layout, so it is asked only when something could have moved it: a size changed, markup or a style changed, a font arrived, the page scrolled under something fixed. A CSS transition moves an element with no such sign, so while one runs over it, and only then, it is asked every frame.
+
+## What is on top is higher (Phase 63)
+
+**Two orders.** A page has a painting order (`z-index`, position, place in the document) that says what covers what. The lighting has heights. Nothing ties the two together, and where they disagree the picture is impossible: a menu painted over a card, with the card's shadow painted over the menu. Reading the whole painting order would mean building the browser's stacking contexts again. But only two kinds of element are regularly on top of others: what opens, and what stays while the page scrolls. Both can be told by their style.
+
+**What opens.** An element that appears out of the flow, over the rest and with a face of its own gets the height `max(14, h + 10)`, where `h` is the highest it covers. Its data-depth is that less the height of what it is in, since heights add up.
+
+**What stays.** A header is over the cards that scroll under it, one after the other. Raising it only while something taller is under it would make its shadow jump as cards come and go. So the question isn't what is under it but what *can be*: scrolling moves things straight up and down, so anything that shares some of its width. It stands 3 px over the highest of those, always. For a `sticky` element only what is in the same container counts, as it never leaves that.
+

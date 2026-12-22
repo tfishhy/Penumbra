@@ -60,6 +60,24 @@ for (const [name, html] of Object.entries(KINDS))
     expect(await page.locator("[data-depth]").count()).toBe(3);
   });
 
+test("what dims the page behind a dialog doesn't put its light out", async ({ page }) => {
+  await cards(page);
+  // Bootstrap's: black, and see-through by its opacity. Only the dialog is lit.
+  await append(
+    page,
+    `<div style="position:fixed;inset:0;z-index:1050;background:#000;opacity:.5"></div>
+     <div role="dialog" style="position:fixed;inset:0;z-index:1055"><div id="p" style="position:absolute;${MENU};background:#fff">${ROWS}</div></div>`,
+  );
+  expect(await page.locator("[data-depth]").count()).toBe(3);
+  // A card's shadow is still there, dimmed.
+  const card = await box(page, ".card");
+  const [shadow, open] = await samplePixels(page, [
+    [card.right + 6, card.cy],
+    [card.right + 80, card.cy],
+  ]);
+  expect((open?.[1] ?? 0) - (shadow?.[1] ?? 0)).toBeGreaterThan(20);
+});
+
 test("a menu casts its shadow, and leaves none when it is gone", async ({ page }) => {
   await cards(page);
   const before = await page.screenshot();
@@ -83,6 +101,54 @@ test("a menu that was in the page all along, shown by a class", async ({ page })
     ".card",
   ).catch(() => {}); // (nothing to draw yet)
   await drawn(page, () => page.evaluate(() => document.querySelector("#p")?.classList.add("show")));
+  expect(await across(page)).toBeLessThan(3);
+});
+
+test("a menu kept in the page stands over what it opens on next", async ({ page }) => {
+  await cards(page);
+  await append(page, KINDS["a list, as Ant Design's"]);
+  const menu = page.locator("#p");
+  const first = Number(await menu.getAttribute("data-depth"));
+  await drawn(page, () =>
+    page.evaluate(() => {
+      document.head.insertAdjacentHTML("beforeend", "<style>.shut { display: none }</style>");
+      document.querySelector("#p")?.parentElement?.classList.add("shut");
+    }),
+  );
+  await drawn(page, () =>
+    page.evaluate(() => {
+      for (const card of document.querySelectorAll<HTMLElement>(".card")) card.dataset.depth = "40";
+      document.querySelector("#p")?.parentElement?.classList.remove("shut");
+    }),
+  );
+  expect(Number(await menu.getAttribute("data-depth"))).toBe(first + 28);
+  expect(await across(page)).toBeLessThan(3);
+});
+
+test("a dialog that was in the page, fading in", async ({ page }) => {
+  await cards(page);
+  // Bootstrap's: shown by its style first, then by a class, with a transition.
+  await page.evaluate(
+    ({ place, rows }) =>
+      document.body.insertAdjacentHTML(
+        "beforeend",
+        `<style>#m { display: none; opacity: 0; transition: opacity .15s } #m.show { opacity: 1 }</style>
+         <div id="m" style="position:fixed;inset:0;z-index:1055"><div id="p" style="position:absolute;${place};background:#fff">${rows}</div></div>`,
+      ),
+    { place: MENU, rows: ROWS },
+  );
+  await quiet(page);
+  await drawn(page, () =>
+    page.evaluate(async () => {
+      const m = document.querySelector<HTMLElement>("#m");
+      if (!m) return;
+      m.style.display = "block";
+      await new Promise(requestAnimationFrame);
+      m.classList.add("show");
+    }),
+  );
+  await page.waitForTimeout(300);
+  await quiet(page);
   expect(await across(page)).toBeLessThan(3);
 });
 

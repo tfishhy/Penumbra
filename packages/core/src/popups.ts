@@ -98,8 +98,10 @@ export function createPopups(
       const s = getComputedStyle(part);
       if (s.display === "none") return;
       const { width, height } = part.getBoundingClientRect();
-      // As large as the screen and see-through: what dims the page behind.
+      // As large as the screen and see-through or empty: what dims the page
+      // behind. (Bootstrap's is black, and made see-through by its opacity.)
       const whole = width >= innerWidth && height >= innerHeight;
+      if (whole && !part.firstElementChild) return;
       const face = parseColor(s.backgroundColor, whole ? 0.95 : 0.49);
       const drawn =
         face ||
@@ -119,8 +121,9 @@ export function createPopups(
   const opened = (el: Element, fresh: boolean): HTMLElement[] => {
     if (!el.isConnected || !body.contains(el) || el.contains(root) || el.matches(LEAVE)) return [];
     const s = getComputedStyle(el);
-    // (Or it is there and can't be seen yet: a class will show it.)
-    if (s.display === "none" || (!fresh && !isShown(el))) return [];
+    // (Or it is there and can't be seen yet: a class will show it. One that is
+    // fading in is open.)
+    if (s.display === "none" || !(fresh || isShown(el) || el.getAnimations().length)) return [];
     settled.add(el);
     if (isOut(el, s)) return boxesIn(el);
     if (!fresh) return [];
@@ -190,8 +193,8 @@ export function createPopups(
     for (const { type, target, addedNodes, removedNodes, attributeName } of records) {
       if (type === "attributes") {
         const el = target as Element;
-        if (el.matches(LIT) || standing.has(el) || (attributeName === "style" && settled.has(el)))
-          continue;
+        const theirs = el.matches(LIT) && !ours.has(el as HTMLElement);
+        if (theirs || standing.has(el) || (attributeName === "style" && settled.has(el))) continue;
         if (!changed.has(el)) changed.set(el, false);
       }
       for (const node of addedNodes) {
@@ -283,11 +286,16 @@ export function createPopups(
       changed.clear();
       for (const el of ours) if (!el.isConnected) ours.delete(el);
       const boxes = new Set(now.flatMap(([el, fresh]) => opened(el, fresh)));
+      // One of ours shown again may be over something else by now.
+      for (const el of ours)
+        if (now.some(([outer]) => outer.contains(el)) && isShown(el)) boxes.add(el);
       for (const box of boxes) {
         const height = heightFor(box);
         if (height === null) continue;
         // (Heights add up: it may be on something that has one.)
-        box.dataset.depth = `${Math.round(height - (box.parentElement ? zOf(box.parentElement) : 0))}`;
+        const depth = `${Math.round(height - (box.parentElement ? zOf(box.parentElement) : 0))}`;
+        if (box.dataset.depth === depth) continue;
+        box.dataset.depth = depth;
         ours.add(box);
         reread(box);
       }

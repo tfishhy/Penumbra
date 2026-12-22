@@ -1818,10 +1818,26 @@ Plan: Phases 54 and 62 tried design systems made of web components. Most React p
 - [x] **63.5 The checker and the skill.** The checker asked for `data-depth` on a library's `<Dialog>`, a wrapper as large as the screen, and complained of `box-shadow: none`. It does neither, and names a library's own shadow (`elevation={3}`, `shadow="sm"`) instead. The skill says how to light a library's components.
   - **Test:** `design-lint.test.ts`.
 
-Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 and 62. Next: plan Phase 63. Notes:
+### Checkpoint: Phase 63
+
+- Unit: core 661, MCP 57; lint and types clean. Core and renderer 30.90 KB gzip with WebGPU, 21.68 KB without.
+- ADR 0045. HOW_IT_WORKS ("What is on top is higher"), api.md, frameworks.md and the skill updated.
+
+## Phase 64 — More of what pages are made of
+
+Plan: go on with what most pages have: Bootstrap, Headless UI, Sonner's toasts, a drawer that is dragged (Vaul), a carousel (Embla), a list put in order by dragging and a modal that springs in (Motion).
+
+- [x] **64.1 Bootstrap's modal.** It put all the light out: what dims the page is black, see-through only by its `opacity`, and was taken for a panel as large as the screen. And the dialog itself, in the page from the start and fading in, wasn't seen to open.
+  - **Test:** `popups.spec.ts`, "what dims the page behind a dialog" and "a dialog that was in the page, fading in".
+- [x] **64.2 The others, tried:** toasts, the menu in place, the drawer half way down, the carousel and the list while they are dragged, the modal that springs in. All right as they are.
+- [x] **64.3 Heights that were read once.** A menu kept in the page (Ant Design's, Bootstrap's) and opened later over something taller kept its first height. It is worked out each time it opens.
+  - **Test:** `popups.spec.ts`, "a menu kept in the page".
+- [x] **64.4 A table with a sticky head and column, a sidebar that stays, messages under a fixed box to write in:** tried, scrolled inside and out. Right as they are.
+
+Handoff (2026-12-22): Phase 31 and its checkpoint are done (ADR 0043), and so is Phase 30. So are 32.1 to 32.4 and 29.2. So are Phases 32 to 60. So are Phases 61 to 63. So is Phase 64. Next: plan Phase 65. Notes:
 - Read CI for the last commit on `main` first. The full browser suite passed on ddb81b7.
 - Not yet read in CI: 9a89102 (62.2, a select's list). Its run was cancelled by a later push; `components.spec.ts` passed locally, 16 of 16. If it fails, start there.
-- Nothing is half done. Phase 63 has no plan yet; the core has about 0.1 KB left under its budget, so room comes first if the phase touches it.
+- Nothing is half done. The core has about 0.1 KB left under its budget, so room comes first if the phase touches it.
 - What cost a lot to find on 2026-12-22: in WGSL `select()` runs both sides, so guard costly code with `if`; `gpu` in `stats()` is the last frame drawn, so change something before each reading; a page's canvas is not finished when its frame is counted (`quiet` and `advance` in `e2e/pixels.ts` wait for the GPU).
 - Try new work on real libraries, not only on test pages: Shoelace and Material showed most of the faults of Phases 54 and 62.
 - `fixed-layer.ts` stands in for the shadow pass: a new setter on `ShadowPass` reaches both passes by itself; a new reason to keep one canvas goes in its `split`.
@@ -2205,3 +2221,6 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 63.2 · a fixed or sticky bar stands above what scrolls under it. decision: the page's number is the least it is.
 - 2026-12-22 · 63.3, 63.4 · the libraries at night and without WebGPU; `box-shadow: none` no longer takes the engine's shadow away.
 - 2026-12-22 · 63.5 · the checker and the skill know component libraries.
+- 2026-12-22 · checkpoint: phase 63.
+- 2026-12-22 · 64.1, 64.2 · Bootstrap's modal keeps the light on; toasts, drawers, carousels and dragging tried.
+- 2026-12-22 · 64.3, 64.4 · a menu kept in the page is measured each time it opens; tables, sidebars and a chat tried.
