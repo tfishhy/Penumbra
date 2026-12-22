@@ -869,7 +869,7 @@ export function nightLayer(
   let fill = 0;
   for (const l of lights) {
     if (l.type === "ambient") fill += l.strength * NIGHT_SKY;
-    else if (l.type === "directional") fill += l.intensity * l.strength;
+    else if (l.type === "directional") fill += l.intensity;
   }
   // The room as bright as the engine's (nightRoom in night.wgsl), so what this
   // layer takes: 1 − that.
@@ -891,6 +891,7 @@ export function nightLayer(
     : rule;
 }
 
+const hasPattern = (l: Light) => l.type !== "ambient" && !!l.pattern;
 /** Each stop's paint for a pool E there (an alpha in some colour). */
 type Paint = (e: number) => string;
 /** A positioned light's pool as CSS gradients (see poolShapes). */
@@ -1433,12 +1434,20 @@ export function tintLayer(
     if (l.type !== "directional" || !(l.intensity > 0)) continue;
     const [r, g, b] = parseColor(l.color) ?? [1, 1, 1];
     const peak = Math.max(r, g, b);
+    // A moon's light is added to a dark page as a lamp's is, but not that of
+    // the theme's own sun, which sets.
+    const moon = l.sets
+      ? 0
+      : a3(NIGHT_ADD * n * Math.min(dark, 1) * (1 - Math.exp(-NIGHT_GAIN * l.intensity)));
+    if (moon > 0 && peak > 0) {
+      const light = `rgb(${[r, g, b].map((c) => round((c / peak) * 255)).join(" ")} / ${moon})`;
+      images.push(`linear-gradient(${light}, ${light})`);
+    }
     const saturation = peak > 0 ? 1 - Math.min(r, g, b) / peak : 0;
     if (saturation <= 0.01) continue;
     const chroma = [r, g, b].map((c) => round((c / peak) * 255)).join(" ");
     const a = a3(Math.min(CSS_TINT_GAIN * l.intensity * saturation * (1 - n), CSS_TINT_MAX));
-    if (!(a > 0)) continue;
-    images.push(`linear-gradient(rgb(${chroma} / ${a}), rgb(${chroma} / ${a}))`);
+    if (a > 0) images.push(`linear-gradient(rgb(${chroma} / ${a}), rgb(${chroma} / ${a}))`);
   }
   if (!images.length && !fixed.length) return "";
   // The mask (tintCuts): layers listed top to bottom are the kept boxes, the
@@ -1590,6 +1599,21 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     width: document.documentElement.clientWidth,
     height: document.documentElement.clientHeight,
   });
+  // Light through something (css-pattern.ts), loaded with the first of it.
+  let patterns: ReturnType<typeof import("./css-pattern.ts").createCssPatterns> | null = null;
+  let patternsLoading = false;
+  const loadPatterns = () => {
+    if (patternsLoading) return;
+    patternsLoading = true;
+    import("./css-pattern.ts").then(
+      (m) => {
+        if (!alive) return;
+        patterns = m.createCssPatterns(anchor.box);
+        writeNight();
+      },
+      (error: unknown) => console.warn("penumbra: patterns failed to load", error),
+    );
+  };
   const writeNight = (page: LampView = viewNow()) => {
     // The layers' own frame (document px): where they are. They stay put
     // while the viewport is inside them (LAYER_REACH past it on every side)
@@ -1667,7 +1691,22 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       .join("\n");
     if (nightStyle.textContent !== text) nightStyle.textContent = text;
     if (text && !nightStyle.isConnected) document.head.append(nightStyle);
-    if (text && !anchored) {
+    const patterned = lights.some(hasPattern);
+    if (patterns)
+      patterns.paint(
+        lights,
+        area,
+        place.replaceAll("; ", ";"),
+        { left: page.scrollX, top: page.scrollY, width: page.width, height: page.height },
+        Math.min(night, 1),
+        Math.round(options.zIndex ?? 2147483647) - 1,
+        (light) =>
+          poolShapes([light], view, null, Math.min(night, 1))[0]?.make(
+            (e) => `rgb(0 0 0 / ${a3(e)})`,
+          ),
+      );
+    else if (patterned) loadPatterns();
+    if ((text || patterned) && !anchored) {
       anchor.mount();
       anchored = true;
     }
@@ -1864,7 +1903,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     frame = 0;
     const t0 = performance.now();
     const view = viewNow();
-    if (night > 0 || tracking || nightStyle.textContent) writeNight(view);
+    if (night > 0 || tracking || patterns || nightStyle.textContent) writeNight(view);
     // By where each element is from the lamp: not again for a scroll, which
     // moves both.
     if (lampsOn && moved) paintTextures();
@@ -1909,7 +1948,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   // A cursor or a bar is fixed to the viewport: it lands elsewhere on the
   // page when it scrolls.
   const onScroll = () => {
-    if (tracking || night > 0) schedule();
+    if (tracking || night > 0 || patterns) schedule();
   };
   const resizes = new ResizeObserver(relayout);
   resizes.observe(root);
@@ -2178,6 +2217,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       alive = false;
       halos?.destroy();
       textures?.destroy();
+      patterns?.destroy();
       cuts?.destroy();
       outlines?.destroy();
       observer.disconnect();

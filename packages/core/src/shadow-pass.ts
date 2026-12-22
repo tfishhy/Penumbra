@@ -635,7 +635,7 @@ export function createShadowPass(
   device.queue.writeBuffer(materialsBuffer, 0, materialData);
   let lightCount = 0;
   let slabCount = 0;
-  // Some light shows on a page with nothing raised: a lamp's pool, or haze.
+  // Some light shows on a page with nothing raised: a lamp's pool, haze, or a pattern.
   let lightsPage = false;
   // What the GPU buffer currently holds, and a scratch array for the next
   // version. They swap after each upload, so nothing is allocated per frame.
@@ -921,7 +921,9 @@ export function createShadowPass(
     device.queue.writeBuffer(lightsBuffer, 0, lightData);
     // (What any of them needs, so that a scroll compiles nothing.)
     hazeWanted = all.some((l) => (l.haze ?? 0) > 0 && l.type !== "ambient");
-    lightsPage = hazeWanted || all.some((l) => l.type !== "ambient" && l.type !== "directional");
+    lightsPage =
+      hazeWanted ||
+      all.some((l) => l.type !== "ambient" && (l.type !== "directional" || l.pattern));
     [uniformF32[17], uniformF32[18]] = haze?.dust(all) ?? [0, 0];
     selectFeatures({
       haze: hazeWanted && (auto?.haze ?? true),

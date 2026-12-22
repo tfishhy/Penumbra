@@ -2274,6 +2274,10 @@ Plan: the light itself, on whatever a page is made of. A page of odd but common 
   - *`target="520 330"` put a spotlight out:* it was looked for as a selector. It is a place on the page now, as `x` and `y` are.
   - `pattern-size`, `pattern-distance`, `pattern-angle`, `pattern-motion`: the rest of a pattern in the markup.
   - **Test:** `patterns.spec.ts`, "a pattern shows under the sun as it comes"; `light.test.ts`, `light-element.test.ts`.
+- [x] **92.9 Patterns without WebGPU.** Light through blinds, a window, leaves or off water was the one kind of light the fallback left out. A tile of what the pattern keeps back is repeated on a sheet, and the sheet is laid where the light throws it: moved along by a sun, enlarged by a lamp, one way only by a bar (`sheetOf` in `css-pattern.ts`, loaded with the first one).
+  - A sun left on at night, or a moon, lights the fallback's room by how bright it is, and dark pages in its colour, as with WebGPU.
+  - Found by its test: with WebGPU a sun with a pattern drew nothing on a page without raised elements.
+  - **Test:** `patterns.spec.ts`, "blinds fall where they do with it, and stay there on a scroll"; `css-pattern.test.ts`. Image: `92.9-patterns-without-webgpu.png` (left with WebGPU, right without).
 
 Handoff (2026-12-22): Phases 29 to 91 are done; nothing is half done. Next: plan Phase 92, on the lighting itself (see "Scope" at the top: no more props such as paper or cut-outs). Notes:
 - What found the most on 2026-12-22 was a page of odd but common CSS (a header flush in a rounded card, a mark over two lines, a mask, every material on one shape), looked at in a screenshot. It takes minutes: a page in `apps/dev` served by `vite`, deleted afterwards.
@@ -2740,3 +2744,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 92.6 · slanted boxes (`skew`) are lit in their own shape.
 - 2026-12-22 · 92.7 · night without WebGPU as with it: the room, the pools, their colour, and elements that are lamps.
 - 2026-12-22 · 92.8 · patterns are visible under a default sun, and `<penumbra-light>` takes all of a pattern and a place to aim at.
+- 2026-12-22 · 92.9 · light patterns without WebGPU.

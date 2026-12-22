@@ -77,7 +77,7 @@ const numbers = (text, count, name) => {
 };
 // Everything Penumbra puts on a page: its canvas, and the fallback's layers.
 const LIGHTING =
-  "[data-penumbra-overlay], [data-penumbra-fixed], [data-penumbra-layer], [data-penumbra-tint]";
+  "[data-penumbra-overlay], [data-penumbra-fixed], [data-penumbra-layer], [data-penumbra-tint], [data-penumbra-pattern]";
 const SHEETS = "style[data-penumbra-fallback], style[data-penumbra-night]";
 
 // The build in the package; the TypeScript source in the repo before one.

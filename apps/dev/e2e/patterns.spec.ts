@@ -93,3 +93,53 @@ test("a pattern shows under the sun as it comes, and a spotlight in the markup i
   };
   await expect.poll(inside, { timeout: 30_000 }).toBeGreaterThan(40);
 });
+
+test("without WebGPU blinds fall where they do with it, and stay there on a scroll", async ({
+  page,
+}) => {
+  const open = async (renderer: string) => {
+    await waitForScene(page, `/lab.html?light=sun&theme=light&haze=0&renderer=${renderer}`);
+    await page.evaluate(() => {
+      document.querySelector("#toolbar")?.remove();
+      const stage = document.querySelector<HTMLElement>(".stage");
+      if (!stage) return;
+      stage.className = "";
+      stage.innerHTML = '<div style="height:3000px"></div>';
+      const { penumbra } = window as unknown as { penumbra: { setLights(l: object[]): void } };
+      penumbra.setLights([
+        {
+          type: "directional",
+          angle: 150,
+          elevation: 40,
+          strength: 0.6,
+          softness: 0.05,
+          pattern: { shape: "blinds", size: 60, distance: 200, angle: 10 },
+        },
+      ]);
+    });
+  };
+  const column = Array.from({ length: 200 }, (_, i): [number, number] => [640, 300 + i]);
+  const read = async () => (await samplePixels(page, column)).map(lum);
+  const spread = (l: number[]) => Math.max(...l) - Math.min(...l);
+  await open("webgpu");
+  await expect.poll(async () => spread(await read()), { timeout: 30_000 }).toBeGreaterThan(50);
+  await page.waitForTimeout(500);
+  const gpu = await read();
+  await open("css");
+  await expect.poll(async () => spread(await read()), { timeout: 30_000 }).toBeGreaterThan(50);
+  const css = await read();
+  const apart = css.reduce((sum, v, i) => sum + Math.abs(v - (gpu[i] ?? 0)), 0) / css.length;
+  test.info().annotations.push({ type: "apart", description: `${apart} of ${spread(gpu)}` });
+  expect(apart).toBeLessThan(16); // half a slat off, it is over 40
+  // 900 px on, past where the layer moves along: the same slats, further up.
+  const mark = async () => {
+    const l = await read();
+    return l.map((v) => v > (Math.max(...l) + Math.min(...l)) / 2);
+  };
+  const before = await mark();
+  // (Down by a whole number of slats, as they lie on the page: 60 / cos 10°.)
+  await page.evaluate(() => window.scrollTo(0, Math.round((60 / Math.cos(Math.PI / 18)) * 15)));
+  await page.waitForTimeout(600);
+  const after = await mark();
+  expect(before.filter((b, i) => b !== after[i]).length).toBeLessThan(12);
+});
