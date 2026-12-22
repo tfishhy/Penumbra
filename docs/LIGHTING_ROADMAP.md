@@ -2210,14 +2210,14 @@ Plan: whoever designs with the directions should meet the paper there.
 - [x] **90.3 What they cost.** 24 curled sheets made a frame 4.5 times as long, 24 cut cards more than twice. A curl is worked out only where the sheet is up, and stops when it is near enough; its reach is its own height, not the greatest there can be. A shape is read only near its box, and knows from one coarse read that a point is well inside: all of it had counted as near an edge and was shaded once more in full.
   - Done (software, medium, 24 cards; plain 300 ms): curled 1427 → 538 ms; cut 606 to 795 ms, both before and after, so no gain there. What is left is in the software renderer: `edgeCells` can't tell where in its box an outline is, so all of it is drawn twice, and a graphics card leaves the second at once. To do better, the bin pass would have to read the atlas, which the core has no room for.
   - Text on a cut-out counts for the glow cap (9.1) again: it was asked for by the depth inside, which shapes didn't have.
-  - Two of 24 cost +40 to 80 % already (one rotated card: +4 to 11 %). For a curl that is `slabs[index].look.z`, read for every slab in the shadow loop to ask whether it leans. A flag in what is loaded anyway (the sine in `frame.y` has room, as the cosine has for the mask) would save the read, for leaning cards as well.
+  - Two of 24 cost +40 to 80 % already, as one card that leans in 3D does (one rotated card: +4 to 11 %). Tried and dropped: a flag in the mask's place that says which slabs lean, so that the shadow loop needn't read each one's colour. It made no difference in software (+75 % still), which seems to run what is in a branch whether it is taken or not. A graphics card has to say whether there is anything to gain.
   - Costs in performance.md, symptoms in troubleshooting.md.
 
 ### Checkpoint: Phase 90
 
 - Unit: core 763, MCP 61; lint and types clean. Core and renderer 30.99 KB gzip with WebGPU, 22.46 KB without. No ADR.
 
-Handoff (2026-12-22): Phases 29 to 90 are done; nothing is half done. Next: plan Phase 91; the flag of 90.3 is a good first item, once the core has about 0.05 KB of room for it. Notes:
+Handoff (2026-12-22): Phases 29 to 90 are done; nothing is half done. Next: plan Phase 91. Notes:
 - What found the most on 2026-12-22 was a page of odd but common CSS (a header flush in a rounded card, a mark over two lines, a mask, every material on one shape), looked at in a screenshot. It takes minutes: a page in `apps/dev` served by `vite`, deleted afterwards.
 - The bench's budget of 1 ms failed once on CI for `n=500 high glow 4` (1.3 ms at the median of 6 frames; 0.1 to 0.35 in every other run). If it comes back, it is real.
 - A module that is loaded with `import()` in one place and imported plainly in another brings the bundler's runtime helper into the core (0.1 KB): give what they share a file of its own, as `css-layers.ts`.
