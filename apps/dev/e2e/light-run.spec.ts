@@ -100,9 +100,9 @@ test("off the screen it costs nothing", async ({ page }) => {
   await waitForScene(page, PAGE);
   await put(page, 'data-light-chase="2"');
   await page.waitForTimeout(500);
+  // (A slow machine is still compiling its shaders by then.)
   const before = await framesDrawn(page);
-  await page.waitForTimeout(1500);
-  expect(await framesDrawn(page)).toBeGreaterThan(before);
+  await expect.poll(() => framesDrawn(page)).toBeGreaterThan(before + 2);
   await page.evaluate(() => window.scrollTo(0, 2000));
   await page.waitForTimeout(500);
   await quiet(page);
@@ -159,6 +159,63 @@ test("live colours: still under reduced motion, in its own colour", async ({ pag
   for (const [r, , b] of await samplePixels(page, SIDES)) expect(Math.abs(r - b)).toBeLessThan(25);
   await page.waitForTimeout(1200);
   expect(await framesDrawn(page)).toBe(frames);
+});
+
+// Roadmap 95.4: the same without WebGPU, moved by animations of its styles.
+/** The colours there at six moments of a few seconds. */
+const roundOf = async (page: Page, points: [number, number][]) => {
+  const seen: Rgb[][] = [];
+  for (let i = 0; i < 6; i++) {
+    seen.push(await samplePixels(page, points));
+    await page.waitForTimeout(500);
+  }
+  return seen;
+};
+
+test("live colours without WebGPU: a card's halo and a lamp's light on the page", async ({
+  page,
+}) => {
+  await waitForStillScene(page, `${PAGE}&renderer=css`);
+  await put(page, 'data-light-colors="#ff0000, #0000ff 4"');
+  await page.evaluate(() => {
+    const { penumbra } = window as unknown as {
+      penumbra: { setLights(l: object[]): void; setNight(n: number): void };
+    };
+    const lamp = { type: "point", x: 760, y: 480, height: 120, radius: 260 };
+    penumbra.setLights([{ ...lamp, colors: "#ff0000, #0000ff", colorsPeriod: 4 }]);
+    penumbra.setNight(0.8);
+  });
+  // (Its code is fetched in real time.)
+  await expect
+    .poll(async () => {
+      await advance(page, 100);
+      return page.evaluate(
+        () => document.getAnimations().filter((a) => a.playState === "paused").length,
+      );
+    })
+    .toBeGreaterThan(2);
+  const seen: Rgb[][] = [];
+  for (let i = 0; i < 4; i++) {
+    seen.push(await samplePixels(page, [SIDES[3] as [number, number], [760, 480]]));
+    await advance(page, 1000);
+  }
+  for (const i of [0, 1]) {
+    const reds = seen.map((colours) => red(colours[i] as Rgb));
+    test.info().annotations.push({ type: "reds", description: reds.join(" ") });
+    expect(Math.max(...reds) - Math.min(...reds)).toBeGreaterThan(0.35);
+  }
+});
+
+test("live colours without WebGPU: still under reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await waitForScene(page, `${PAGE}&renderer=css`);
+  await put(page, 'data-light-colors="#ff0000, #0000ff 1"');
+  await page.waitForTimeout(800);
+  const seen = await roundOf(page, SIDES);
+  for (const colours of seen) {
+    expect(colours).toEqual(seen[0]);
+    for (const [r, , b] of colours) expect(Math.abs(r - b)).toBeLessThan(25);
+  }
 });
 
 test("two coloured lights leave no dark seam where they meet on a dark page", async ({ page }) => {

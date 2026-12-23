@@ -31,6 +31,7 @@ console.log("Initial renderer", await scene.ready);
 | Cut-out shapes (`clip-path`, `mask`) | Lit and shaded by their outline | An SVG of the outline casts their shadow, over everything it falls on |
 | Spotlights, night, a lamp's glow (`glare`) | Per-pixel lighting | The same curves as CSS gradients and small pictures |
 | Patterns (blinds, a window, leaves, water) | On every surface at its height, moving if asked | A layer over the page, still |
+| Live colours (`colors`, `data-light-colors`) | 30 times a second | 12 times a second; `drift` stays put |
 | Coloured lights | Per-pixel lighting | Gradient layers with approximate masking |
 | Emissive surfaces | Light spreads to nearby surfaces with occlusion | Local glow |
 | Animated light changes | Interpolated with a duration | Switch immediately |

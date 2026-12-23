@@ -23,7 +23,7 @@ Read the brief fully, then `CLAUDE.md`, then `docs/REBRIEF.md` (what exists), th
 
 0. **Don't stop.** Work through the whole phase and its checkpoint in one session, item after item. Finishing one item is not a reason to end the session, and neither is finishing a phase (see the first rule in `CLAUDE.md`).
    - When the phase is done and there is time left, go on with the next one. With too little time for the next item, take a smaller one. Begin no new items after 2h30, and end by 2h50 with finished work pushed, CI read and the Handoff note up to date.
-   - A new session always takes over from the one before. Follow "Session handover" in `CLAUDE.md`: push a "Session start" commit first, and stop as soon as `main` has a newer one than yours.
+   - A new session always takes over from the one before. Follow "Session handover" in `CLAUDE.md`.
 1. **Pick the work.**
    - Take the **first unchecked item** in the current phase. Don't skip ahead a phase unless an item is blocked; if it is, mark it `[blocked: reason]` and move on.
    - If an item is too big for one session, split it in this file first.
@@ -39,8 +39,7 @@ Read the brief fully, then `CLAUDE.md`, then `docs/REBRIEF.md` (what exists), th
    - `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm test:e2e` pass.
    - A bench run (software): `pnpm --filter @penumbra/bench bench --software --n=100 --quality=medium --duration=3`. Put the GPU p50 in the commit message.
 5. **Commits:**
-   - One item, one commit or a few small ones.
-   - Push to `main` after each item, so nothing is lost.
+   - One commit per session, pushed to `main` at the end ("Commits" in `CLAUDE.md`). No empty commits.
    - Tick the box here and add a line to the **Log** at the bottom: date, item, commit, one sentence.
 6. **When the roadmap runs out:** run the last phase's checkpoint, then write the next phase here yourself (plan, 3–5 items, a `decision:` line) and keep going. The owner gave full freedom to keep improving the product; only deploying, Cloudflare and npm publishing stay the owner's call.
 7. **Performance:**
@@ -65,7 +64,7 @@ Read the brief fully, then `CLAUDE.md`, then `docs/REBRIEF.md` (what exists), th
 - **Measure before optimising.** Numbers go in commit messages.
 - **Comment shaders thoroughly.** Explain the maths so **Lucas can explain every line in an interview**.
 - **No dependency for resume keywords.** Every tool must solve a real problem.
-- **Small, reviewable commits.**
+- **One commit per session.**
 - **Explain to Lucas** (the owner must understand and own all of it). For each item, the commit body says in plain words what changed and why it works. After each phase, add a section to `docs/HOW_IT_WORKS.md` (create it if missing): the idea, a diagram in words, and the key formula, written for someone who'll be asked about it in an interview.
 - **Scope (brief §2, non-goals):**
   - 2.5D UI only: rounded-rect slabs at heights, with no meshes and no 3D engine.
@@ -2321,11 +2320,13 @@ Plan: gloss, metal and chrome are where a lamp shows most, and where the two ren
   - Done: a capsule in three pieces that meet on whole pixels (two half round gradients, a straight one between). A light at a slant is still taken for its point nearest to the card, and an edge bar has no sheen. The sharp glint on chrome is as bright as the shader's.
   - Test: `css-texture.test.ts` (where the pieces lie) and `texture.spec.ts` (a tube's line on chrome, bright to both ends, dark past them).
   - Cost: three gradients in place of one for a card under a light's end.
-- [ ] **94.3 One block over several columns** is lit as one box, gaps included (92.6). Needs some room in the core first.
+- [x] **94.3 One block over several columns:** done as 96.1.
 - [x] **94.4 The same page once more,** with text in every size on every material under every light: what is hard to read, and where the text limit still shows.
   - Done: twelve materials with text of 22, 14 and 11 px under a lamp, a tube, a spotlight, a sun, an edge bar, a beam and leaves, light and dark, with WebGPU and without. All of it reads, but for dark text outside of a spotlight or a beam on a light page: 4.9:1 at a strength of 0.6, 3.6:1 at 0.7, 1.5:1 at 0.9. `critiqueScene` says so now (`unreadable-outside`).
   - Test: `design.test.ts` ("keeps the words outside…").
-- [ ] **94.5 A pattern on a dark page, without WebGPU.** Its gaps darken light text more than they do with it: at a strength of 0.6 small print between the leaves is grey on black. Compare the two at the same point, and give the fallback the shader's shade.
+- [x] **94.5 A pattern on a dark page, without WebGPU.** At the same point a gap kept 46 % of the light, and 70 % with WebGPU.
+  - Done: on a dark page the fallback's gaps are no darker than any shadow gets there, by day and by night.
+  - Test: `patterns.spec.ts` ("on a dark page the gaps are as dark…"): 178 of 255 in both by day, 115 and 114 at night 0.7.
 
 decision: polish on materials before new kinds of light. There are eleven kinds, and all of them now work in both renderers.
 
@@ -2343,13 +2344,64 @@ Plan: light that moves by itself: gradients that flow, glows that change colour,
   - Done: `data-light-colors="rainbow 8"` (colours, then the seconds of a round), `--lit-light-colors`, and `lightColors` in React, Vue and Svelte. The colours flow from the element's left edge to its right, so both ways round its outline they meet. With `data-light-chase` the running light has one colour at a time. Reduced motion shows the element's own colour, or without one the first two.
   - Test: `light-run.spec.ts` ("live colours": the two edges change places in half a round; nothing is drawn under reduced motion) and `animate-light.test.ts`.
   - Cost: nothing for elements without; the mixing code comes with the first that has it. Drawn 30 times a second while on screen.
-- [ ] **95.3 A live gradient as a page's background.** Three or four large, soft pools of colour that drift slowly behind the content and light the cards over them. A ready-made preset, with the text on it kept readable.
-- [ ] **95.4 The same without WebGPU.** Nothing animates there today. CSS can: `@property` and keyframes on the layers' colours, no script per frame.
-- [ ] **95.5 For design tools.** A move ("alive"), a direction built on it, a gallery example, and the check: one live light on a page, no round under 4 s behind text.
+- [x] **95.3 A live gradient as a page's background.** Large, soft pools of colour that drift slowly behind the content and light the cards over them.
+  - ![The same page, dark and light, under the aurora preset](images/roadmap/95.3-aurora.png)
+  - Done: a preset, `aurora`: four lamps high over the page's corners, each going to the next one's colour and back in 24 s. It names no theme, as it suits a light page (pastels) and a dark one. New for every light with a place: `drift`, how far it wanders round that, px.
+  - Test: `presets.spec.ts` (the four corners differ, and have changed 12 s later, with WebGPU and without), `presets.test.ts`, `animate-light.test.ts`.
+  - Without WebGPU the pools change colour and stay in their places: moving them would mean painting all of the page anew.
+  - Core: 30.99 KB. Room for it came from saying the same in less code: the direction of embossed text, the sun's colours, lamps' records.
+- [x] **95.4 The same without WebGPU.** Nothing animated there before.
+  - ![Without WebGPU: a tube that goes from blue to orange, a pink lamp, and a card with a pink and violet halo](images/roadmap/95.4-live-css.png)
+  - Done: `css-live.ts`. Each colour is a registered custom property (`@property`), used by the light on the page, the glow of lamps and tubes, and the halos of elements. One timer moves all of them on, 12 times a second. In step with the WebGPU renderer, and still under reduced motion. A browser without `registerProperty` shows the light's own colour.
+  - Test: `light-run.spec.ts` ("live colours without WebGPU") and `css-live.test.ts`.
+  - Cost: with four lights, 1.0 ms of style and 2 ms of paint for each of the 12 steps a second (software); nothing for a page without, or for elements off the screen. Animations left to run cost four times as much: the browser works the styles out at every frame, also when the colour stays the same.
+- [x] **95.5 For design tools.**
+  - ![A box to type a question in, with colours that flow round its edge](images/lamps/ask.png)
+  - Done: the move `alive`, the direction `northern-lights`, a piece to copy (`ask`), and checks: `live-colours` in markup (a round under 4 s, no light to colour, more than one element), `disco` in a scene. Lights that change in one time count as one that moves.
+  - Test: `design.test.ts`, `design-lint.test.ts`, `design-lamps.test.ts`.
+- [x] **95.6 What stands on a glowing card.** Found with the piece above: its button was washed out, the label gone.
+  - Done: the rim's glare falls off inwards too (`glare.wgsl`). It was the same for every `data-light` with a `data-glare`. And what is higher than the card, as a badge over its corner, hides the edge behind it: only the halo is over it.
+  - Test: `glare.spec.ts` ("what stands on a glowing card…").
 
 decision: Phase 95 goes before what is left of Phase 94.
 
-Handoff (2026-12-22, evening): Phases 29 to 93 are done, and 94.1, 94.2, 94.4 and 95.1; nothing is half done. Next: Phase 95 from 95.2 (asked for by the owner), then 94.5 and 94.3. Notes:
+### Checkpoint: Phase 95
+
+- Unit: core 825, MCP 63; 289 browser tests; lint and types clean. Core and renderer 31.00 KB gzip with WebGPU, 23.70 KB without. GPU time as before, measured in turns: 554 and 595 ms against 564 and 591 (software, n=100, medium).
+- ADR 0050 (a slow timer). HOW_IT_WORKS ("Colour that moves"), api.md, lamps.md and the skill updated.
+
+## Phase 96 — Light among real things
+
+Plan: the shapes still taken for boxes, and pages that people really build, with live colour on them.
+
+- [x] **96.1 One block over several columns** (94.3) was lit as one box, gaps included.
+  - Done: the browser has a box for each piece (`getClientRects`), and the outline of text over several lines takes them. The top corners are the first piece's, the bottom ones the last's. No more layout reads than before: one call for the pieces, in place of the one for the box. Without WebGPU the browser's own `box-shadow` does this already.
+  - Test: `outlines.spec.ts` ("a card that goes on in the next column…").
+- [x] **96.2 A card's shine in the moving colour, without WebGPU.** It kept the light's own `color`.
+  - Done: the gradients of `sheenOf` name the same property as the light on the page.
+  - Test: `css-texture.test.ts` ("a sheen in a moving colour").
+- [ ] **96.3 What stands on a light.** 95.6 was found by accident: buttons, fields, badges and icons on every kind of light, light and dark, both renderers, next to each other. A first look is done (the badge in 95.6). Left: labels on what stands on an `emissive` card are violet on violet.
+- [ ] **96.4 Live light in the gallery:** one whole page built on it.
+
+decision: faults on real pages before new effects.
+
+## Phase 97 — New things on the site
+
+Asked for by the owner, who likes the site's format as it is. So its layout, sections and style stay, and this is not a redesign: it adds what is new since the site was made, in the same look. After Phase 96.
+
+- [x] **97.1 What is missing.** The live site is `apps/dev` (Pages builds it; `apps/site` is an older draft that says "~15 KB", which is no longer so). Its home page has the hero, the line to drag, one record under four lights, the agents and the install. Nowhere on it: live colour, a glowing edge or word, light through a pattern, night coming on, the aurora preset. The four that show most at a glance, in this order:
+  1. a word or a button with live colour (`data-light-colors`);
+  2. a page under `aurora`, light and dark, on a switch;
+  3. blinds or leaves over an article, that sway;
+  4. a room that goes dark while its lamps come on (`night`, `startUp`).
+- [ ] **97.2 On the home page.** Those few as live pieces, in sections built like the ones there. Before and after screenshots, desktop and phone: what was there looks the same.
+- [ ] **97.3 In the gallery.** One or two new examples, built on live colour and on night, with their code.
+
+decision: deploying stays the owner's call.
+
+Handoff (2026-12-23): Phases 29 to 95 are done; nothing is half done. Next: Phase 96, then new things on the site (Phase 97: the owner likes its format, so add, don't redesign). Notes:
+- One commit per session, at the end ("Commits" in `CLAUDE.md`). So CI sees the work once: run the whole browser suite on a snapshot in a second checkout from about halfway on, three shards at once, while work goes on.
+- `presets.html` takes 2 to 10 s a frame in software. A test there needs a small viewport and a held clock.
 - What found the most this time: one page under every kind of light, with WebGPU and without, next to each other in one picture (`?renderer=css`, or `navigator.gpu` undefined before the scene starts). Text formulas agree where pictures don't. What is left there: a rim's highlight, light that falls on the sides of cards near a glowing element, and shadows of cards inside of a spotlight's shade.
 - The fallback's lamps share one curve with the shaders (`poolShapes`, by day and by night). A new layer goes in `writeNight`; what needs a picture goes through `beam-image.ts`.
 - Run the browser tests from a second checkout that nothing else builds in. A run whose pages were rebuilt under it says nothing, and once let a fault through to `main` for six minutes. To stop a run, stop its whole process tree: the wrapper alone leaves the browsers running, and later tests time out.
@@ -2362,7 +2414,7 @@ Handoff (2026-12-22, evening): Phases 29 to 93 are done, and 94.1, 94.2, 94.4 an
 - `popups.ts` marks what opens over the page and lifts bars over what scrolls under them. When a test finds something lit that it didn't mark, start there. Try a change to it on real libraries: a page for each with esbuild, outside of the repository, takes minutes.
 - `playwright test home` runs everything when the checkout is under `/home`: name files as `e2e/home.spec.ts`.
 - `pnpm run size` reads `dist`: build first, or it measures the build before. (95.1 went over by 0.01 KB that way, for one commit.)
-- The core has 0.01 KB left under its budget (31.00 KB passes, by a few bytes). `packers` in `shadow-pass.ts` writes over packed slab data for parts loaded later (`tilt-gpu.ts`, `well-gpu.ts`, `bevel-gpu.ts`, `texture-gpu.ts`); a new per-element number can ride there.
+- The core has nothing left to speak of under its budget. gzip has taken what repetition there was: only code that goes makes room. `packers` in `shadow-pass.ts` writes over packed slab data for parts loaded later (`tilt-gpu.ts`, `well-gpu.ts`, `bevel-gpu.ts`, `texture-gpu.ts`); a new per-element number can ride there.
 - To look at pages from a script, start `vite preview` and wait for its port; a test run that was cut short leaves its server behind (port 4173), which blocks the next.
 - What cost a lot to find on 2026-12-22: in WGSL `select()` runs both sides, so guard costly code with `if`; `gpu` in `stats()` is the last frame drawn, so change something before each reading; a page's canvas is not finished when its frame is counted (`quiet` and `advance` in `e2e/pixels.ts` wait for the GPU).
 - Try new work on real libraries, not only on test pages: Shoelace and Material showed most of the faults of Phases 54 and 62.
@@ -2376,7 +2428,7 @@ Handoff (2026-12-22, evening): Phases 29 to 93 are done, and 94.1, 94.2, 94.4 an
 - Software timings vary by 15 % from run to run: alternate the two builds and take medians.
 - Build before any browser test (they run on the built pages), and run the full suite from a second checkout (`git worktree`, its own `PW_PORT`) so work can go on in the first. Use no other browser meanwhile.
 - CI is the full browser run now (six machines, ~15 minutes): run the tests near a change locally, push, and read CI. Pushing again cancels the run in progress.
-- Two sessions ran at once on 2026-12-21 and did three items twice. The "Session handover" rules in `CLAUDE.md` prevent that: the newest "Session start" commit on `main` says which session is working. Look at every recent branch too (`git for-each-ref --sort=-committerdate refs/remotes`), not only `main`.
+- Two sessions ran at once on 2026-12-21 and did three items twice. Sessions end by 2h50 now, so that they don't overlap. Look at every recent branch too (`git for-each-ref --sort=-committerdate refs/remotes`), not only `main`.
 - To prove a new test fails without its change, keep the old `apps/dev/dist` and serve it on another port.
 - A page's cursor light needs a pointer move after `setLights`; a move before the scene is ready is a case of its own (26.1).
 - Helpers that only fold repeated code don't shrink the gzipped core; unique code does.
@@ -2833,3 +2885,14 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-23 · 94.4 · the design check warns of a spotlight, a beam or a pattern that leaves the words around it unreadable. decision: a warning, not a limit in the engine: on a dark page a strong one is fine.
 - 2026-12-23 · 95.1 · live colours: lights that go through a rainbow or colours of your own, flowing along tubes, panels and beams.
 - 2026-12-23 · 95.2 · live colours on elements: `data-light-colors`. decision: the time of a round is the last word of the value, not an attribute of its own.
+- 2026-12-23 · 95.4 · live colours without WebGPU. decision: a timer that moves paused animations on, 12 times a second, and not CSS keyframes: 12 ms of style work a second and not 54.
+- 2026-12-23 · 95.3 · the `aurora` preset, and `drift`. decision: no theme of its own, so that a light page can have it.
+- 2026-12-23 · the test for a tube's live colours failed on a slow CI machine, where a sample took as long as a round; it holds the clock now.
+- 2026-12-23 · decision (owner): one commit per session, no empty ones.
+- 2026-12-23 · 94.5 · a pattern's gaps on a dark page are as dark in both renderers.
+- 2026-12-23 · 95.5 · `alive`, `northern-lights`, `ask` and two checks. decision: between two colours light goes round the colour wheel, not through grey.
+- 2026-12-23 · 95.6 · what stands on a glowing card keeps its colour.
+- 2026-12-23 · checkpoint: phase 95.
+- 2026-12-23 · 96.1 · a card broken over columns is lit as its pieces.
+- 2026-12-23 · 96.2 · a card shines in the moving colour without WebGPU.
+- 2026-12-23 · decision (owner): the site keeps its format and shows more of what is new: Phase 97.

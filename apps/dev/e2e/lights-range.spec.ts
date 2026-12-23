@@ -458,7 +458,7 @@ test("a glowing shape lights the page round it at night, not in a rectangle", as
 test("live colours: a tube's colours change, and flow from one end to the other (roadmap 95.1)", async ({
   page,
 }) => {
-  await waitForScene(page, "/lab.html?light=tube&haze=0&theme=dark");
+  await waitForStillScene(page, "/lab.html?light=tube&haze=0&theme=dark");
   await page.evaluate(() => {
     const scene = (window as unknown as { penumbra: { setLights(l: unknown[]): void } }).penumbra;
     const tube = { type: "tube", x1: 200, y1: 740, x2: 1080, y2: 740, height: 40, radius: 300 };
@@ -475,16 +475,20 @@ test("live colours: a tube's colours change, and flow from one end to the other 
         [1070, 770],
       ])
     ).map(([r, , b]) => r - b) as [number, number];
-  // (In software a sample takes some 6 s: a round of about that would always look the same.)
+  // The code and the shaders for it come in real time; the clock is held, as
+  // a sample may take as long as a round.
+  for (let i = 0; i < 4; i++) {
+    await advance(page, 100);
+    await page.evaluate(() =>
+      (window as unknown as { penumbra: { settled(): Promise<void> } }).penumbra.settled(),
+    );
+  }
   const seen: [number, number][] = [];
-  await expect
-    .poll(
-      async () => {
-        seen.push(await ends());
-        const red = seen.some(([a, b]) => a > 10 && b < -10);
-        return red && seen.some(([a, b]) => a < -10 && b > 10);
-      },
-      { timeout: 40_000, intervals: [300] },
-    )
-    .toBe(true);
+  for (let i = 0; i < 8; i++) {
+    seen.push(await ends());
+    await advance(page, 1750);
+  }
+  test.info().annotations.push({ type: "red less blue", description: seen.join(" / ") });
+  expect(seen.some(([a, b]) => a > 10 && b < -10)).toBe(true);
+  expect(seen.some(([a, b]) => a < -10 && b > 10)).toBe(true);
 });

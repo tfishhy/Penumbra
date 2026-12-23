@@ -190,7 +190,8 @@ export function outlineOf(el: HTMLElement, skew?: DOMMatrix): Outline {
   // with an image doesn't: an SVG drawn as an image loads nothing.
   const mask = /^$|none|url\(/.test(style.maskImage ?? "") ? "" : style.mask;
   // Text over several lines has a box on each. It is one box cut up, with its
-  // corners at its two ends, or with `box-decoration-break: clone` each line's.
+  // corners at its two ends, or with `box-decoration-break: clone` each line's. A
+  // card broken over columns is cut the other way: its top is in the first.
   const lines = [...el.getClientRects()].filter((r) => r.width > 0);
   let path = outlinePath(w, h, corners);
   // Only its border (data-depth-shape="frame"): the box less what is inside.
@@ -219,7 +220,8 @@ export function outlineOf(el: HTMLElement, skew?: DOMMatrix): Outline {
     const clone =
       style.getPropertyValue("box-decoration-break") === "clone" ||
       style.getPropertyValue("-webkit-box-decoration-break") === "clone";
-    const from = style.direction === "rtl" ? [1, 2] : [0, 3]; // the first line's corners
+    // The corners of the first piece.
+    const from = style.display !== "inline" ? [0, 1] : style.direction === "rtl" ? [1, 2] : [0, 3];
     path = lines
       .map((r, i) => {
         const [rw, rh] = [r.width * k, r.height * k];

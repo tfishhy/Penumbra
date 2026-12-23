@@ -101,6 +101,7 @@ export function adaptLights(
             ...l,
             flicker: 0,
             pulse: 0,
+            drift: 0,
             colors: undefined, // its own colour
             ...(chaseOf(l) && { chase: 0 }), // lit all along
             ...(l.pattern && { pattern: { ...l.pattern, motion: 0 } }),

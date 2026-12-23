@@ -85,8 +85,6 @@ interface Entry {
   zoom: number;
   /** Its outline may be no rounded box: data-depth-shape, clip-path, mask, corner-shape, elliptical corners. */
   odd: boolean;
-  /** Text in a line: it may run over several, a box on each. */
-  inline: boolean;
   /** Its own 2D rotation and scale (CSS transform / rotate), if any. */
   frame: Frame | null;
   /**
@@ -149,9 +147,19 @@ const SELECTOR = "[data-depth]";
 const MOVING = "[data-depth-animated]";
 /** Less of an element than this is not there. */
 const FAINT = 0.02;
-/** What rises, sinks or shines by itself, or by the pointer (lift.ts). */
-const LIFTS =
-  "[data-depth-hover], [data-depth-press], [data-light-hover], [data-light-start], [data-light-switch], [data-light-chase], [data-light-colors]";
+/** What of an element rises, sinks or shines by itself, or by the pointer (lift.ts)… */
+const MOVES =
+  "depth-hover depth-press light-hover light-start light-switch light-chase light-colors".split(
+    " ",
+  );
+const LIFTS = MOVES.map((name) => `[data-${name}]`).join();
+/** …and all that is said of its light. */
+const ATTRIBUTES = [
+  ...MOVES,
+  ..."depth depth-animated depth-shape material bevel texture emission light backlight glare warmth roughness metalness transmission".split(
+    " ",
+  ),
+];
 /** Elements that are lights. */
 const LAMPS = "[data-light], [data-backlight], [data-light-hover]";
 
@@ -367,27 +375,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     characterData: true,
     attributes: true,
     attributeFilter: [
-      "data-depth",
-      "data-depth-animated",
-      "data-depth-hover",
-      "data-depth-press",
-      "data-depth-shape",
-      "data-material",
-      "data-bevel",
-      "data-texture",
-      "data-emission",
-      "data-light",
-      "data-light-hover",
-      "data-light-start",
-      "data-light-switch",
-      "data-light-chase",
-      "data-light-colors",
-      "data-backlight",
-      "data-glare",
-      "data-warmth",
-      "data-roughness",
-      "data-metalness",
-      "data-transmission",
+      ...ATTRIBUTES.map((name) => `data-${name}`),
       "class",
       "style",
       "hidden",
@@ -616,7 +604,6 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         radii,
         zoom: zoomOf(el),
         odd: odd || !!frame?.skewed,
-        inline: style.display === "inline",
         fixed,
         sticky,
         clippers,
@@ -747,12 +734,16 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
   const toSlab = (e: Entry, scrollX: number, scrollY: number): Slab | null => {
     // Asked for its box, the browser would lay out what it is skipping.
     if (e.skipped && !e.box.checkVisibility({ contentVisibilityAuto: true })) return null;
+    // Text over several lines has a box on each, and so has a card that goes on
+    // in the next column. (A table's caption is a second one, beside it.)
+    const pieces = e.box.getClientRects();
     let r: Box & { width: number; height: number } =
-      follow?.place(e.box) ?? e.box.getBoundingClientRect();
+      follow?.place(e.box) ??
+      (pieces.length === 1 ? (pieces[0] as DOMRect) : e.box.getBoundingClientRect());
     // Its corners where a rounded one of what the element is in cuts them (as
     // round as that), and those that aren't there, a side being cut off.
     const within = [0, 0, 0, 0];
-    const odd = e.odd || (e.inline && e.box.getClientRects().length > 1);
+    const odd = e.odd || (pieces.length > 1 && e.box.tagName !== "TABLE");
     let cut: boolean[] = [];
     if (e.clippers.length > 0) {
       // Cut the box to what its clipping ancestors show. Nothing visible:

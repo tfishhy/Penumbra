@@ -1,4 +1,5 @@
 import type { DirectionalLight } from "./light.ts";
+import { clamp01, hexColor, parseColor } from "./material.ts";
 
 /**
  * The sun for a time of day: its direction, height, colour and shadow
@@ -61,24 +62,21 @@ export const SUN_SWEEP = 80;
  * between hand-picked stops (close to a 2000 K → 5500 K blackbody ramp).
  */
 function sunColor(elevation: number, morning: boolean): string {
-  const stops: [number, [number, number, number]][] = [
-    [6, morning ? [255, 150, 110] : [255, 128, 60]],
-    [15, morning ? [255, 196, 160] : [255, 176, 100]],
-    [25, [255, 222, 180]],
-    [35, [255, 244, 230]],
-    [60, [255, 252, 248]],
-    [90, [255, 255, 255]],
+  const stops: [number, string][] = [
+    [6, morning ? "#ff966e" : "#ff803c"],
+    [15, morning ? "#ffc4a0" : "#ffb064"],
+    [25, "#ffdeb4"],
+    [35, "#fff4e6"],
+    [60, "#fffcf8"],
+    [90, "#ffffff"],
   ];
   let i = 0;
   while (i < stops.length - 2 && elevation > (stops[i + 1]?.[0] ?? 90)) i++;
-  const [e0, c0] = stops[i] as [number, [number, number, number]];
-  const [e1, c1] = stops[i + 1] as [number, [number, number, number]];
-  const f = Math.min(Math.max((elevation - e0) / (e1 - e0), 0), 1);
-  const hex = (k: number) =>
-    Math.round((c0[k] ?? 0) + ((c1[k] ?? 0) - (c0[k] ?? 0)) * f)
-      .toString(16)
-      .padStart(2, "0");
-  return `#${hex(0)}${hex(1)}${hex(2)}`;
+  const [e0, c0] = stops[i] as [number, string];
+  const [e1, c1] = stops[i + 1] as [number, string];
+  const f = clamp01((elevation - e0) / (e1 - e0));
+  const to = parseColor(c1) as number[];
+  return hexColor((parseColor(c0) as number[]).map((v, k) => v + ((to[k] as number) - v) * f));
 }
 
 function toHours(time: number | string | Date): number {

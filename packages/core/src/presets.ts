@@ -19,6 +19,7 @@ export const PRESET_NAMES = [
   "neon-night",
   "overcast",
   "gallery",
+  "aurora",
 ] as const;
 export type PresetName = (typeof PRESET_NAMES)[number];
 
@@ -93,30 +94,25 @@ export function presetLights(name: PresetName, view: { width: number; height: nu
       return {
         theme: "dark",
         lights: [
-          {
-            type: "tube",
-            x1: w * 0.08,
-            y1: h * 0.15,
-            x2: w * 0.08,
-            y2: h * 0.85,
-            height: 140,
-            radius: w * 0.7,
-            color: "#ff3fd0",
-            strength: 0.55,
-            haze: 0.2,
-          },
-          {
-            type: "tube",
-            x1: w * 0.92,
-            y1: h * 0.15,
-            x2: w * 0.92,
-            y2: h * 0.85,
-            height: 140,
-            radius: w * 0.7,
-            color: "#2fe8ff",
-            strength: 0.55,
-            haze: 0.2,
-          },
+          ...(
+            [
+              [0.08, "#ff3fd0"],
+              [0.92, "#2fe8ff"],
+            ] as const
+          ).map(
+            ([f, color]): LightInput => ({
+              type: "tube",
+              x1: w * f,
+              y1: h * 0.15,
+              x2: w * f,
+              y2: h * 0.85,
+              height: 140,
+              radius: w * 0.7,
+              color,
+              strength: 0.55,
+              haze: 0.2,
+            }),
+          ),
           { type: "ambient", strength: 0.15 },
         ],
       };
@@ -145,6 +141,28 @@ export function presetLights(name: PresetName, view: { width: number; height: nu
             }),
           )
           .concat([{ type: "ambient", strength: 0.3 }]),
+      };
+    // A gradient that lives: four soft pools of colour over the page and the
+    // cards on it, each on its way through colours of its own, and drifting.
+    case "aurora":
+      return {
+        lights: [
+          ...["#7a5cff", "#2fb8ff", "#ff4fa8", "#2fd8a8"].map(
+            (color, i, all): LightInput => ({
+              type: "point",
+              x: w * (i % 2 ? 0.88 : 0.15),
+              y: h * (i > 1 ? 0.92 : 0.08),
+              height: 420,
+              radius: w * 0.3 + h * 0.6,
+              color,
+              colors: `${color}, ${all[(i + 1) % 4]}`,
+              colorsPeriod: 24,
+              drift: w * 0.08,
+              strength: 0.16,
+            }),
+          ),
+          { type: "ambient", strength: 0.3 },
+        ],
       };
   }
 }

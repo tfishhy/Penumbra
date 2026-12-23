@@ -14,7 +14,13 @@
  * The direction is rounded to EMBOSS_STEP degrees, so a moving cursor
  * restyles the page only when the direction visibly changes.
  */
-import { type Light, shadowStep } from "./light.ts";
+import {
+  type DirectionalLight,
+  type EdgeLight,
+  type Light,
+  type PointLight,
+  shadowStep,
+} from "./light.ts";
 
 /** Direction rounding, degrees. */
 export const EMBOSS_STEP = 15;
@@ -32,42 +38,30 @@ export function keyShadowDirection(
     if (!key || l.strength > key.strength) key = l;
   }
   if (!key) return null;
-  const cx = view.x + view.width / 2;
-  const cy = view.y + view.height / 2;
-  let d: [number, number];
-  switch (key.type) {
-    case "directional": {
-      const [x, y] = shadowStep({ ...key, elevation: 45 }); // direction only
-      d = [x, y];
-      break;
-    }
-    case "beam": {
-      const a = (key.angle * Math.PI) / 180;
-      d = [Math.sin(a), -Math.cos(a)];
-      break;
-    }
-    case "overhead":
-      d = [0, 1];
-      break;
-    case "edge":
-      d = { left: [1, 0], right: [-1, 0], top: [0, 1], bottom: [0, -1] }[key.side] as [
-        number,
-        number,
-      ];
-      break;
-    case "cursor":
-      d = pointer ? [view.width / 2 - pointer.x, view.height / 2 - pointer.y] : [0, 1];
-      break;
-    case "tube":
-      d = [cx - (key.x1 + key.x2) / 2, cy - (key.y1 + key.y2) / 2];
-      break;
-    default:
-      d = [cx - key.x, cy - key.y];
+  // The way the light goes, for one that comes from a side (as a sun's angle).
+  const angle = {
+    directional: (key as DirectionalLight).angle,
+    beam: (key as DirectionalLight).angle,
+    overhead: 180,
+    edge: { left: 90, right: 270, top: 180, bottom: 0 }[(key as EdgeLight).side],
+  }[key.type as "edge"];
+  let d: readonly number[];
+  if (angle !== undefined) d = shadowStep({ angle, elevation: 45 } as DirectionalLight);
+  else {
+    // Else away from where it hangs, as seen from the middle of the page.
+    const { x, y } =
+      key.type === "tube"
+        ? { x: (key.x1 + key.x2) / 2, y: (key.y1 + key.y2) / 2 }
+        : (key as PointLight);
+    d =
+      pointer && key.type === "cursor"
+        ? [view.width / 2 - pointer.x, view.height / 2 - pointer.y]
+        : [view.x + view.width / 2 - x, view.y + view.height / 2 - y];
   }
-  const len = Math.hypot(d[0], d[1]);
+  const len = Math.hypot(...d);
   if (len < 1e-6) return [0, 1]; // light straight over the middle: shade below
   const step = (EMBOSS_STEP * Math.PI) / 180;
-  const a = Math.round(Math.atan2(d[1], d[0]) / step) * step;
+  const a = Math.round(Math.atan2(d[1] as number, d[0] as number) / step) * step;
   return [Math.cos(a), Math.sin(a)];
 }
 

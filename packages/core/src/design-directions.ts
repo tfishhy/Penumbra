@@ -627,6 +627,46 @@ export const DIRECTIONS: readonly Direction[] = [
       ],
     }),
   },
+  {
+    id: "northern-lights",
+    name: "Northern lights",
+    motive: "The sky is the light: slow curtains of green, teal and violet over a dark page.",
+    suits: "Launches, music, a product with nothing to photograph, a page people stay on.",
+    page: "dark",
+    elements: {
+      hero: { "data-depth": "18" },
+      card: { "data-depth": "8", "data-material": "glass" },
+      button: { "data-depth": "5", "data-depth-hover": "11", "data-depth-press": "1" },
+    },
+    chosen: [0],
+    avoid: "Anything else that moves, or glows in a colour. The sky is the show.",
+    compose: (f) => {
+      const { diagonal } = measure(f);
+      const curtain = (x: number, y: number, color: string, to: string, strength: number) =>
+        ({
+          type: "point",
+          x: Math.round(f.width * x),
+          y: Math.round(f.height * y),
+          height: 460,
+          size: 220,
+          radius: Math.round(diagonal * 0.62),
+          color,
+          colors: `${color}, ${to}`,
+          colorsPeriod: 30,
+          drift: Math.round(f.width * 0.07),
+          strength,
+        }) satisfies LightInput;
+      return {
+        theme: "dark",
+        lights: [
+          curtain(0.3, 0.02, "#3fe0a0", "#38c6c0", 0.34),
+          curtain(0.92, 0.2, "#38a0d8", "#3fe0a0", 0.18),
+          curtain(0.05, 0.9, "#8068e8", "#38a0d8", 0.18),
+          sky(0.3, { color: "#c8d6ff" }),
+        ],
+      };
+    },
+  },
 ];
 
 export const DIRECTION_IDS: readonly string[] = DIRECTIONS.map((d) => d.id);

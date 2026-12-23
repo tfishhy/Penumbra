@@ -189,6 +189,17 @@ const LOOKS: Record<string, Look> = {
     ],
     colors: ["#cfcac0", "#24221e", "#efeae0", "#24221e", "#bdb7aa", "#b04220", "#fff"],
   },
+  "northern-lights": {
+    title: "Nothing to do until the sky starts",
+    body: "Four cabins on the 69th parallel. We wake you when it is worth going outside.",
+    cta: "Ask for a week",
+    cards: [
+      ["Season", "September to March"],
+      ["The hut", "Stove, two beds, a roof of glass"],
+      ["The alarm", "Any time after ten"],
+    ],
+    colors: ["#10151c", "#e6eef0", "#1a2129", "#f0f6f6", "#1d2630", "#bfe8d8", "#0d1b18"],
+  },
   "raking-light": {
     title: "Set by hand",
     body: "Two hundred sheets of cotton paper, one colour, one pull each. You can feel every letter.",

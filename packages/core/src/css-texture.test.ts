@@ -142,3 +142,15 @@ describe("a lamp's sheen without WebGPU (roadmap 94.1)", () => {
     expect(Number(g)).toBeGreaterThan(Number(b));
   });
 });
+
+it("a sheen in a moving colour is painted in that (roadmap 96.2)", () => {
+  const lamp = {
+    ...resolveLight({ type: "point", x: 0, y: 0, height: 200, radius: 500 }),
+    live: { shade: (a: number) => `live(${a})` },
+  };
+  const [sheen = ""] = sheenOf({ of: MATERIALS.gloss }, { cx: 0, cy: 0, halfW: 50, halfH: 50 }, 8, [
+    lamp,
+  ]);
+  expect(sheen).toMatch(/^radial-gradient\(.*live\(0\.\d+\) 0%/);
+  expect(sheen).not.toContain("rgb(");
+});

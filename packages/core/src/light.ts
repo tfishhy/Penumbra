@@ -32,7 +32,7 @@
  * conventionally assume.
  */
 
-import { parseColor } from "./material.ts";
+import { clamp01, hexColor, parseColor } from "./material.ts";
 
 /** Fields every light has. */
 interface LightBase {
@@ -123,11 +123,17 @@ interface LightBase {
    * Colours it goes through, round and round: `"rainbow"`, or CSS colours
    * with commas between (`"#ff4fd8, #4fd8ff"`). In a tube, a panel or a beam they
    * flow from one end to the other, a live gradient. Under
-   * prefers-reduced-motion and without WebGPU it keeps to `color`.
+   * prefers-reduced-motion it keeps to `color`.
    */
   colors?: string | undefined;
   /** How long one round of its `colors` takes, seconds (default 12, at least 1). */
   colorsPeriod?: number;
+  /**
+   * It wanders round its place, up to so many px each way (default 0), and
+   * takes half a minute over it. For a large, soft light: its shadows go
+   * with it. Still under prefers-reduced-motion and without WebGPU.
+   */
+  drift?: number;
   /**
    * How it comes on, when it is added or was out: `"fade"` in, warm up like
    * the filament of a `"bulb"`, or strike like a `"neon"` sign. About a
@@ -624,13 +630,7 @@ export function kelvinColor(kelvin: number): string {
       ? 99.4708025861 * Math.log(t) - 161.1195681661
       : 288.1221695283 * (t - 60) ** -0.0755148492;
   const b = t >= 66 ? 255 : t <= 19 ? 0 : 138.5177312231 * Math.log(t - 10) - 305.0447927307;
-  return `#${[r, g, b]
-    .map((v) =>
-      Math.round(Math.min(Math.max(v, 0), 255))
-        .toString(16)
-        .padStart(2, "0"),
-    )
-    .join("")}`;
+  return hexColor([r / 255, g / 255, b / 255]);
 }
 
 const DEFAULTS: Record<Light["type"], Light> = {
@@ -700,7 +700,7 @@ export const MAX_SHADOW_SCALE = 8;
  */
 export function falloff(distance: number, radius: number): number {
   if (radius <= 0) return 1;
-  const t = Math.min(Math.max(1 - (distance * distance) / (radius * radius), 0), 1);
+  const t = clamp01(1 - (distance * distance) / (radius * radius));
   return t * t;
 }
 
@@ -728,7 +728,7 @@ export function warmFade(
   warmth: number,
   e: number,
 ): [number, number, number] {
-  const t = warmth * (1 - Math.min(Math.max(e, 0), 1));
+  const t = warmth * (1 - clamp01(e));
   return [color[0], color[1] * 0.6 ** t, color[2] * 0.25 ** t];
 }
 
@@ -784,7 +784,7 @@ export function spotCone(light: SpotLight): {
   const d = [t.x - light.x, t.y - light.y, -h];
   const len = Math.hypot(d[0] as number, d[1] as number, h);
   const cone = (Math.min(Math.max(light.cone, 1), 89) * Math.PI) / 180;
-  const feather = Math.min(Math.max(light.feather, 0), 1);
+  const feather = clamp01(light.feather);
   return {
     axis: [(d[0] as number) / len, (d[1] as number) / len, -h / len],
     cosOuter: Math.cos(cone),
@@ -833,7 +833,7 @@ export function spotReach(light: SpotLight, x: number, y: number, z = 0): number
   const len = Math.hypot(d[0] as number, d[1] as number, d[2] as number) || 1;
   const c =
     ((d[0] as number) * axis[0] + (d[1] as number) * axis[1] + (d[2] as number) * axis[2]) / len;
-  const t = Math.min(Math.max((c - cosOuter) / (cosInner - cosOuter), 0), 1);
+  const t = clamp01((c - cosOuter) / (cosInner - cosOuter));
   return t * t * (3 - 2 * t);
 }
 
@@ -842,7 +842,7 @@ export const SKY_SHIFT = 0.3;
 
 /** How far down the screen a sky's shadows slide per px of height. */
 export function skyShift(light: AmbientLight): number {
-  return SKY_SHIFT * Math.min(Math.max(light.gradient ?? 0, 0), 1);
+  return SKY_SHIFT * clamp01(light.gradient ?? 0);
 }
 
 /** How strongly a coloured sky tints the shadows it fills (see skyShadow). */
@@ -864,7 +864,7 @@ export function skyShadow(lights: readonly Light[]): string | null {
   for (const l of lights) {
     if (l.type !== "ambient" || l.strength <= 0) continue;
     const c = parseColor(l.color) ?? [1, 1, 1];
-    const peak = Math.max(c[0] as number, c[1] as number, c[2] as number, 1e-4);
+    const peak = Math.max(...c, 1e-4);
     for (let i = 0; i < 3; i++)
       sum[i] = (sum[i] as number) + ((c[i] as number) / peak) * l.strength;
     total += l.strength;
@@ -873,14 +873,7 @@ export function skyShadow(lights: readonly Light[]): string | null {
   const avg = sum.map((v) => v / total);
   const low = Math.min(...avg);
   if (1 - low < 0.02) return null;
-  const hex = avg
-    .map((v) =>
-      Math.round(SKY_SHADE * (v - low) * 255)
-        .toString(16)
-        .padStart(2, "0"),
-    )
-    .join("");
-  return `#${hex}`;
+  return hexColor(avg.map((v) => SKY_SHADE * (v - low)));
 }
 
 /** How long the light takes to run along a tube, s; 0: it doesn't. */
@@ -895,6 +888,7 @@ export function isAnimated(light: Light): boolean {
     light.flicker ||
     light.pulse ||
     light.colors ||
+    light.drift ||
     light.pattern?.motion ||
     chaseOf(light) ||
     (hasDust(light) && light.dustPhase === undefined)
@@ -960,7 +954,7 @@ export function packLights(
   for (const light of lights) {
     if (n >= MAX_LIGHTS) break;
     const o = n * LIGHT_FLOATS;
-    const strength = Math.min(Math.max(light.strength, 0), 1);
+    const strength = clamp01(light.strength);
     if (light.type === "directional" && (light.parallax ?? 0) > 0 && viewport) {
       // A sun with perspective: a lamp fixed to the viewport (viewport px,
       // geom.w = 1) at height H, placed so that at the viewport's centre
@@ -999,7 +993,7 @@ export function packLights(
         o,
       );
     } else if (light.type === "ambient") {
-      const lift = Math.min(Math.max(light.lift ?? 0, 0), 1);
+      const lift = clamp01(light.lift ?? 0);
       // geom.y: the gradient's slide down the screen (castShadow treats it
       // like a sun's shadowStep).
       out.set(
@@ -1023,56 +1017,30 @@ export function packLights(
         o,
       );
       shapes.set([...long.along, long.halfWidth], n * LIGHT_SHAPE_FLOATS);
-    } else if (light.type === "beam") {
-      // (Not loaded yet, or an outline without an area: not drawn.)
-      const next = packBeam ? packBeam(light, n, shapes, points) : -1;
-      if (next < 0) continue;
-      points = next;
-      out.set(
-        [
-          light.x,
-          light.y,
-          Math.max(light.height, 1),
-          0,
-          LIGHT_KIND.positioned,
-          strength,
-          Math.max(light.size, 0),
-          0,
-        ],
-        o,
-      );
-    } else if (light.type === "spot") {
-      const { axis, cosOuter, cosInner } = spotCone(light);
-      out.set(
-        [
-          light.x,
-          light.y,
-          Math.max(light.height, 1),
-          0,
-          LIGHT_KIND.positioned,
-          strength,
-          Math.max(light.size, 0),
-          Math.max(light.radius, 0),
-        ],
-        o,
-      );
-      const so = n * LIGHT_SHAPE_FLOATS;
-      shapes[so + 3] = cosInner;
-      shapes.set([...axis, cosOuter], so + 4);
     } else {
-      const pos = light.type === "point" ? { x: light.x, y: light.y } : pointer;
+      const pos = light.type === "cursor" ? pointer : light;
       if (!pos) continue;
-      const viewport = light.type === "cursor" ? 1 : 0;
+      if (light.type === "beam") {
+        // (Not loaded yet, or an outline without an area: not drawn.)
+        const next = packBeam ? packBeam(light, n, shapes, points) : -1;
+        if (next < 0) continue;
+        points = next;
+      } else if (light.type === "spot") {
+        const { axis, cosOuter, cosInner } = spotCone(light);
+        const so = n * LIGHT_SHAPE_FLOATS;
+        shapes[so + 3] = cosInner;
+        shapes.set([...axis, cosOuter], so + 4);
+      }
       out.set(
         [
           pos.x,
           pos.y,
           Math.max(light.height, 1),
-          viewport,
+          light.type === "cursor" ? 1 : 0, // it is in the viewport's px
           LIGHT_KIND.positioned,
           strength,
           Math.max(light.size, 0),
-          Math.max(light.radius, 0),
+          light.type === "beam" ? 0 : Math.max(light.radius, 0),
         ],
         o,
       );
@@ -1086,12 +1054,12 @@ export function packLights(
       shapes[n * LIGHT_SHAPE_FLOATS + 3] = -(element.slab + 1);
     }
     if (light.type !== "directional" && light.type !== "ambient") {
-      const glare = Math.round(Math.min(Math.max(light.glare ?? 0, 0), 1) * 1000);
-      const warmth = Math.round(Math.min(Math.max(light.warmth ?? 0, 0), 1) * 1000);
+      const glare = Math.round(clamp01(light.glare ?? 0) * 1000);
+      const warmth = Math.round(clamp01(light.warmth ?? 0) * 1000);
       out[o + 3] = (out[o + 3] as number) + 2 * (glare + 1001 * warmth);
     }
     out.set([...(parseColor(light.color) ?? [1, 1, 1]), Math.max(light.intensity, 0)], o + 8);
-    out[o + 12] = Math.min(Math.max(light.haze ?? 0, 0), 1);
+    out[o + 12] = clamp01(light.haze ?? 0);
     packExtras?.(light, out[o + 6] as number, !!element, shapes, n * LIGHT_SHAPE_FLOATS);
     out.set(parseColor(light.shadowColor) ?? [0, 0, 0], o + 13);
     n++;

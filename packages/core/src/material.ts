@@ -290,9 +290,7 @@ export interface MaterialKnobs {
 /** Levels per knob on the GPU: 6 bits each, 0 meaning "unset". */
 const KNOB_LEVELS = 62;
 const knobCode = (v: number | undefined) =>
-  v === undefined || !Number.isFinite(v)
-    ? 0
-    : 1 + Math.round(Math.min(Math.max(v, 0), 1) * KNOB_LEVELS);
+  v === undefined || !Number.isFinite(v) ? 0 : 1 + Math.round(clamp01(v) * KNOB_LEVELS);
 
 /**
  * The slab record's material float: the table index (0..15) plus 16 × the
@@ -326,7 +324,7 @@ export function hasKnobs(knobs: MaterialKnobs | undefined): boolean {
  * shadows.wgsl.
  */
 export function bloomOf(m: Material): number {
-  return m.sheen * Math.min(Math.max(Math.log2(Math.max(m.shininess, 1) / 16) / 6, 0), 1);
+  return m.sheen * clamp01(Math.log2(Math.max(m.shininess, 1) / 16) / 6);
 }
 
 /** Bloom below this is invisible: pages with only such materials skip it. */
@@ -350,7 +348,7 @@ export function lightThrough(m: Material): number {
 export function shadowOpacity(m: Material, transmission?: number): number {
   if (m.emission > 0) return 0;
   if (transmission === undefined) return 1 - lightThrough(m);
-  return 1 - Math.max(Math.min(Math.max(transmission, 0), 1), m.translucency ?? 0);
+  return 1 - Math.max(clamp01(transmission), m.translucency ?? 0);
 }
 
 /**
@@ -362,7 +360,7 @@ export function parseUnit(raw: string | undefined): number | undefined {
   const t = raw.trim();
   const v = Number.parseFloat(t);
   if (!Number.isFinite(v)) return undefined;
-  return Math.min(Math.max(t.endsWith("%") ? v / 100 : v, 0), 1);
+  return clamp01(t.endsWith("%") ? v / 100 : v);
 }
 
 /** Whether a material needs the extended shading terms (MATX). */
@@ -420,6 +418,12 @@ export function packMaterials(): Float32Array<ArrayBuffer> {
   });
   return out;
 }
+
+export const clamp01 = (v: number): number => Math.min(Math.max(v, 0), 1);
+
+/** A colour of three numbers from 0 to 1 as "#rrggbb"; what is over or under is cut off. */
+export const hexColor = (rgb: readonly number[]): string =>
+  `#${rgb.map((v) => `0${Math.round(clamp01(v) * 255).toString(16)}`.slice(-2)).join("")}`;
 
 /** One colour or two in an attribute (`data-light`), each a word with or without brackets. */
 export const colorsIn = (value: string): string[] =>

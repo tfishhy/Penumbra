@@ -22,7 +22,7 @@ Be hard. A default scene done well is 12 of 20. Below 2 on legibility, nothing e
 ## Rank what to fix
 
 - **P0** people can't read or use something
-- **P1** the light contradicts itself: two suns, a shadow on the wrong side, a strobe
+- **P1** the light contradicts itself: two suns, a shadow on the wrong side, a strobe, colours that change quicker than anyone reads
 - **P2** flat or busy: no leading light, a pattern blurred to a stain, several lights moving
 - **P3** a cliché, or polish
 

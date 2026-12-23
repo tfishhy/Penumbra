@@ -48,6 +48,9 @@ const hash = (x: number, y: number) => {
 /** goboBand: open within h of 0, seen through a blur of f. */
 const band = (e: number, h: number, f: number) => clamp((h - e) / (2 * f) + 0.5);
 
+/** What a shadow leaves of a black page at least (SHADOW_FLOOR in shadow-pass.ts). */
+const DARK_KEEPS = 0.7;
+
 /** How much light passes at (x, y), in cells, blurred by `f` cells: goboAt. */
 export function openAt(shape: Shape, x: number, y: number, f: number): number {
   let open = 1;
@@ -213,7 +216,8 @@ export function createCssPatterns(box: HTMLElement) {
   return {
     /**
      * Lays every light's pattern over `area`, whose CSS is `place`. `poolOf`:
-     * where a lamp's light lands in it, as a mask; none for a sun.
+     * where a lamp's light lands in it, as a mask; none for a sun. `page`: how
+     * dark the page is, 0..1: light text there stays light in the pattern's gaps.
      */
     paint(
       lights: readonly Light[],
@@ -223,6 +227,7 @@ export function createCssPatterns(box: HTMLElement) {
       night: number,
       zIndex: number,
       poolOf: (light: Light) => string | undefined,
+      page = 0,
     ) {
       const next = lights.flatMap((light) => {
         const sheet = sheetOf(light, view);
@@ -242,7 +247,10 @@ export function createCssPatterns(box: HTMLElement) {
         // (By day the other lights fill a weak one's shadow more than a strong
         // one's: fitted to what the engine draws at 0.3, 0.55 and 0.9.)
         const s = clamp(light.strength);
-        const dark = mix(s * (0.75 + 0.25 * s), 0.85, clamp(night));
+        // (On a dark page no shadow takes more than 1 − DARK_KEEPS by day; by night
+        // fitted to what the engine draws at night 0.7.)
+        const day = Math.min(s * (0.75 + 0.25 * s), mix(1, 1 - DARK_KEEPS, page));
+        const dark = mix(day, mix(0.85, 0.61, page), clamp(night));
         const [r, g, b] = (parseColor(light.shadowColor) ?? [0, 0, 0]).map((v) =>
           Math.round(v * 255),
         );

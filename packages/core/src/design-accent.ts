@@ -78,7 +78,12 @@ export function withAccent(
     return [...new Set(words.map((w) => chosenHue(w, accent)))].join(" ");
   };
   const lights = options.lights?.map((l, i): LightInput => {
-    if (chosen.includes(i)) return { ...l, color: chosenHue(l.color ?? "#ffffff", accent) };
+    if (chosen.includes(i)) {
+      const color = chosenHue(l.color ?? "#ffffff", accent);
+      // One that goes through colours goes from there to what it went to.
+      const [, ...rest] = l.colors?.split(", ") ?? [];
+      return { ...l, color, ...(rest.length && { colors: [color, ...rest].join(", ") }) };
+    }
     // Next to a coloured lamp the fill stays what it is: the other colour.
     if (l.type !== "ambient" || direction.chosen) return l;
     return { ...l, color: inHue(l.color ?? "#ffffff", accent, WALLS) };

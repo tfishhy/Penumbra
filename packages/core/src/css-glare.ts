@@ -63,6 +63,8 @@ export interface Glow {
   turn: number;
   from: Rgb;
   to: Rgb;
+  /** The properties its colour at each end is in, if that moves (css-live.ts). */
+  live?: readonly [from: string, to: string];
   /** Its strength: glare × intensity, at most 1. */
   g: number;
   core: number;
@@ -74,6 +76,7 @@ export interface Glow {
 export function glowsOf(
   lights: readonly Light[],
   pointer: { x: number; y: number } | null,
+  live?: Pick<typeof import("./css-live.ts"), "liveColour">,
 ): Glow[] {
   return lights.flatMap((l) => {
     if (l.type === "ambient" || l.type === "directional" || !((l.glare ?? 0) > 0)) return [];
@@ -88,6 +91,9 @@ export function glowsOf(
     const [x, y, length, turn] = at;
     const core = Math.max(l.size / 2, 6);
     const from = parseColor(l.color) ?? [1, 1, 1];
+    const raw = `${l.colors} ${l.colorsPeriod ?? 12}`;
+    const near = l.colors ? live?.liveColour(raw, 0, true) : null;
+    const far = near && l.type === "tube" ? live?.liveColour(raw, 1, true) : near;
     return [
       {
         x,
@@ -96,6 +102,7 @@ export function glowsOf(
         turn,
         from,
         to: parseColor(endOf(l)) ?? from,
+        ...(near && far && { live: [near.name, far.name] as const }),
         g: Math.min((l.glare ?? 0) * Math.min(l.intensity, 1), 1),
         core,
         size: Math.max(l.glareSize ?? 40 + 5 * core, 1),
@@ -116,7 +123,7 @@ const full = (c: Rgb, white = 0): Rgb => {
 /** One of a light's two boxes. */
 function boxCss(glow: Glow, part: "halo" | "core", left: number): string {
   const { x, y, length, turn, from, to, g, core, size, falloff } = glow;
-  const peak = Math.max(...from, ...to);
+  const peak = glow.live ? 1 : Math.max(...from, ...to);
   const reach = part === "halo" ? 8 * size : 3 * core;
   const white = part === "core" ? WHITE : 0;
   // The core is far over white, and rolls off there (rollOff in shadows.wgsl).
@@ -126,7 +133,14 @@ function boxCss(glow: Glow, part: "halo" | "core", left: number): string {
     const lit = g * v.core * (peak + WHITE);
     return lit <= 0.5 ? lit : 1 - 0.5 * Math.exp(1 - 2 * lit);
   };
-  const [a, b] = [css(full(from, white)), css(full(to, white))];
+  // (The core's is as much of its colour over the white as `full` leaves.)
+  const [a, b] = glow.live
+    ? glow.live.map((name) =>
+        white
+          ? `color-mix(in srgb, var(${name}) ${n2(100 / (1 + WHITE))}%, white)`
+          : `var(${name})`,
+      )
+    : [css(full(from, white)), css(full(to, white))];
   // From end to end, and level past them.
   const colour =
     a === b ? a : `linear-gradient(90deg, ${a} ${n2(reach)}px, ${b} ${n2(reach + length)}px)`;
@@ -148,8 +162,13 @@ export function createCssGlare(box: HTMLElement, left: () => number) {
   style.textContent = `@media print, (forced-colors: active) { [${MARK}] { display: none; } }`;
   return {
     /** Draws the lights that glow; `pointer` in document px. */
-    paint(lights: readonly Light[], pointer: { x: number; y: number } | null, zIndex: number) {
-      const next = glowsOf(lights, pointer).flatMap((glow) =>
+    paint(
+      lights: readonly Light[],
+      pointer: { x: number; y: number } | null,
+      zIndex: number,
+      live?: typeof import("./css-live.ts"),
+    ) {
+      const next = glowsOf(lights, pointer, live).flatMap((glow) =>
         (["halo", "core"] as const).map(
           (part) => `z-index:${zIndex};${boxCss(glow, part, left())}`,
         ),
@@ -164,7 +183,9 @@ export function createCssGlare(box: HTMLElement, left: () => number) {
           box.append(d.el);
           drawn.push(d);
         }
-        if (d.css !== text) d.el.style.cssText = d.css = text;
+        if (d.css === text) return;
+        d.el.style.cssText = d.css = text;
+        live?.playLive(d.el, text);
       });
     },
     destroy() {

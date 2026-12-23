@@ -186,3 +186,27 @@ test("letters glow along their strokes, a box from its outline", async ({ page }
   expect(beside).toBeGreaterThan(near + 10);
   expect(near).toBeGreaterThan(gap + 5);
 });
+
+// A button on a glowing card lay under all of its rim's light.
+test("what stands on a glowing card keeps its colour, and its words", async ({ page }) => {
+  const card = (glare: string) =>
+    `<div id="card" data-depth="12" data-light="#7a5cff" ${glare} style="position:absolute;left:300px;top:200px;width:400px;height:220px;background:#1b1c25"><div data-depth="4" style="position:absolute;left:160px;top:80px;width:90px;height:50px;background:#23232b"></div><div data-depth="4" style="position:absolute;right:-20px;top:-20px;width:40px;height:40px;background:#23232b"></div></div>`;
+  const at: [number, number][] = [
+    [505, 305], // the middle of the button
+    [500, 193], // the page above the card
+    [700, 200], // a badge on its corner: in front of the edge that glows
+  ];
+  await bare(page, card(""));
+  await setLights(page, [{ type: "ambient", strength: 0.2 }]);
+  const [plain, dark] = (await samplePixels(page, at)) as [Rgb, Rgb, Rgb];
+  await bare(page, card('data-glare="0.8 34"'));
+  await setLights(page, [{ type: "ambient", strength: 0.2 }]);
+  const [button, rim, badge] = (await samplePixels(page, at)) as [Rgb, Rgb, Rgb];
+  test.info().annotations.push({
+    type: "button",
+    description: `${plain} ${button} rim ${rim} badge ${badge}`,
+  });
+  expect(sum(rim)).toBeGreaterThan(sum(dark) + 60);
+  expect(sum(button)).toBeLessThan(sum(plain) + 60);
+  for (const top of [button, badge]) expect(contrast(top, [255, 255, 255])).toBeGreaterThan(7);
+});

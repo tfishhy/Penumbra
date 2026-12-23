@@ -38,6 +38,17 @@
   --velvet: #3a1a4a;
   --glow: #3ae0ff;
 }
+:root[data-preset="aurora"]:not([data-theme="light"]) {
+  --page: #121320;
+  --surface: #1e2031;
+  --text: #ecebf5;
+  --muted: #a6a7bf;
+  --accent: #d63ab8;
+  --glass: rgb(80 220 240 / 0.22);
+  --metal: #555a6b;
+  --velvet: #3a1a4a;
+  --glow: #3ae0ff;
+}
 :root[data-preset="overcast"] {
   --page: #f2f4f6;
   --surface: #ffffff;

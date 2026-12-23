@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { animateLight, huesAt, huesOf } from "./animate-light.ts";
+import { animateLight, type Hues, huesAt, huesOf } from "./animate-light.ts";
 import { isAnimated, type LightInput, resolveLight, type TubeLight } from "./light.ts";
 import { parseColor } from "./material.ts";
 import { adaptLights } from "./theme.ts";
@@ -25,7 +25,9 @@ describe("a light that goes through colours (roadmap 95.1)", () => {
     let last = parseColor(at({ colors: "rainbow" }, 0)) ?? [0, 0, 0];
     for (let t = 0.1; t <= 10; t += 0.1) {
       const now = parseColor(at({ colors: "rainbow" }, t)) ?? [0, 0, 0];
-      expect(Math.max(...now.map((v, i) => Math.abs(v - (last[i] ?? 0))))).toBeLessThan(0.12);
+      // (As light: near black the numbers of a screen change much for little.)
+      const step = now.map((v, i) => Math.abs(v ** 2.2 - (last[i] ?? 0) ** 2.2));
+      expect(Math.max(...step)).toBeLessThan(0.12);
       expect(Math.max(...now) - Math.min(...now)).toBeGreaterThan(0.3);
       last = now;
     }
@@ -52,6 +54,35 @@ describe("a light that goes through colours (roadmap 95.1)", () => {
     expect(at({ colors: "nonsense", color: "#abcdef" }, 3)).toBe("#abcdef"));
 });
 
+describe("a light that drifts (roadmap 95.3)", () => {
+  const lamp = resolveLight({ type: "point", x: 300, y: 200, drift: 40 });
+  const places = Array.from({ length: 200 }, (_, i) => animateLight(lamp, i) as typeof lamp);
+
+  it("keeps near its place, and gets about", () => {
+    const xs = places.map((l) => ("x" in l ? l.x - 300 : 0));
+    expect(Math.max(...xs.map(Math.abs))).toBeLessThanOrEqual(40);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(40);
+    // Slowly: never more than a few px a second.
+    for (const [i, x] of xs.entries())
+      if (i) expect(Math.abs(x - (xs[i - 1] ?? 0))).toBeLessThan(15);
+  });
+
+  it("takes both ends of a tube along, and leaves a sun alone", () => {
+    const tube = resolveLight({ type: "tube", x1: 0, x2: 100, y1: 0, y2: 0, drift: 40 });
+    const at = animateLight(tube, 5) as TubeLight;
+    expect(at.x2 - at.x1).toBeCloseTo(100);
+    expect(at.x1).not.toBe(0);
+    const sun = resolveLight({ type: "directional", drift: 40 });
+    expect(animateLight(sun, 5)).toEqual(sun);
+  });
+
+  it("holds still under reduced motion", () => {
+    expect(isAnimated(lamp)).toBe(true);
+    const [still] = adaptLights([lamp], { moreContrast: false, reducedMotion: true });
+    expect(still && isAnimated(still)).toBe(false);
+  });
+});
+
 describe("an element's live colours (roadmap 95.2)", () => {
   const hex = (raw: string, ms: number) =>
     huesAt(huesOf(raw) as NonNullable<ReturnType<typeof huesOf>>, ms).map((c) =>
@@ -69,6 +100,16 @@ describe("an element's live colours (roadmap 95.2)", () => {
     expect(huesOf("#f00, #00f 0.1")).toMatchObject({ period: 1000 });
     expect(huesOf("nonsense")).toBeNull();
     expect(huesOf("")).toBeNull();
+  });
+
+  it("goes from a colour to its opposite without a grey step", () => {
+    for (let ms = 0; ms <= 5000; ms += 250) {
+      const [c] = huesAt(huesOf("#2fb8ff, #ffa04a 10") as Hues, ms);
+      expect(Math.max(...c) - Math.min(...c)).toBeGreaterThan(0.3);
+    }
+    // To white and back there is less and less of it.
+    const [pale] = huesAt(huesOf("#2fb8ff, #ffffff 10") as Hues, 4500);
+    expect(Math.max(...pale) - Math.min(...pale)).toBeLessThan(0.15);
   });
 
   it("the right edge has the colour the left one had", () => {

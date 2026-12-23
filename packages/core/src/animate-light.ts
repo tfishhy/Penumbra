@@ -56,12 +56,25 @@ function stopsOf(colors: string): Triple[] {
   return stops;
 }
 
+/** Less colour than this, in OKLab, is a white or a grey. */
+const PALE = 0.02;
+
 /** The colour `turn` rounds (0..1 is one) into `stops`, the last going over into the first. */
 function colourAt(stops: readonly Triple[], turn: number): Triple {
   const at = (turn - Math.floor(turn)) * stops.length;
   const i = Math.floor(at) % stops.length;
   const [a, b] = [stops[i] as Triple, stops[(i + 1) % stops.length] as Triple];
-  return fromLab(a.map((v, k) => v + ((b[k] as number) - v) * (at - Math.floor(at))) as Triple);
+  const t = at - Math.floor(at);
+  // Round the colour wheel, the short way, and not straight across: between a blue
+  // and an orange lies a grey, which no light is on its way from one to the other.
+  const [from, to] = [Math.hypot(a[1], a[2]), Math.hypot(b[1], b[2])];
+  let hue = Math.atan2(a[2], a[1]);
+  const next = Math.atan2(b[2], b[1]);
+  // (White has no hue: it takes the other's.)
+  if (from < PALE) hue = next;
+  else if (to >= PALE) hue += Math.atan2(Math.sin(next - hue), Math.cos(next - hue)) * t;
+  const chroma = from + (to - from) * t;
+  return fromLab([a[0] + (b[0] - a[0]) * t, chroma * Math.cos(hue), chroma * Math.sin(hue)]);
 }
 
 /** How far the far end of what has two is behind its near one, in rounds. */
@@ -75,19 +88,28 @@ export interface Hues {
   period: number;
 }
 
-/** "rainbow 8", "#ff4fd8, #2fb8ff": colours, then the seconds of a round. Null: none. */
-export function huesOf(raw: string): Hues | null {
+/** The same as a light says it. */
+export function saidIn(raw: string): { colors: string; colorsPeriod: number } {
   const [, colors = "", seconds] = /^(.*?)(?:\s+(\d*\.?\d+)s?)?\s*$/s.exec(raw) ?? [];
-  const stops = stopsOf(colors);
-  return stops.length
-    ? { raw, stops, period: Math.max(Number(seconds ?? 12), PERIOD_LEAST) * 1000 }
-    : null;
+  return { colors, colorsPeriod: Number(seconds ?? 12) };
 }
 
+/** "rainbow 8", "#ff4fd8, #2fb8ff": colours, then the seconds of a round. Null: none. */
+export function huesOf(raw: string): Hues | null {
+  const { colors, colorsPeriod } = saidIn(raw);
+  const stops = stopsOf(colors);
+  return stops.length ? { raw, stops, period: Math.max(colorsPeriod, PERIOD_LEAST) * 1000 } : null;
+}
+
+/** What they show `turn` rounds in. */
+export const hueShown = ({ stops }: Hues, turn: number): Triple => colourAt(stops, turn);
+/** How far the far end is behind the near one, in rounds. */
+export const lagOf = ({ stops }: Hues): number => lag(stops);
+
 /** Its left and its right edge's colour at `ms`. */
-export const huesAt = ({ stops, period }: Hues, ms: number): [Triple, Triple] => [
-  colourAt(stops, ms / period),
-  colourAt(stops, ms / period - lag(stops)),
+export const huesAt = (hues: Hues, ms: number): [Triple, Triple] => [
+  hueShown(hues, ms / hues.period),
+  hueShown(hues, ms / hues.period - lagOf(hues)),
 ];
 
 /**
@@ -103,6 +125,30 @@ function coloured(light: Light, t: number): Light {
   if (light.type !== "tube" && light.type !== "area" && light.type !== "beam")
     return { ...light, color };
   return { ...light, color, colorEnd: hexOf(colourAt(stops, turn - lag(stops))) };
+}
+
+/**
+ * A light that wanders round its place, up to `by` px each way: two slow
+ * waves that never meet again the same (23 to 41 s each), begun at a moment of
+ * the light's own, so that no two go together.
+ */
+function drifted(light: Light, by: number, t: number): Light {
+  const at = light as { x?: number; y?: number; x1?: number; y1?: number };
+  const own = (at.x ?? at.x1 ?? 0) * 0.011 + (at.y ?? at.y1 ?? 0) * 0.017;
+  const wave = (a: number, b: number) =>
+    by *
+    (0.6 * Math.sin((t / a) * 2 * Math.PI + own) + 0.4 * Math.sin((t / b) * 2 * Math.PI + 2 * own));
+  const [dx, dy] = [wave(23, 37), wave(29, 41)];
+  if (light.type === "tube")
+    return {
+      ...light,
+      x1: light.x1 + dx,
+      y1: light.y1 + dy,
+      x2: light.x2 + dx,
+      y2: light.y2 + dy,
+    };
+  // (A light with no place, a sun or an edge's bar, has nowhere to go.)
+  return "x" in light ? { ...light, x: light.x + dx, y: light.y + dy } : light;
 }
 
 /**
@@ -123,6 +169,7 @@ export function animateLight(light: Light, t: number): Light {
     light = { ...light, pattern: { ...light.pattern, phase: t * motion } };
   }
   if (light.colors) light = coloured(light, t);
+  if (light.drift) light = drifted(light, light.drift, t);
   const chase = chaseOf(light);
   if (chase > 0 && light.type === "tube") light = { ...light, chasePhase: (t / chase) % 1 };
   if (hasDust(light) && light.dustPhase === undefined) {

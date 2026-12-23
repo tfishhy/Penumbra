@@ -25,7 +25,7 @@ describe("adaptLights", () => {
   it("stills flickering and pulsing lights for reduced motion", () => {
     const candle = { ...resolveLight({ type: "point" }), flicker: 0.5, pulse: 0.3 };
     expect(adaptLights([candle], { ...none, reducedMotion: true })).toEqual([
-      { ...candle, flicker: 0, pulse: 0 },
+      { ...candle, flicker: 0, pulse: 0, drift: 0 },
     ]);
     expect(adaptLights([candle], none)).toEqual([candle]);
   });

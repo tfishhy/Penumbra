@@ -172,11 +172,25 @@ export const loadBeams = async (): Promise<void> => {
   beams = await import("./beam-image.ts");
 };
 
+/** Colours that move by themselves (css-live.ts), loaded with the first light that has them. */
+let live: typeof import("./css-live.ts") | undefined;
+/** A light and the property its colour is in. */
+type LiveLight = Light & { live?: import("./css-live.ts").Live };
+const HAS_ENDS = /tube|area|beam/;
+/** A light in its moving colour, `behind` of the way to its far end. */
+const moving = (l: Light, behind: number): LiveLight => {
+  const raw = `${l.colors} ${l.colorsPeriod ?? 12}`;
+  const colour = live?.liveColour(raw, HAS_ENDS.test(l.type) ? behind : 0, true);
+  return colour ? { ...l, live: colour } : l;
+};
+
 /**
  * A light of two colours in the one between them: here a light's colour is
  * worked out once, not for each pixel. Mixed as light (see ends.wgsl).
  */
 const oneColor = (l: Light): Light => {
+  // (Of colours that flow along it, the one in its middle.)
+  if (l.colors && live) return moving(l, 0.5);
   const [a, b] = [parseColor(l.color), parseColor(endOf(l))];
   if (!a || !b) return l;
   const mean = a.map((v, i) => Math.round(255 * Math.sqrt((v * v + (b[i] ?? v) ** 2) / 2)));
@@ -903,14 +917,15 @@ export function nightLayer(
 
 /** A tube that goes from one colour to another as two of one each; others as `oneColor`. */
 const halvesOf = (l: Light): Light[] => {
-  const end = endOf(l);
+  const end = l.colors && live ? l.color : endOf(l);
   if (l.type !== "tube" || !end) return [oneColor(l)];
   const [x, y] = [(l.x1 + l.x2) / 2, (l.y1 + l.y2) / 2];
   const { colorEnd: _, ...one } = l;
-  return [
+  const halves = [
     { ...one, x2: x, y2: y },
     { ...one, x1: x, y1: y, color: end },
   ];
+  return l.colors && live ? halves.map((half, i) => moving(half, i ? 0.8 : 0.2)) : halves;
 };
 const hasGlare = (l: Light) =>
   l.type !== "ambient" && l.type !== "directional" && (l.glare ?? 0) > 0;
@@ -929,6 +944,8 @@ interface PoolShape {
   color: readonly [number, number, number];
   /** The gradient, each stop painted for its E. */
   make: (paint: Paint) => string;
+  /** Its colour, if that moves. */
+  live?: LiveLight["live"];
   /** The light, if it is a beam. */
   beam?: BeamLight;
   /** One that lights only so far to each side: what is beside it is in its shadow. */
@@ -1030,6 +1047,7 @@ function poolShapes(
       rgb: `${round(r * 255)} ${round(g * 255)} ${round(b * 255)}`,
       color: [r, g, b],
       make,
+      ...((l as LiveLight).live && { live: (l as LiveLight).live }),
       ...(l.type === "beam" && { beam: l, cut: { light: l, make } }),
       ...(l.type === "spot" && cone && { cut: { light: l, make: cone } }),
     });
@@ -1295,6 +1313,7 @@ const TINT_CUTS_MAX = 48;
 /** Whether a light's colour tints the page (its saturation is above 1 %). */
 export function tints(l: Light): boolean {
   if (!(l.intensity > 0)) return false;
+  if (l.colors) return true;
   const [r, g, b] = parseColor(l.color) ?? [1, 1, 1];
   const peak = Math.max(r, g, b);
   return peak > 0 && 1 - Math.min(r, g, b) / peak > 0.01;
@@ -1436,6 +1455,10 @@ export function tintCuts(
   };
 }
 
+/** A colour ("r g b"), or one that moves, at an alpha of `a`. */
+const shade = (rgb: string, a: number, moves: LiveLight["live"]) =>
+  moves ? moves.shade(a) : `rgb(${rgb} / ${a3(a)})`;
+
 export function tintLayer(
   lights: readonly Light[],
   night: number,
@@ -1452,7 +1475,7 @@ export function tintLayer(
       const [r, g, b] = p.color;
       const peak = Math.max(r, g, b);
       if (!(peak > 0)) continue;
-      const saturation = 1 - Math.min(r, g, b) / peak;
+      const saturation = p.live?.saturation ?? 1 - Math.min(r, g, b) / peak;
       // At night a lamp's light is added to a dark page, white or not.
       const added = NIGHT_ADD * n * Math.min(dark, 1);
       if (saturation <= 0.01 && !(added > 0)) continue;
@@ -1461,7 +1484,7 @@ export function tintLayer(
       out.unshift(
         p.make((e) => {
           const lit = added * (1 - Math.exp(-NIGHT_GAIN * p.intensity * e));
-          return `rgb(${chroma} / ${a3(Math.min(k * e + lit, CSS_TINT_MAX))})`;
+          return shade(chroma, Math.min(k * e + lit, CSS_TINT_MAX), p.live);
         }),
       );
     }
@@ -1483,14 +1506,20 @@ export function tintLayer(
       ? 0
       : a3(NIGHT_ADD * n * Math.min(dark, 1) * (1 - Math.exp(-NIGHT_GAIN * l.intensity)));
     if (moon > 0 && peak > 0) {
-      const light = `rgb(${[r, g, b].map((c) => round((c / peak) * 255)).join(" ")} / ${moon})`;
+      const light = shade(
+        [r, g, b].map((c) => round((c / peak) * 255)).join(" "),
+        moon,
+        (l as LiveLight).live,
+      );
       images.push(`linear-gradient(${light}, ${light})`);
     }
-    const saturation = peak > 0 ? 1 - Math.min(r, g, b) / peak : 0;
+    const own = (l as LiveLight).live;
+    const saturation = own?.saturation ?? (peak > 0 ? 1 - Math.min(r, g, b) / peak : 0);
     if (saturation <= 0.01) continue;
     const chroma = [r, g, b].map((c) => round((c / peak) * 255)).join(" ");
     const a = a3(Math.min(CSS_TINT_GAIN * l.intensity * saturation * (1 - n), CSS_TINT_MAX));
-    if (a > 0) images.push(`linear-gradient(rgb(${chroma} / ${a}), rgb(${chroma} / ${a}))`);
+    const veil = shade(chroma, a, own);
+    if (a > 0) images.push(`linear-gradient(${veil}, ${veil})`);
   }
   if (!images.length && !fixed.length) return "";
   // The mask (tintCuts): layers listed top to bottom are the kept boxes, the
@@ -1662,6 +1691,22 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       (error: unknown) => console.warn("penumbra: patterns failed to load", error),
     );
   };
+  // Colours that move (css-live.ts), the same.
+  let liveLoading = false;
+  const loadLive = () => {
+    if (liveLoading) return;
+    liveLoading = true;
+    import("./css-live.ts").then(
+      (m) => {
+        live = m;
+        if (!alive) return;
+        lights = given.map(oneColor);
+        moved = true; // what shines on the elements, too
+        schedule();
+      },
+      (error: unknown) => console.warn("penumbra: live colours failed to load", error),
+    );
+  };
   // Lights that glow where they hang (css-glare.ts), the same.
   let glares: ReturnType<typeof import("./css-glare.ts").createCssGlare> | null = null;
   let glaresLoading = false;
@@ -1765,6 +1810,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       .map((rule) => anchorRule(rule, place, options.zIndex))
       .join("\n");
     if (nightStyle.textContent !== text) nightStyle.textContent = text;
+    if (live) live.playLive(tintLayerEl, tint);
+    else if (tinted.some((l) => l.colors)) loadLive();
     if (text && !nightStyle.isConnected) document.head.append(nightStyle);
     const patterned = lights.some(hasPattern);
     if (patterns)
@@ -1779,6 +1826,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
           poolShapes([light], view, null, Math.min(night, 1))[0]?.make(
             (e) => `rgb(0 0 0 / ${a3(e)})`,
           ),
+        Math.min(pageDark, 1),
       );
     else if (patterned) loadPatterns();
     const glows = lights.some(hasGlare);
@@ -1787,6 +1835,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
         given,
         pointer && { x: pointer.x + page.scrollX, y: pointer.y + page.scrollY },
         Math.round(options.zIndex ?? 2147483647),
+        live,
       );
     else if (glows) loadGlares();
     if ((text || patterned || glows) && !anchored) {
@@ -1936,7 +1985,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   const paintTextures = () => {
     paintCuts();
     paintOutlines();
-    if (textures) textures.paint(lit, lights, floorTexture);
+    if (textures) textures.paint(lit, lights, floorTexture, live);
     else if (
       !texturesLoading &&
       (floorTexture || lit.some((e) => e.texture || (e.shine && lampsOn)))

@@ -102,6 +102,9 @@ export interface Shine {
   colour?: string;
 }
 
+/** A light whose colour moves by itself: what paints it (css-live.ts). */
+type Moving = Light & { live?: { shade(a: number): string } | undefined };
+
 /** Where across a sheen its brightness is given, as shares of its radius. */
 const SHEEN_STOPS = [0, 0.15, 0.3, 0.45, 0.6, 0.8, 1];
 /** Less of one than this isn't seen, and isn't drawn. */
@@ -164,10 +167,14 @@ export function sheenOf(
     const rgb = (parseColor(l.color) ?? [1, 1, 1]).map((v, i) =>
       Math.round(255 * v * (own ? (1 + (own[i] ?? 1)) / 2 : 1)),
     );
+    const moves = (l as Moving).live;
     const full = thick + hi;
     const stops = SHEEN_STOPS.map((t) => {
       const a = Math.round(at(t * hi) * 500) / 500;
-      return [`rgb(${rgb.join(" ")} / ${a})`, (thick + t * hi) / full] as const;
+      return [
+        moves ? moves.shade(a) : `rgb(${rgb.join(" ")} / ${a})`,
+        (thick + t * hi) / full,
+      ] as const;
     });
     const px = (v: number) => `${Math.round(v)}px`;
     const round = (px0: number, py0: number) =>
@@ -367,9 +374,15 @@ export function createCssTextures() {
   // Elements with a picture or a gradient of their own keep it, and no grain.
   const own = new WeakSet<HTMLElement>();
   let marked = new Set<HTMLElement>();
+  let playing: typeof import("./css-live.ts") | undefined;
   return {
     /** Draws every element's texture for the lights as they are. */
-    paint(all: readonly Textured[], lights: readonly Light[], floor?: string) {
+    paint(
+      all: readonly Textured[],
+      lights: readonly Light[],
+      floor?: string,
+      live?: typeof import("./css-live.ts"),
+    ) {
       const rules = new Map<string, number>();
       const now = new Set<HTMLElement>();
       // The page's own (SceneOptions.floor) goes where its colour is: on
@@ -402,8 +415,14 @@ export function createCssTextures() {
         const id = String(rules.get(image));
         if (el.getAttribute(MARK) !== id) el.setAttribute(MARK, id);
         now.add(el);
+        live?.playLive(el, sheen.join(), true, "shine");
       }
-      for (const el of marked) if (!now.has(el)) el.removeAttribute(MARK);
+      for (const el of marked)
+        if (!now.has(el)) {
+          el.removeAttribute(MARK);
+          live?.playLive(el, "", true, "shine");
+        }
+      playing = live;
       marked = now;
       // In the fallback's layer, where !important goes over a `background`
       // of the page's that names a colour alone and so clears the image.
@@ -432,7 +451,10 @@ export function createCssTextures() {
       if (!style.isConnected) document.head.append(style);
     },
     destroy() {
-      for (const el of marked) el.removeAttribute(MARK);
+      for (const el of marked) {
+        el.removeAttribute(MARK);
+        playing?.playLive(el, "", true, "shine");
+      }
       style.remove();
     },
   };

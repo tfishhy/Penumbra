@@ -242,6 +242,57 @@ The one card of several that matters. A light runs round its edge and over the p
 
 ![Card with a light round it, in a light and a dark theme](images/lamps/lit-edge.png)
 
+## Box that is listening
+
+The place to type a question. Colours flow slowly round its edge and over the page beside it: it is awake, and waits.
+
+```html
+<form class="ask" data-depth="12" data-light="#2fb8ff"
+  data-light-colors="#2fb8ff, #7a5cff, #ff6fa8, #7a5cff 16" data-glare="0.7 34">
+  <label for="ask">Ask about your garden</label>
+  <input id="ask" name="q" placeholder="Why are the leaves yellow?" autocomplete="off">
+  <button type="submit" data-depth="4" data-depth-hover="8" data-depth-press="1">Ask</button>
+</form>
+```
+
+```css
+.ask {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px 14px;
+  max-width: 460px;
+  padding: 22px 24px;
+  border-radius: 22px;
+  background: light-dark(#fff, #1b1c25);
+  color: light-dark(#23232b, #ececf2);
+  font: 16px/1.5 system-ui, sans-serif;
+}
+.ask label {
+  grid-column: 1 / -1;
+  font-weight: 600;
+}
+.ask input {
+  min-width: 0;
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 1px solid light-dark(#8a8a96, #80808e);
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.ask button {
+  padding: 10px 20px;
+  border: 0;
+  border-radius: 12px;
+  background: light-dark(#23232b, #ececf2);
+  color: light-dark(#fff, #1b1c25);
+  font: inherit;
+  font-weight: 600;
+}
+```
+
+![Box that is listening, in a light and a dark theme](images/lamps/ask.png)
+
 ## Cards that light up
 
 A row of choices. The one you are on, with the pointer or the keyboard, lights its neighbours.

@@ -39,10 +39,12 @@ fn glareAt(l: Light, index: u32, p: vec2f, lp: vec2f, top: i32) -> Glare {
   let owner = lightOwner(index);
   var letters = -1.0; // how much the letters glow at p; < 0: not letters
   if (owner >= 0) {
-    // A glowing element glows from its outline, round corners and all.
+    // A glowing element glows from its outline, round corners and all: out
+    // over the page, and in over what stands on it. (Level inside, a button on a
+    // glowing card lay under all of the rim's light, and its label was gone.)
     let s = slab(u32(owner));
     let local = toLocal(s, p - slabCenter(s));
-    let sd = max(sdRoundedBox(local, s.rect.zw, cornerRadius(s, local)), 0.0);
+    let sd = sdRoundedBox(local, s.rect.zw, cornerRadius(s, local));
     r2 = sd * sd;
     if (FRAME && s.mask >= 0) {
       let line = vec2f(max(abs(local.x) - max(s.rect.z - s.rect.w, 0.0), 0.0), local.y);
@@ -67,5 +69,9 @@ fn glareAt(l: Light, index: u32, p: vec2f, lp: vec2f, top: i32) -> Glare {
   // would be a ring brighter than what glows.
   let source = select(l.color.rgb + GLARE_WHITE, 0.7 * l.color.rgb, owner >= 0);
   let far = select(1.0, LETTER_HALO, letters >= 0.0);
-  return Glare(g * core * source, g * GLARE_HALO * far * halo * deep);
+  // What stands higher than a glowing element is in front of its edge: a badge
+  // on the corner of a card hides that, and has only the halo over it, which
+  // is in the eye. (Under the core as well, its number was gone.)
+  let hidden = owner >= 0 && top >= 0 && slab(u32(top)).params.y > slab(u32(max(owner, 0))).params.y;
+  return Glare(select(g * core, 0.0, hidden) * source, g * GLARE_HALO * far * halo * deep);
 }

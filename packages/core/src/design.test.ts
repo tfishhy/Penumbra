@@ -10,6 +10,7 @@ import {
   readableMarkup,
 } from "./design.ts";
 import { inHue } from "./design-accent.ts";
+import { hueOf } from "./design-critique.ts";
 import { MAX_LIGHTS, resolveLight } from "./light.ts";
 import { MATERIAL_NAMES, parseColor } from "./material.ts";
 
@@ -83,7 +84,8 @@ describe("directions", () => {
         c.options.lights?.forEach((l, i) => {
           const was = plain.options.lights?.[i];
           // The colour is all that changes, and where it does it is the accent's.
-          expect({ ...l, color: 0 }).toEqual({ ...was, color: 0 });
+          // (And the first of those it goes through.)
+          expect({ ...l, color: 0, colors: 0 }).toEqual({ ...was, color: 0, colors: 0 });
           if (l.color !== was?.color) expect(apart(l.color ?? "", accent)).toBeLessThan(4);
           if (chosen.includes(i)) expect(l.color).not.toBe(was?.color);
           else if (l.type !== "ambient") expect(l.color).toBe(was?.color); // daylight, a flame
@@ -192,6 +194,46 @@ describe("moves", () => {
     const neon = (delay: number) => ({ type: "tube", startUp: "neon", delay }) as const;
     expect(rules({ lights: [neon(0), neon(400), { type: "ambient" }] })).toContain("strobe");
     expect(rules({ lights: [neon(0), neon(1200), { type: "ambient" }] })).not.toContain("strobe");
+  });
+
+  it("alive sends one light through the hues beside its own, slowly", () => {
+    const rig: DesignOptions = {
+      lights: [
+        { type: "directional", strength: 0.5 },
+        { type: "point", x: 10, y: 20, strength: 0.3, color: "#ff8a3c" },
+        { type: "ambient" },
+      ],
+    };
+    const { lights } = applyMoves(rig, ["alive"]);
+    expect(lights?.map((l) => !!l.colors)).toEqual([false, true, false]);
+    expect(lights?.[1]).toMatchObject({ colorsPeriod: 24, drift: 24 });
+    const hues = (lights?.[1]?.colors ?? "").split(", ").map((c) => Math.round(hueOf(c).hue));
+    expect(hues).toEqual([24, 69, 24, 349]);
+    // Once is enough, and the critique has nothing against it.
+    expect(applyMoves(rig, ["alive", "alive"])).toEqual(applyMoves(rig, ["alive"]));
+    expect(rules(applyMoves(rig, ["alive"]))).toEqual([]);
+    expect(applyMoves(rig, ["alive", "distill"]).lights).toHaveLength(2);
+  });
+
+  it("takes lights that change together for one, and warns of quick ones", () => {
+    const pool = (x: number, colorsPeriod: number) =>
+      ({ type: "point", x, y: 0, strength: 0.2, colors: "rainbow", colorsPeriod }) as const;
+    const sky = { type: "ambient", strength: 0.5 } as const;
+    expect(rules({ lights: [pool(0, 20), pool(900, 20), sky] })).not.toContain("restless");
+    expect(rules({ lights: [pool(0, 20), pool(900, 9), sky] })).toContain("restless");
+    expect(rules({ lights: [pool(0, 20), sky] })).not.toContain("disco");
+    expect(rules({ lights: [pool(0, 2), sky] })).toContain("disco");
+  });
+
+  it("an accent stays in a light that goes through colours", () => {
+    const made = composeDirection("northern-lights", {
+      width: 1280,
+      height: 800,
+      accent: "#ff8a3c",
+    });
+    const [first] = made?.options.lights ?? [];
+    expect(first?.colors?.startsWith(`${first.color}, `)).toBe(true);
+    expect(hueOf(first?.color ?? "").hue).toBeCloseTo(24, -1);
   });
 
   it("distill keeps the key and one sky", () => {

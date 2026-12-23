@@ -11,7 +11,7 @@
  */
 import type { DesignOptions } from "./design-directions.ts";
 import { type Light, type LightInput, resolveLight } from "./light.ts";
-import { parseColor } from "./material.ts";
+import { hexColor, parseColor } from "./material.ts";
 import { PATTERN_SIZE, patternDistance } from "./pack-extras.ts";
 
 export interface Move {
@@ -70,6 +70,17 @@ function mix(color: string, toward: string, t: number): string {
         .padStart(2, "0"),
     )
     .join("")}`;
+}
+
+/** A colour with its hue turned by so many degrees, as light and as strong as it was (HSL). */
+function turnHue(color: string, by: number): string {
+  const c = parseColor(color) ?? [1, 1, 1];
+  const [hi, lo] = [Math.max(...c), Math.min(...c)];
+  const d = hi - lo;
+  const [r, g, b] = c;
+  const sixth = !d ? 0 : hi === r ? (g - b) / d : hi === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  const h = sixth + by / 60;
+  return hexColor([0, 4, 2].map((k) => lo + d * clamp(Math.abs(((h + k + 12) % 6) - 3) - 1, 0, 1)));
 }
 
 /** Shift a light's colour: by kelvin where it is given that way, else by mixing. */
@@ -162,6 +173,7 @@ export const MOVES: readonly Move[] = [
               strength: r2(l.strength * 0.7),
               intensity: r2(l.intensity * 0.8),
               ...lower(l, 1.25),
+              ...(l.colors ? { colorsPeriod: Math.round((l.colorsPeriod ?? 12) * 1.5) } : {}),
               ...(l.haze ? { haze: r2(l.haze * 0.5) } : {}),
               ...(l.glare ? { glare: r2(l.glare * 0.5) } : {}),
             },
@@ -246,6 +258,36 @@ export const MOVES: readonly Move[] = [
     },
   },
   {
+    id: "alive",
+    says: "It holds too still: one light goes slowly through the colours next to its own.",
+    apply: (o) => {
+      const full = lightsOf(o);
+      if (full.some((l) => l.colors)) return o; // it is
+      // The most colourful light that has a place, else the key.
+      const colour = (l: Light) => {
+        const c = parseColor(l.color) ?? [1, 1, 1];
+        return Math.max(...c) - Math.min(...c);
+      };
+      const placed = full.filter((l) => "x" in l || l.type === "tube");
+      const [chosen = keyLight(full)] = placed.sort(
+        (a, b) => colour(b) - colour(a) || weight(b) - weight(a),
+      );
+      let i = -1;
+      return edit(o, () => {
+        const l = full[++i] as Light;
+        if (l !== chosen) return {};
+        // (A light by its temperature has that for a colour, resolved.)
+        const [own, near, far] = [0, 45, -35].map((by) => turnHue(l.color, by));
+        const white = colour(l) < 0.08;
+        return {
+          colors: white ? "#ffe2c0, #ffffff, #cfe0ff" : `${own}, ${near}, ${own}, ${far}`,
+          colorsPeriod: 24,
+          ...("x" in l && { drift: 24 }),
+        };
+      });
+    },
+  },
+  {
     id: "distill",
     says: "Busy: keep the key light and the sky, drop everything else.",
     apply: (o) => {
@@ -268,6 +310,7 @@ export const MOVES: readonly Move[] = [
             haze: _h,
             glare: _g,
             pulse: _p,
+            drift: _w,
             flicker: _f,
             startUp: _s,
             delay: _t,

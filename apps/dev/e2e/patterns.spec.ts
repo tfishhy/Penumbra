@@ -143,3 +143,43 @@ test("without WebGPU blinds fall where they do with it, and stay there on a scro
   const after = await mark();
   expect(before.filter((b, i) => b !== after[i]).length).toBeLessThan(12);
 });
+
+// Roadmap 94.5: the gaps were half again as dark without WebGPU, over light text.
+test("on a dark page the gaps are as dark without WebGPU as with it", async ({ page }) => {
+  const darkest = async (query: string, night: number) => {
+    await waitForScene(page, `/lab.html?light=sun&theme=dark&haze=0${query}`);
+    await page.evaluate((night) => {
+      const stage = document.querySelector<HTMLElement>(".stage");
+      // White on the page, for what is left of light text.
+      if (stage)
+        stage.innerHTML = `<p style="position:absolute;left:0;top:0;width:100%;height:700px;margin:0;background:#fff"></p>`;
+      const { penumbra } = window as unknown as {
+        penumbra: { setLights(l: object[]): void; setNight(n: number): void };
+      };
+      const pattern = { shape: "blinds", size: 80, distance: 200 };
+      penumbra.setLights([
+        { type: "directional", elevation: 45, softness: 0.02, strength: 0.6, pattern },
+        { type: "ambient", strength: 0.25 },
+      ]);
+      penumbra.setNight(night);
+    }, night);
+    const column = Array.from({ length: 80 }, (_, i): [number, number] => [150, 200 + 2 * i]);
+    let last = -1;
+    // (Until the pattern's code or shader is here, and nothing changes any more.)
+    await expect
+      .poll(async () => {
+        const l = (await samplePixels(page, column)).map(([r, g, b]) => (r + g + b) / 3);
+        const now = Math.min(...l);
+        const done = now === last && Math.max(...l) - now > 20;
+        last = now;
+        return done;
+      })
+      .toBe(true);
+    return last;
+  };
+  for (const night of [0, 0.7]) {
+    const [css, gpu] = [await darkest("&renderer=css", night), await darkest("", night)];
+    test.info().annotations.push({ type: `night ${night}`, description: `${css} ${gpu}` });
+    expect(Math.abs(css - gpu)).toBeLessThan(16);
+  }
+});

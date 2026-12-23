@@ -102,7 +102,7 @@ import { lightFromCss } from "penumbra-light/css";
 lightFromCss(scene);
 ```
 
-For the lights, you can also start from a preset: `studio`, `desk-lamp`, `sunset`, `neon-night`, `overcast` or `gallery`.
+For the lights, you can also start from a preset: `studio`, `desk-lamp`, `sunset`, `neon-night`, `overcast`, `gallery` or `aurora`.
 
 React, Vue and Svelte each have bindings ([frameworks](docs/frameworks.md)). In plain HTML, wrap the page in `<penumbra-scene>`.
 

@@ -17,6 +17,9 @@ import {
 import { chaseOf, type Light, resolveLight } from "./light.ts";
 import { parseColor } from "./material.ts";
 
+/** A round of live colours quicker than this, s, is a disco. */
+export const LIVE_LEAST = 4;
+
 export interface SceneFinding {
   rule: string;
   priority: 0 | 1 | 2 | 3;
@@ -171,12 +174,24 @@ export function critiqueScene(options: DesignOptions): SceneFinding[] {
       (l.pattern?.motion ?? 0) > 0 ||
       (l.dust ?? 0) > 0,
   );
-  if (moving.length > 1)
+  // Lights that go through colours, or drift, in one time are one live gradient.
+  const live = lights.filter((l) => (l.colors || l.drift) && !moving.includes(l));
+  const tempos = new Set(live.map((l) => (l.colors ? (l.colorsPeriod ?? 12) : 0)));
+  const movers = moving.length + tempos.size;
+  if (movers > 1)
     out.push({
       rule: "restless",
       priority: 2,
-      message: `${moving.length} lights move on their own: the eye has nowhere to rest and the page never goes idle.`,
+      message: `${movers} lights move on their own: the eye has nowhere to rest and the page never goes idle.`,
       fix: "Let one light move and hold the rest still.",
+    });
+  const quick = lights.find((l) => l.colors && (l.colorsPeriod ?? 12) < LIVE_LEAST);
+  if (quick)
+    out.push({
+      rule: "disco",
+      priority: 1,
+      message: `A light goes through its colours in ${quick.colorsPeriod} s: the page changes colour under the words while they are read.`,
+      fix: "Give it a colorsPeriod of 10 or more; 20 to 30 behind text.",
     });
   if (lights.some((l) => (l.flicker ?? 0) > 0.6))
     out.push({

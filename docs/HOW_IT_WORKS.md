@@ -559,3 +559,15 @@ A box is lit by a formula: how far a point is from a rounded rectangle. CSS can 
 **A pattern without WebGPU.** The engine asks at each point of the page where on the sheet its light came through: under a sun `q = p − step · d` for a sheet `d` px up, under a lamp at `l`, `h` up, `q = p + (l − p) · d / h`. CSS works the other way round, it lays things down, so the formula is turned round: `p = (q − l · k) / (1 − k)` with `k = d / h`. That is a matrix, and a matrix is a CSS `transform`. One small tile of the pattern is drawn once and repeated on the sheet as its mask, and the transform does the rest: the shift, the turn, and the enlargement under a lamp. The sheet covers only what is on screen and a little more, and starts a whole number of tiles from its own beginning, so when it moves along with a scroll the slats stay where they are.
 
 **Night without WebGPU.** Both renderers use one curve now: light `E` makes a dark room `1 − e^(−2E)` bright. The dark is a layer over the page, as opaque as the sky and a moon leave it, and each lamp takes it off again where its light lands, by the same curve.
+
+## Colour that moves (Phase 95)
+
+**Between two colours.** Mixing the numbers a screen is sent gives a muddy middle, so the mixing is done in OKLab, where equal steps look equal: `L` is lightness, and `(a, b)` a place on the colour wheel. In a straight line from blue to orange lies grey, the middle of the wheel. A light on its way from one to the other is never grey, so the way goes round the wheel instead: the hue `h = atan2(b, a)` turns the shorter way, and the chroma `√(a² + b²)` goes evenly from one's to the other's.
+
+**A gradient along a light** is one moment in time and another. The near end has the colour of time `t`, the far end that of `t − lag`, and the shader already mixes a light's two ends by how near each is. So nothing is new on the GPU: two colours change, 30 times a second.
+
+**Without WebGPU** a colour is a custom property that the browser knows to be a colour (`@property`). The gradients and the halos name it, and an animation changes it. Left to run, an animation has the browser work out styles 60 times a second for a colour that hardly moves. So it stands still, and one timer sets the time of all of them, 12 times a second: 12 ms of style work a second and not 54.
+
+**Drift.** A lamp's place is moved by two sines with periods that have no common multiple in sight (23 and 37 s across, 29 and 41 s down), so it never seems to repeat. Where it starts in them comes from its own position: no two lamps move together.
+
+**The glow of a card, on what stands on it.** A glare falls off with the distance from the outline, `e^(−d²/c²)`. Inside of the outline that distance was taken for 0, which put a button on a glowing card under all of the rim's light. It counts inwards now as well.

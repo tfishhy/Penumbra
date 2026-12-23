@@ -14,6 +14,7 @@ import {
   skyShadow,
 } from "./light.ts";
 import type { PenumbraLightElement } from "./light-element.ts";
+import { clamp01 } from "./material.ts";
 import type { OverlayOptions } from "./overlay.ts";
 import { type PresetName, presetLights } from "./presets.ts";
 import type { Quality } from "./quality.ts";
@@ -60,7 +61,7 @@ export interface SceneOptions extends OverlayOptions {
   lights?: readonly LightInput[];
   /**
    * A tuned lighting rig by name (see presets.ts): "studio", "desk-lamp",
-   * "sunset", "neon-night", "overcast" or "gallery". Placed for the
+   * "sunset", "neon-night", "overcast", "gallery" or "aurora". Placed for the
    * viewport at creation. Ignored if `lights` is given. A preset may imply
    * a theme (neon-night is dark) unless `theme` is given.
    */
@@ -351,7 +352,7 @@ export function createScene(options: SceneOptions = {}): Scene {
     // default sun left `night` with almost nothing to show (night 0.7 barely
     // dimmed the page). Lights the page gives itself are left as given.
     const defaults = (): Light[] => {
-      const set = 1 - Math.min(Math.max(night, 0), 1);
+      const set = 1 - clamp01(night);
       const sun = resolveLight({ ...rig.sun, ...sunOverride, type: "directional" });
       return [
         {

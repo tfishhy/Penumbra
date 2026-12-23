@@ -346,3 +346,36 @@ test("a card CSS slants is lit in its slanted shape, and so is its shadow", asyn
   expect(past).toBeLessThan(6);
   expect(Math.abs(corner ?? 0)).toBeLessThan(6);
 });
+
+test("a card that goes on in the next column is a card in each, with the page between", async ({
+  page,
+}) => {
+  await waitForScene(page, "/lab.html?light=sun&theme=light&haze=0");
+  await drawn(page, () =>
+    page.evaluate(() => {
+      const stage = document.querySelector<HTMLElement>(".stage");
+      if (!stage) return;
+      stage.className = "";
+      stage.innerHTML = `<div style="position:absolute;left:100px;top:240px;width:640px;height:200px;columns:2;column-gap:80px;column-fill:auto"><div id="long" data-depth="12" style="height:360px;border-radius:20px;background:#fff"></div></div>`;
+    }),
+  );
+  await quiet(page);
+  const pieces = await page.evaluate(() =>
+    [...(document.querySelector("#long") as HTMLElement).getClientRects()].map((r) => [
+      r.right,
+      r.bottom,
+    ]),
+  );
+  expect(pieces).toHaveLength(2);
+  const [right = 0, bottom = 0] = pieces[0] ?? [];
+  const [shade, between, face, open] = await at(page, [
+    [right + 5, bottom - 40], // the first piece's shadow, in the gap
+    [right + 70, bottom - 40], // the page, past it
+    [right - 40, bottom - 40],
+    [40, bottom - 40],
+  ]);
+  test.info().annotations.push({ type: "gap", description: `${shade} ${between} ${face} ${open}` });
+  expect(shade).toBeLessThan(open - 20);
+  expect(Math.abs(between - open)).toBeLessThan(8);
+  expect(face).toBeGreaterThan(open);
+});

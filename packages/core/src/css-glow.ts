@@ -106,6 +106,21 @@ export function createCssGlow(root: Element, onChange: () => void = () => {}): C
   document.head.append(style);
   const starts = new Map<Lamp, ElementStart | null>();
 
+  // Colours that move by themselves, loaded with the first that has them.
+  let live: typeof import("./css-live.ts") | undefined;
+  let liveLoading = false;
+  const loadLive = () => {
+    if (liveLoading) return;
+    liveLoading = true;
+    import("./css-live.ts").then(
+      (m) => {
+        live = m;
+        if (style.isConnected) scan();
+      },
+      (error: unknown) => console.warn("penumbra: live colours failed to load", error),
+    );
+  };
+
   let parts: Components | undefined;
   let sheet: CSSStyleSheet | undefined;
   const looked = new Set<ShadowRoot>();
@@ -123,10 +138,14 @@ export function createCssGlow(root: Element, onChange: () => void = () => {}): C
       if (!now.has(el)) {
         start?.stop();
         el.style.removeProperty(HALO);
+        live?.playLive(el, "");
         starts.delete(el);
       }
     for (const el of now) {
       const { light, backlight, lightHover, lightSwitch, glare, emission, depthShape } = el.dataset;
+      // (Held still, one that says its own colour has that.)
+      const hues = el.dataset.lightColors;
+      if (hues && !live) loadLive();
       const lightStart = still ? undefined : el.dataset.lightStart;
       const value = light ?? backlight ?? lightHover ?? "";
       const colors = colorsIn(value);
@@ -134,8 +153,13 @@ export function createCssGlow(root: Element, onChange: () => void = () => {}): C
         colors.push(
           emission || getComputedStyle(parts?.boxOf(el as HTMLElement) ?? el).backgroundColor,
         );
+      const flows = hues && !(still && (light || backlight)) ? live : undefined;
+      const moving = [0, el.dataset.lightChase && !still ? 0 : 1].flatMap((behind) => {
+        const colour = flows?.liveColour(hues ?? "", behind);
+        return colour ? `var(${colour.name})` : [];
+      });
       const halo = haloOf(
-        colors,
+        moving.length ? moving : colors,
         glare?.trim() ? glare.trim().split(/\s+/).map(Number) : [],
         depthShape === "text"
           ? "letters"
@@ -146,6 +170,7 @@ export function createCssGlow(root: Element, onChange: () => void = () => {}): C
               : "box",
       );
       if (el.style.getPropertyValue(HALO) !== halo) el.style.setProperty(HALO, halo);
+      live?.playLive(el, halo, !still);
       const was = starts.get(el);
       const raw = lightSwitch === undefined ? lightStart : `${lightStart} ${lightSwitch}`;
       if (was?.raw === raw && starts.has(el)) continue;
@@ -180,6 +205,8 @@ export function createCssGlow(root: Element, onChange: () => void = () => {}): C
       "data-light-hover",
       "data-light-start",
       "data-light-switch",
+      "data-light-chase",
+      "data-light-colors",
       "data-glare",
       "data-emission",
     ],
@@ -209,8 +236,10 @@ export function createCssGlow(root: Element, onChange: () => void = () => {}): C
         const shaped = depthShape === "text" || isShape(el);
         const grow = shaped ? 0 : 0.17;
         // The light the engine makes of it, in the page's px.
-        lights.push(
-          elementLight({
+        const { lightColors } = el.dataset;
+        const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        lights.push({
+          ...elementLight({
             // (Its pool is an ellipse here: one that takes in most of the box.
             // A shape shines from its middle, as with WebGPU.)
             x: r.left + window.scrollX - grow * r.width,
@@ -224,7 +253,8 @@ export function createCssGlow(root: Element, onChange: () => void = () => {}): C
             lightAmount: amount,
             ...(shaped && { mask: 0 }),
           }),
-        );
+          ...(lightColors && !still && live?.saidIn(lightColors)),
+        });
       }
       return { lights, changing };
     },
@@ -251,6 +281,7 @@ export function createCssGlow(root: Element, onChange: () => void = () => {}): C
         inner.adoptedStyleSheets = inner.adoptedStyleSheets.filter((s) => s !== sheet);
       for (const [el, start] of starts) {
         start?.stop();
+        live?.playLive(el, "");
         el.style.removeProperty(HALO);
       }
       starts.clear();

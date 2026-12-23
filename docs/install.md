@@ -26,7 +26,7 @@ The card now casts a soft shadow, and the button casts a smaller one onto the ca
 
 ## Pick a light
 
-A preset sets up the lights in one word: `studio`, `desk-lamp`, `sunset`, `neon-night`, `overcast` or `gallery`. To place lights yourself, pass them to `setLights`:
+A preset sets up the lights in one word: `studio`, `desk-lamp`, `sunset`, `neon-night`, `overcast`, `gallery` or `aurora`. To place lights yourself, pass them to `setLights`:
 
 ```js
 const scene = createScene();

@@ -17,6 +17,7 @@ or in code, `applyMoves(options, ["bolder", "warmer"])` from `penumbra-light/des
 | `darker` / `brighter` | It should feel like evening / it's gloomy | The room's `night`, keeping enough sky to read by |
 | `hazier` | The light has no body | Haze and dust on the key light only |
 | `entrance` | The lighting is just there; a hero that should open | The lights come on one after another, the key light last; the sky stays, so the page can be read meanwhile |
+| `alive` | It holds too still; a page people stay on | The most colourful light goes through its own hue and the two beside it, once in 24 s, and drifts a little |
 | `distill` | It's busy | Keeps the key light and the sky; drops the rest |
 
 ## How to use them

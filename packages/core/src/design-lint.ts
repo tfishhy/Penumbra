@@ -8,7 +8,7 @@
  * findings. Their thresholds come from the engine's documentation
  * (docs/api.md) and the penumbra-depth skill, cited on each rule.
  */
-import { hueOf } from "./design-critique.ts";
+import { hueOf, LIVE_LEAST } from "./design-critique.ts";
 import { describe, type HtmlDocument, type HtmlElement, lineOf, parseHtml } from "./design-html.ts";
 import { AUTO_INTERACTION, DEEPEST, DEPTH_RANGE, FIELD_TAGS, TEXT_TAGS } from "./design-ladder.ts";
 import { TEXTURES } from "./texture-names.ts";
@@ -676,6 +676,48 @@ export const RULES: readonly LintRule[] = [
         .map((el) =>
           at(el, "is the second with data-light-chase. Keep it for the one that matters most."),
         ),
+  },
+  {
+    id: "live-colours",
+    severity: "info",
+    summary:
+      "Live colours are for one thing on a page, slow behind words, and need a light to be on.",
+    check: ({ doc, at }) => {
+      const all = doc.elements.flatMap((el) => {
+        const own = el.attrs.get("data-light-colors");
+        const said = own ?? (el.tag === "penumbra-light" ? el.attrs.get("colors") : undefined);
+        if (said === undefined) return [];
+        const seconds =
+          own === undefined ? el.attrs.get("colors-period") : /\s([\d.]+)s?\s*$/.exec(own)?.[1];
+        return [{ el, own: own !== undefined, period: num(seconds ?? "12") }];
+      });
+      const out: ReturnType<LintRule["check"]> = [];
+      let element = false;
+      for (const { el, own, period } of all) {
+        if (own && !el.attrs.has("data-light") && !el.attrs.has("data-backlight"))
+          out.push({
+            ...at(
+              el,
+              "has data-light-colors but no data-light or data-backlight: there is no light to colour.",
+            ),
+            severity: "warning",
+          });
+        if (period < LIVE_LEAST)
+          out.push({
+            ...at(
+              el,
+              `goes through its colours in ${period} s: 10 or more reads as alive, this as a disco.`,
+            ),
+            severity: "warning",
+          });
+        if (own && element)
+          out.push(
+            at(el, "is the second with data-light-colors. Keep it for the one that matters most."),
+          );
+        element ||= own;
+      }
+      return out;
+    },
   },
 ];
 

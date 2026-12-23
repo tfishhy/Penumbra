@@ -2,7 +2,7 @@ import { createScene, PRESET_NAMES, type PresetName, type Quality } from "penumb
 
 // Showcase pages for the lighting presets (roadmap 5.2).
 //   presets.html?preset=sunset   one preset, lit over a small product page
-//   presets.html?gallery=1       all six side by side, one frame each
+//   presets.html?gallery=1       all of them side by side, one frame each
 // Each preset brings its own page colours (CSS, keyed by data-preset), since
 // a rig is tuned for the kind of page it would light.
 
@@ -17,13 +17,14 @@ const BLURBS: Record<PresetName, string> = {
   "neon-night": "A dark page between a magenta tube and a cyan one, each colouring its own side.",
   overcast: "No direct light, just a broad bright sky: shadows only where things touch.",
   gallery: "Three warm spots hung from above, pooling light down a dim wall.",
+  aurora: "Four soft pools of colour that drift, and go slowly from one hue to the next.",
 };
 
 const status = document.querySelector<HTMLOutputElement>("#status");
 
 if (params.has("gallery")) {
-  // The gallery: six frames, each a full page drawn at half size. Every
-  // frame runs its own scene, the way six real pages would.
+  // The gallery: a frame for each, a full page drawn at half size. Every
+  // frame runs its own scene, the way real pages would.
   document.documentElement.dataset.preset = "gallery-page";
   document.body.innerHTML = "";
   const grid = document.createElement("main");
@@ -58,7 +59,15 @@ if (params.has("gallery")) {
     links?.append(a);
   }
 
-  const scene = createScene({ preset, quality });
+  const renderer = params.get("renderer") === "css" ? "css" : "auto";
+  const theme = params.get("theme") as "light" | "dark" | null;
+  const scene = createScene({
+    preset,
+    quality,
+    renderer,
+    // Aurora suits either; this page is a dark one.
+    ...(theme ? { theme } : preset === "aurora" && { theme: "dark" }),
+  });
   // The page follows the preset's theme (neon-night is dark).
   document.documentElement.dataset.theme = scene.theme;
   (window as unknown as { penumbra: typeof scene }).penumbra = scene;
