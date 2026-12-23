@@ -68,6 +68,7 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
     );
   };
   let stopped = false;
+  let told = false; // the pass, of what is to come
   // Whether the lighting has faded in: lights come on after that.
   let seen = true;
   let quality = options.quality;
@@ -94,23 +95,10 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
     sync = createDomSync(options.root, () => overlay.invalidate(), true);
   }
 
-  // The page read once (its elements decide some shader features: glass,
-  // materials): `settled` waits for it, then for the compiles it started.
-  let readOnce = () => {};
-  const firstRead: Promise<void> = sync
-    ? new Promise((resolve) => {
-        readOnce = () => {
-          readOnce = () => {};
-          resolve();
-        };
-      })
-    : Promise.resolve();
-
   // The page's elements as they are now, told to the pass if any changed:
   // reads first (no DOM writes), then GPU work. Returns how many were sent.
   const readPage = (sync: DomSync): number => {
     const slabs = sync.read(seen);
-    readOnce();
     // Shapes rasterised since last frame go up before the slabs that
     // point at them are drawn.
     for (const mask of sync.takeMasks()) {
@@ -223,22 +211,29 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
       changed();
     },
     gpuDone: () => overlay.device.queue.onSubmittedWorkDone(),
-    settled: async (afterRead = true) => {
-      // Features the page's elements decide (glass, materials) are known
-      // after a frame has read them. `ready` doesn't wait for that frame:
-      // a hidden tab (or a test's held clock) draws none.
-      if (afterRead) {
-        await firstRead;
-        // What elements that are lights need is known once they are read
-        // again: here, since a hidden tab may draw no frame.
-        for (let code: unknown; sync?.loaded !== code; ) {
-          code = sync?.loaded;
-          await code;
-          if (sync && !stopped) readPage(sync);
-        }
+    settled: async () => {
+      // The page is read here and not by the next frame: what its elements
+      // need (glass, materials) is then compiled with the first set, and a
+      // hidden tab draws no frame.
+      // What elements that are lights need is known once they are read again.
+      const read = () => {
+        if (sync && !stopped) readPage(sync);
+        return sync?.loaded;
+      };
+      let code: unknown;
+      for (let next = read(); next !== code; next = read()) {
+        code = next;
+        await code;
       }
       await layerCode;
       await shadows.settled();
+      // Lit now: what is still to appear is compiled for meanwhile.
+      if (sync && !told)
+        import("./ahead.ts").then(
+          (m) => stopped || tell("expect", ...m.ahead(options.root)),
+          () => {},
+        );
+      told = true;
     },
     setLights(lights, pointer) {
       tell("setLights", lights, pointer);

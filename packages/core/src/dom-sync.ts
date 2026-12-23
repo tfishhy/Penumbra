@@ -4,7 +4,14 @@ import { glowCap } from "./contrast.ts";
 import type { Frame } from "./frame.ts";
 import type { Lamp } from "./lamp-attributes.ts";
 import type { MaskImage, MaskRegistry } from "./mask.ts";
-import { inStyle, type MaterialKnobs, materialId, parseColor, parseUnit } from "./material.ts";
+import {
+  EMISSIVE,
+  inStyle,
+  type MaterialKnobs,
+  materialId,
+  parseColor,
+  parseUnit,
+} from "./material.ts";
 import type { MediaWatcher } from "./media-light.ts";
 import type { Slab } from "./slab.ts";
 
@@ -118,6 +125,8 @@ interface Entry {
   ink: [number, number, number] | null;
   /** Its own opaque background colour, or null if transparent. */
   surface: [number, number, number] | null;
+  /** The colour its text is on: that, or that of what it is on. */
+  under: [number, number, number];
   /** The glow cap for its text (contrast.ts), worked out once per scan. */
   glowCap: number;
   /** It is a light (data-light…), or null; also until the code that reads it is here. */
@@ -136,6 +145,8 @@ interface Entry {
  * found without building its whole textContent.
  */
 function hasText(el: Element): boolean {
+  // A field's words are not in the page's text, and an icon's strokes are ink too.
+  if ("value" in el || el.querySelector("svg,input")) return true;
   const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
     if (n.textContent?.trim()) return true;
@@ -143,6 +154,8 @@ function hasText(el: Element): boolean {
   return false;
 }
 
+/** The most of an emitter's colour on what stands on it. */
+const ON_EMITTER = 0.15;
 const SELECTOR = "[data-depth]";
 const MOVING = "[data-depth-animated]";
 /** Less of an element than this is not there. */
@@ -620,6 +633,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
         ink: hasText(el) ? parseColor(style.color) : null,
         surface: parseColor(style.backgroundColor),
         glowCap: -1,
+        under: pageColor,
         opacity: shown,
         frame,
         lamp: null,
@@ -646,12 +660,24 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
 
     // Hover/press lifts: each element's chain is its own lift (if any) and
     // its lit ancestors'. Their state survives rescans (keyed by element).
+    // And their glow caps, for new entries (reused ones keep theirs: a page
+    // colour change restyles the body, whose subtree is then rescanned). A
+    // transparent element's text sits on its nearest lit ancestor's surface,
+    // or the page. What stands on a glowing element is higher than its light:
+    // that gets at its sides, and hardly on its face.
+    pageColor = backgroundOf(document.body) ?? backgroundOf(document.documentElement) ?? [1, 1, 1];
     liftEls = new Set<HTMLElement>();
     for (const e of next) {
       // (In the page's order: what it is on has its own already.)
-      const on = e.on && nextScanned.get(e.on)?.entry;
-      e.chain = [...(e.lifts ? [e.el] : []), ...(on ? on.chain : [])];
+      const on = nextScanned.get(e.on as Element)?.entry;
+      e.chain = [...(e.lifts ? [e.el] : []), ...(on?.chain ?? [])];
       if (e.lifts) liftEls.add(e.el);
+      e.under = e.surface ?? on?.under ?? pageColor;
+      if (e.glowCap < 0)
+        e.glowCap = Math.min(
+          e.ink ? glowCap(e.under, e.ink) : 1,
+          on?.material === EMISSIVE ? ON_EMITTER : 1,
+        );
     }
     syncLifts();
 
@@ -661,17 +687,6 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     const shown = next.flatMap((e) => (e.lamp?.media ? e.lamp : []));
     if (shown.length) media ??= lamps?.createMediaWatcher(markDirty);
     media?.watch(shown);
-    pageColor = backgroundOf(document.body) ?? backgroundOf(document.documentElement) ?? [1, 1, 1];
-    // Glow caps for new entries (reused ones keep theirs: a page colour
-    // change restyles the body, whose subtree is then rescanned). A
-    // transparent element's text sits on its nearest lit ancestor's
-    // surface, or the page.
-    const surfaceOf = new Map<Element, [number, number, number]>();
-    for (const e of next) {
-      const surface = e.surface ?? (e.on && surfaceOf.get(e.on)) ?? pageColor;
-      surfaceOf.set(e.el, surface);
-      if (e.glowCap < 0) e.glowCap = e.ink ? glowCap(surface, e.ink) : 1;
-    }
     needsRescan = false;
     rescanAll = false;
     rescanRoots.clear();

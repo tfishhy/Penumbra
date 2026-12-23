@@ -482,10 +482,9 @@ const GLINT_SHININESS = 40.0;
 // flat-topped disc.
 // A lamp at full strength (E = 1) lights the spot under it to 1 − e^−2 ≈ 86 %.
 const NIGHT_GAIN = 2.0;
-// A sky (ambient) light of strength s fills a night room with s × NIGHT_SKY:
+// A sky (ambient) light of strength s fills a night room with s × NIGHT_SKY (night.wgsl):
 // strength 0.3 lifts the darkest parts to about half the page's colour,
 // enough for muted body text to keep 3:1.
-const NIGHT_SKY = 1.2;
 // On a dark page the room's light can't only darken: the page's own colour
 // is already near black, so a lamp, a screen or the moon would show nothing.
 // There the lamplight (not the sky's fill) is also added on top, in its colour, up to
@@ -731,12 +730,6 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   var lift = 0.0;        // sky lift (white), before this point's shadows
   var direct = vec3f(0.0); // Σ colour × intensity × reach × visibility (MATX)
   var through = vec3f(0.0); // translucent glow, all lights (MATX; capped below)
-  var hueSum = vec3f(0.0); // Σ w·chroma over the coloured lights (see below)
-  var hueClear = 1.0;      // Π (1 − w): how little of the page they tint
-  var hueLit = vec4f(0.0); // for a dark page: Σ a·chroma, and Σ a, a = w·saturation
-  var hueEnergy = 0.0;     //   and Σ a²
-  var lamps = vec3f(0.0);  // night: Σ colour × intensity × pool × visibility
-  var fill = vec3f(0.0);   // night: the sky's share of lamps, and a setting sun's (not added on dark pages)
   var glint = vec3f(0.0);  // small, sharp highlights: not held by the text cap
   var poolSum = 0.0;       // day: Σ i over the lamps (i = min(intensity, 1))
   var poolMiss = 0.0;      //   Σ i·(1 − E·v): their light missing here
@@ -795,7 +788,7 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     let lp = shinesFrom(l, li, p); // where this light shines on p from
     if (u.night > 0.0 && lightKind(l) == KIND_POSITIONED) {
       // Its pool lights the room a little (litBounce), past its own reach.
-      lamps += litBounce(l, li, p) * l.color.rgb * l.color.w;
+      litBounce(l, li, p);
     }
     // A positioned light below this surface (a backlight under its own
     // element, or a low lamp beside a taller one) can't reach its top.
@@ -867,30 +860,7 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       dayLit += l.color.rgb * (i * pool) * vc;
     }
     if (u.night > 0.0) {
-      if (lightKind(l) == KIND_POSITIONED) {
-        var e = reach * nightPool(l, p, z, lp);
-        var warm = e;
-        if (isBeam(li)) {
-          e = 1.0; // vc has the beam's own fading
-          warm = thrown;
-        }
-        lamps += warmFade(l.color.rgb, lightWarmth(l), warm) * (l.color.w * e) * vc;
-      } else if (lightKind(l) == KIND_DIRECTIONAL) {
-        // Moonlight (or a sun at night's edge): even light from one
-        // direction, its colour × intensity, where nothing blocks it.
-        let moon = l.color.rgb * l.color.w * vc;
-        lamps += moon;
-        fill += moon * l.geom.w; // a sun that sets: no light of the night's
-      } else {
-        // The sky's fill: light bounced around the room or from the sky,
-        // strength × what reaches past the contact shadows (vc). This is the
-        // developer's control over how much detail the dark keeps.
-        // In its colour: a lamp-lit room's fill is the lamps' own light
-        // bounced around, so it's warm.
-        let sky = l.color.rgb * (l.params.y * NIGHT_SKY) * vc;
-        lamps += sky;
-        fill += sky;
-      }
+      nightLight(l, li, p, z, lp, reach, thrown, vc);
     }
     // This light's share, toward its shadow colour C (alone: k = 1 − s·(1 −
     // v)·(1 − C), a mix from 1 toward C; for black C the plain 1 − s·(1 − v)).
@@ -910,20 +880,7 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     if (lightKind(l) == KIND_AMBIENT) {
       lift += l.geom.w * reach;
     } else if (HUE) {
-      let peak = max(l.color.r, max(l.color.g, l.color.b));
-      let saturation = 1.0 - min(l.color.r, min(l.color.g, l.color.b)) / max(peak, 1e-4);
-      if (saturation > 0.01) {
-        let lit = max(vc.r, max(vc.g, vc.b));
-        // Where its light lands: a lamp warms its pool, not its whole reach.
-        let w = saturate(TINT_GAIN * l.color.w * pool * lit);
-        // Coloured lights add: sum their chromas (colour over its brightest
-        // channel), each weighted by how strongly it tints here.
-        hueSum += l.color.rgb / peak * w;
-        hueClear *= 1.0 - w;
-        let a = w * saturation;
-        hueLit += vec4f(l.color.rgb / peak, 1.0) * a;
-        hueEnergy += a * a;
-      }
+      hueAdd(l, pool, vc);
     }
     // Highlights use the brightest channel: a rim lit through red glass is
     // still lit.
@@ -985,7 +942,8 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     }
     // A sharp reflection is a small spot that leaves the label around it
     // readable, so it isn't held by the text cap; a broad sheen is.
-    if (m.a.w >= GLINT_SHININESS) {
+    // (Of a glowing element too: as wide as the element, it covers a button.)
+    if (m.a.w >= GLINT_SHININESS && lightOwner(li) < 0) {
       glint += c * specTint * (sheen * spec);
     } else {
       glow += c * specTint * (sheen * spec);
@@ -1010,11 +968,6 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   }
   // How dark the page is: 1 on a dark theme's page, 0 on a light one.
   let dark = 1.0 - smoothstep(NIGHT_DARK.x, NIGHT_DARK.y, dot(u.pageColor, vec3f(0.2126, 0.7152, 0.0722)));
-  // The coloured lights' veil over the page (hue.wgsl), premultiplied.
-  var hue = vec4f(0.0);
-  if (HUE) {
-    hue = hueVeil(hueSum, hueClear, hueLit, sqrt(hueEnergy), dark);
-  }
   // On dark pages a shadow has almost nothing to darken (the page is L* ~5),
   // but light text in it loses most of its contrast. So there shadows keep
   // at least u.shadowFloor of the colour beneath: depth on dark pages comes
@@ -1035,13 +988,15 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   // (By day a page is darker away from its lamps, and what glowed there was a
   // brown disc in its own bright halo.)
   let emits = index >= 0 && m.b.w > 0.0;
-  if (emits) {
-    k = vec3f(1.0);
-  } else if (u.night > 0.0) {
-    let n = nightShade(lamps, fill, kDay, rest, dark);
+  if (u.night > 0.0) {
+    // (Asked for an emitter too: it sets the sums of the lights back.)
+    let n = nightShade(kDay, rest, dark);
     k = n.k;
     fresnel *= n.mirrored;
-    glow += n.glow;
+    glow += select(n.glow, vec3f(0.0), emits);
+  }
+  if (emits) {
+    k = vec3f(1.0);
   }
   if (dark > 0.0 && u.night < 1.0 && index < 0) {
     // By day on a dark page, the lamps' light where it lands (DAY_ADD), on
@@ -1089,9 +1044,10 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     veilCap = mix(1.0, max(cap - peak, 0.0) / max(1.0 - peak, 1e-3), held);
   }
   var c = tinted(saturate(k), light);
-  if (HUE && !emits) {
-    // Emitters keep their own colour; elsewhere the veil goes over the rest.
-    c = hue + c * (1.0 - hue.a);
+  if (HUE) {
+    // The coloured lights' veil goes over the rest; emitters keep their own
+    // colour. It takes from the text's share too (hue.wgsl).
+    c = hueVeil(c, dark, emits, &veilCap);
   }
   // Emitters are the source of the glow: they aren't veiled by it.
   if (u.bounceGain <= 0.0 || emits) {
@@ -1182,12 +1138,23 @@ fn tinted(k: vec3f, L: vec3f) -> vec4f {
 // which next to an emitter is the emitter's own hue: veiling it changes it
 // little, and only on that one ring of pixels.
 fn shadeExact(p: vec2f, tile: u32, r: Receiver) -> vec4f {
-  var c = shade(p, tile, r.topZ, r.top, r.topSd);
-  if (r.cover < 1.0) {
+  // The surface on top, then (on an edge) the one below. In a loop and not one
+  // after the other: compilers put shade() in at each call, and this shader,
+  // the last a page waits for, took twice as long to compile with two.
+  var c = vec4f(0.0);
+  for (var under = false; ; under = true) {
+    let s = shade(p, tile, select(r.topZ, r.belowZ, under), select(r.top, r.below, under), select(r.topSd, r.belowSd, under));
+    if (under) {
+      c = mix(s, c, r.cover);
+      break;
+    }
+    c = s;
+    if (r.cover >= 1.0) {
+      break;
+    }
     if (u.bounceGain > 0.0 && r.top >= 0 && materialOf(lookOf(u32(r.top))).b.w > 0.0) {
       c = veil(c, p, 1.0, 1.0);
     }
-    c = mix(shade(p, tile, r.belowZ, r.below, r.belowSd), c, r.cover);
   }
   // A glossy page reflects what stands on it (reflect.wgsl; a stub returns c).
   return reflected(c, p, tile, r);

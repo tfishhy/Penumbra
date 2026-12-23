@@ -118,10 +118,6 @@ export async function createWorkerRenderer(
   let pendingSlabs: readonly Slab[] | null = options.slabs ?? null;
   let lastFrame: FrameStats | null = null;
   let posted = 0;
-  let readOnce = () => {};
-  const firstFrame = new Promise<void>((resolve) => {
-    readOnce = resolve;
-  });
   let sincePost = 0;
 
   const sync: DomSync | null = options.slabs
@@ -168,7 +164,6 @@ export async function createWorkerRenderer(
       masks.flatMap((m) => m.levels as ImageBitmap[]),
     );
     posted++;
-    readOnce();
     lastFrame = {
       frame: posted,
       cpuMs: performance.now() - start,
@@ -205,10 +200,10 @@ export async function createWorkerRenderer(
   return {
     surface: canvas,
     lost,
-    async settled(afterRead = true) {
-      // As on the main thread: what the elements need is known after a frame.
-      if (afterRead) {
-        await firstFrame;
+    async settled() {
+      // As on the main thread: the page is read here, not by the next frame.
+      if (sync) {
+        frame();
         for (let code: unknown; sync?.loaded !== code; ) {
           code = sync?.loaded;
           await code;

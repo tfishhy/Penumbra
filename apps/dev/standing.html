@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Penumbra · what stands on a light</title>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        display: grid;
+        grid-template-columns: repeat(4, 270px);
+        gap: 44px 40px;
+        margin: 0;
+        padding: 40px;
+        background: #f3f1ee;
+        color: #26232e;
+        font: 14px system-ui, sans-serif;
+      }
+      body.dark { background: #121118; color: #e9e6f2; }
+      #status { position: absolute; top: 4px; left: 4px; }
+      .c { position: relative; height: 170px; padding: 16px; border-radius: 16px; background: #fff; }
+      body.dark .c { background: #211f2b; }
+      body .c.v { background: #7c5cff; color: #fff; }
+      body .c.o { background: #ffb35c; color: #241300; }
+      .hidden .c { opacity: 0; }
+      .r { display: flex; gap: 10px; align-items: center; margin-top: 10px; }
+      .i { display: inline-block; width: 12px; height: 12px; background: currentColor; vertical-align: middle; }
+      .b, .w, .f, .g { padding: 8px 12px; border-radius: 9px; }
+      .b { background: #5a3df0; color: #fff; }
+      .w { background: #fff; color: #26232e; }
+      .f { display: block; width: 130px; background: #e9e6f0; color: #4a4658; }
+      body.dark .f { background: #15141c; color: #b9b4c9; }
+      .g { border: 1px solid currentColor; }
+      .n { position: absolute; top: -8px; right: -8px; padding: 5px 7px; border-radius: 12px; background: #d3204f; color: #fff; }
+      .m { opacity: 0.75; }
+    </style>
+  </head>
+  <body>
+    <output id="status" data-state="starting">…</output>
+    <script type="module" src="/src/standing.ts"></script>
+  </body>
+</html>

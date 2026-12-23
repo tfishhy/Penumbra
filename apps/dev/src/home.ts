@@ -165,6 +165,9 @@ function start() {
       mode === "webgpu" ? "Lit by WebGPU" : mode === "css" ? "Lit by the CSS fallback" : "Unlit",
       "ready",
     );
+    // The framed examples start their own scenes: now that this page is lit,
+    // rather than when they are scrolled to.
+    for (const frame of [materials, record]) if (frame) frame.loading = "eager";
   });
 }
 
@@ -324,7 +327,8 @@ for (const b of $$<HTMLButtonElement>("[data-copy]")) {
   });
 }
 
-// Text blocks appear as they scroll in.
+// Text blocks appear as they scroll in: from a little below the screen, so
+// that they and their light (as faint as they are) are there when looked at.
 const seen = new IntersectionObserver(
   (entries) => {
     for (const e of entries) {
@@ -333,7 +337,7 @@ const seen = new IntersectionObserver(
       seen.unobserve(e.target);
     }
   },
-  { rootMargin: "0px 0px -10% 0px" },
+  { rootMargin: "0px 0px 20% 0px" },
 );
 for (const el of $$(".reveal")) seen.observe(el);
 

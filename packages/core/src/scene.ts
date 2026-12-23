@@ -134,7 +134,7 @@ export interface SceneOptions extends OverlayOptions {
   /** Called after every rendered frame (benchmarks, debugging overlays). WebGPU only. */
   onFrameStats?: (stats: FrameStats) => void;
   /**
-   * Fade the lighting in when it first appears, ms (default 400), or false
+   * Fade the lighting in when it first appears, ms (default 120), or false
    * to show it at once. WebGPU draws its first lit frame a moment after the
    * page (it compiles its shaders first, off the page's thread); fading in
    * makes that read as intended rather than as shadows popping in. Off
@@ -237,8 +237,11 @@ export interface Scene {
   destroy(): void;
 }
 
+/** What preload() asked for, for the next scene. */
+let early: Promise<GPUDevice | null> | undefined;
+
 /**
- * Ask for the renderer's code now, for a scene that is created later (once a
+ * Ask for the renderer's code and the GPU now, for a scene that is created later (once a
  * framework has mounted, or data has arrived): the browser fetches it
  * meanwhile, and `createScene` finds it there. Loads the WebGPU renderer, or
  * the CSS fallback in a browser without WebGPU. Does nothing on a server.
@@ -246,6 +249,8 @@ export interface Scene {
  */
 export function preload(): void {
   if (typeof document === "undefined") return;
+  // The GPU too: finding one takes about as long as the code.
+  early ??= requestDevice();
   // If it fails, createScene meets the same failure and deals with it.
   const code = navigator.gpu ? import("./webgpu.ts") : import("./css-renderer.ts");
   code.catch(() => {});
@@ -671,8 +676,10 @@ export function createScene(options: SceneOptions = {}): Scene {
     ) {
       // The renderer's code loads while the browser finds a GPU, so a page
       // with WebGPU waits for the slower of the two, not for both.
+      const asked = early ?? requestDevice();
+      early = undefined;
       const [device, code] = await Promise.all([
-        requestDevice(),
+        asked,
         import("./webgpu.ts").catch((error: unknown) => {
           // Offline, or the chunk is missing: as without WebGPU.
           console.warn("penumbra: the WebGPU renderer failed to load", error);
@@ -699,15 +706,14 @@ export function createScene(options: SceneOptions = {}): Scene {
     // lighting's own strength (a shader uniform) ramps from 0 to 1, so the
     // canvas composites as ever (animating its CSS opacity stalled
     // Chromium's software compositor).
-    const fade = options.fadeIn === false ? 0 : Math.max(options.fadeIn ?? 400, 0);
+    const fade = options.fadeIn === false ? 0 : Math.max(options.fadeIn ?? 120, 0);
     const fader = fade > 0 && !prefs.current.reducedMotion ? next?.setFade : undefined;
     fader?.call(next, 0);
     const adopted = adopt(next, nextMode);
     // Ready means the GPU's pipelines for what was set (adopt applied it
-    // all) have compiled, off the page's thread. Not for the page's
-    // elements: that needs a frame, and a hidden tab draws none.
+    // all) and for the page's elements have compiled, off the page's thread.
     await loading;
-    await renderer?.settled?.(false);
+    await renderer?.settled?.();
     seenFrom = performance.now() + (fader ? fade : 0);
     if (starting) applyLights(true);
     if (fader && next && !destroyed) {

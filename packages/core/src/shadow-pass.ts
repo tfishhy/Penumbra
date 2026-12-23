@@ -26,6 +26,7 @@ import {
   isExtended,
   MATERIAL_NAMES,
   MATERIALS,
+  type Material,
   packMaterials,
   parseColor,
 } from "./material.ts";
@@ -97,6 +98,8 @@ export interface ShadowPass {
    * the frame must be redrawn).
    */
   setSlabs(slabs: readonly Slab[]): number;
+  /** What there will be (ahead.ts): not drawn, but compiled for from now on. */
+  expect(needs: Partial<Features>, emitters: boolean): void;
   /** How dark the room is away from the lights, 0 (day) .. 1 (night). Default 0. */
   setNight(night: number): void;
   /** How much of the lighting is shown, 0..1 (the load fade; 1 otherwise). */
@@ -223,7 +226,7 @@ const SURFACE_FORMAT: GPUTextureFormat = "r16float";
  * bounce-light chunk has finished loading.
  */
 /** Optional shader features, each compiled in only while used (see shadows.wgsl). */
-interface Features {
+export interface Features {
   /** Some light has haze: light shafts. */
   haze: boolean;
   /** Some glass is coloured: tinted shadows. */
@@ -314,14 +317,13 @@ export function shadowFloor([r, g, b]: readonly [number, number, number]): numbe
 /** Saturation of a light's colour, 1 − min/max, as the shader computes it. */
 const SATURATED = 0.01;
 
-/** Table indices of the materials whose highlights bloom (the BLOOM feature). */
-const BLOOMING = new Set(
-  MATERIAL_NAMES.flatMap((name, i) => (bloomOf(MATERIALS[name]) > BLOOM_MIN ? [i] : [])),
-);
-/** Table indices of the extended materials (the MATX feature). */
-const EXTENDED_MATERIALS = new Set(
-  MATERIAL_NAMES.flatMap((name, i) => (isExtended(MATERIALS[name]) ? [i] : [])),
-);
+/** Table indices of the materials that `are` something. */
+const those = (are: (m: Material) => boolean) =>
+  new Set(MATERIAL_NAMES.map((name, i) => (are(MATERIALS[name]) ? i : -1)));
+/** Those whose highlights bloom (the BLOOM feature). */
+const BLOOMING = those((m) => bloomOf(m) > BLOOM_MIN);
+/** The extended ones (the MATX feature). */
+const EXTENDED_MATERIALS = those(isExtended);
 const saturation = (l: Light) => {
   const c = parseColor(l.color) ?? [1, 1, 1];
   const peak = Math.max(...c);
@@ -342,7 +344,6 @@ export function createShadowPass(
   let destroyed = false;
   // WGSL has no #include: each pass is the shared code + its own entry points.
   const binModule = device.createShaderModule({
-    label: "penumbra bin",
     code: commonSource + binSource,
   });
   // Optional effects whose shader code is loaded only once a page uses
@@ -442,10 +443,17 @@ export function createShadowPass(
   };
   // Code that only some pages need. Offline, or with the file missing, the
   // page goes without what it does.
+  let loads = 0; // of those, on their way
   const part = <T>(what: string, code: Promise<T>, then: (module: T) => void) => {
-    track(code).then((m) => {
-      if (!destroyed) then(m);
-    }, warn(what));
+    const done =
+      <A>(what: (a: A) => void) =>
+      (a: A) => {
+        loads--;
+        if (!destroyed) what(a);
+        flush();
+      };
+    loads++;
+    track(code).then(done(then), done(warn(what)));
   };
 
   // Each slab's influence box, once per frame (bin.wgsl, box_main), then
@@ -479,7 +487,7 @@ export function createShadowPass(
   // its code (see shadows.wgsl).
   const shadingPipelines = async (on: Features) => {
     const constants = Object.fromEntries(OVERRIDES.map((f) => [f.toUpperCase(), +on[f]]));
-    const module = device.createShaderModule({ label: "penumbra shade", code: shadeCode(on) });
+    const module = device.createShaderModule({ code: shadeCode(on) });
     const pipeline = (entryPoint: string, targets: GPUColorTargetState[], vertex = "vs_main") =>
       device.createRenderPipelineAsync({
         label: entryPoint,
@@ -487,17 +495,21 @@ export function createShadowPass(
         vertex: { module, entryPoint: vertex },
         fragment: { module, entryPoint, targets, constants },
       });
-    const [direct, lowres, upsample, composite, air] = await Promise.all([
-      pipeline("fs_main", [{ format, blend: over }]),
-      // Two render targets, written (not blended): colour, and surface height.
-      pipeline("fs_lowres", [{ format: LIGHTING_FORMAT }, { format: SURFACE_FORMAT }]),
+    // Shaded straight to the canvas ("high"), or small and then enlarged: a
+    // page waits for the ones it draws with, not for all four.
+    const sharp = scale === 1;
+    const [shade, upsample, composite, air] = await Promise.all([
+      sharp
+        ? pipeline("fs_main", [{ format, blend: over }])
+        : // Two render targets, written (not blended): colour, and surface height.
+          pipeline("fs_lowres", [{ format: LIGHTING_FORMAT }, { format: SURFACE_FORMAT }]),
       // The composite: every pixel that can be interpolated, then the edges.
-      pipeline("fs_upsample", [{ format, blend: over }]),
-      pipeline("fs_composite", [{ format, blend: over }], "vs_edges"),
+      sharp ? null : pipeline("fs_upsample", [{ format, blend: over }]),
+      sharp ? null : pipeline("fs_composite", [{ format, blend: over }], "vs_edges"),
       // Only pages with haze compile the haze pass.
       on.haze && haze ? haze.compile(pipeline) : null,
     ]);
-    return { direct, lowres, upsample, composite, haze: air };
+    return { shade, upsample, composite, haze: air };
   };
   type Pipelines = Awaited<ReturnType<typeof shadingPipelines>>;
   // Compiled variants by feature key.
@@ -505,7 +517,7 @@ export function createShadowPass(
   const features = Object.fromEntries(
     [...OVERRIDES, ...Object.keys(extras)].map((f) => [f, false]),
   ) as unknown as Features;
-  const featureKey = () => Object.values(features).join();
+  const featureKey = () => Object.values(features).join() + (scale === 1);
   let pipelines: Pipelines | null = null;
   // One compile at a time, and always of the features wanted *now*: a page
   // turns its features on one by one as it starts (night, haze, a spot…),
@@ -513,9 +525,13 @@ export function createShadowPass(
   // of which only the last was ever drawn. When a compile finishes, the
   // latest features are compiled next if they differ; the steps between
   // are skipped.
+  // The first waits for `settled()`, which is asked for once the page is read,
+  // and every one for the code of the effects it has: compiled before that, a set with
+  // no effects was thrown away and held up the real one for as long again.
   let busy = false;
+  let told = false;
   const flush = () => {
-    if (busy || destroyed) return;
+    if (busy || destroyed || !told || loads) return;
     const key = featureKey();
     const ready = variants.get(key);
     if (ready) {
@@ -540,10 +556,12 @@ export function createShadowPass(
       },
     );
   };
-  flush();
   // Switch pipeline variants when a feature turns on or off. "auto"
   // layouts tie bind groups to their pipeline, so those are rebuilt too.
+  let always: Partial<Features> = {}; // for what is still to appear (expect)
+  let emitting = false;
   const selectFeatures = (change: Partial<Features>) => {
+    change = { ...change, ...always };
     for (const name of Object.keys(extras) as (keyof typeof extras)[]) {
       const extra = extras[name];
       const on = change[name];
@@ -664,8 +682,7 @@ export function createShadowPass(
     shared: GPUBindGroupEntry[];
     boxes: GPUBindGroup;
     bin: GPUBindGroup;
-    direct: GPUBindGroup;
-    lowres: GPUBindGroup;
+    shade: GPUBindGroup;
     upsample: GPUBindGroup | null;
     composite: GPUBindGroup | null;
     haze: GPUBindGroupEntry[];
@@ -705,6 +722,7 @@ export function createShadowPass(
             level = mine.level;
             scale = lightingScale(level);
             // Below "low", auto turns bounce and then haze off (roadmap 6.3).
+            // (And compiles for the new resolution, if that needs others.)
             selectFeatures({ haze: hazeWanted && mine.haze });
             onChange?.(); // redraw at the new resolution
           });
@@ -712,6 +730,7 @@ export function createShadowPass(
         () => {}, // it stays at medium
       );
     scale = lightingScale(level);
+    flush();
   };
   applyQuality(initialQuality);
   // Bounce light. The code is a separate chunk, loaded the first time an
@@ -735,7 +754,7 @@ export function createShadowPass(
   // arrives (the shaders always declare the binding), then mask-atlas.ts's.
   let maskAtlas = blankFluence;
   const loadBounce = () => {
-    if (bounce || bounceLoading || !bounceSettings || !hasEmitters) return;
+    if (bounce || bounceLoading || !bounceSettings || !(hasEmitters || emitting)) return;
     bounceLoading = true;
     part(
       "bounce light",
@@ -842,8 +861,7 @@ export function createShadowPass(
         { binding: 4, resource: whole(boxBuffer) },
       ]),
       bin: group(bin, [...shared, { binding: 4, resource: whole(boxBuffer) }]),
-      direct: group(set.direct, shading),
-      lowres: group(set.lowres, shading),
+      shade: group(set.shade, shading),
       upsample: null,
       composite: null,
       // fs_haze reads the slabs, tiles, lights, materials (how much light
@@ -854,7 +872,13 @@ export function createShadowPass(
         { binding: 21, resource: lightingSampler },
       ],
     };
-    if (!bindGroups.composite && lightingTexture && surfaceTexture) {
+    if (
+      set.upsample &&
+      set.composite &&
+      !bindGroups.composite &&
+      lightingTexture &&
+      surfaceTexture
+    ) {
       const lit = [
         { binding: 4, resource: lightingTexture.createView() },
         { binding: 8, resource: surfaceTexture.createView() },
@@ -931,7 +955,12 @@ export function createShadowPass(
       ends: all.some((l) => endOf(l) || chaseOf(l)),
       // A bar or panel (a shape's first three floats); a spot's cone lives
       // in the rest.
-      shaped: packed.shapes.some((v, i) => v !== 0 && i % LIGHT_SHAPE_FLOATS < 3),
+      // (An element's too. All of them count, not only the ones picked: a
+      // scroll that brought the first compiled for it.)
+      shaped:
+        elements.lights.length > 0 ||
+        all.some(isLong) ||
+        packed.shapes.some((v, i) => v !== 0 && i % LIGHT_SHAPE_FLOATS < 3),
       spot: all.some((l) => l.type === "spot"),
       beam: all.some((l) => l.type === "beam"),
       sky: all.some((l) => l.type === "ambient" && (l.gradient ?? 0) > 0),
@@ -1030,6 +1059,13 @@ export function createShadowPass(
       selectFeatures({ reflect: gloss > 0 });
     },
 
+    expect(needs, emitters) {
+      always = needs;
+      emitting = emitters;
+      selectFeatures({});
+      loadBounce();
+    },
+
     setPageColor(rgb) {
       uniformF32.set(rgb, 12);
       uniformF32[15] = shadowFloor(rgb);
@@ -1052,6 +1088,8 @@ export function createShadowPass(
     },
 
     async settled() {
+      told = true;
+      flush();
       // A finished load may start a compile: wait until nothing is left.
       while (pending.size > 0) await Promise.allSettled([...pending]);
     },
@@ -1133,19 +1171,21 @@ export function createShadowPass(
 
       // Lighting resolution. At scale 1 the lighting buffer *is* the canvas.
       // (frame.view is only read now that the frame really draws.)
-      const [lw, lh] = lightingSize(frame.width, frame.height, scale);
+      // Until the pipelines for a new resolution are there, at the one before.
+      const size = set.composite ? scale : 1;
+      const [lw, lh] = lightingSize(frame.width, frame.height, size);
       currentLightingSize = [lw, lh];
       tilesX = Math.ceil(lw / TILE_SIZE);
       tilesY = Math.ceil(lh / TILE_SIZE);
       ensureTileCapacity(tilesX * tilesY);
-      const textures = scale < 1 ? ensureLightingTextures(lw, lh) : null;
+      const textures = set.composite ? ensureLightingTextures(lw, lh) : null;
 
       uniformF32[0] = scrollX;
       uniformF32[1] = scrollY;
       uniformF32[20] = view?.x ?? scrollX;
       uniformF32[21] = view?.y ?? scrollY;
-      uniformF32[2] = frame.pxPerCss * scale; // lighting px per CSS px
-      uniformF32[3] = scale;
+      uniformF32[2] = frame.pxPerCss * size; // lighting px per CSS px
+      uniformF32[3] = size;
       uniformF32[24] = frame.width;
       uniformF32[25] = frame.height;
       uniformU32[4] = slabCount;
@@ -1162,7 +1202,7 @@ export function createShadowPass(
       glow?.prepare({
         width: viewport.width,
         height: viewport.height,
-        lightingScale: scale,
+        lightingScale: size,
         reach: bounceSettings?.reach ?? 0,
       });
       const fluence = glow?.fluence ?? blankView;
@@ -1199,8 +1239,8 @@ export function createShadowPass(
 
       if (!textures) {
         fullScreenPass([canvas], {
-          pipeline: set.direct,
-          group: groups.direct,
+          pipeline: set.shade,
+          group: groups.shade,
           timing: PASS_SHADE,
         });
         timer?.resolve(encoder);
@@ -1220,11 +1260,11 @@ export function createShadowPass(
           { view: textures.surface.createView(), clearValue: none },
         ],
         {
-          pipeline: set.lowres,
-          group: groups.lowres,
+          pipeline: set.shade,
+          group: groups.shade,
           timing: PASS_SHADE,
         },
-        strip(frame.pxPerCss * scale, lh),
+        strip(frame.pxPerCss * size, lh),
         lw,
       );
       // (There with the lighting textures.)
@@ -1232,10 +1272,10 @@ export function createShadowPass(
       const upsample = groups.upsample as GPUBindGroup;
       fullScreenPass(
         [canvas],
-        { pipeline: set.upsample, group: upsample, timing: PASS_COMPOSITE },
+        { pipeline: set.upsample as GPURenderPipeline, group: upsample, timing: PASS_COMPOSITE },
         strip(frame.pxPerCss, frame.height),
         frame.width,
-        { pipeline: set.composite, group: composite },
+        { pipeline: set.composite as GPURenderPipeline, group: composite },
       );
       timer?.resolve(encoder);
       return partial;
@@ -1259,10 +1299,7 @@ export function createShadowPass(
     },
 
     get effectsOff() {
-      const off: ("bounce" | "haze")[] = [];
-      if (auto && !auto.bounce) off.push("bounce");
-      if (auto && !auto.haze) off.push("haze");
-      return off;
+      return (["bounce", "haze"] as const).filter((effect) => auto && !auto[effect]);
     },
 
     get drawInterval() {

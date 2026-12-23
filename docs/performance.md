@@ -220,7 +220,14 @@ Measured on the same page with the lighting off and on (Chromium, three loads ea
 What it does add:
 
 - **About 30 KB gzip** of JavaScript, or 19 KB without WebGPU (the core and the one renderer the page uses; effects are lazy chunks a page fetches only if it uses them), cached after the first visit.
-- **A moment before the shadows appear.** WebGPU compiles its shaders first, off the page's thread (the page stays responsive meanwhile); then the lighting fades in over 400 ms (`fadeIn`; `false` to show it at once). Browsers cache compiled shaders, so return visits are quicker.
+- **A moment before the shadows appear.** WebGPU compiles its shaders first, off the page's thread (the page stays responsive meanwhile); then the lighting fades in over 120 ms (`fadeIn`; `false` to show it at once). It compiles once, for the effects the page has, and only the shaders its quality draws with. Browsers cache compiled shaders, so return visits are quicker.
+- **Nothing on scroll.** Once the page is lit, the shaders for elements that are still invisible (sections that fade in, closed dialogs) are compiled in the background, so their light is there when they are.
+
+What a page can do about that moment:
+
+- **Don't hold the script back.** A `<script type="module">` waits for the stylesheets before it; a font stylesheet from another server delays the lighting by as long as it takes. Load it with `media="print" onload="this.media='all'"`.
+- **Start frames early.** A scene in an `<iframe>` starts when the frame loads: with `loading="lazy"` that is close to when it is looked at. Set `frame.loading = "eager"` once the page itself is lit.
+- **Call `preload()`** where the scene is created late (below).
 
 To keep the download out of your page's critical path, load the engine after the page has loaded:
 
@@ -235,7 +242,7 @@ else addEventListener("load", () => later(light), { once: true });
 
 With a bundler, the dynamic `import()` becomes its own chunk, so the 30 KB isn't in your main bundle at all. With a framework binding (`<DepthProvider>`, the Vue or Svelte one), lazy-load the component the same way your framework lazy-loads any other.
 
-The renderer is a chunk of its own, asked for when the scene is created. If your app creates its scene late but will certainly create one, call `preload()` early: on a slow connection that saves the round trip.
+The renderer is a chunk of its own, asked for when the scene is created. If your app creates its scene late but will certainly create one, call `preload()` early: it fetches the code and finds the GPU meanwhile.
 
 ## Checklist for a fast page
 

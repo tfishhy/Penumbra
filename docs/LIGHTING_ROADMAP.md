@@ -2380,10 +2380,32 @@ Plan: the shapes still taken for boxes, and pages that people really build, with
 - [x] **96.2 A card's shine in the moving colour, without WebGPU.** It kept the light's own `color`.
   - Done: the gradients of `sheenOf` name the same property as the light on the page.
   - Test: `css-texture.test.ts` ("a sheen in a moving colour").
-- [ ] **96.3 What stands on a light.** 95.6 was found by accident: buttons, fields, badges and icons on every kind of light, light and dark, both renderers, next to each other. A first look is done (the badge in 95.6). Left: labels on what stands on an `emissive` card are violet on violet.
+- [x] **96.3 What stands on a light.** 95.6 was found by accident: buttons, fields, badges and icons on every kind of light, light and dark, both renderers, next to each other.
+  - Found: a coloured light's tint lay over raised elements outside of the share their text leaves, so white on a violet button fell from 6.2:1 to 3.1, a field from 9.1 to 3.3. What stands on an `emissive` card was veiled in full: a white button on orange, 15.4 to 4.2.
+  - Done: the tint takes from the same share as highlights and bounce light (`hue.wgsl`), a glow as wide as its element counts as a sheen and not as a glint, what stands on an emitter gets its colour at the edges and little on its face, and fields and icon buttons have a share as well.
+  - Test: `standing.spec.ts` on `/standing.html`.
+  - Left: without WebGPU, at night, labels on and near glowing elements still lose too much (13:1 to 3.5).
 - [ ] **96.4 Live light in the gallery:** one whole page built on it.
 
 decision: faults on real pages before new effects.
+
+## Phase 98 — Light at once
+
+Asked for by the owner: the lighting came about half a second after what it lights. It should be there as CSS is. Goes before what is left of Phases 96 and 97.
+
+- [x] **98.1 One compile.** A page compiled a set of shaders without effects, threw it away and compiled the one it needed.
+  - Done: ADR 0051. 8 pipelines → 3; first lit frame 790 → 490 ms on the fixture page, 3.5 → 2.3 s on the home page (software, medians of three), and the fade 400 → 120 ms.
+  - Test: `load.spec.ts`.
+- [x] **98.2 Frames before they are looked at.** The gallery's examples started 120 px before the screen, those on the home page when they were scrolled to, and sections took 0.8 s to appear.
+  - Done: the gallery's start 1400 px ahead, the home page's once the page itself is lit, sections are there before they are on screen. Fonts no longer hold back the script.
+- [x] **98.3 Nothing to compile on the way down.** Seen by the owner: scrolling, an element has a light of its own that isn't there at first and then comes on.
+  - Found: what is still invisible (a section that fades in, a closed dialog) was not looked at, so its glass or glow was compiled for at the moment it appeared. And with more than eight lights, the first bar or panel to come near did the same.
+  - Done: once the page is lit, `ahead.ts` reads from the markup what all its elements will need, and that is compiled in the background. Effects whose code arrives one by one are compiled together.
+  - Test: `load.spec.ts` ("what appears later is compiled for before it does").
+- [ ] **98.4 Light with the first paint.** The sun's shadows as CSS until WebGPU is ready, for pages that want it: a few hundred bytes for the plain case, not the whole fallback. Measure how much the change from one to the other shows.
+- [ ] **98.5 Smaller shaders.** What a page's set takes to compile, by effect, on a real graphics card as well as in software; then the most expensive part first.
+
+decision: the look is right from its first frame, rather than simple first and better later.
 
 ## Phase 97 — New things on the site
 
@@ -2399,7 +2421,9 @@ Asked for by the owner, who likes the site's format as it is. So its layout, sec
 
 decision: deploying stays the owner's call.
 
-Handoff (2026-12-23): Phases 29 to 95 are done; nothing is half done. Next: Phase 96, then new things on the site (Phase 97: the owner likes its format, so add, don't redesign). Notes:
+Handoff (2026-12-23): Phases 29 to 95 are done; nothing is half done. Next: Phase 98 (light at once, asked for by the owner), then Phase 96, then new things on the site (Phase 97: the owner likes its format, so add, don't redesign). Notes:
+- The first compile waits for `settled()`: a pass that nobody asks it of never draws.
+- To see where a page's start goes, wrap `createRenderPipelineAsync` and `requestDevice` in an init script and log their times.
 - One commit per session, at the end ("Commits" in `CLAUDE.md`). So CI sees the work once: run the whole browser suite on a snapshot in a second checkout from about halfway on, three shards at once, while work goes on.
 - `presets.html` takes 2 to 10 s a frame in software. A test there needs a small viewport and a held clock.
 - What found the most this time: one page under every kind of light, with WebGPU and without, next to each other in one picture (`?renderer=css`, or `navigator.gpu` undefined before the scene starts). Text formulas agree where pictures don't. What is left there: a rim's highlight, light that falls on the sides of cards near a glowing element, and shadows of cards inside of a spotlight's shade.
@@ -2446,6 +2470,7 @@ Handoff (2026-12-23): Phases 29 to 95 are done; nothing is half done. Next: Phas
 
 ## Owner checks (needs real hardware or eyes)
 
+- After Phase 98: open the home page and the gallery on the PC and the iPhone, twice each. Is the light there when the page is, and when you scroll to an example?
 - After Phase 90: on the PC and the iPhone, what does `penumbra.stats().gpu` say on `/outlines.html`, next to `/fixture.html`? In software a few cut-outs make a frame half as long again; a graphics card should mind far less.
 - After Phase 92: do metals look right on a real screen? They run from light to dark along the light now, on pages that exist already. `/showcase.html` and `/controls.html`.
 - After Phase 93: a page in Safari or Firefox without WebGPU, at night and with blinds (`/lab.html?renderer=css&night=1`, `/scenarios.html?s=blinds&renderer=css`): masks and screens are only tested in Chromium here.
@@ -2896,3 +2921,8 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-23 · 96.1 · a card broken over columns is lit as its pieces.
 - 2026-12-23 · 96.2 · a card shines in the moving colour without WebGPU.
 - 2026-12-23 · decision (owner): the site keeps its format and shows more of what is new: Phase 97.
+- 2026-12-23 · 96.3 · what stands on a glowing card keeps its contrast.
+- 2026-12-23 · 98.1, 98.2 · one compile before the first light, 3 pipelines for 8; frames start before they are on screen.
+- 2026-12-23 · 98.3 · what appears on scroll is compiled for before it is there.
+- 2026-12-23 · decision (owner): load speed before the rest: Phase 98.
+- 2026-12-23 · decision: effects of invisible elements stay compiled in; a page pays for them from the start as it would once they have appeared.

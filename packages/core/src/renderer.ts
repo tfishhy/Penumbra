@@ -68,12 +68,11 @@ export interface Renderer {
   /** Resolves when the GPU has finished all work submitted so far (WebGPU). */
   gpuDone?(): Promise<void>;
   /**
-   * Resolves once what is set so far can be drawn (the WebGPU renderer's
-   * pipelines compile asynchronously); with `afterRead` (the default), also
-   * what the page's elements need, once a frame has read them. The scene's
-   * `ready` waits for it without `afterRead`.
+   * Reads the page, and resolves once that and what is set so far can be drawn
+   * (the WebGPU renderer's pipelines compile asynchronously). The first
+   * compile starts here: the scene's `ready` asks for it.
    */
-  settled?(afterRead?: boolean): Promise<void>;
+  settled?(): Promise<void>;
   /** Lights after theme and preferences; cursor lights sit at `pointer`. */
   setLights(lights: readonly Light[], pointer: { x: number; y: number } | null): void;
   setQuality(quality: Quality): void;

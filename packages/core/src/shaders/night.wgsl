@@ -29,7 +29,7 @@ fn nightPool(l: Light, p: vec2f, z: f32, lp: vec2f) -> f32 {
 // direct light.
 const BOUNCE_LIT = 0.07;
 const BOUNCE_SPREAD = 2.5;
-fn litBounce(l: Light, index: u32, p: vec2f) -> vec3f {
+fn litBounce(l: Light, index: u32, p: vec2f) {
   let h = max(l.geom.z, 1.0);
   var centre = lightPos(l);
   var r0 = h;
@@ -49,7 +49,7 @@ fn litBounce(l: Light, index: u32, p: vec2f) -> vec3f {
   }
   let d = p - centre;
   let r = BOUNCE_SPREAD * r0;
-  return u.pageColor * (BOUNCE_LIT / (1.0 + dot(d, d) / (r * r)));
+  lamps += u.pageColor * (BOUNCE_LIT / (1.0 + dot(d, d) / (r * r))) * l.color.rgb * l.color.w;
 }
 
 // The room's brightness at night from the lamplight that reaches a point.
@@ -89,7 +89,7 @@ fn nightVision(k: vec3f, room: vec3f) -> vec3f {
 }
 
 // The light and shade of a point at night, from the lamps' light there.
-fn nightShade(lamps: vec3f, fill: vec3f, kDay: vec3f, rest: vec3f, dark: f32) -> NightShade {
+fn nightShade(kDay: vec3f, rest: vec3f, dark: f32) -> NightShade {
   // One shadow, not two. At night a light's shadow is already in `lamps`:
   // each light adds colour × E × vc there, so where it is blocked (vc = 0)
   // it adds nothing, and the spot keeps only what else reaches it (the
@@ -129,5 +129,41 @@ fn nightShade(lamps: vec3f, fill: vec3f, kDay: vec3f, rest: vec3f, dark: f32) ->
     // fell (#17120f: 23 by day, 44 at 0.55, 13 at 1).
     glow = (1.0 - exp(-(lamps - fill) * NIGHT_GAIN)) * (NIGHT_ADD * u.night * dark);
   }
+  lamps = vec3f(0.0);
+  fill = vec3f(0.0);
   return NightShade(k, rim, glow);
+}
+
+// --- The lights' sums --------------------------------------------------------
+//
+// Of one shade(): litBounce() and nightLight() add to them, nightShade() uses
+// them and sets them back, as an edge pixel is shaded twice.
+var<private> lamps = vec3f(0.0); // Σ colour × intensity × pool × visibility
+var<private> fill = vec3f(0.0); // the sky's share of lamps, and a setting sun's (not added on dark pages)
+const NIGHT_SKY = 1.2; // how bright the sky's fill is
+
+fn nightLight(l: Light, index: u32, p: vec2f, z: f32, lp: vec2f, reach: f32, thrown: f32, vc: vec3f) {
+  if (lightKind(l) == KIND_POSITIONED) {
+    var e = reach * nightPool(l, p, z, lp);
+    var warm = e;
+    if (isBeam(index)) {
+      e = 1.0; // vc has the beam's own fading
+      warm = thrown;
+    }
+    lamps += warmFade(l.color.rgb, lightWarmth(l), warm) * (l.color.w * e) * vc;
+  } else if (lightKind(l) == KIND_DIRECTIONAL) {
+    // Moonlight (or a sun at night's edge): even light from one direction, its
+    // colour × intensity, where nothing blocks it.
+    let moon = l.color.rgb * l.color.w * vc;
+    lamps += moon;
+    fill += moon * l.geom.w; // a sun that sets: no light of the night's
+  } else {
+    // The sky's fill: light bounced around the room or from the sky, strength ×
+    // what reaches past the contact shadows (vc). This is the developer's
+    // control over how much detail the dark keeps. In its colour: a lamp-lit
+    // room's fill is the lamps' own light bounced around, so it's warm.
+    let sky = l.color.rgb * (l.params.y * NIGHT_SKY) * vc;
+    lamps += sky;
+    fill += sky;
+  }
 }

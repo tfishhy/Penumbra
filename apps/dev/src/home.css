@@ -98,10 +98,10 @@ h4 {
    in would leave its shadow behind. Off under reduced motion. */
 .reveal {
   opacity: 0;
-  transform: translateY(18px);
+  transform: translateY(10px);
   transition:
-    opacity 0.8s var(--ease),
-    transform 0.8s var(--ease);
+    opacity 0.3s var(--ease),
+    transform 0.3s var(--ease);
 }
 .reveal.in {
   opacity: 1;

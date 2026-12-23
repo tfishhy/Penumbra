@@ -63,6 +63,7 @@ export default defineConfig({
         hero: resolve(import.meta.dirname, "hero.html"),
         readmeArticle: resolve(import.meta.dirname, "readme-article.html"),
         readmePricing: resolve(import.meta.dirname, "readme-pricing.html"),
+        standing: resolve(import.meta.dirname, "standing.html"),
         play: resolve(import.meta.dirname, "play.html"),
         record: resolve(import.meta.dirname, "record.html"),
         // The docs pages, generated from docs/*.md by scripts/docs.ts.

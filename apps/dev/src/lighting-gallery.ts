@@ -191,6 +191,9 @@ function srcdocFor(shot: Shot): string {
 </body></html>`;
 }
 
+/** A frame starts well over a screen before it is looked at, and is lit by then. */
+const AHEAD = { rootMargin: "1400px" };
+
 function mountGallery(host: HTMLElement) {
   for (const shot of SHOTS) {
     const fig = host.querySelector<HTMLElement>("#" + shot.id)!;
@@ -285,14 +288,11 @@ function mountGallery(host: HTMLElement) {
     });
 
     // Lazy-fill srcdoc when the frame nears the viewport (keeps GPU quiet).
-    const io = new IntersectionObserver(
-      ([e]) => {
-        if (!e?.isIntersecting) return;
-        frame.srcdoc = srcdocFor(shot);
-        io.disconnect();
-      },
-      { rootMargin: "120px" },
-    );
+    const io = new IntersectionObserver(([e]) => {
+      if (!e?.isIntersecting) return;
+      frame.srcdoc = srcdocFor(shot);
+      io.disconnect();
+    }, AHEAD);
     io.observe(fig);
 
     new ResizeObserver(([entry]) => {
@@ -339,14 +339,11 @@ function mountRoom(fig: HTMLElement, { source, wide, phone }: (typeof ROOMS)[key
     }
   });
   const boot = JSON.stringify(new URL(import.meta.url).href);
-  const io = new IntersectionObserver(
-    ([e]) => {
-      if (!e?.isIntersecting) return;
-      frame.srcdoc = `<!doctype html><html lang="en"><head><meta charset="utf-8"/><style>${css}</style></head><body data-lg-room>${scene.outerHTML}${script}<script type="module" src=${boot}></script></body></html>`;
-      io.disconnect();
-    },
-    { rootMargin: "120px" },
-  );
+  const io = new IntersectionObserver(([e]) => {
+    if (!e?.isIntersecting) return;
+    frame.srcdoc = `<!doctype html><html lang="en"><head><meta charset="utf-8"/><style>${css}</style></head><body data-lg-room>${scene.outerHTML}${script}<script type="module" src=${boot}></script></body></html>`;
+    io.disconnect();
+  }, AHEAD);
   io.observe(fig);
   new ResizeObserver(([entry]) => {
     if (entry) frame.style.transform = `scale(${entry.contentRect.width / width})`;

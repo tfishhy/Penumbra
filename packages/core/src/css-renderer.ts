@@ -862,7 +862,7 @@ const HAZE_GAIN = 0.6;
 
 /** How dark a night room gets without WebGPU, at night 1 with no fill. */
 export const CSS_NIGHT_DARK = 0.88;
-/** NIGHT_GAIN and NIGHT_SKY in shadows.wgsl, NIGHT_ADD in night.wgsl. */
+/** NIGHT_GAIN in shadows.wgsl, NIGHT_SKY and NIGHT_ADD in night.wgsl. */
 const NIGHT_GAIN = 2;
 const NIGHT_SKY = 1.2;
 const NIGHT_ADD = 0.25;
