@@ -2323,10 +2323,12 @@ Plan: gloss, metal and chrome are where a lamp shows most, and where the two ren
   - Cost: three gradients in place of one for a card under a light's end.
 - [ ] **94.3 One block over several columns** is lit as one box, gaps included (92.6). Needs some room in the core first.
 - [ ] **94.4 The same page once more,** with text in every size on every material under every light: what is hard to read, and where the text limit still shows.
+  - So far: twelve materials with text of 22, 14 and 11 px under a lamp, a tube and a spotlight, light and dark, with WebGPU and without. All of it reads, but for dark text outside of a spotlight on a light page: 4.9:1 at a strength of 0.6, 3.6:1 at 0.7, 1.5:1 at 0.9. `critiqueScene` says so now (`unreadable-outside`).
+  - Left: a sun, an edge bar, a beam and the patterns.
 
 decision: polish on materials before new kinds of light. There are eleven kinds, and all of them now work in both renderers.
 
-Handoff (2026-12-22, evening): Phases 29 to 93 are done, and 94.1 and 94.2; nothing is half done. Next: 94.3. Notes:
+Handoff (2026-12-22, evening): Phases 29 to 93 are done, and 94.1 and 94.2; 94.4 is half done. Next: the rest of 94.4, or 94.3. Notes:
 - What found the most this time: one page under every kind of light, with WebGPU and without, next to each other in one picture (`?renderer=css`, or `navigator.gpu` undefined before the scene starts). Text formulas agree where pictures don't. What is left there: a rim's highlight, light that falls on the sides of cards near a glowing element, and shadows of cards inside of a spotlight's shade.
 - The fallback's lamps share one curve with the shaders (`poolShapes`, by day and by night). A new layer goes in `writeNight`; what needs a picture goes through `beam-image.ts`.
 - Run the browser tests from a second checkout that nothing else builds in. A run whose pages were rebuilt under it says nothing, and once let a fault through to `main` for six minutes. To stop a run, stop its whole process tree: the wrapper alone leaves the browsers running, and later tests time out.
@@ -2806,3 +2808,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · checkpoint: phase 93. decision: Phase 94 is about materials, not new lights.
 - 2026-12-22 · 94.1 · glossy cards catch a lamp's light without WebGPU. decision: 94.2 is about the fallback alone, as the shaders do it already.
 - 2026-12-23 · 94.2 · a tube and a panel shine in glossy cards as long as they are, without WebGPU.
+- 2026-12-23 · 94.4, first part · the design check warns of a spotlight that leaves the words around it unreadable. decision: a warning, not a limit in the engine: on a dark page a strong one is fine.

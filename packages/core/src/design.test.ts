@@ -272,6 +272,15 @@ describe("critiqueScene", () => {
     expect(rules(panes(0.02))).toEqual([]);
     expect(rules(applyMoves(panes(0.02), Array(8).fill("softer")))).toEqual([]);
   });
+  it("keeps the words outside of a spotlight readable", () => {
+    const spot = (strength: number, theme: "light" | "dark") => ({
+      theme,
+      lights: [{ type: "spot", x: 1, y: 1, strength } as const, { type: "ambient" } as const],
+    });
+    expect(rules(spot(0.9, "light"))).toEqual(["unreadable-outside"]);
+    expect(rules(spot(0.6, "light"))).toEqual([]);
+    expect(rules(spot(0.9, "dark"))).toEqual([]);
+  });
   it("leaves the theme's own rig alone", () => {
     expect(critiqueScene({})).toEqual([]);
   });

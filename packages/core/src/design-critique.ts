@@ -17,6 +17,9 @@ export interface SceneFinding {
   fix: string;
 }
 
+/** The strongest spotlight that leaves dark text around it readable (4.5:1). */
+const SPOT_SHADE_MAX = 0.6;
+
 /** Hue in degrees and saturation 0..1 of a CSS colour. */
 export function hueOf(color: string): { hue: number; saturation: number } {
   const [r, g, b] = parseColor(color) ?? [1, 1, 1];
@@ -44,6 +47,16 @@ export function critiqueScene(options: DesignOptions): SceneFinding[] {
       priority: 0,
       message: `Night ${night} with a sky of ${fill}: text away from the lights can't be read.`,
       fix: `Give the ambient light a strength of ${NIGHT_FILL} to 0.3.`,
+    });
+  // Outside of its cone a spotlight shades the page by its strength. Dark words on
+  // white keep a contrast of 4.9:1 at 0.6 and 3.6:1 at 0.7 (at 0.9, 1.5:1).
+  const shade = Math.max(...lights.map((l) => (l.type === "spot" ? l.strength : 0)), 0);
+  if (shade > SPOT_SHADE_MAX && options.theme !== "dark" && night < 0.5)
+    out.push({
+      rule: "unreadable-outside",
+      priority: 0,
+      message: `A spotlight of strength ${shade} on a light page: dark text outside its cone can't be read.`,
+      fix: `Give it a strength of ${SPOT_SHADE_MAX} or less, or make the page dark, with light text.`,
     });
   if (lights.length > 8)
     out.push({
