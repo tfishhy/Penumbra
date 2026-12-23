@@ -2384,6 +2384,7 @@ Plan: the shapes still taken for boxes, and pages that people really build, with
   - Found: a coloured light's tint lay over raised elements outside of the share their text leaves, so white on a violet button fell from 6.2:1 to 3.1, a field from 9.1 to 3.3. What stands on an `emissive` card was veiled in full: a white button on orange, 15.4 to 4.2.
   - Done: the tint takes from the same share as highlights and bounce light (`hue.wgsl`), a glow as wide as its element counts as a sheen and not as a glint, what stands on an emitter gets its colour at the edges and little on its face, and fields and icon buttons have a share as well.
   - Test: `standing.spec.ts` on `/standing.html`.
+  - Fields on a glowing card keep 3.5:1 at the least (2.6 before), less than the 4.5 aimed at: their own shade comes on top of the glow.
   - Left: without WebGPU, at night, labels on and near glowing elements still lose too much (13:1 to 3.5).
 - [ ] **96.4 Live light in the gallery:** one whole page built on it.
 
@@ -2422,6 +2423,8 @@ Asked for by the owner, who likes the site's format as it is. So its layout, sec
 decision: deploying stays the owner's call.
 
 Handoff (2026-12-23): Phases 29 to 95 are done; nothing is half done. Next: Phase 98 (light at once, asked for by the owner), then Phase 96, then new things on the site (Phase 97: the owner likes its format, so add, don't redesign). Notes:
+- Pausing the browsers of a running suite (for a bench, say) makes its tests time out: two failed that way, and passed alone.
+- A limit in a new contrast test needs some room: labels measure up to 0.2 lower on CI.
 - The first compile waits for `settled()`: a pass that nobody asks it of never draws.
 - To see where a page's start goes, wrap `createRenderPipelineAsync` and `requestDevice` in an init script and log their times.
 - One commit per session, at the end ("Commits" in `CLAUDE.md`). So CI sees the work once: run the whole browser suite on a snapshot in a second checkout from about halfway on, three shards at once, while work goes on.
