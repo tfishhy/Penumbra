@@ -133,6 +133,7 @@ const DASHED = [
   "glare-size",
   "glare-falloff",
   "pulse-period",
+  "colors-period",
 ];
 
 /** An element that is a light: data-light wins over data-backlight (docs/api.md). */

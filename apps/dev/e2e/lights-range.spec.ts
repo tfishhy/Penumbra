@@ -454,3 +454,37 @@ test("a glowing shape lights the page round it at night, not in a rectangle", as
   test.info().annotations.push({ type: "pool", description: `${side} ${corner} ${far}` });
   expect(corner - far).toBeLessThan(0.8 * (side - far));
 });
+
+test("live colours: a tube's colours change, and flow from one end to the other (roadmap 95.1)", async ({
+  page,
+}) => {
+  await waitForScene(page, "/lab.html?light=tube&haze=0&theme=dark");
+  await page.evaluate(() => {
+    const scene = (window as unknown as { penumbra: { setLights(l: unknown[]): void } }).penumbra;
+    const tube = { type: "tube", x1: 200, y1: 740, x2: 1080, y2: 740, height: 40, radius: 300 };
+    scene.setLights([
+      { type: "ambient", strength: 0.2 },
+      { ...tube, strength: 0.8, intensity: 1, colors: "#ff2020, #2020ff", colorsPeriod: 14 },
+    ]);
+  });
+  // How red, less how blue, the page is at the tube's two ends.
+  const ends = async () =>
+    (
+      await samplePixels(page, [
+        [210, 770],
+        [1070, 770],
+      ])
+    ).map(([r, , b]) => r - b) as [number, number];
+  // (In software a sample takes some 6 s: a round of about that would always look the same.)
+  const seen: [number, number][] = [];
+  await expect
+    .poll(
+      async () => {
+        seen.push(await ends());
+        const red = seen.some(([a, b]) => a > 10 && b < -10);
+        return red && seen.some(([a, b]) => a < -10 && b > 10);
+      },
+      { timeout: 40_000, intervals: [300] },
+    )
+    .toBe(true);
+});

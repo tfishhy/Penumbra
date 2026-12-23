@@ -2329,7 +2329,23 @@ Plan: gloss, metal and chrome are where a lamp shows most, and where the two ren
 
 decision: polish on materials before new kinds of light. There are eleven kinds, and all of them now work in both renderers.
 
-Handoff (2026-12-22, evening): Phases 29 to 93 are done, and 94.1, 94.2 and 94.4; nothing is half done. Next: 94.5, then 94.3. Notes:
+## Phase 95 — Live colour
+
+Plan: light that moves by itself: gradients that flow, glows that change colour, rainbows. Slow by default, still under `prefers-reduced-motion`, and nothing that flashes.
+
+- [x] **95.1 Colours that flow.** Every light takes `colors` (`"rainbow"`, or CSS colours) and `colorsPeriod`.
+  - ![A tube over three cards at three moments: its rainbow has moved along it, and the page and the cards with it](images/roadmap/95.1-live-colours.png)
+  - Done: `animate-light.ts`, mixed in OKLab so that no step between two colours is grey or dark. A tube, a panel and a beam carry them from end to end. A round takes at least a second. Reduced motion shows the light's own `color`.
+  - Test: `animate-light.test.ts`, and `lights-range.spec.ts` (the two ends of a tube, at two moments).
+  - Cost: nothing for lights without; with it the scene redraws 30 times a second, as for a flicker.
+- [ ] **95.2 Live glow on elements.** The same for `data-light` and `data-backlight`: `data-light-colors`, on a button, a card's edge, a word. Also in `--lit-*`, React, Vue and Svelte. A way in: the running light (`data-light-chase`) sets `slab.lightRun` each frame in `lamp-attributes.ts`; the same place can set the light's two colours from `colourAt` in `animate-light.ts`. A ring's two ends must meet: no `colorEnd` there, or a colour that goes out and comes back.
+- [ ] **95.3 A live gradient as a page's background.** Three or four large, soft pools of colour that drift slowly behind the content and light the cards over them. A ready-made preset, with the text on it kept readable.
+- [ ] **95.4 The same without WebGPU.** Nothing animates there today. CSS can: `@property` and keyframes on the layers' colours, no script per frame.
+- [ ] **95.5 For design tools.** A move ("alive"), a direction built on it, a gallery example, and the check: one live light on a page, no round under 4 s behind text.
+
+decision: Phase 95 goes before what is left of Phase 94.
+
+Handoff (2026-12-22, evening): Phases 29 to 93 are done, and 94.1, 94.2, 94.4 and 95.1; nothing is half done. Next: Phase 95 from 95.2 (asked for by the owner), then 94.5 and 94.3. Notes:
 - What found the most this time: one page under every kind of light, with WebGPU and without, next to each other in one picture (`?renderer=css`, or `navigator.gpu` undefined before the scene starts). Text formulas agree where pictures don't. What is left there: a rim's highlight, light that falls on the sides of cards near a glowing element, and shadows of cards inside of a spotlight's shade.
 - The fallback's lamps share one curve with the shaders (`poolShapes`, by day and by night). A new layer goes in `writeNight`; what needs a picture goes through `beam-image.ts`.
 - Run the browser tests from a second checkout that nothing else builds in. A run whose pages were rebuilt under it says nothing, and once let a fault through to `main` for six minutes. To stop a run, stop its whole process tree: the wrapper alone leaves the browsers running, and later tests time out.
@@ -2810,3 +2826,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-22 · 94.1 · glossy cards catch a lamp's light without WebGPU. decision: 94.2 is about the fallback alone, as the shaders do it already.
 - 2026-12-23 · 94.2 · a tube and a panel shine in glossy cards as long as they are, without WebGPU.
 - 2026-12-23 · 94.4 · the design check warns of a spotlight, a beam or a pattern that leaves the words around it unreadable. decision: a warning, not a limit in the engine: on a dark page a strong one is fine.
+- 2026-12-23 · 95.1 · live colours: lights that go through a rainbow or colours of your own, flowing along tubes, panels and beams.

@@ -104,6 +104,7 @@ export function adaptLights(
             ...l,
             flicker: 0,
             pulse: 0,
+            ...(l.colors ? { colors: "" } : {}), // its own colour
             ...(chaseOf(l) > 0 ? { chase: 0 } : {}), // lit all along
             ...(l.pattern ? { pattern: { ...l.pattern, motion: 0 } } : {}),
             ...(l.dust ? { dustPhase: 0 } : {}), // the motes hang still

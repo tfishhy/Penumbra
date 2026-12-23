@@ -120,6 +120,15 @@ interface LightBase {
   /** The pulse's period, seconds (default 2). */
   pulsePeriod?: number;
   /**
+   * Colours it goes through, round and round: `"rainbow"`, or CSS colours
+   * with commas between (`"#ff4fd8, #4fd8ff"`). In a tube, a panel or a beam they
+   * flow from one end to the other, a live gradient. Under
+   * prefers-reduced-motion and without WebGPU it keeps to `color`.
+   */
+  colors?: string;
+  /** How long one round of its `colors` takes, seconds (default 12, at least 1). */
+  colorsPeriod?: number;
+  /**
    * How it comes on, when it is added or was out: `"fade"` in, warm up like
    * the filament of a `"bulb"`, or strike like a `"neon"` sign. About a
    * second. At once under prefers-reduced-motion and without WebGPU.
@@ -885,6 +894,7 @@ export function isAnimated(light: Light): boolean {
   return (
     (light.flicker ?? 0) > 0 ||
     (light.pulse ?? 0) > 0 ||
+    !!light.colors ||
     (light.pattern?.motion ?? 0) > 0 ||
     chaseOf(light) > 0 ||
     (hasDust(light) && light.dustPhase === undefined)
