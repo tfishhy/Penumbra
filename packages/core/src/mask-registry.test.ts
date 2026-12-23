@@ -14,15 +14,18 @@ vi.mock("./mask-text.ts", () => ({
 
 const { createMaskRegistry } = await import("./mask-registry.ts");
 
-const text = (width = 100, height = 40) =>
+const text = (width = 100, height = 40, top = 0) =>
   ({
     dataset: { depthShape: "text" },
-    getBoundingClientRect: () => ({ width, height }),
+    offsetWidth: width,
+    offsetHeight: height,
+    getBoundingClientRect: () => ({ top, bottom: top + height }),
   }) as unknown as Element;
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 beforeEach(() => {
   draws.length = 0;
+  vi.stubGlobal("innerHeight", 800);
   vi.stubGlobal(
     "MutationObserver",
     class {
@@ -42,7 +45,8 @@ afterEach(() => vi.unstubAllGlobals());
 
 /** The place in the atlas the registry gives an element's slab. */
 const slotOf = (reg: MaskRegistry, el: Element): number | undefined => {
-  const slab = {} as Slab;
+  const { offsetWidth: width, offsetHeight: height } = el as HTMLElement;
+  const slab = { width, height } as Slab;
   reg.shape(slab, el, el);
   return slab.mask;
 };
@@ -117,6 +121,47 @@ describe("text shapes", () => {
   });
 });
 
+// Roadmap 101.2: a page of many headings.
+describe("words there is no room for", () => {
+  it("cast nothing until they are drawn, not the shadow of their box", async () => {
+    const reg = createMaskRegistry(() => {});
+    const el = text();
+    expect(reg.shape({ width: 100, height: 40 } as Slab, el, el)).toBe(false);
+    await flush();
+    draws[0]?.resolve({});
+    await flush();
+    expect(reg.shape({ width: 100, height: 40 } as Slab, el, el)).toBe(true);
+  });
+  it("take the place of what is furthest from the window, if they are near it", async () => {
+    const reg = createMaskRegistry(() => {});
+    // One each 200 px: the last are far below the window (800 px high).
+    const els = Array.from({ length: MASK_SLOTS }, (_, i) => text(100, 40, 200 * i));
+    for (const el of els) slotOf(reg, el);
+    const [far, near] = [text(100, 40, 9000), text(100, 40, 300)];
+    slotOf(reg, far); // as far away itself: it waits
+    slotOf(reg, near);
+    await flush();
+    for (const d of draws) d.resolve({});
+    await flush();
+    expect(draws.map((d) => d.el)).not.toContain(far);
+    expect(slotOf(reg, near)).toBe(MASK_SLOTS - 1);
+    expect(slotOf(reg, els[0] as Element)).toBe(0);
+  });
+  it("are drawn again when their box has another size", async () => {
+    const reg = createMaskRegistry(() => {});
+    const el = text(100, 40) as unknown as { offsetWidth: number };
+    slotOf(reg, el as unknown as Element);
+    slotOf(reg, el as unknown as Element);
+    await flush();
+    expect(draws).toHaveLength(1);
+    el.offsetWidth = 60;
+    slotOf(reg, el as unknown as Element);
+    slotOf(reg, el as unknown as Element);
+    await flush();
+    expect(draws).toHaveLength(2);
+  });
+});
+
 // Roadmap 27.1: a wide heading squeezed into one square cell cast a grainy,
 // smeared shadow. It takes several cells side by side.
 describe("wide shapes", () => {
@@ -131,18 +176,16 @@ describe("wide shapes", () => {
   it("get a run of cells in one row, shorter when there's no room", async () => {
     const reg = createMaskRegistry(() => {});
     const wide = () => text(900, 160);
-    const els = [text(), wide(), wide(), wide(), wide(), text(300, 120)];
+    const els = [text(), ...Array.from({ length: 8 }, wide), text(300, 120)];
     for (const el of els) slotOf(reg, el);
     await flush();
     for (const d of draws) d.resolve({});
     await flush();
-    // The icon-sized one in cell 0; three headings in a whole row
+    // The icon-sized one in cell 0; seven headings in a whole row
     // each; the next has two cells left (2 and 3); the last, the one beside.
     expect(els.map((el) => slotOf(reg, el))).toEqual([
       maskCode(0, 1),
-      maskCode(4, 4),
-      maskCode(8, 4),
-      maskCode(12, 4),
+      ...[4, 8, 12, 16, 20, 24, 28].map((cell) => maskCode(cell, 4)),
       maskCode(2, 2),
       maskCode(1, 1),
     ]);

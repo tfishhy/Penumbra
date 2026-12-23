@@ -106,6 +106,21 @@ describe("lint_depth rules", () => {
     expect(lintHtml(page, { night: 0.8, fill: 0.1 })[0]?.message).toMatch(/0\.2–0\.3/);
   });
 
+  it("flags a shape that does nothing where it is", () => {
+    const on = (html: string) => ids(html).filter((id) => id === "shape-without-one").length;
+    expect(on('<span data-depth="4" data-depth-shape="alpha"><svg></svg></span>')).toBe(1);
+    expect(on('<svg data-depth="4" data-depth-shape="text"></svg>')).toBe(1);
+    expect(on('<h1 data-depth="4" data-depth-shape="letters">Hi</h1>')).toBe(1);
+    for (const fine of [
+      '<svg data-depth="4" data-depth-shape="alpha"></svg>',
+      '<img alt="" data-depth="4" data-depth-shape="alpha">',
+      '<i class="icon" data-depth="4" data-depth-shape="text"></i>',
+      '<a href="/" data-depth="4" data-depth-shape="frame">Go</a>',
+      '<my-icon data-depth="4" data-depth-shape="alpha"></my-icon>',
+    ])
+      expect(on(fine), fine).toBe(0);
+  });
+
   it("flags text casting a box, unless it has a shape or a background", () => {
     expect(ids(`<h1 data-depth="4">Hi</h1>`)).toEqual(["text-box-shadow"]);
     expect(ids(`<h1 data-depth="4" data-depth-shape="text">Hi</h1>`)).toEqual([]);

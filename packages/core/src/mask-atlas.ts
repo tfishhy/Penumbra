@@ -1,5 +1,5 @@
 // The texture of alpha masks (data-depth-shape), loaded with a page's first:
-// 16 slots (5.6 MB), each a square with its own mip chain, so a wide penumbra can read
+// 32 slots (11 MB), each a square with its own mip chain, so a wide penumbra can read
 // a pre-blurred level instead of many texels.
 import { MASK_COLUMNS, MASK_MIPS, MASK_ROWS, MASK_SLOT_PX, type MaskImage } from "./mask.ts";
 

@@ -30,7 +30,16 @@ interface Shape {
   span: number;
   drawn: boolean;
   ticket: number;
+  /** Its layout's size when it was drawn: letters wrap anew in another. */
+  size?: string;
 }
+
+const WRITTEN: MutationObserverInit = {
+  subtree: true,
+  childList: true,
+  characterData: true,
+  attributeFilter: ["class", "dir", "lang"],
+};
 
 /** `onReady` runs when a shape has been rasterised (re-read the slabs). */
 export function createMaskRegistry(onReady: () => void): MaskRegistry {
@@ -43,7 +52,7 @@ export function createMaskRegistry(onReady: () => void): MaskRegistry {
   };
   // The first run of `span` free cells within a row, or a shorter run when
   // the atlas has no room for that many: coarser, but still its shape.
-  const take = (span: number): { slot: number; span: number } | null => {
+  const take = (span: number, least = 1): { slot: number; span: number } | null => {
     for (let slot = 0; slot < MASK_SLOTS; slot += span) {
       if ((slot % MASK_COLUMNS) + span > MASK_COLUMNS) continue;
       const run = cells(slot, span);
@@ -51,9 +60,31 @@ export function createMaskRegistry(onReady: () => void): MaskRegistry {
       for (const c of run) free.delete(c);
       return { slot, span };
     }
-    return span > 1 ? take(span / 2) : null;
+    return span > least ? take(span / 2, least) : null;
   };
   let ready: MaskImage[] = [];
+  /** How far above or below the window an element is, in heights of the window. */
+  const farOff = (el: Element) => {
+    const { top, bottom } = el.getBoundingClientRect();
+    return Math.max(-bottom, top - innerHeight, 0) / innerHeight;
+  };
+  // A page may have more words than the atlas has room for, but it doesn't show
+  // them all at once: one near the window takes the place of those furthest
+  // from it, which ask for one again when they come near.
+  const makeRoom = (el: Element, span: number) => {
+    if (farOff(el) >= 1) return null;
+    const far = [...shapes]
+      .flatMap(([e, s]) => (s ? [[farOff(e), e, s] as const] : []))
+      .filter(([d]) => d >= 1)
+      .sort((a, b) => b[0] - a[0]);
+    for (const [, e, s] of far) {
+      shapes.delete(e);
+      release(s);
+      const place = take(span, span);
+      if (place) return place;
+    }
+    return null;
+  };
 
   // Outlines (mask-outline.ts), by the SVG they are drawn from: cards cut
   // alike share a place. `wants` is what an element's style asks for now;
@@ -90,12 +121,12 @@ export function createMaskRegistry(onReady: () => void): MaskRegistry {
   };
   const isText = (el: Element) => (el as HTMLElement).dataset.depthShape === "text";
 
-  const rasterise = async (el: Element, s: Shape) => {
+  const rasterise = async (el: Element, s: Shape, w = 1, h = 1) => {
     const ticket = ++s.ticket;
     // Removed, or drawn again meanwhile: this image is stale.
     const stale = () => shapes.get(el) !== s || s.ticket !== ticket;
     try {
-      const image = await sourceOf(el);
+      const image = await sourceOf(el, w, h);
       if (stale()) return;
       ready.push({ slot: s.slot, levels: mipChain(image, s.span) });
       s.drawn = true;
@@ -118,23 +149,29 @@ export function createMaskRegistry(onReady: () => void): MaskRegistry {
       else shapes.delete(e); // failed before: try again on its next read
     }
   };
-  // New text in an element: its letters again.
+  // New text in an element, or a class that may change its font: its letters again.
   const texts = new MutationObserver((records) => {
     const changed = (el: Element) => records.some((r) => el.contains(r.target));
     for (const el of [...shapes.keys()].filter(changed)) redraw(el);
   });
 
   /** The place of a `data-depth-shape` element's shape. */
-  const slotFor = (el: Element): number | undefined => {
+  const slotFor = (el: Element, width: number, height: number): number | undefined => {
     const known = shapes.get(el);
+    const { offsetWidth, offsetHeight } = el as HTMLElement;
+    const size = `${offsetWidth} ${offsetHeight}`;
+    if (known && isText(el) && known.size !== size) {
+      known.size = size;
+      void rasterise(el, known);
+    }
     if (known !== undefined) return known?.drawn ? maskCode(known.slot, known.span) : undefined;
-    const { width, height } = el.getBoundingClientRect();
-    const place = take(maskSpan(width, height));
+    const span = maskSpan(width, height);
+    const place = take(span, span) ?? makeRoom(el, span) ?? take(span);
     if (!place) return undefined; // atlas full
-    const s = { ...place, drawn: false, ticket: 0 };
+    const s = { ...place, drawn: false, ticket: 0, size };
     shapes.set(el, s);
-    void rasterise(el, s);
-    if (isText(el)) texts.observe(el, { subtree: true, childList: true, characterData: true });
+    void rasterise(el, s, width, height);
+    if (isText(el)) texts.observe(el, WRITTEN);
     return undefined;
   };
 
@@ -170,7 +207,7 @@ export function createMaskRegistry(onReady: () => void): MaskRegistry {
   return {
     shape(slab, el, box) {
       let slot: number | undefined;
-      if (wantsMask(el)) slot = slotFor(el);
+      if (wantsMask(el)) slot = slotFor(el, slab.width, slab.height);
       else if (box instanceof HTMLElement) {
         const outline = outlineOf(box, skewOf(box));
         if (outline.svg) {
@@ -192,9 +229,12 @@ export function createMaskRegistry(onReady: () => void): MaskRegistry {
           slab.radii = slab.radii.map((r, i) => r * (round[i] ?? 1)) as unknown as Corners;
         }
       }
-      if (slot === undefined) return;
+      // (A word that isn't drawn yet, or that there is no room for, casts
+      // nothing: the shadow of its box is a grey slab behind it.)
+      if (slot === undefined) return !isText(el);
       slab.mask = slot;
       slab.radii = [0, 0, 0, 0]; // (its corners are in its shape)
+      return true;
     },
     takeReady() {
       const out = ready;
@@ -218,32 +258,17 @@ export function createMaskRegistry(onReady: () => void): MaskRegistry {
   };
 }
 
-/** The element's own image, decoded. */
-async function sourceOf(el: Element): Promise<ImageBitmap> {
+/** The element's own image, decoded; an SVG at the size it has before it is turned. */
+async function sourceOf(el: Element, width: number, height: number): Promise<ImageBitmap> {
   // Its letters (data-depth-shape="text"): mask-text.ts, loaded on demand.
   if ((el as HTMLElement).dataset.depthShape === "text") {
     return (await import("./mask-text.ts")).textImage(el);
   }
-  if (el instanceof HTMLImageElement) {
-    await el.decode();
-    return createImageBitmap(el);
-  }
-  // An inline SVG: serialise it with its laid-out size and load it as an
-  // image. Only its alpha is used, so colours (currentColor) don't matter.
-  const box = el.getBoundingClientRect();
-  const clone = el.cloneNode(true) as SVGSVGElement;
-  clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-  clone.setAttribute("width", String(box.width));
-  clone.setAttribute("height", String(box.height));
-  // Its page placement (position, left, transform…) would move the drawing
-  // inside its own image: the clone is drawn at the origin, unstyled.
-  clone.removeAttribute("style");
-  clone.removeAttribute("class");
-  return svgImage(new XMLSerializer().serializeToString(clone));
+  return (await import("./mask-image.ts")).alphaImage(el, width, height, svgImage);
 }
 
 /** An SVG, drawn. */
-async function svgImage(svg: string): Promise<ImageBitmap> {
+export async function svgImage(svg: string): Promise<ImageBitmap> {
   const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
   try {
     const img = new Image();

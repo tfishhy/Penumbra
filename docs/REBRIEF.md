@@ -1,7 +1,7 @@
 # Penumbra — rebrief (state of the project)
 
 Hand this file to any AI or person to explain what the product is and where it stands.
-`PROJECT_BRIEF.md` is the original brief; `docs/decisions/` holds the architecture decision records (ADRs 0001–0049); `docs/api.md` is the API.
+`PROJECT_BRIEF.md` is the original brief; `docs/decisions/` holds the architecture decision records (ADRs 0001–0053); `docs/api.md` is the API.
 
 ## What it is
 
@@ -126,6 +126,7 @@ Hand this file to any AI or person to explain what the product is and where it s
   - a landing page lit by the engine, with a lights on/off switch;
   - a CodeMirror playground with share links in the URL;
   - deliberately not deployed. No Cloudflare.
+- **The fallback closes in, and shapes as they are** (Phases 100 and 101, ADR 0053): without WebGPU, what glows lights its neighbours, edges have their light's colour, dark cards have the sky's lift, and turned elements are lit from the right side; in both, words and icons cast the shape the page shows (joined scripts, emoji, sprites, icons styled by a stylesheet).
 
 ## How to run it locally
 

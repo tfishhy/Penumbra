@@ -93,7 +93,8 @@ Light with a source reads as a place. Light without one reads as an effect, and 
 | Dropdown, menu, popover | `16` | Above whatever opened it. One a library puts at the end of `<body>` needs no mark: it gets a height by itself. |
 | Toast, snackbar | `20` | |
 | Modal, dialog, sheet | `24`–`32` | Its backdrop gets none. |
-| Icon or logo with a shape (`<img>`, `<svg>`) | `2`–`6` + `data-depth-shape="alpha"` | Casts its silhouette. At most 16 shapes per page. |
+| Icon or logo with a shape (`<img>`, `<svg>`) | `2`–`6` + `data-depth-shape="alpha"` | Casts its silhouette, a sprite's (`<use>`) and one styled by CSS too. On the image itself, not on what it is in. An icon font takes `"text"`. |
+| Display heading, a word or two | `6`–`16` + `data-depth-shape="text"` | Casts its letters, in any script. About 32 px of type or more; no more than a few in view. |
 | Outlined button or card, ring (a border, no background) | as its role + `data-depth-shape="frame"` | Casts its border, and light falls through the middle. |
 
 Below 0 is cut in: walls shade the floor, the far one catches the light. Take any inset `box-shadow` (`shadow-inner`) off, and give the floor a background of its own. Good for things that are used (fields, switches, trays, slots), not for whole sections: a page of holes reads as a form.

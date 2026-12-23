@@ -12,21 +12,27 @@ import {
   edgeLight,
   fallbackStylesheet,
   glassShade,
+  inkShadow,
   type LampBox,
   lampShadow,
   nightLayer,
   poolLayer,
   shadeLayer,
   sharesOf,
+  skyLift,
   stretchedShadow,
   tintCuts,
   tintLayer,
+  turnBack,
+  turnOf,
 } from "./css-renderer.ts";
 import { type Light, resolveLight, shadowStep } from "./light.ts";
 import { tubeShape } from "./long-lights.ts";
 import { MATERIALS } from "./material.ts";
 import { lampPool, POOL_SHARE, pointShadow } from "./shadow.ts";
 
+/** The material's share of the edge in a rule. */
+const RIM = "var(--penumbra-rim, 0.58)";
 const sun = resolveLight({
   type: "directional",
   angle: 135,
@@ -41,14 +47,14 @@ describe("cssShadow", () => {
     const [sx, sy] = shadowStep(sun as Extract<Light, { type: "directional" }>);
     // Offset = gap × shadowStep; CSS blur radius = 2σ, σ = gap × softness.
     const expected = `${Math.round(sx * 8 * 10) / 10}px ${Math.round(sy * 8 * 10) / 10}px 8px rgb(0 0 0 / 0.4)`;
-    expect(cssShadow(8, 1, [sun])).toBe(`${expected}, ${edgeLight(sx, sy, 0.4)}`);
+    expect(cssShadow(8, 1, [sun])).toBe(`${expected}, ${edgeLight(sx, sy, 0.4, undefined, RIM)}`);
   });
 
   it("shades what is cut in from its walls, and lights the far one", () => {
     const [sx, sy] = shadowStep(sun as Extract<Light, { type: "directional" }>);
     const px = (v: number) => `${Math.round(v * 80) / 10}px`;
     expect(cssShadow(-8, 0.3, [sun, sky])).toBe(
-      `inset ${px(sx)} ${px(sy)} 8px rgb(0 0 0 / 0.4), inset 0px 0px 16px rgb(0 0 0 / 0.2), ${edgeLight(-sx, -sy, 0.4)}`,
+      `inset ${px(sx)} ${px(sy)} 8px rgb(0 0 0 / 0.4), inset 0px 0px 16px rgb(0 0 0 / 0.2), ${edgeLight(-sx, -sy, 0.4, undefined, RIM)}`,
     );
   });
 
@@ -114,7 +120,7 @@ describe("fallbackStylesheet", () => {
     expect(glass8).toBeGreaterThan(plain8);
     // Gloss blocks all light: the plain depth rule covers it.
     expect(css).toContain(':where([data-depth="4"])');
-    expect(css).not.toContain('[data-material="gloss"]');
+    expect(css).not.toContain('[data-depth="4"][data-material="gloss"]');
   });
 
   it("ignores depths that aren't plain numbers (nothing unescaped reaches a selector)", () => {
@@ -138,6 +144,57 @@ describe("fallbackStylesheet", () => {
   });
 });
 
+describe("elements that are turned, without WebGPU", () => {
+  it("turns their shadows back: light doesn't turn with them", () => {
+    const list = "10px 0px 4px 2px rgb(0 0 0 / 0.4), inset 0px 1px 1px rgb(255 255 255 / 0.2)";
+    // A quarter turn clockwise: what falls to the right is the element's own up.
+    expect(turnBack(list, Math.PI / 2)).toBe(
+      "0px -10px 4px 2px rgb(0 0 0 / 0.4), inset 1px 0px 1px rgb(255 255 255 / 0.2)",
+    );
+    expect(turnBack(list, 0)).toBe(list);
+  });
+  it("reads how far from both ways to say it", () => {
+    expect(turnOf({ transform: "none", rotate: "none" })).toBe(0);
+    expect(turnOf({ transform: "matrix(0, 1, -1, 0, 5, 5)", rotate: "none" })).toBeCloseTo(1.571);
+    expect(turnOf({ transform: "matrix(0, 1, -1, 0, 0, 0)", rotate: "-90deg" })).toBe(0);
+  });
+  it("casts letters without edges or spread", () => {
+    expect(inkShadow("1px 2px 3px 4px rgb(0 0 0 / 0.4), inset 0px 1px 1px rgb(1 1 1 / 0.2)")).toBe(
+      "1px 2px 3px rgb(0 0 0 / 0.4)",
+    );
+    expect(inkShadow("0 0 #0000")).toBe("0 0 #0000");
+  });
+  it("cuts a turned card's shadow out of the coloured light as it is turned", () => {
+    const warm = resolveLight({ type: "point", x: 300, y: 400, height: 200, color: "#ff8c3c" });
+    const box = { cx: 200, cy: 400, halfW: 50, halfH: 30, z: 30, receiverZ: 0, opacity: 1 };
+    const view = { scrollX: 0, scrollY: 0, width: 1000, height: 800 };
+    const { cuts, keeps } = tintCuts([{ ...box, turn: Math.PI / 4 }], [warm], null, view);
+    const rule = tintLayer([warm], 0, view, null, { cuts, keeps });
+    expect(rule.match(/rotate\(45 /g)).toHaveLength(2);
+  });
+});
+
+describe("what shows an element's height and material, without WebGPU", () => {
+  const sky = (lift: number) => resolveLight({ type: "ambient", lift });
+  it("lifts raised tops on a dark page as the sky does", () => {
+    // LIFT_MAX (1 − e^(−z / 16)): 0.12 × 0.632 at 16 px.
+    expect(skyLift(16, [sky(1)])).toBe("inset 0 0 0 100vmax rgb(255 255 255 / 0.076)");
+    expect(skyLift(16, [sky(1)], 0.5)).toContain("/ 0.038)");
+    for (const none of [skyLift(16, [sky(0)]), skyLift(0, [sky(1)]), skyLift(-8, [sky(1)])])
+      expect(none).toBe("0 0 #0000");
+  });
+  it("says so in the rules, only where there is any", () => {
+    const rules = (lift: number, material: string) =>
+      fallbackStylesheet([["16", material]], [sky(lift)], 1);
+    expect(rules(1, "matte")).toContain("--penumbra-lift: inset");
+    expect(rules(0, "matte")).not.toContain("--penumbra-lift: inset");
+    expect(rules(0, "glass")).toContain("--penumbra-edge: inset 0 0 2px 1px");
+    expect(rules(0, "metal")).not.toContain("--penumbra-edge: inset");
+    // How well an edge catches light, next to gloss.
+    expect(rules(0, "metal")).toContain("--penumbra-rim: 1.33");
+  });
+});
+
 describe("lampShadow", () => {
   // A 100 × 60 card 20 px above the page, centred at (500, 300).
   const card: LampBox = { cx: 500, cy: 300, halfW: 50, halfH: 30, z: 20, receiverZ: 0, opacity: 1 };
@@ -150,7 +207,7 @@ describe("lampShadow", () => {
     // moves 20 px right, the box grows 3 px (the short side) and the
     // penumbra is σ = 40 × 20 / 200 = 4 (blur 8).
     expect(lampShadow(card, [lamp(300, 300)], null)).toBe(
-      "20px 0px 8px 3px rgb(0 0 0 / 0.6), inset 1.5px 0px 2px rgb(255 255 255 / 0.36)",
+      "20px 0px 8px 3px rgb(0 0 0 / 0.6), inset 1.2px 0px 1px rgb(255 255 255 / 0.24)",
     );
     const [x, y] = parse(lampShadow(card, [lamp(700, 100)], null));
     expect(x).toBeLessThan(0);
@@ -309,8 +366,8 @@ describe("edgeLight (the fallback's lit edge, roadmap 11.1)", () => {
   it("lights the edge facing the light: an inset offset along the shadow", () => {
     // A sun from the top left throws shadows to the bottom right; the
     // inset highlight then shows along the top and left edges.
-    expect(edgeLight(3, 4, 1)).toBe(`inset 0.9px 1.2px 2px rgb(255 255 255 / ${EDGE_LIGHT})`);
-    expect(edgeLight(-5, 0, 0.5)).toBe("inset -1.5px 0px 2px rgb(255 255 255 / 0.3)");
+    expect(edgeLight(3, 4, 1)).toBe(`inset 0.7px 1px 1px rgb(255 255 255 / ${EDGE_LIGHT})`);
+    expect(edgeLight(-5, 0, 0.5)).toBe("inset -1.2px 0px 1px rgb(255 255 255 / 0.2)");
   });
 
   it("lights no edge under an overhead light, or at no strength", () => {
@@ -322,7 +379,7 @@ describe("edgeLight (the fallback's lit edge, roadmap 11.1)", () => {
     const low = resolveLight({ type: "directional", angle: 315, strength: 0.1 });
     const list = cssShadow(8, 1, [low, sun]);
     const [sx, sy] = shadowStep(sun as Extract<Light, { type: "directional" }>);
-    expect(list.endsWith(edgeLight(sx, sy, 0.4) ?? "none")).toBe(true);
+    expect(list.endsWith(edgeLight(sx, sy, 0.4, undefined, RIM) ?? "none")).toBe(true);
     expect(cssShadow(0, 1, [sun])).not.toContain("inset");
   });
 });
@@ -848,7 +905,7 @@ describe("text-shaped elements without WebGPU (owner's product page)", () => {
     const rule = sheet.split("\n").find((r) => r.includes('[data-depth-shape="text"]')) ?? "";
     expect(rule).toContain('[data-depth="8"]');
     expect(rule).toContain("box-shadow: none");
-    expect(rule).toMatch(/text-shadow: -?[\d.]+px -?[\d.]+px [\d.]+px rgb/);
+    expect(rule).toMatch(/text-shadow: var\(--penumbra-ink, -?[\d.]+px -?[\d.]+px [\d.]+px rgb/);
     expect(rule).not.toContain("inset");
   });
 });

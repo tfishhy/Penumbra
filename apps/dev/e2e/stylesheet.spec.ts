@@ -116,7 +116,10 @@ test("it takes back what it wrote, and nothing runs meanwhile", async ({ page })
     };
     // Text and a style that moves something: neither can change a height.
     const h2 = document.querySelector<HTMLElement>("#card h2");
-    for (let i = 0; i < 10; i++) {
+    // (The first change may find a full reading still waiting for a frame, from
+    // when the page was loaded: once, and not what is counted.)
+    for (let i = -2; i < 10; i++) {
+      if (i === 0) n = 0;
       if (h2) {
         h2.textContent = `${i}`;
         h2.style.opacity = `${1 - i / 100}`;

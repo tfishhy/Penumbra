@@ -801,12 +801,13 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     const frame = e.animated ? frameOf(e.el, e.box) : e.frame;
     let width = r.width;
     let height = r.height;
-    if (frame && e.box instanceof HTMLElement) {
+    if (frame && frames) {
       // getBoundingClientRect is the box around the rotated element; its
       // centre is the element's centre, but its size isn't the element's.
       // The layout size times the transform's scale is.
-      width = e.box.offsetWidth * frame.scaleX * e.zoom;
-      height = e.box.offsetHeight * frame.scaleY * e.zoom;
+      const [w, h] = frames.sizeOf(e.box);
+      width = w * frame.scaleX * e.zoom;
+      height = h * frame.scaleY * e.zoom;
     }
     const scale = (frame ? Math.min(frame.scaleX, frame.scaleY) : 1) * e.zoom;
     // (In the element's own px, so a percentage counts in those.)
@@ -838,7 +839,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     if (masks) {
       // (A percentage on an oblong is an ellipse.)
       if (odd || (e.radii[0]?.includes("%") && Math.abs(width - height) > 4))
-        shapes()?.shape(slab, e.el, e.box);
+        if (shapes()?.shape(slab, e.el, e.box) === false) return null;
     }
     return slab;
   };

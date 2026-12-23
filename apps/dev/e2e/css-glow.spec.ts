@@ -42,12 +42,18 @@ test("a light glows in its colours, each on its side", async ({ page }) => {
 });
 
 test("a page's own shadow wins", async ({ page }) => {
+  // (The page round it is still lit: that is in a layer of its own.)
+  const drawn = () =>
+    page.evaluate(() => {
+      const sign = document.querySelector("#sign");
+      return sign ? getComputedStyle(sign).boxShadow : "";
+    });
   await open(page, 'data-light="#ff3030"', "box-shadow:0 0 0 1px #999");
   await page.waitForTimeout(500);
-  expect(Math.abs((await sides(page))[0])).toBeLessThan(10);
+  expect(await drawn()).toBe("rgb(153, 153, 153) 0px 0px 0px 1px");
   // `none` is not one: it is how a library draws a card flat.
   await open(page, 'data-light="#ff3030"', "box-shadow:none");
-  await page.waitForTimeout(500);
+  await expect.poll(async () => (await drawn()).split("px,").length).toBeGreaterThan(2);
   expect(Math.abs((await sides(page))[0])).toBeGreaterThan(15);
 });
 
@@ -172,4 +178,50 @@ test("a neon tube without WebGPU glows along its length, in both its colours", a
   const warm = (c: number[] | undefined) => (c?.[0] ?? 0) - (c?.[2] ?? 0);
   expect(warm(byStart) - warm(byEnd)).toBeGreaterThan(30);
   expect(Math.max(...(far ?? [255]))).toBeLessThan(80);
+});
+
+// Roadmap 100.2: the cards beside what glows, not only the page around it.
+for (const [name, glow] of [
+  ["an element that is a light", 'data-light="#ff3030"'],
+  ["an emissive element", 'data-material="emissive" data-emission="#ff3030"'],
+] as const)
+  test(`the edge of a card that faces ${name} catches its light`, async ({ page }) => {
+    await open(page, glow, "background:#ff3030");
+    await page.evaluate(() => {
+      const card = (left: number) =>
+        `<div data-depth="12" style="position:absolute;left:${left}px;top:200px;width:120px;height:80px;background:#222"></div>`;
+      document.querySelector("#sign")?.insertAdjacentHTML("afterend", card(150) + card(530));
+    });
+    // The outermost px of each side of the card on the right, and further in.
+    const lit = async () => {
+      const [left = [0, 0, 0], inside = [0, 0, 0], right = [0, 0, 0]] = await samplePixels(page, [
+        [530, 240],
+        [540, 240],
+        [649, 240],
+      ]);
+      return { facing: warm(left) - warm(inside), away: warm(right) - warm(inside) };
+    };
+    await expect.poll(async () => (await lit()).facing).toBeGreaterThan(10);
+    const { facing, away } = await lit();
+    expect(away).toBeLessThan(facing / 3);
+  });
+
+test("a card beside a light casts its shadow away from it", async ({ page }) => {
+  await open(page, 'data-light="#ffffff"');
+  await page.evaluate(() => {
+    document.body.style.background = "#fff";
+    document
+      .querySelector("#sign")
+      ?.insertAdjacentHTML(
+        "beforebegin",
+        '<div id="near" data-depth="24" style="position:absolute;left:530px;top:200px;width:120px;height:80px;background:#fff"></div>',
+      );
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        document.querySelector<HTMLElement>("#near")?.style.getPropertyValue("--penumbra-lamp"),
+      ),
+    )
+    .toMatch(/^[1-9][\d.]*px /);
 });

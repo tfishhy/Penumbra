@@ -23,6 +23,8 @@ export interface CutOut {
   z: number;
   receiverZ: number;
   opacity: number;
+  /** How far it is turned, radians clockwise: its shadows turn with it, and are turned back. */
+  turn?: number;
 }
 
 /** The filter that leaves of a shape (w × h px) its shadows, none where it is itself. */
@@ -93,8 +95,11 @@ export function createCssOutlines(zIndex = 2147483645) {
         cy: r.top + r.height / 2 + window.scrollY,
       };
       const depth = (e.z - e.receiverZ) / k;
+      const [cos, sin] = [Math.cos(e.turn ?? 0), Math.sin(e.turn ?? 0)];
+      const px = (v: number) => Math.round(v * 10) / 10;
       const layers = cutLayers(depth, lights, at).map((l) => ({
         ...l,
+        ...(e.turn && { dx: px(l.dx * cos + l.dy * sin), dy: px(l.dy * cos - l.dx * sin) }),
         alpha: Math.round(l.alpha * e.opacity * 100) / 100,
       }));
       // What of it a scroll box or a card lets be seen, from its own box.

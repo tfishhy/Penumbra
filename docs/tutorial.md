@@ -227,7 +227,7 @@ The numbers in this screenshot come from SwiftShader, the software GPU the scree
 
 ## Without WebGPU
 
-Not every browser has WebGPU yet. You don't need to do anything about it: the default `renderer: "auto"` uses WebGPU where it exists and otherwise falls back to plain CSS `box-shadow`s (a 2.7 KB chunk fetched only then). Your `data-depth`, lights and `night` keep working; what the fallback leaves out is the fine detail, such as rim highlights, sheen and the glossy floor ([Renderers compared](api.md#renderers-compared)).
+Not every browser has WebGPU yet. You don't need to do anything about it: the default `renderer: "auto"` uses WebGPU where it exists and otherwise falls back to plain CSS `box-shadow`s (fetched only then). Your `data-depth`, lights and `night` keep working; what the fallback leaves out is fine detail, such as a sheen that moves with the light and glow that spreads over whole cards ([Renderers compared](api.md#renderers-compared)).
 
 ```js
 const scene = createScene();

@@ -4,6 +4,7 @@
 // halo as a custom property, a list of shadows, which the stylesheet's
 // box-shadow (a word's text-shadow) begins with.
 import type { Components } from "./components.ts";
+import type { OwnLight } from "./css-near.ts";
 import { elementLight } from "./element-light.ts";
 import type { Light } from "./light.ts";
 import { colorsIn, inStyle, parseColor } from "./material.ts";
@@ -88,8 +89,9 @@ export interface CssGlow {
   /**
    * What light the page's lamps give now, for the pools they light at night,
    * and whether that is changing by itself (one is coming on, or going out).
+   * `own`: the same as their neighbours see them (css-near.ts).
    */
-  lamps(): { lights: Light[]; changing: boolean; faces: Face[] };
+  lamps(): { lights: Light[]; own: OwnLight[]; changing: boolean; faces: Face[] };
   /** Looks in the shadow roots of the page's web components too. */
   look(parts: Components): void;
   destroy(): void;
@@ -219,6 +221,7 @@ export function createCssGlow(root: Element, onChange: () => void = () => {}): C
   return {
     lamps() {
       const lights: Light[] = [];
+      const own: OwnLight[] = [];
       const faces: Face[] = [];
       let changing = false;
       for (const el of starts.keys()) {
@@ -235,13 +238,13 @@ export function createCssGlow(root: Element, onChange: () => void = () => {}): C
         const amount = Number(getComputedStyle(el).getPropertyValue(LIT));
         if (!(amount > 0)) continue;
         const [first, second] = colorsIn(inStyle(light ?? lightHover ?? "", style));
-        const own = parseColor(first) ?? parseColor(emission) ?? parseColor(style.backgroundColor);
+        const said = parseColor(first) ?? parseColor(emission) ?? parseColor(style.backgroundColor);
         const end = parseColor(second);
         const shaped = depthShape === "text" || isShape(el);
         const face = parseColor(style.backgroundColor);
         // (A tenth: a face said in other words than its light, or mixed a little.)
-        if (own && face && !shaped && !style.transform.includes("matrix"))
-          if (own.every((v, i) => Math.abs(v - (face[i] ?? 0)) < 0.1))
+        if (said && face && !shaped && !style.transform.includes("matrix"))
+          if (said.every((v, i) => Math.abs(v - (face[i] ?? 0)) < 0.1))
             faces.push({
               x: r.left + window.scrollX,
               y: r.top + window.scrollY,
@@ -249,29 +252,30 @@ export function createCssGlow(root: Element, onChange: () => void = () => {}): C
               h: r.height,
               radius: Number.parseFloat(style.borderTopLeftRadius) || 0,
             });
-        const grow = shaped ? 0 : 0.17;
         // The light the engine makes of it, in the page's px.
         const { lightColors } = el.dataset;
         const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-        lights.push({
+        const lightOver = (grow: number): Light => ({
           ...elementLight({
-            // (Its pool is an ellipse here: one that takes in most of the box.
-            // A shape shines from its middle, as with WebGPU.)
             x: r.left + window.scrollX - grow * r.width,
             y: r.top + window.scrollY - grow * r.height,
             width: r.width * (1 + 2 * grow),
             height: r.height * (1 + 2 * grow),
             radius: Number.parseFloat(style.borderTopLeftRadius) || 0,
             z: Number.parseFloat(depth ?? "") || 0,
-            light: own ?? [1, 1, 1],
+            light: said ?? [1, 1, 1],
             ...(end && { lightEnd: end }),
             lightAmount: amount,
             ...(shaped && { mask: 0 }),
           }),
           ...(lightColors && !still && live?.saidIn(lightColors)),
         });
+        own.push({ el, light: lightOver(0) });
+        // (Its pool is an ellipse here: one that takes in most of the box.
+        // A shape shines from its middle, as with WebGPU.)
+        lights.push(lightOver(shaped ? 0 : 0.17));
       }
-      return { lights, changing, faces };
+      return { lights, own, changing, faces };
     },
     look(components) {
       parts = components;

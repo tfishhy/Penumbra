@@ -243,14 +243,14 @@ test("each element's edge facing the light catches it (roadmap 11.1)", async ({ 
   // Dark theme: a white edge shows against a dark card.
   await waitForScene(page, "/fixture.html?renderer=css&theme=dark");
   expect(await shadowOf(page, ".card")).toMatch(/inset/);
-  // The default sun lights from the top-left: the card's left edge, 1 px
-  // in, is lighter than 8 px in; its right edge (facing away) is not.
+  // The default sun lights from the top-left: the card's left edge, a line
+  // of 1 px, is lighter than 8 px in; its right edge (facing away) is not.
   const card = await box(page, ".card");
   const lum = ([r = 0, g = 0, b = 0]: number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
   const [litEdge = [], litIn = [], farEdge = [], farIn = []] = await samplePixels(page, [
-    [card.x + 1, card.cy],
+    [card.x, card.cy],
     [card.x + 8, card.cy],
-    [card.right - 2, card.cy],
+    [card.right - 1, card.cy],
     [card.right - 8, card.cy],
   ]);
   test.info().annotations.push({

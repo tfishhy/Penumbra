@@ -3,7 +3,7 @@
 // A shape takes 1, 2 or 4 cells side by side: `slot` is its first cell
 // + 16·log2(cells) (maskCode in src/mask.ts).
 fn maskCells(slot: i32) -> f32 {
-  return f32(1 << u32(slot / 16));
+  return f32(1 << u32(slot / 32));
 }
 // CSS px per texel of level 0, the coarser way, for a shape of half size
 // `half`.
@@ -45,9 +45,9 @@ fn maskCover(slot: i32, local: vec2f, half: vec2f, sigma: f32) -> f32 {
     return 0.0;
   }
   let cells = maskCells(slot);
-  let first = slot % 16;
+  let first = slot % 32;
   let inSlot = (0.5 + 0.5 * t) * vec2f(cells, 1.0); // the box covers its middle half
-  let uv = (vec2f(f32(first % 4), f32(first / 4)) + inSlot) * 0.25;
+  let uv = (vec2f(f32(first % 4), f32(first / 4)) + inSlot) * vec2f(0.25, 0.125);
   // Which level blurs by sigma: one with texels T wide is averaged over them
   // (a box, σ = T/√12) and then by the spline (σ = T/√3), 0.645 T in all, so
   // T = 1.55 sigma. Between two levels, a mix of both.
@@ -67,9 +67,9 @@ fn maskCover(slot: i32, local: vec2f, half: vec2f, sigma: f32) -> f32 {
 
 // Level `lod` of the shape at `local`, as the sampler has it.
 fn maskRead(slot: i32, local: vec2f, half: vec2f, lod: f32) -> f32 {
-  let first = slot % 16;
+  let first = slot % 32;
   let inSlot = (0.5 + 0.25 * local / half) * vec2f(maskCells(slot), 1.0);
-  let uv = (vec2f(f32(first % 4), f32(first / 4)) + inSlot) * 0.25;
+  let uv = (vec2f(f32(first % 4), f32(first / 4)) + inSlot) * vec2f(0.25, 0.125);
   return textureSampleLevel(maskAtlas, maskSampler, uv, min(lod, 5.0)).a;
 }
 

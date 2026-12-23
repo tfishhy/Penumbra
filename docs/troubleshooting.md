@@ -32,7 +32,7 @@ createScene({ clearColor: { r: 0.1, g: 0, b: 0, a: 0.1 } }); // a faint red shee
 | Nothing is marked | `scene.stats().slabs === 0` | Give elements a height: `data-depth="8"`. Only `[data-depth]` elements under `root` (default `document.body`) are lit. |
 | Height is 0 | The element is listed but casts nothing | `data-depth="0"` casts nothing. Heights are relative to the nearest lit ancestor, so a child needs its own non-zero value. |
 | Hidden element | `display: none` or `visibility: hidden` | These elements are skipped (`dom-sync.ts`). Content clipped away by an `overflow` ancestor casts nothing either. |
-| No WebGPU | `scene.mode === "css"` | Working as designed: the CSS fallback draws `box-shadow`s. They're fainter and simpler (no highlights, haze, patterns, `data-light` or `data-backlight`; see "Renderers compared" in [api.md](api.md#renderers-compared)). |
+| No WebGPU | `scene.mode === "css"` | Working as designed: the CSS fallback draws `box-shadow`s. They're simpler (no moving sheen, bounced light on whole cards, or haze on a light page; see "Renderers compared" in [api.md](api.md#renderers-compared)). |
 | Your own `box-shadow` wins | Fallback mode only | The fallback's rules use `:where()` (zero specificity), so any `box-shadow` you set on an element replaces its fallback shadow (`box-shadow: none` doesn't: the element keeps the engine's). Remove yours, or scope it to browsers without WebGPU. |
 | `renderer: "webgpu"` without WebGPU | `scene.mode === "none"` | Use `renderer: "auto"` (the default) so it can fall back to CSS. |
 | Read too early | `mode` is `"starting"` | `createScene()` returns at once and starts asynchronously. Wait for `scene.ready` before you read the mode or `gpu`. |
@@ -177,10 +177,11 @@ A `[data-depth]` element casts the shadow of its box, whether or not it has a ba
 
 Things to know (`mask.ts`, `mask-text.ts`):
 
-- The text is drawn with its computed font when the scene first sees the element, and drawn again when the text inside it changes (the scene's `MutationObserver` sees text and child edits), when a web font finishes loading, and on `scene.refresh()`. The old letters stay until the new ones are ready. A change that reshapes the letters without touching the text (a class that changes the font, a width that rewraps it) isn't seen: call `scene.refresh()` after it.
+- The text is drawn with its computed font when the scene first sees the element, and drawn again when the text inside it changes (the scene's `MutationObserver` sees text and child edits), when it gets another class or another size, when a web font finishes loading, and on `scene.refresh()`. The old letters stay until the new ones are ready. A style written on the element itself that changes neither its size nor its text isn't seen: call `scene.refresh()` after it.
+- Letters come out as the browser shapes them: `text-transform`, small capitals, letter spacing, joined scripts, emoji, vertical lines, and letters that are only an outline (`-webkit-text-stroke` with a transparent fill). Underlines and what `::before` and `::after` add cast nothing.
 - Each shape is stored at 128 px across, so small text casts a blur. Use it on large type.
-- A page holds up to 16 shapes in all (`MASK_SLOTS`). That count includes `data-depth-shape="alpha"` icons and images. A shape past the sixteenth keeps its box shadow, and so does a cross-origin image without CORS.
-- WebGPU only (worker mode included). The CSS fallback casts the box.
+- There is room for 32 shapes at a time (`MASK_SLOTS`), `data-depth-shape="alpha"` icons and images included; a wide heading takes up to four of them. When it is full, shapes more than a screen away give theirs up to those in view. A word there is no room for casts nothing; an icon keeps its box's shadow, and so does a cross-origin image without CORS.
+- Without WebGPU they are a `text-shadow` or a `drop-shadow`.
 
 For an icon or image, use `data-depth-shape="alpha"` on the `<img>` or inline `<svg>`.
 

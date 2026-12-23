@@ -96,6 +96,7 @@ It returns one line per finding: severity, rule id, line, element and advice. Th
 | `backlight-cost` | warning | More than `maxBacklights` backlights: roadmap 13.5 measured 7 at +39% GPU time, about +5–6% each. |
 | `text-box-shadow` | warning | Text with a depth casts a rectangle; use `data-depth-shape="text"`, `data-depth-text`, or no depth. Skipped when its inline style gives it a background (a chip). |
 | `field-depth` | info | A raised input, select or textarea; fields sit in the surface, flat or cut in. |
+| `shape-without-one` | warning | A `data-depth-shape` that does nothing: an unknown one, `alpha` on anything but an image or an inline SVG, or `text` on one of those. |
 | `painted-inset` | info | An inset shadow drawn by hand (`shadow-inner`) on a lit page; a `data-depth` below 0 follows the light. |
 | `inline-box-shadow` | warning | An inline `box-shadow` on a lit element doubles its shadow. |
 | `class-shadow` | warning | A shadow class (Tailwind's `shadow-lg`) on a lit element: two shadows, one of which ignores the light. |

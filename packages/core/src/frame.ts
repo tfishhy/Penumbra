@@ -50,6 +50,13 @@ export function matrixOf(style: CSSStyleDeclaration, within = false): DOMMatrix 
   return m.is2D && a === 1 && b === 0 && c === 0 && d === 1 ? null : m;
 }
 
+/** An element's size before it is turned or scaled, px (an SVG has no offsetWidth). */
+export function sizeOf(el: Element): [number, number] {
+  if (el instanceof HTMLElement) return [el.offsetWidth, el.offsetHeight];
+  const { width, height } = getComputedStyle(el);
+  return [Number.parseFloat(width) || 0, Number.parseFloat(height) || 0];
+}
+
 /** A box without a size: it casts nothing and nothing falls on it. */
 const NOTHING: Frame = { angle: 0, scaleX: 0, scaleY: 0, lean: undefined, offset: [0, 0] };
 

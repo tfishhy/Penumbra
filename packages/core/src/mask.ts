@@ -20,14 +20,14 @@
 import type { Slab } from "./slab.ts";
 
 /** How many shapes fit in the atlas. Later ones cast box shadows. */
-export const MASK_SLOTS = 16;
+export const MASK_SLOTS = 32;
 /** One slot, px, at mip 0. */
 export const MASK_SLOT_PX = 256;
 /** The element's box within its slot, px (the rest is blur padding). */
 export const MASK_CONTENT_PX = 128;
-/** Atlas layout: 4 × 4 slots. */
+/** Atlas layout: 4 × 8 slots (mask.wgsl has these numbers too). */
 export const MASK_COLUMNS = 4;
-export const MASK_ROWS = 4;
+export const MASK_ROWS = 8;
 /** Mip levels: down to 4 px per slot, so no level mixes two slots. */
 export const MASK_MIPS = 7;
 
@@ -68,9 +68,10 @@ export interface MaskRegistry {
    * corner-shape, elliptical corners, several lines: mask-outline.ts), drawn
    * again when that changes. The slab stays a box while its shape loads, if
    * the atlas is full, or if it can't be drawn (a cross-origin image without
-   * CORS). The first call starts rasterising it.
+   * CORS). The first call starts rasterising it. False: it is a word that has
+   * none yet, and casts nothing until then.
    */
-  shape(slab: Slab, el: Element, box: Element): void;
+  shape(slab: Slab, el: Element, box: Element): boolean;
   /** Slots rasterised since the last call, to upload. */
   takeReady(): MaskImage[];
   /** Free the slots of elements no longer in the scene. */

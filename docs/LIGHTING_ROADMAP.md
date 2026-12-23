@@ -2478,7 +2478,22 @@ Plan: what still differs without WebGPU, then an hour with odd but common pages:
 
 - [x] **100.1 Shadows of cards inside of a spotlight's shade,** without WebGPU: looked at, and left.
   - Twelve cards under a spotlight, with and without a sun: the page, the shade and the shadows are within 6 levels of WebGPU's. What is left is a thin dark edge where the shadow of a card in the light reaches past the cone. A `box-shadow` has one strength all over, so it can't fade there.
-- [ ] **100.2 A rim's highlight, and light on the sides of cards near a glowing element,** without WebGPU.
+- [x] **100.2 A rim's highlight, and light on the sides of cards near a glowing element,** without WebGPU.
+  - ![Cards round an orange light and a violet emitter, light and dark: WebGPU on the left, without it on the right](images/roadmap/100.2-neighbours.png)
+  - Found: every edge was white, whatever the light, and twice as bright as with WebGPU. An element with `data-light` did nothing to its neighbours; an emissive one lit no edges.
+  - Done: an edge is a line of 1 px in its light's colour, as strong as its material's `rim`. An element that is a light is one to its neighbours (`css-near.ts`): their shadows, their edges and, by day too, its colour on the page. Edges that face an emissive element catch its colour.
+  - Next to WebGPU: the page beside a light on a dark page 67,23,28 against 69,23,28; an edge facing a violet emitter by day 196,180,254 against 197,183,255.
+  - Test: `css-near.test.ts`; `css-glow.spec.ts` ("the edge of a card that faces…", "…casts its shadow away from it").
+- [x] **100.6 What a material and its height look like on a dark page,** without WebGPU. Found by measuring one card of every material in both.
+  - Found: raised tops had no lift from the sky: 34 where WebGPU has 48. Glass, acrylic and velvet had no edge.
+  - Done: the same lift by the same formula: 48. Acrylic's edge 196, 158, 125, 98 over its first 4 px against 220, 169, 118, 92.
+  - Test: `css-renderer.test.ts` ("what shows an element's height and material…"), `css-near.test.ts`.
+- [x] **100.7 What is turned.** The rest of 100.5, and worse than it was written down.
+  - Found, without WebGPU: the shadow of a turned card was turned with it. A card on its side was lit from the side. Icons had the sky's shadow and not the sun's when the sky came first in the list, and none of a lamp; letters had none of a lamp.
+  - Found, with WebGPU: a turned word had a pale, upright copy of itself in its shadow, and a turned SVG was as large as the box around it.
+  - Done: offsets are turned back; the light's colour is cut out of the turned shape; letters and icons cast under lamps; turned letters are drawn from where they are before the turn.
+  - Test: `turned.spec.ts`, `letters.spec.ts` ("…a turned word"), `css-renderer.test.ts` ("elements that are turned…").
+  - Left: an icon has one lamp's shadow at most, as filters chain.
 - [x] **100.3 Odd pages.** Nineteen pieces of common CSS on one page, then a page with `zoom` on `<html>`, one from right to left, and an app shell that scrolls inside, each in both renderers next to each other.
   - Found: a card that a tray (`data-depth` below 0) cuts off, as the last of a carousel, cast its shadow on over the page: 127 levels too dark there. What is outside of a box counted as "lower than it", and outside of a hole nothing is.
   - Done: a hole that clips says so with the height of its rim (`popups.ts`, `well.wgsl`). Nothing for pages without one.
@@ -2489,12 +2504,50 @@ Plan: what still differs without WebGPU, then an hour with odd but common pages:
 - [x] **100.5 Odd shapes at night.** Sixteen of them under a warm lamp and a blue tube, in both renderers.
   - Found, without WebGPU: a dark rectangle behind a word. A lamp's colour is left out where a shadow falls, and for letters, icons and frames that was their box.
   - Done: they leave it whole. Test: `fallback-pools.spec.ts` ("…behind a word").
-  - Left: the same for a turned card, whose cut is the upright box round it. And letters and icons cast no shadow of a lamp there, only the sun's.
+  - Left for 100.7: the same for a turned card, whose cut is the upright box round it. And letters and icons cast no shadow of a lamp there, only the sun's.
 
 decision: the difference between the renderers is measured on one page under every kind of light, not guessed from the code.
 
-Handoff (2026-12-23): Phases 29 to 98 are done. Next: 100.2, then what 100.5 left. Left open for want of hardware: compile times on a real graphics card (98.5, Owner checks). Notes:
+## Phase 101 — Words and icons as the page has them
+
+Plan: 100.7 showed that letters go wrong in ways no test page had. So: one page with every common way to set a word, one with every common way to have an icon, and what is wrong there. All of it is `data-depth-shape`, with WebGPU.
+
+- [x] **101.1 Words.** Drawn one letter at a time from the text in the markup, which isn't what the page shows.
+  - Found: capitals by CSS had a shadow in small letters, Arabic one of letters that don't join, an emoji one of two broken halves, a line that runs down one of letters lying on each other, and outlined letters a filled one.
+  - ![Words in capitals, Arabic, emoji, wide, down the page and outlined, each with its own shadow](images/roadmap/101.1-words.png)
+  - Done: word by word, with the element's case, spacing, kerning, capitals and direction; sign by sign where a word is broken over two lines.
+  - Test: `letters.spec.ts` ("the shadow of a word or an icon is a copy of it"), `mask-text.test.ts`.
+  - Left: underlines and what `::before` and `::after` add to a word cast nothing.
+- [x] **101.2 Many of them.** Past the sixteenth cell of the store a word had a grey slab behind it, and a wide heading takes four cells: the fifth on a page could be too many.
+  - Done: 32 cells, and what is more than a screen away gives its own up to what is in view. A word without one casts nothing. Letters are drawn again when their box has another size or class, as a heading that wraps anew on a phone.
+  - Cost: 11 MB of graphics memory instead of 5.6, on pages with shapes only.
+  - Test: `mask-registry.test.ts` ("words there is no room for").
+- [x] **101.3 Icons and pictures.** An SVG was drawn without the page's stylesheet or its other SVGs.
+  - Found: line icons with their strokes in the stylesheet cast a filled blob, icons of a sprite (`<use>`) nothing, and parts that are hidden showed. `object-fit`, `padding` and round corners of a picture were ignored, and icon fonts cast nothing.
+  - ![Icons and pictures of ten kinds, each with its own shadow](images/roadmap/101.3-icons.png)
+  - Done: `mask-image.ts` takes the computed styles and the symbols along, those of a sprite in another file too.
+  - Test: `letters.spec.ts`, `mask-image.test.ts`.
+- [ ] **101.4 No box while the shader compiles.** A word or an icon that is added to a page without any casts the shadow of its box until the code for shapes is compiled. What to do is clear (leave such slabs out until then); the core has no room for it, so something has to go first.
+- [x] **101.5 A card that is turning, without WebGPU,** had its old shadow until it had arrived.
+  - Done: while a transition or an animation turns something lit, its shadow is turned back at each frame. Nothing runs otherwise.
+  - Test: `turned.spec.ts` ("…that is turning stays on the side away from the sun").
+  - Left: animations started from a script (`element.animate()`) send no event, and are seen once something else changes.
+- [x] **101.6 The checker and the skill know it.** `data-depth-shape="alpha"` on the `<span>` round an icon does nothing and says nothing: easily written, by an assistant above all.
+  - Done: the rule `shape-without-one`, and a line for headings in the skill's table.
+  - Test: `design-lint.test.ts` ("flags a shape that does nothing where it is").
+
+decision: a word with no room for its shape casts nothing, rather than its box: no shadow is noticed less than a wrong one.
+
+### Checkpoint: Phases 99, 100 and 101 (but for 101.4)
+
+- Unit: core 867, MCP 64, bench 8; 606 browser tests; lint and types clean. Core and renderer 30.99 KB gzip with WebGPU, 26.1 KB without. GPU time 274 ms (software, n=100, medium), no frames while idle.
+- Without WebGPU, 100 cards of which 8 are lights: 0 ms a frame while scrolling (0.4 before), about 3 ms when a light changes.
+- ADR 0053. HOW_IT_WORKS, api.md, troubleshooting.md, REBRIEF updated.
+
+Handoff (2026-12-23): Phases 29 to 100 are done. Next: 101.4, then a next phase: pages nobody planned have found the most so far (every way to set a word, every kind of icon, a dashboard; forms, tables of numbers and long articles haven't been looked at that way). Left open for want of hardware: compile times on a real graphics card (98.5, Owner checks). Notes:
 - The whole browser suite takes about an hour in three shards here, and longer with anything beside it. Take the snapshot when the code is final, and do quiet work meanwhile. The shards share one server: start `vite preview --port 4401` in the snapshot, then run them with `PW_PORT=4401`. There is no `rsync`; `git ls-files -co --exclude-standard | tar` does it.
+- A test that adds the first word, icon or light of a page waits for `scene.settled()` after two frames: until its shader is compiled a word is lit as a box (101.4).
+- After some loads a full reading of the page waits for the next frame, which on an idle page is the first change (45 style reads, once). `stylesheet.spec.ts` counted it half of the time and failed; it makes one change first now.
 - `<html data-penumbra-lit>` says that a page is lit in full (it was `data-penumbra-fading` on the canvas). `waitForScene` waits for it.
 - What a page loads for its first light: `apps/dev/vite.config.ts` (`HOME_NEEDS`) names the chunks, and the build fails if one is gone.
 - Only `index`, `gallery`, `play` and `record` are published. Something new on those pages has to be in them (`moving-frame.ts`, the gallery's `srcdoc`), or it is a hole on the site.
@@ -2504,12 +2557,13 @@ Handoff (2026-12-23): Phases 29 to 98 are done. Next: 100.2, then what 100.5 lef
 - To see where a page's start goes, wrap `createRenderPipelineAsync` and `requestDevice` in an init script and log their times.
 - One commit per session, at the end ("Commits" in `CLAUDE.md`). So CI sees the work once: run the whole browser suite on a snapshot in a second checkout from about halfway on, three shards at once, while work goes on.
 - `presets.html` takes 2 to 10 s a frame in software. A test there needs a small viewport and a held clock.
-- What found the most this time: one page under every kind of light, with WebGPU and without, next to each other in one picture (`?renderer=css`, or `navigator.gpu` undefined before the scene starts). Text formulas agree where pictures don't. What is left there: a rim's highlight, light that falls on the sides of cards near a glowing element, and shadows of cards inside of a spotlight's shade.
+- What found the most this time: one page under every kind of light, with WebGPU and without, next to each other in one picture (`?renderer=css`, or `navigator.gpu` undefined before the scene starts). Text formulas agree where pictures don't. Then measure: the first px of an edge, one card of every material, in both.
 - The fallback's lamps share one curve with the shaders (`poolShapes`, by day and by night). A new layer goes in `writeNight`; what needs a picture goes through `beam-image.ts`.
 - Run the browser tests from a second checkout that nothing else builds in. A run whose pages were rebuilt under it says nothing, and once let a fault through to `main` for six minutes. To stop a run, stop its whole process tree: the wrapper alone leaves the browsers running, and later tests time out.
 - Leave WebGPU's descriptors complete: Chrome warns in the page's console of a blend state with one default left out (`published.spec.ts` checks).
 - What found the most on 2026-12-22 was a page of odd but common CSS (a header flush in a rounded card, a mark over two lines, a mask, every material on one shape), looked at in a screenshot. It takes minutes: a page in `apps/dev` served by `vite`, deleted afterwards.
 - The bench's budget of 1 ms failed once on CI for `n=500 high glow 4` (1.3 ms at the median of 6 frames; 0.1 to 0.35 in every other run). If it comes back, it is real.
+- A part that is loaded with `import()` must not import from the module that loads it (types are fine): the bundler cuts that module in two, one more request before the light. Hand it what it needs (`Tools` in `css-near.ts`; `lazy.spec.ts` finds it).
 - A module that is loaded with `import()` in one place and imported plainly in another brings the bundler's runtime helper into the core (0.1 KB): give what they share a file of its own, as `css-layers.ts`.
 - A shape (letters, icons, cut-outs) costs up to eight texture reads for each light since its halo is smooth: 6 to 20 % more on `/letters.html` in software, nothing on pages without shapes.
 - Read CI for the last commit on `main` first. What failed on 2026-12-22 was in the tests and is fixed: fixed waits on a slow machine, and a pointer that Chromium remembers from an earlier test and tells a new page about (the cursor light comes on; see `tutorial-sun.spec.ts`).
@@ -3016,3 +3070,9 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-23 · 99.7 · elements that are lights glow with the first paint.
 - 2026-12-23 · 100.3 · a clipped card in a tray no longer casts its shadow outside.
 - 2026-12-23 · 100.1, 100.4, 100.5 · looked at the shade of spotlights and at first light on real sites; no more dark box behind a word at night without WebGPU.
+- 2026-12-23 · 100.2 · what glows lights its neighbours without WebGPU, and edges have their light's colour.
+- 2026-12-23 · 100.6 · the sky's lift, and the edges of glass, acrylic and velvet, without WebGPU.
+- 2026-12-23 · 100.7 · turned cards, words and icons are lit as they stand, in both.
+- 2026-12-23 · 101.1–101.3 · words and icons cast the shape the page shows. decision: 32 cells for shapes (11 MB) instead of 16.
+- 2026-12-23 · 101.6 · the checker warns of a `data-depth-shape` that does nothing.
+- 2026-12-23 · 101.5 · the shadow of a turning card keeps to its side without WebGPU.

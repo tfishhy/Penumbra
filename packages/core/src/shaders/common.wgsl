@@ -440,7 +440,7 @@ fn lightFalloff(l: Light, p: vec2f, lp: vec2f) -> f32 {
 // by sigma. sigma < 0 means "no shadow".
 // --- Alpha-shaped shadows (mask atlas, see src/mask.ts) ---------------------
 //
-// The atlas holds MASK_SLOTS cells of 256 px, 4 × 4; a shape takes one, or
+// The atlas holds MASK_SLOTS cells of 256 px, 4 × 8; a shape takes one, or
 // for a wide heading two or four side by side (maskSpan). Each has the
 // element's box drawn over its middle 128 px (the rest is room for blur),
 // and a mip chain: level L averages 2^L texels. A shadow blurred by σ is read

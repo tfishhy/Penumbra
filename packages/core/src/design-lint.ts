@@ -387,6 +387,30 @@ export const RULES: readonly LintRule[] = [
         .map((el) => at(el, "has an inline box-shadow as well as a data-depth; drop one of them.")),
   },
   {
+    id: "shape-without-one",
+    severity: "warning",
+    summary: "A data-depth-shape that does nothing: an unknown one, or on the wrong element.",
+    check: ({ doc, at }) =>
+      doc.elements.flatMap((el) => {
+        const shape = el.attrs.get("data-depth-shape")?.trim();
+        // (A component, or a value worked out by a template: not known here.)
+        if (!shape || /[{}$]/.test(shape) || !/^[a-z][a-z0-9]*$/.test(el.tag)) return [];
+        if (!["alpha", "text", "frame"].includes(shape))
+          return [at(el, `data-depth-shape="${shape}" isn't one: "alpha", "text" or "frame".`)];
+        const picture = el.tag === "img" || el.tag === "svg";
+        if (shape === "alpha" && !picture)
+          return [
+            at(
+              el,
+              `data-depth-shape="alpha" is for an <img> or an inline <svg>: put it, and the data-depth, on that. An icon font takes "text"; a box cut by CSS (clip-path, mask) needs neither.`,
+            ),
+          ];
+        if (shape === "text" && picture)
+          return [at(el, `a picture has no letters: data-depth-shape="alpha" casts its shape.`)];
+        return [];
+      }),
+  },
+  {
     id: "painted-inset",
     severity: "info",
     summary: "An inset shadow drawn by hand on a lit page: a data-depth below 0 follows the light.",

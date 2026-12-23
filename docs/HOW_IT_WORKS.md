@@ -572,6 +572,24 @@ A box is lit by a formula: how far a point is from a rounded rectangle. CSS can 
 
 **The glow of a card, on what stands on it.** A glare falls off with the distance from the outline, `e^(−d²/c²)`. Inside of the outline that distance was taken for 0, which put a button on a glowing card under all of the rim's light. It counts inwards now as well.
 
+## Neighbours of a light, without WebGPU (Phase 100)
+
+**A shadow is a share of the light.** Where one light of several is blocked, only its part is missing. Each light has a weight `w = s / (1 − s)`, with `s` its strength times how much of it gets there, and the sun and the rest count as 1. So the shadow of light `i` is `wᵢ / (1 + Σ w)` dark: a half for a lone light of strength ½, a third where a second one as strong shines as well. The coloured light that lies over the page is cut out of a shadow by the same thinking: only the share of the tint that was that light's.
+
+**A raised top under an open sky.** On a dark page a shadow has nothing to darken, so height shows by the top being lighter: `0.12 · (1 − e^(−z/16))` of white. The shader screens it over the page, `c + a(1 − c)`, and that is what painting white at an opacity of `a` gives. An inset `box-shadow` wide enough to fill the box paints it over the background and under the words.
+
+**What is turned.** The browser turns an element's shadow along with it, but the sun doesn't turn. So an offset `(x, y)` is turned back first, `(x cos θ + y sin θ, y cos θ − x sin θ)`, and the browser's own turn puts it right.
+
+**Letters of a turned word** are drawn one by one where the browser says they are, and it only tells the upright box around each. The middle of that box is still the middle of the glyph, whatever the turn, so the middles are taken back through the inverse matrix and the glyphs are drawn round them.
+
+## The shadow of a word (Phase 101)
+
+**Drawn again, not read.** The engine never sees the page's pixels. It asks the browser where each word is (a `Range` around it) and draws the word there itself, with the font, case, spacing and direction the page gives it. A whole word at a time: in Arabic the form of a letter hangs on its neighbours, and an emoji can be five characters that only mean something together.
+
+**An icon takes its surroundings along.** An SVG made into an image is a document of its own: no stylesheet of the page's reaches it, and no `<symbol>` from elsewhere. So the computed style of each part is written onto a copy, and what it names by `#id` is put inside, until nothing is missing.
+
+**A shelf with 32 places.** Shapes lie in one texture. When it is full, those more than a screen away give up their place to what is in view, and ask again when they come near.
+
 ## Light at once (Phase 98)
 
 **A shadow in proportion.** A sun at elevation `ε` moves the shadow of a card `z` px up by `z · cot ε`, and blurs it by `σ = z · softness`. Both are `z` times a constant, and the constant is known before there is a page. So one CSS rule serves every card, `box-shadow: calc(z · 0.84px) calc(z · 0.84px) calc(z · 1.2px)`, with `z` from the markup: `attr(data-depth type(<number>))`. (1.2 for a softness of 0.6: a CSS blur is two sigmas.) That is all of `firstLight()`: no script, so it is there with the first paint.
