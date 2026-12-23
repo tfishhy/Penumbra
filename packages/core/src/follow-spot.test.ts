@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aimAtCursor, followsCursor, type Light, resolveLight, spotReach } from "./light.ts";
+import { aimAtCursor, aimOf, followsCursor, type Light, resolveLight, spotReach } from "./light.ts";
 
 const spot = resolveLight({ type: "spot", x: 500, y: 0, height: 600, cone: 10, target: "cursor" });
 const point = resolveLight({ type: "point", x: 10, y: 10 });
@@ -37,7 +37,7 @@ describe("follow-spots under reduced motion", () => {
     const { adaptLights } = await import("./theme.ts");
     const [still] = adaptLights([spot], { moreContrast: false, reducedMotion: true });
     expect(still && followsCursor(still)).toBe(false);
-    expect(still && "target" in still).toBe(false);
+    expect(still?.type === "spot" && aimOf(still)).toEqual({ x: 500, y: 0 });
     const [moving] = adaptLights([spot], { moreContrast: false, reducedMotion: false });
     expect(moving && followsCursor(moving)).toBe(true);
   });

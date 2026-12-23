@@ -94,28 +94,23 @@ export function adaptLights(
   return lights
     .filter((l) => !(prefs.reducedMotion && l.type === "cursor"))
     .map((l) => {
-      if (!(prefs.reducedMotion && followsCursor(l))) return l;
-      const { target: _, ...still } = l;
-      return still;
-    })
-    .map((l) =>
-      prefs.reducedMotion && isAnimated(l)
-        ? {
+      if (prefs.reducedMotion) {
+        if (followsCursor(l)) l = { ...l, target: "" };
+        if (isAnimated(l))
+          l = {
             ...l,
             flicker: 0,
             pulse: 0,
-            ...(l.colors ? { colors: "" } : {}), // its own colour
-            ...(chaseOf(l) > 0 ? { chase: 0 } : {}), // lit all along
-            ...(l.pattern ? { pattern: { ...l.pattern, motion: 0 } } : {}),
-            ...(l.dust ? { dustPhase: 0 } : {}), // the motes hang still
-          }
-        : l,
-    )
-    .map((l) =>
-      prefs.moreContrast
+            colors: undefined, // its own colour
+            ...(chaseOf(l) && { chase: 0 }), // lit all along
+            ...(l.pattern && { pattern: { ...l.pattern, motion: 0 } }),
+            ...(l.dust && { dustPhase: 0 }), // the motes hang still
+          };
+      }
+      return prefs.moreContrast
         ? { ...l, strength: l.strength * CONTRAST_GAIN, intensity: l.intensity * CONTRAST_GAIN }
-        : l,
-    );
+        : l;
+    });
 }
 
 /** The theme a ThemeOption stands for, given the reader's preferences. */

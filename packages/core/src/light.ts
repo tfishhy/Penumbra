@@ -125,7 +125,7 @@ interface LightBase {
    * flow from one end to the other, a live gradient. Under
    * prefers-reduced-motion and without WebGPU it keeps to `color`.
    */
-  colors?: string;
+  colors?: string | undefined;
   /** How long one round of its `colors` takes, seconds (default 12, at least 1). */
   colorsPeriod?: number;
   /**
@@ -891,12 +891,12 @@ export const endOf = (light: Light): string | undefined => (light as TubeLight).
 
 /** Whether a light flickers or pulses (then the scene animates it). */
 export function isAnimated(light: Light): boolean {
-  return (
-    (light.flicker ?? 0) > 0 ||
-    (light.pulse ?? 0) > 0 ||
-    !!light.colors ||
-    (light.pattern?.motion ?? 0) > 0 ||
-    chaseOf(light) > 0 ||
+  return !!(
+    light.flicker ||
+    light.pulse ||
+    light.colors ||
+    light.pattern?.motion ||
+    chaseOf(light) ||
     (hasDust(light) && light.dustPhase === undefined)
   );
 }
