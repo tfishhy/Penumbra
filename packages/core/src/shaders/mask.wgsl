@@ -67,11 +67,13 @@ fn maskCover(slot: i32, local: vec2f, half: vec2f, sigma: f32) -> f32 {
 }
 
 // Level `lod` of the shape at `local`, as the sampler has it.
-fn maskRead(slot: i32, local: vec2f, half: vec2f, lod: f32) -> f32 {
+fn maskUv(slot: i32, local: vec2f, half: vec2f) -> vec2f {
   let first = slot % 32;
   let inSlot = (0.5 + 0.25 * local / half) * vec2f(maskCells(slot), 1.0);
-  let uv = (vec2f(f32(first % 4), f32(first / 4)) + inSlot) * vec2f(0.25, 0.125);
-  return textureSampleLevel(maskAtlas, maskSampler, uv, min(lod, 5.0)).a;
+  return (vec2f(f32(first % 4), f32(first / 4)) + inSlot) * vec2f(0.25, 0.125);
+}
+fn maskRead(slot: i32, local: vec2f, half: vec2f, lod: f32) -> f32 {
+  return textureSampleLevel(maskAtlas, maskSampler, maskUv(slot, local, half), min(lod, 5.0)).a;
 }
 
 const DEPTH_BLUR = 6.0; // CSS px
@@ -98,7 +100,20 @@ fn maskDistance(s: Slab, local: vec2f, sdCss: f32, pxPerCss: f32, deep: bool) ->
   let width = max(texelCss, 2.0 / pxPerCss);
   let inward = min(0.35 * texelCss, 0.5 / pxPerCss);
   let alpha = maskCover(s.mask, local, s.rect.zw, 0.0);
-  var shape = (0.5 - alpha) * width + inward;
+  var off = (0.5 - alpha) * width;
+  if (alpha > 0.01 && alpha < 0.99 && texelCss * pxPerCss > 1.5) {
+    // A texel is several px here, and in straight lines from one to the next an
+    // edge that slants goes up in steps. Smoothed over its neighbours it doesn't:
+    // the edge is then a bell curve of σ = 0.645 texels (maskCover), so a share c
+    // of it is σ·Φ⁻¹(c) from its middle. That rounds off a tip and thins out a
+    // fine stroke: where the two are far apart, it is one of those, and is left.
+    let sigma = 0.645 * texelCss;
+    let c = clamp(maskSmooth(maskUv(s.mask, local, s.rect.zw), 0.0), 0.01, 0.99);
+    let even = -sigma * log(c / (1.0 - c)) / 1.7;
+    let straight = (0.5 - alpha) * texelCss;
+    off = mix(even, off, smoothstep(0.2, 0.4, abs(even - straight) / texelCss));
+  }
+  var shape = off + inward;
   if (alpha > 0.99) {
     // How deep inside. That it is well inside matters to every page: without
     // it all of a shape was as near its edge as a texel, and the composite

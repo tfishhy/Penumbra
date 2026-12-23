@@ -40,9 +40,6 @@ const MAX_KNOWN = 4000;
 /** Changed elements looked at per frame. More is a page being built, not a menu. */
 const MAX_CHANGED = 200;
 
-/** Above every height: added to a rim's, it says that the box is a hole. */
-const HOLE = 1025;
-
 /** What is needed of a lit element to find what passes under it (dom-sync.ts has the rest). */
 export interface Standing {
   el: HTMLElement;
@@ -51,10 +48,13 @@ export interface Standing {
   fixed: boolean;
   sticky: boolean;
   clippers: readonly Element[];
+  /** Its outline may be one that CSS cuts. */
+  odd: boolean;
   /** It is in a box that scrolls. */
   scrolls: boolean;
-  /** Set by raise: the height of the lit element that clips it (or HOLE + its rim's), or 0. */
-  floor?: number | undefined;
+  /** Set by raise: a number for each that clips lit ones, and that of the one it is in (slab.ts). */
+  nr?: number | undefined;
+  within?: number | undefined;
 }
 
 export interface Popups {
@@ -270,24 +270,23 @@ export function createPopups(
   // height: at 7, over a card at 8 with a button at 12, their edges and
   // shadows ran across it. It stands over the highest that can pass there,
   // and does so all the time: its shadow doesn't jump as they come and go.
+  const cutsWhatIsIn = (el: Element) => {
+    const { clipPath, maskImage } = getComputedStyle(el);
+    return `${clipPath}${maskImage}` !== "nonenone";
+  };
   const raise = (all: readonly Standing[]) => {
     covers.update(all);
     lift(all);
-    // What a lit box clips has its shadow in there only, as in CSS: it casts
-    // none on what is lower than the box, which is what is outside of it.
+    // What a lit box clips is there, and has its shadow, in that box only, as in
+    // CSS. (One that isn't clipped by what it is on is in what that is in.)
     const byEl = new Map(all.map((e) => [e.el, e]));
+    for (const e of all) e.nr = undefined;
+    let count = 0;
     for (const e of all) {
       const on = e.on && byEl.get(e.on);
-      const clips = on && e.clippers.some((c) => on.el.contains(c));
-      if (!on || !clips) {
-        e.floor = on?.floor;
-        continue;
-      }
-      const z = on.z + (higher.get(on.el) ?? 0);
-      // Of a box that is cut in, what is outside is level with its rim and not
-      // lower than it: said as HOLE + the rim's height (asOpening in well.wgsl).
-      const depth = Number.parseFloat(on.el.dataset.depth ?? "");
-      e.floor = depth < 0 ? HOLE + Math.max(Math.round(z - depth), 0) : Math.max(Math.floor(z), 0);
+      if (on && (e.clippers.some((c) => on.el.contains(c)) || (on.odd && cutsWhatIsIn(on.el))))
+        e.within = on.nr ??= (count++ % 31) + 1;
+      else e.within = e.fixed ? undefined : on?.within; // (what stays with the screen leaves it)
     }
   };
   /** Whether a lit element at `o` can come under a bar at `r` that stays with `holder`. */

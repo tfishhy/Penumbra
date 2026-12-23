@@ -51,6 +51,16 @@ describe("penumbra-depth skill", () => {
     for (const n of names) expect(observed, n).toContain(n);
   });
 
+  it("lights a page as it looks, not as the visitor's system is set", () => {
+    // "auto" gives a page that is always light the lights of a dark one.
+    const code = [...skill.matchAll(/createScene\(\{[^}]*\}|<DepthProvider[^>]*>/g)].map(
+      (m) => m[0],
+    );
+    expect(code.length).toBeGreaterThanOrEqual(2);
+    for (const c of code) if (/theme/.test(c)) expect(c).toContain('"page"');
+    expect(skill).toMatch(/first --options '\{"theme":"light"\}'/); // it can't see the page
+  });
+
   it("names only real materials", () => {
     const used = [...all.matchAll(/data-material="([a-z]+)"|material="([a-z]+)"/g)]
       .map((m) => m[1] ?? m[2])

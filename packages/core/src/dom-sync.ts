@@ -109,8 +109,9 @@ interface Entry {
    * entirely: content scrolled out of a scroll box casts no shadow.
    */
   clippers: Element[];
-  /** The height of the lit element that clips it (popups.ts), or 0. */
-  floor?: number | undefined;
+  /** Which lit element clips it, and its own number if it is one (popups.ts). */
+  nr?: number | undefined;
+  within?: number | undefined;
   /** One of its clippers can scroll: re-read it when a scroll box scrolls. */
   scrolls: boolean;
   /** Inside content-visibility: auto: it has no box while the browser skips that. */
@@ -496,17 +497,8 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
    */
   const heights = (e: Entry) => {
     let z = e.z + (follow?.raised(e.el) ?? 0);
-    let under = 0; // how far what it is on is lifted (below 0: pressed, or still rising)
-    for (const el of lifts ? e.chain : []) {
-      const by = lifts?.offset(el) ?? 0;
-      z += by;
-      if (el !== e.el) under += by;
-    }
-    // (The box that clips it may be lower than at rest, and what is in it is
-    // still in it. One that is cut in, HOLE in popups.ts, has a rim that stays.)
-    const floor =
-      e.floor && e.floor < 1025 && under < 0 ? Math.max(Math.floor(e.floor + under), 0) : e.floor;
-    return { z, floor, sunk: Math.max(-e.depth - (lifts?.offset(e.el) ?? 0), 0) };
+    for (const el of lifts ? e.chain : []) z += lifts?.offset(el) ?? 0;
+    return { z, sunk: Math.max(-e.depth - (lifts?.offset(e.el) ?? 0), 0) };
   };
 
   // --- Scan: find elements and cache their costly properties ----------------
@@ -747,7 +739,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     let corners: Corners | undefined;
     if ((clips || e.scrolls) && e.clippers.length > 0) {
       // Nothing of it visible, or in a list that may go on past its box: no slab.
-      const seen = clips?.cut(e.clippers, r, !!e.frame || odd);
+      const seen = clips?.cut(e, r, !!e.frame || odd);
       if (!seen) return null;
       [r = r, corners] = seen;
     }
@@ -849,7 +841,9 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       scrollDirty = false;
       innerScrollDirty = false;
       // Entries hidden by their clippers have no slab.
-      return slabs.filter((s): s is Slab => s !== null);
+      return (clips?.framed(entries, slabs, scrollX, scrollY) ?? slabs).filter(
+        (s) => !!s,
+      ) as Slab[];
     },
 
     get pageColor() {

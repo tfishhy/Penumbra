@@ -49,8 +49,9 @@ fn reflected(c: vec4f, p: vec2f, tile: u32, r: Receiver) -> vec4f {
     let index = tileSlabs[tile * MAX_PER_TILE + i];
     let s = slab(index);
     let gap = s.params.y - rim;
-    if (gap <= 0.5 || s.params.w < 0.0) {
-      continue; // at or below the surface seen here: nothing to reflect
+    if (gap <= 0.5 || s.params.w < 0.0 || isOutside(s)) {
+      continue; // at or below the surface seen here, or in a list that p isn't
+      // in: nothing to reflect
     }
     let q = p - vec2f(0.0, REFLECT_DROP * gap);
     let local = toLocal(s, q - slabCenter(s));

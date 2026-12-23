@@ -59,6 +59,8 @@ export interface LintContext {
   /** Height above the page: the element's depth plus its lit ancestors'. */
   absolute: (el: HtmlElement) => number;
   options: Required<LintOptions>;
+  /** The page's own stylesheets, its <style> elements. */
+  css: string;
   /** A finding about an element (rule id and severity are filled in by the runner). */
   at: (el: HtmlElement, message: string) => Omit<Finding, "rule" | "severity">;
 }
@@ -84,6 +86,8 @@ const DEFAULTS: Required<LintOptions> = {
 };
 
 const num = (v: string | undefined) => (v === undefined ? Number.NaN : Number(v.trim()));
+/** A value a template or a stylesheet works out (`{on ? -2 : 6}`, `var(--raise)`): not known here. */
+const unknown = (value: string) => /[{}$]|var\(|<%/.test(value);
 /** The textures there are. */
 export const TEXTURE_NAMES: readonly string[] = TEXTURES;
 
@@ -151,6 +155,13 @@ const hasStyledBackground = (source: string, el: HtmlElement) =>
     .filter((c) => /^[\w-]+$/.test(c))
     .some((c) => new RegExp(`\\.${c}(?![\\w-])[^{}]*\\{[^}]*\\bbackground`).test(source));
 
+/** What opens over the page, by its role, its tag or its name: its height is above what it covers. */
+const floats = (el: HtmlElement) =>
+  el.tag === "dialog" ||
+  el.attrs.has("popover") ||
+  /^(menu|listbox|tooltip|dialog|alertdialog|alert|status)$/.test(el.attrs.get("role") ?? "") ||
+  classesOf(el).some((c) => /^(\w+-)*(menu|dropdown|popover|tooltip|dialog|modal|toast)$/i.test(c));
+
 /** Whether there is text in it, its own or its children's. */
 const hasWords = (el: HtmlElement): boolean => el.text !== "" || el.children.some(hasWords);
 
@@ -164,8 +175,7 @@ export const RULES: readonly LintRule[] = [
       for (const el of doc.elements) {
         for (const name of ["data-depth", "data-depth-hover", "data-depth-press"]) {
           const raw = el.attrs.get(name);
-          // (One from the stylesheet, var(--raise), can't be read here.)
-          if (raw === undefined || raw.includes("var(")) continue;
+          if (raw === undefined || unknown(raw)) continue;
           const z = num(raw);
           if (!inLadder(z)) {
             out.push(
@@ -207,7 +217,8 @@ export const RULES: readonly LintRule[] = [
     check: ({ lit, depth, litParent, absolute, at }) =>
       lit.flatMap((el) => {
         const parent = litParent(el);
-        if (!parent) return [];
+        // A menu on a bar and the letters of a heading on a panel are that high above it.
+        if (!parent || floats(el) || el.attrs.get("data-depth-shape") === "text") return [];
         const z = depth(el);
         const pz = depth(parent);
         // Low parents (a 2 px sidebar holding 8 px cards) are a normal pattern.
@@ -271,7 +282,7 @@ export const RULES: readonly LintRule[] = [
           const out: ReturnType<LintRule["check"]> = [];
           for (const [name, known] of Object.entries(VALUES)) {
             const value = el.attrs.get(name);
-            if (value !== undefined && !known.includes(value))
+            if (value !== undefined && !unknown(value) && !known.includes(value))
               out.push(at(el, `${name}="${value}" isn't one of ${known.join(", ")}.`));
           }
           for (const name of el.attrs.keys()) {
@@ -346,6 +357,7 @@ export const RULES: readonly LintRule[] = [
             !el.attrs.has("data-depth-shape") &&
             el.attrs.get("role") !== "button" &&
             !hasInlineBackground(el) &&
+            !classesOf(el).some((c) => BACKGROUND_CLASS.test(c)) &&
             !hasStyledBackground(doc.source, el),
         )
         .map((el) => ({
@@ -383,7 +395,9 @@ export const RULES: readonly LintRule[] = [
       "A box-shadow on a lit element doubles its shadow with WebGPU (and wins over the CSS fallback's).",
     check: ({ lit, at }) =>
       lit
-        .filter((el) => /(^|;)\s*box-shadow\s*:(?!\s*none)/i.test(el.attrs.get("style") ?? ""))
+        .filter((el) =>
+          shadowsIn(el.attrs.get("style") ?? "").some((v) => isSoft(v) || v.includes("var(")),
+        )
         .map((el) => at(el, "has an inline box-shadow as well as a data-depth; drop one of them.")),
   },
   {
@@ -441,7 +455,7 @@ export const RULES: readonly LintRule[] = [
         const raw = el.attrs.get("data-bevel");
         if (raw === undefined) return [];
         const px = num(raw);
-        if (!(px >= 0 && px <= 63))
+        if (!unknown(raw) && !(px >= 0 && px <= 63))
           return [at(el, `data-bevel="${raw}" isn't a number of px from 1 to 63.`)];
         return el.attrs.has("data-depth") || isComponent(doc.source, el)
           ? []
@@ -456,7 +470,7 @@ export const RULES: readonly LintRule[] = [
     check: ({ lit, at }) =>
       lit.flatMap((el) => {
         const raw = el.attrs.get("data-texture");
-        if (raw === undefined) return [];
+        if (raw === undefined || unknown(raw)) return [];
         const words = raw.trim().split(/\s+/);
         const known = words.filter((w) => TEXTURE_NAMES.includes(w)).length === 1;
         return known && words.every((w) => TEXTURE_NAMES.includes(w) || /^(fine|coarse)$/.test(w))
@@ -492,15 +506,23 @@ export const RULES: readonly LintRule[] = [
     id: "too-many-levels",
     severity: "info",
     summary:
-      "Depth reads as hierarchy: three or four distinct heights per screen; more reads as noise.",
-    check: ({ lit, absolute, depth, options }) => {
-      const levels = new Set(lit.filter((el) => depth(el) > 0).map(absolute));
+      "Depth reads as hierarchy: three or four distinct heights of surfaces per screen; more reads as noise.",
+    check: ({ lit, absolute, depth, litParent, options }) => {
+      // The page's surfaces. What is on a card counts from the card, and controls
+      // and what opens over the page have heights of their own (the skill's table).
+      const surfaces = lit.filter((el) => {
+        const parent = litParent(el);
+        return (
+          depth(el) > 0 && !isInteractive(el) && !floats(el) && !(parent && depth(parent) >= 4)
+        );
+      });
+      const levels = new Set(surfaces.map(absolute));
       if (levels.size <= options.maxLevels) return [];
       return [
         {
           line: 0,
           element: "(page)",
-          message: `${levels.size} distinct heights above the page (${[...levels].sort((a, b) => a - b).join(", ")}); siblings of one kind should share one.`,
+          message: `${levels.size} distinct heights of surfaces on the page (${[...levels].sort((a, b) => a - b).join(", ")}); siblings of one kind should share one.`,
         },
       ];
     },
@@ -579,7 +601,9 @@ export const RULES: readonly LintRule[] = [
     severity: "warning",
     summary: "More than four materials on one page: a sample card, not a room.",
     check: ({ lit }) => {
-      const kinds = new Set(lit.map((el) => el.attrs.get("data-material") || "matte"));
+      const kinds = new Set(
+        lit.map((el) => el.attrs.get("data-material") || "matte").filter((m) => !unknown(m)),
+      );
       return kinds.size > 4
         ? [
             page(
@@ -612,10 +636,15 @@ export const RULES: readonly LintRule[] = [
     id: "class-shadow",
     severity: "warning",
     summary:
-      "A shadow class (Tailwind's shadow-lg) on a lit element: two shadows, and one of them ignores the light.",
-    check: ({ doc, lit, depth, at }) =>
+      "A shadow class (Tailwind's shadow-lg), or a box-shadow in the page's <style>, on a lit element: two shadows, and one of them ignores the light.",
+    check: ({ doc, lit, depth, at, css }) =>
       lit.flatMap((el) => {
         const own = classesOf(el).find((c) => SHADOW_CLASS.test(c));
+        // In the page's own <style>. (A height from a variable counts: it isn't 0.)
+        const styled =
+          depth(el) !== 0 &&
+          !own &&
+          classesOf(el).find((c) => shadowsIn(declarationsOf(css, c)).some(isSoft));
         const prop = isComponent(doc.source, el) && ownElevation(el);
         const unasked =
           isComponent(doc.source, el) && depth(el) > 0 && muiElevation(doc.source, el);
@@ -633,7 +662,14 @@ export const RULES: readonly LintRule[] = [
               `${prop} draws the library's own shadow beside the one its data-depth casts. Take it off: ${prop.startsWith("shadow") ? 'shadow="none"' : "elevation={0}"}.`,
             ),
           ];
-        return own && Math.abs(depth(el)) > 0
+        if (styled)
+          return [
+            at(
+              el,
+              `.${styled} has a box-shadow in the page's CSS beside the one its data-depth casts, and without WebGPU instead of it. Take it off.`,
+            ),
+          ];
+        return own && depth(el) !== 0
           ? [
               at(
                 el,
@@ -642,6 +678,35 @@ export const RULES: readonly LintRule[] = [
             ]
           : [];
       }),
+  },
+  {
+    id: "cut-shadow",
+    severity: "warning",
+    summary:
+      "A row that scrolls sideways cuts its cards' shadows off in a straight line, unless it has padding for them.",
+    check: ({ lit, depth, css, at }) => {
+      const rows = new Map<HtmlElement, number>();
+      for (const el of lit) {
+        if (!(depth(el) > 0)) continue;
+        let room = hasSpace(el, "m", css);
+        for (let p = el.parent; p && !room; p = p.parent) {
+          room = hasSpace(p, "p", css);
+          if (cutsSideways(p, css)) {
+            if (!room) rows.set(p, (rows.get(p) ?? 0) + 1);
+            break;
+          }
+          // (A cell has padding of its own, from some stylesheet.)
+          if (p.attrs.has("data-depth") || p.tag === "table") break;
+          room ||= hasSpace(p, "m", css);
+        }
+      }
+      return [...rows].map(([row, n]) =>
+        at(
+          row,
+          `scrolls, so it cuts the shadow${n > 1 ? `s of the ${n} raised elements` : " of the raised element"} in it off at its top and bottom. Give it room there and take it back outside: padding-block: 24px; margin-block: -24px (Tailwind: -my-6 py-6).`,
+        ),
+      );
+    },
   },
   {
     id: "unlit-dialog",
@@ -773,8 +838,52 @@ const muiElevation = (source: string, el: HtmlElement) => {
       : null;
   return null;
 };
+/** bg-white, dark:bg-zinc-900, bg-[#eee]: a face of its own. Not how one is laid out (bg-cover). */
+const BACKGROUND_CLASS =
+  /^([\w-]+:)*bg-(?!(transparent|none|cover|contain|auto|fixed|local|scroll|center|top|right|bottom|left|repeat|no-repeat|clip|origin|blend|opacity)\b)/;
 /** shadow, shadow-lg, dark:shadow-xl…; not a shadow's colour, nor shadow-none. */
 const SHADOW_CLASS = /^([\w-]+:)*shadow(-(2xs|xs|sm|md|lg|xl|2xl|inner))?$/;
+/** What the page's <style> says of a class itself: `.a .card, .b { … }`, not `.card h2` or `.card:hover`. */
+const declarationsOf = (css: string, name: string) =>
+  /^[\w-]+$/.test(name)
+    ? [...css.matchAll(new RegExp(`\\.${name}\\s*(?:,[^{}]*)?\\{([^{}]*)\\}`, "g"))]
+        .map((m) => m[1])
+        .join(";")
+    : "";
+/** Whether a box-shadow is soft: one with a blur, not a ring or an inset. */
+const isSoft = (shadow: string) =>
+  shadow
+    .replace(/!.*/, "")
+    .split(/,(?![^(]*\))/)
+    .some(
+      (layer) =>
+        !/\binset\b/.test(layer) &&
+        /^\s*(-?[\d.]+\w*\s+){2}(?!0(px)?\s)[\d.]+\w*(\s|$)/.test(layer),
+    );
+/** The box-shadows in a style attribute, or in declarations. */
+const shadowsIn = (style: string) =>
+  [...style.matchAll(/(?:^|[;\s])box-shadow\s*:([^;]*)/gi)].map((m) => m[1] ?? "");
+/** Whether it has padding ("p") or a margin ("m") at its top or bottom, by class or style. */
+const hasSpace = (el: HtmlElement, kind: "p" | "m", css: string) => {
+  const classes = classesOf(el);
+  const style = [el.attrs.get("style") ?? "", ...classes.map((c) => declarationsOf(css, c))];
+  const name = kind === "p" ? "padding" : "margin";
+  return (
+    classes.some((c) => new RegExp(`^([\\w-]+:)*${kind}[ytb]?-(?!0$)`).test(c)) ||
+    new RegExp(`${name}(-top|-bottom|-block)?\\s*:(?!\\s*0(px)?(\\s|;|$))`).test(style.join(";"))
+  );
+};
+/** Whether it scrolls sideways, or is a carousel's window: it shows nothing outside its box. */
+const cutsSideways = (el: HtmlElement, css: string) => {
+  const classes = classesOf(el);
+  const style = [el.attrs.get("style") ?? "", ...classes.map((c) => declarationsOf(css, c))];
+  return (
+    classes.some((c) => /^([\w-]+:)*overflow-x-(auto|scroll)$/.test(c)) ||
+    /overflow-x\s*:\s*(auto|scroll)/.test(style.join(";")) ||
+    (classes.some((c) => /carousel|embla|swiper/i.test(c)) &&
+      (classes.includes("overflow-hidden") || /overflow\s*:\s*(hidden|clip)/.test(style.join(";"))))
+  );
+};
 const within = (el: HtmlElement, box: HtmlElement) => {
   for (let p = el.parent; p; p = p.parent) if (p === box) return true;
   return false;
@@ -794,27 +903,159 @@ function glowColor(el: HtmlElement): string | null {
   return null;
 }
 
+/** Just after the brace that closes the one at `at`, or -1. Braces in strings don't count. */
+function braceEnd(source: string, at: number): number {
+  let deep = 0;
+  for (let i = at; i < source.length; i++) {
+    const c = source[i];
+    if (c === "{") deep++;
+    else if (c === "}" && --deep === 0) return i + 1;
+    else if (c === "`") {
+      for (i++; i < source.length && source[i] !== "`"; i++) {
+        if (source[i] === "\\") i++;
+        else if (source.startsWith("${", i)) {
+          const end = braceEnd(source, i + 1);
+          if (end < 0) return -1;
+          i = end - 1;
+        }
+      }
+    } else if ((c === '"' || c === "'") && !/\w/.test(source[i - 1] ?? "")) {
+      // (After a letter it is an apostrophe, in the text of an element.)
+      const string = /^(["'])(?:\\.|(?!\1)[^\\\n])*\1/.exec(source.slice(i, i + 2000));
+      if (string) i += string[0].length - 1;
+    }
+  }
+  return -1;
+}
+
+/** `<Depth>`'s props as the attributes it renders; React's className. */
+function attributeOf(tag: string, name: string): string {
+  if (name === "className") return "class";
+  if (tag !== "Depth") return name;
+  if (name === "z") return "data-depth";
+  if (/^(hover|press)$/.test(name)) return `data-depth-${name}`;
+  if (/^(material|emission|light|backlight)$/.test(name)) return `data-${name}`;
+  const light = /^light(Hover|Start|Switch|Chase|Colors)$/.exec(name)?.[1];
+  return light ? `data-light-${light.toLowerCase()}` : name;
+}
+
+/** The value of `name={code}`: what it says if it is plain, else the code, in its braces. */
+function saidBy(name: string, code: string): string {
+  const plain =
+    /^\s*(-?[\d.]+)\s*$/.exec(code)?.[1] ?? /^\s*(["'`])([^"'`{}\n]*)\1\s*$/.exec(code)?.[2];
+  if (plain !== undefined) return plain;
+  if (name === "style") {
+    // { boxShadow: "0 1px 2px #0003", padding } as a style attribute has it.
+    const said = [...code.matchAll(/([a-zA-Z]+)["']?\s*:\s*(?:(["'`])(.*?)\2|([^,}\n]+))/g)].map(
+      ([, key = "", , text, other]) =>
+        `${key.replace(/[A-Z]/g, "-$&").toLowerCase()}: ${text ?? other}`,
+    );
+    return said.join("; ").replace(/"/g, "'") + code.replace(/[^\n]/g, "");
+  }
+  if (name !== "class") return `{${code.replace(/"/g, "'")}}`;
+  // cn("card", open && "wide"): every class it can have. styles.card: its name.
+  const strings = [...code.matchAll(/(["'])(.*?)\1|`([^`]*)`/g)].map((m) => m[2] ?? m[3] ?? "");
+  const words = (strings.length ? strings.join(" ") : code).replace(/[\s"'`{}()$,?.]+/g, " ");
+  return words.trim() + code.replace(/[^\n]/g, "");
+}
+
 /**
  * JSX, Vue and Svelte markup as the HTML the rules read: `data-depth={8}`
- * and `data-material={"glass"}` lose their braces, and the bindings'
+ * and `data-material={"glass"}` lose their braces, any other expression is
+ * quoted (the `>` of an arrow function doesn't end the tag), elements in one
+ * (`render={() => <Input />}`) go inside the tag, and the bindings'
  * `<Depth z={8} material="glass">` becomes the attributes it renders. Every
- * replacement keeps its line, so findings point at the right one.
+ * start tag keeps its line, so findings point at the right one.
  */
 export function readableMarkup(source: string): string {
-  return source
-    .replace(/=\{\s*(-?[\d.]+)\s*\}/g, '="$1"')
-    .replace(/=\{\s*(["'])([^"'{}\n]*)\1\s*\}/g, '="$2"')
-    .replace(/<Depth\b[^>]*>/g, (tag) =>
-      tag
-        .replace(/(\s)z=/, "$1data-depth=")
-        .replace(/(\s)(material|emission|light|backlight|hover|press)=/g, (_, sp, name) =>
-          name === "hover" || name === "press" ? `${sp}data-depth-${name}=` : `${sp}data-${name}=`,
-        )
-        .replace(
-          /(\s)light(Hover|Start|Switch|Chase|Colors)=/g,
-          (_, sp, name: string) => `${sp}data-light-${name.toLowerCase()}=`,
-        ),
-    );
+  let out = "";
+  let i = 0;
+  while (i < source.length) {
+    const next = source.indexOf("<", i);
+    if (next < 0) break;
+    out += source.slice(i, next);
+    i = next;
+    const tag = readTag(source, i);
+    // (A comment, or a tag whose content isn't markup, goes over as it is.)
+    const raw = tag?.open && /^(script|style)$/i.exec(tag.name)?.[0];
+    const closing = source.startsWith("<!--", i) ? "-->" : raw && `</${raw}`;
+    if (closing) {
+      const end = source.indexOf(closing, i);
+      out += source.slice(i, end < 0 ? source.length : end);
+      i = end < 0 ? source.length : end;
+      if (closing === "-->") out += source.slice(i, ++i);
+    } else {
+      // (`a <b)` and `Map<K, V>` are no tags: with a space after it, `<` is text.)
+      const code = !tag && /^<[a-zA-Z][\w.:-]*[^\w.:\-\s/>]/.test(source.slice(i, i + 100));
+      out += tag ? tag.text : code ? "< " : "<";
+      i = tag ? tag.end : i + 1;
+    }
+  }
+  return out + source.slice(i);
+}
+
+/** The start tag at `at` as HTML has it, or null if it isn't one (`a <b`, `Map<K, V>`). */
+function readTag(source: string, at: number) {
+  const name = /^<([a-zA-Z][\w.:-]*)(?=[\s/>])/.exec(source.slice(at, at + 100))?.[1];
+  if (!name) return null;
+  let text = `<${name}`;
+  // Elements found in an attribute, and from there on the line breaks: they come after the tag.
+  let inner: string | null = null;
+  const add = (s: string) => {
+    text += inner === null ? s : s.replace(/\n/g, " ");
+    if (inner !== null) inner += s.replace(/[^\n]/g, "");
+  };
+  let i = at + text.length;
+  while (i < source.length) {
+    const c = source[i] ?? "";
+    if (c === ">" || source.startsWith("/>", i)) {
+      const open = c === ">";
+      if (inner === null) text += open ? ">" : "/>";
+      else text += `>${inner}${open ? "" : `</${name}>`}`;
+      return { name, open, text, end: i + (open ? 1 : 2) };
+    }
+    if (/\s|\//.test(c)) {
+      add(c);
+      i++;
+      continue;
+    }
+    if (c === "{") {
+      // {...props}, {/* a comment */}: nothing to read.
+      const end = braceEnd(source, i);
+      if (end < 0) return null;
+      add(source.slice(i, end).replace(/[^\n]/g, " "));
+      i = end;
+      continue;
+    }
+    const [said = "", word = "", equals] =
+      /^([^\s=/>{<;]+)(\s*=\s*(?!>))?/.exec(source.slice(i, i + 500)) ?? [];
+    if (!said) return null;
+    const attribute = attributeOf(name, word);
+    i += said.length;
+    if (!equals) {
+      add(attribute);
+      continue;
+    }
+    const q = source[i];
+    if (q === "{") {
+      const end = braceEnd(source, i);
+      if (end < 0) return null;
+      const code = source.slice(i + 1, end - 1);
+      // (An element, not a type: ChangeEvent<HTMLInputElement>.)
+      if (/(^|[^\w.])<[a-zA-Z][\w.:-]*[\s/>]/.test(code)) {
+        add(`${attribute}="{}"`);
+        inner = (inner ?? "") + readableMarkup(code);
+      } else add(`${attribute}="${saidBy(attribute, code)}"`);
+      i = end;
+    } else {
+      const quoted = q === '"' || q === "'";
+      const end = quoted ? source.indexOf(q, i + 1) + 1 : i + source.slice(i).search(/[\s>]|$/);
+      if (end <= 0) return null;
+      add(`${attribute}=${source.slice(i, end)}`);
+      i = end;
+    }
+  }
+  return null;
 }
 
 /** Run the rules over `html`; findings in document order, page-wide ones last. */
@@ -842,7 +1083,10 @@ export function lintHtml(html: string, options: LintOptions = {}): Finding[] {
     element: describe(el),
     message,
   });
-  const ctx: LintContext = { doc, lit, depth, litParent, absolute, options: opts, at };
+  const css = (html.match(/<style\b[^>]*>[\s\S]*?<\/style>/gi) ?? [])
+    .join("\n")
+    .replace(/\/\*[\s\S]*?\*\//g, "");
+  const ctx: LintContext = { doc, lit, depth, litParent, absolute, options: opts, css, at };
   const findings: Finding[] = [];
   for (const rule of RULES) {
     if (opts.disable.includes(rule.id)) continue;

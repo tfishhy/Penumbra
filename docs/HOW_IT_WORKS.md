@@ -600,11 +600,35 @@ A box is lit by a formula: how far a point is from a rounded rectangle. CSS can 
 
 **Corners as CSS fits them.** Where two radii along a side are longer than it, CSS makes all four smaller alike, by `min(side / (r₁ + r₂))`. So a single corner can take up a whole side, as in a half circle. The formula for a rounded box mirrors one quarter of it and can do half a side at most: a larger corner is drawn as a shape. What a scroll box cuts keeps a box: a corner loses about 1.7 px of radius for each px that is cut off beside it, which follows the chord of a circle closely while little is cut.
 
-**On the card only where the list is.** What isn't a box is kept whole when a scroll box cuts it, with the height `F` of that box (`floor` in `slab.ts`). The search for the surface a pixel is on goes through the elements in the page's order, so the box comes before what is in it: an element with an `F` counts only where the highest surface so far is at least that high. The shadow code has the same test for what the shadow falls on.
-
 **A ring is a part of the element.** A focus outline lies outside the box, where its shadow is darkest. The slab grows by the ring's width, so the shadow starts beyond it.
 
 **A shape waits under the page.** Until the shaders that know shapes are compiled, a word was a box. Its slab is now packed 4096 px too low, and only the function that also reads which shape it is lifts it back up. So a shader that knows no shapes neither shades nor lights it, at no cost to either.
+
+## In a list, and only there (Phase 103)
+
+**One bit for each list.** Is the pixel in the box that clips this card? Asking the box itself, for every card near every pixel and light, took a third of a frame. But the search for the surface a pixel is on goes over everything near it once anyway. So each box that clips has a number `n` from 1 to 31, and where that search finds the pixel in it, it sets bit `n` of an integer. A card in box `n` counts, as a surface and for its shadow, only if
+
+```
+(boxes >> n) & 1
+```
+
+is 1. A box comes before what is in it in the order of the page, so the bit is there in time. Bit 0 is the page and always set.
+
+**Nothing is cut any more.** With that test, a card at the edge of its list can stay as large as it is. A cut slab ended at the edge of the list, and had what every slab has at its end: a bevel that catches the light, and a shadow that starts a little beside it. A real card goes on under the frame. The same for a circle: what is left of one isn't a box with round corners, but all of it, seen through a window, is right to the last px.
+
+**A window for a list that isn't lit.** It has no slab, so while it cuts something it gets one: level with the page and clear, so that it is no surface and casts nothing. It ends only on the sides that cut.
+
+**Edges between coarse texels.** A shape is a picture of 128 texels across, how much of each it covers. On a fine screen a texel can be three px wide. Read in straight lines between texel centres, an edge that slants goes up in steps. Averaged over 4 × 4 texels with a smooth weight, coverage `c` across a straight edge is a bell curve's running sum with `σ = 0.645` texels, whatever the slant, so the distance to the edge is `σ · Φ⁻¹(c)`. That is off at a sharp tip or a fine stroke. There the two answers disagree, and the first is kept.
+
+## By a lamp, without WebGPU (Phase 104)
+
+**Light under the night.** The GPU darkens the page and then adds the lamp's light, `b · room + light`. In CSS the night is a layer over all others, so it dims the added light as well, `(b + light) · room`. Where the lamp is at a share `r` of its full light, the night keeps `1 − d (1 − r)`, with `d` how dark it is without a lamp. So the light is divided by that before it goes in.
+
+**How much of a pool another takes.** Pools that lie over each other share one veil, by how far they overlap. That was the same both ways, so a glowing button in the reach of a lamp halved the lamp all over the page. It now counts as the part of the area it covers, `(r₂ / r₁)²` at most.
+
+**Five parts of a layer.** When the mask of an element changes, the browser paints all of it. A list that scrolls changes the holes in it alone, so the layer is cut along the list's edges, and only the piece in the middle changes.
+
+**A look only when something moved.** No event says that an element is elsewhere. What can move one does: a style, a class, a scroll in a box, a transition. Each asks for one look in the next frame, and it is painted only if a box is 0.3 px from where it was *painted* last. From where it was last *measured*, slow steps would never add up. For an animation without an end the next look waits twelve times as long as the last one took.
 
 ## Light at once (Phase 98)
 

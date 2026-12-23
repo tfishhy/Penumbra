@@ -15,7 +15,7 @@ fn causticAt(p: vec2f, z: f32, tile: u32, l: Light, lp: vec2f, ground: vec3f) ->
     var s = slab(index);
     let hole = asOpening(p, z, index, &s);
     let opacity = s.params.w;
-    if (s.params.y <= z || opacity >= 1.0 || opacity <= 0.0 || (FRAME && s.mask >= 0) || hole > 0.0) {
+    if (s.params.y <= z || opacity >= 1.0 || opacity <= 0.0 || (FRAME && s.mask >= 0) || hole > 0.0 || isOutside(s)) {
       continue; // only glass above this point focuses light onto it
     }
     let sh = castShadow(s, l, z, lp);

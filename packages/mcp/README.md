@@ -78,7 +78,7 @@ Without a browser it reads the markup with a small parser (`src/html.ts`): eleme
 
 | Argument | |
 |---|---|
-| `html` | A whole document or a fragment. |
+| `html` | A whole document, a fragment or a JSX component. |
 | `disable` | Rule ids to skip. |
 | `maxBacklights` | Backlights before the cost warning (default 3). |
 | `sceneLights` | Lights the scene already has (default 2, the theme's sun and sky); element lights count toward the 8 after them. |
@@ -90,16 +90,17 @@ It returns one line per finding: severity, rule id, line, element and advice. Th
 |---|---|---|
 | `depth-off-ladder` | error | `data-depth`, `-hover` or `-press` isn't a number from -24 (cut in) to 64. |
 | `stack-too-high` | warning | Nested depths add up to more than 64 px above the page. |
-| `nested-absolute` | warning | A lit child at least as high as its lit parent (4 px or more): probably written as a height above the page, but `data-depth` is relative. |
+| `nested-absolute` | warning | A lit child at least as high as its lit parent (4 px or more): probably written as a height above the page, but `data-depth` is relative. Not menus, tooltips and other overlays, nor a heading's letters. |
 | `hover-press-order` | warning | Hover not above the rest height, or press not below it. |
 | `too-many-lights` | warning | More element lights (`data-light`, `data-backlight`) than the 8 drawn at once, after the scene's own: fine down a long page, too many on one screen. |
 | `backlight-cost` | warning | More than `maxBacklights` backlights: roadmap 13.5 measured 7 at +39% GPU time, about +5–6% each. |
-| `text-box-shadow` | warning | Text with a depth casts a rectangle; use `data-depth-shape="text"`, `data-depth-text`, or no depth. Skipped when its inline style gives it a background (a chip). |
+| `text-box-shadow` | warning | Text with a depth casts a rectangle; use `data-depth-shape="text"`, `data-depth-text`, or no depth. Skipped when its inline style, a `bg-` class or the page's `<style>` gives it a background (a chip). |
 | `field-depth` | info | A raised input, select or textarea; fields sit in the surface, flat or cut in. |
 | `shape-without-one` | warning | A `data-depth-shape` that does nothing: an unknown one, `alpha` on anything but an image or an inline SVG, or `text` on one of those. |
 | `painted-inset` | info | An inset shadow drawn by hand (`shadow-inner`) on a lit page; a `data-depth` below 0 follows the light. |
 | `inline-box-shadow` | warning | An inline `box-shadow` on a lit element doubles its shadow. |
-| `class-shadow` | warning | A shadow class (Tailwind's `shadow-lg`) on a lit element: two shadows, one of which ignores the light. |
+| `class-shadow` | warning | A shadow class (Tailwind's `shadow-lg`), or a `box-shadow` in the page's `<style>`, on a lit element: two shadows, one of which ignores the light. |
+| `cut-shadow` | warning | A row that scrolls sideways (a carousel) with no padding: it cuts its cards' shadows off in a straight line. |
 | `unlit-dialog` | warning | A `<dialog>` or popover with lit elements on it and no `data-depth` of its own: they stay unlit. |
 | `switch-target` | info | A light's `switch` (or `data-light-switch`, `night-switch`) names an id that isn't in the markup. |
 | `chase-many` | info | More than one `data-light-chase`. |
@@ -107,10 +108,10 @@ It returns one line per finding: severity, rule id, line, element and advice. Th
 | `bevel-value` | warning | `data-bevel` isn't a number from 1 to 63, or its element has no `data-depth`. |
 | `texture-name` | warning | `data-texture` isn't one the engine has. |
 | `text-on-texture` | info | A paragraph on a textured surface. |
-| `too-many-levels` | info | More than `maxLevels` distinct heights; depth reads as hierarchy. |
+| `too-many-levels` | info | More than `maxLevels` distinct heights of surfaces; depth reads as hierarchy. What is on a card, controls and overlays don't count. |
 | `interactive-no-hover` | info | A raised button or link without hover and press heights (a suggestion). |
 
-It sees the markup, not the page's CSS, so rules about styles only read inline `style` attributes.
+It sees the markup, not the page's stylesheet files, so rules about styles read classes, inline `style` attributes and `<style>` elements.
 
 ## `scene_options`
 

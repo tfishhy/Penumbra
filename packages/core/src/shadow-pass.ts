@@ -237,6 +237,8 @@ export interface Features {
   tint: boolean;
   /** Some slab is rotated (a CSS transform) or has uneven corners: per-slab frames. */
   frame: boolean;
+  /** Something is in a box that clips it. */
+  lists: boolean;
   /** Some light is coloured: it tints the ground it lights. */
   hue: boolean;
   /** Some light has extent (a bar or panel): lit from its nearest point. */
@@ -288,6 +290,7 @@ export const OVERRIDES = [
   "haze",
   "tint",
   "frame",
+  "lists",
   "hue",
   "glass",
   "shaped",
@@ -513,7 +516,7 @@ export function createShadowPass(
       // Only pages with haze compile the haze pass.
       on.haze && haze ? haze.compile(pipeline) : null,
     ]);
-    return { shade, upsample, composite, haze: air };
+    return { shade, upsample, composite, haze: air, lists: on.lists };
   };
   type Pipelines = Awaited<ReturnType<typeof shadingPipelines>>;
   // Compiled variants by feature key.
@@ -542,6 +545,7 @@ export function createShadowPass(
       if (ready !== pipelines) {
         pipelines = ready;
         bindGroups = null;
+        if (ready.lists) pass.setSlabs(lastSlabs); // (Slab.whole)
         onChange?.();
       }
       return;
@@ -958,14 +962,7 @@ export function createShadowPass(
 
   const pass: ShadowPass = {
     setSlabs(slabs) {
-      const grew = !slabBuffer || slabs.length > slabCapacity;
-      ensureSlabCapacity(slabs.length);
-      scratch = packSlabs(slabs, scratch);
-      for (const pack of packers)
-        uniformF32[11] = pack(slabs, scratch, floorTexture) ?? uniformF32[11] ?? 0;
-      // Element lights: re-packed only when one appears, moves or changes.
       lastSlabs = slabs;
-      const lightsChanged = readElements();
       // One time over them for all: a change to one element comes here with
       // every other.
       const needs = {
@@ -975,6 +972,7 @@ export function createShadowPass(
         knobs: false,
         bloom: false,
         frame: false,
+        lists: false,
         mask: false,
         tilt: false,
         well: false,
@@ -990,6 +988,7 @@ export function createShadowPass(
         needs.knobs ||= hasSlabKnobs(s);
         needs.bloom ||= BLOOMING.has(material) || s.knobs?.roughness !== undefined;
         needs.frame ||= needsFrame(s);
+        needs.lists ||= !!s.within;
         needs.mask ||= s.mask !== undefined;
         needs.tilt ||= !!s.lean;
         needs.bevel ||= !!s.bevel;
@@ -999,6 +998,15 @@ export function createShadowPass(
         hasEmitters ||= material === EMISSIVE;
       }
       selectFeatures(needs);
+      // (After that: it may have come to shaders that know of lists.)
+      const grew = !slabBuffer || slabs.length > slabCapacity;
+      ensureSlabCapacity(slabs.length);
+      // Element lights: re-packed only when one appears, moves or changes.
+      if (pipelines?.lists) slabs = slabs.map((s) => ({ ...s, ...s.whole }));
+      scratch = packSlabs(slabs, scratch);
+      for (const pack of packers)
+        uniformF32[11] = pack(slabs, scratch, floorTexture) ?? uniformF32[11] ?? 0;
+      const lightsChanged = readElements();
       // A re-created buffer is empty: everything must be uploaded.
       const range = grew
         ? slabs.length > 0

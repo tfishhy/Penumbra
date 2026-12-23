@@ -2600,17 +2600,96 @@ Plan: Phase 102 looked at pages that hold still. The same pages once more while 
 - [x] **103.1 An order that `:hover` changes.** A face in a row that comes to the front under the pointer (`z-index` in a `:hover` rule) was still lit as if it were under the next. No event tells of it but the pointer's own.
   - Done: the order is looked at again when the pointer enters or leaves one that overlaps another, and not otherwise.
   - Test: `covers.spec.ts` ("a card that comes to the front under the pointer…").
-- [ ] **103.2 The shadow past a list.** What is cut off by a list still casts its shadow on a card beside it that is as high. The slab would have to say which box clips it, not only how high that is.
-- [ ] **103.3 A circle with less than half of it to be seen** has a step of up to 3 px in its arc (102.1). A box with a corner on one side only would do; it is the hottest formula in the shader, so measure first.
-- [ ] **103.4 The edges of shapes on fine screens.** A half circle is 128 texels across and shows steps along its edge at two device px to a CSS px. More cells for a shape where the screen is fine and the shelf has room.
+- [x] **103.2 The shadow past a list.** What is cut off by a list still cast its shadow on a card beside it that is as high.
+  - Done: each box that clips has a number, and each pixel notes which of them it is in, so what is in one is lit and casts there only (`LISTS` in `shadows.wgsl`, ADR 0055). The same for shapes and turned cards in a scroll box that isn't lit (open since 102.4).
+  - Cost: none on pages without (software, n=100, medium, side by side: medians 551 and 531 ms on a busy machine, apart by less than two runs of one build). Asking the box itself took 20 to 40 % more.
+  - Test: `lists.spec.ts`, `clip.test.ts`.
+- [x] **103.3 A circle with less than half of it to be seen** had a step of up to 3 px in its arc (102.1).
+  - Done: with 103.2 it needn't be cut at all. It stays a circle, to be seen in its list only. No new formula.
+  - Test: `lists.spec.ts` ("the last of a circle…").
+- [x] **103.4 The edges of shapes on fine screens** went up in steps at two device px to a CSS px.
+  - Done: where a texel is wider than 1.5 px, the edge is read from a smooth average over 4 × 4 texels. An edge that slants is off a straight line by 0.18 px instead of 0.28. No more cells: the shelf stays at 11 MB.
+  - Cost: none to be measured on `/letters.html` (420 and 428 ms, 1489 and 1509 at two device px).
+  - Test: `fine-shapes.spec.ts`.
 - [x] **103.5 A scroll under a bar that isn't lit.** Since 102.3 a page was shaded anew at each frame of a scroll as soon as something fixed covered a card, for the hole that stays with the screen, and the bar cost a fifth more on top.
   - Done: under suns and a sky such a bar is only a hole. The picture without it is kept, copied and cut again; nothing is shaded while the page scrolls inside its canvas, and the second canvas and its shaders aren't used.
   - Test: `covers.spec.ts` ("a scroll under a header that isn't lit shades nothing": 8 of 8 frames were).
   - Left: by a lamp or at night a bar is lit like the page, and shaded each time.
 
+- [x] **103.6 An edge where a list cuts.** With WebGPU a card cut by its list had a bright or dark line along the cut, and its shadow began up to 12 px beside it.
+  - Done: such a card is lit as all of it, seen in its list. Both renderers draw the same picture now. Until the shader for lists is compiled it is cut as before.
+  - Test: `lists.spec.ts` ("a card has no edge…").
+- [x] **103.7 What is on a card with a `clip-path`** was lit past the cut.
+  - Test: `lists.spec.ts` ("what is on a card is cut with the card").
+- [x] **103.8 A page that styles every `div`.** `div { background: … }` was said of the engine's own boxes too: they lay over the page, and it was blank, in both renderers.
+  - Test: `page-styles.spec.ts`.
+- [x] **103.9 Without WebGPU, a lamp's layers stayed behind.** They are cut out round what is lit, and that was measured when the page changed what is lit, not when that moved. A list was scrolled, a card was dragged, and their outlines stayed on the page. A word had a dark box behind it on dark pages, and cards were cut out past their list.
+  - Done: measured again after a style, a class, a scroll in a box, and at each frame of a transition that ends; at most once a frame, and painted only if something moved. A card that a script turns has its shadow turned back, under a sun as well.
+  - Test: `fallback-moves.spec.ts`.
+  - Cost: a scroll of a list with 100 cards takes 1 ms of script a frame (it was 15 at first: the grain of surfaces asked for the page's size each time, also in a page without any).
+  - Left: 104.1, 104.2.
+
 decision: movement before new lights. What has been found in this phase and the last two was wrong on every second page.
 
-Handoff (2026-12-23): Phases 29 to 102 are done. Next: Phase 103, in its order. Left open for want of hardware: compile times on a real graphics card (98.5, Owner checks). Notes:
+### Checkpoint: Phase 103
+
+- Core and renderer 30.96 KB gzip with WebGPU, 27.74 KB without.
+- ADR 0055. HOW_IT_WORKS ("In a list, and only there"), api.md, troubleshooting.md, REBRIEF updated.
+- What found the most: one page of common parts (a row that scrolls, a list in a card, a tray, a card laid over two others, a menu, a word, a table) under a sun and by a lamp, in both renderers, one above the other in one picture. By a lamp, without WebGPU, five things on it were wrong.
+
+## Phase 104 — By a lamp
+
+Plan: suns have had most of the looking. The page of common parts again under the other lights (a lamp, a beam, blinds, a tube, a night with elements that are lights), in both renderers, still and while something on it moves.
+
+- [x] **104.1 A menu by a lamp, without WebGPU.** What isn't lit but lies over lit cards had the edges of the lamp's cut-outs on its face, or no light at all.
+  - Done: in its place the layers stay whole, so it is lit as the page is (`css-covers.ts`, loaded with the first cut-out).
+  - Left: a header that stays while the page scrolls. The layers scroll with the page and aren't painted anew, which keeps scrolling smooth.
+  - Test: `fallback-moves.spec.ts` ("a menu over lit cards…").
+- [x] **104.2 A card that floats,** by an animation without an end: without WebGPU its outline stayed on the page.
+  - Done: followed as often as it is cheap, with a rest of twelve times as long as a look takes.
+  - Test: `fallback-moves.spec.ts` ("a card that floats…").
+- [x] **104.3 The same page under the other lights.** A lamp by night, a beam, a tube and a late sun, in both renderers.
+  - Found: 104.5. The beam and the tube agree.
+  - Left: without WebGPU a low sun throws a card's shadow on the card before it in the page, as high as it is: a `box-shadow` is painted over what comes earlier. Nothing in CSS keeps it off without cutting the card's own content.
+- [x] **104.4 Many cut-outs without WebGPU.** By a lamp each step of a list that scrolls painted the lamp's layer anew, all over the page.
+  - Done: the layer is in five parts, what the list shows and the four sides around it, so only the list's is painted, and no picture is loaded for a card at its edge.
+  - Numbers: 100 cards, software, on a busy machine, processor time a frame: 52 → 44 ms with a lamp, 90 → 62 with a coloured tube.
+  - Test: `fallback-moves.spec.ts`, `css-renderer.test.ts` (`partsBy`, `holesIn`).
+  - Left: a second list on the page; pages with a cursor light, a beam or a spotlight. The largest part now is the cards' own shadows, which change as they pass the lamp.
+- [x] **104.5 A lamp at night, without WebGPU,** was too dim on dark pages: 42 on the page beside it, where WebGPU has 69.
+  - Done: the light it adds is made up for the night's layer that lies over it, and a small light in the reach of a large one takes only as much of that as it covers. A button that glows had halved the lamp over the whole page. Now 62, and within 9 levels of WebGPU at ten places on the page.
+  - Test: `fallback-moves.spec.ts` ("a lamp at night…"), `css-renderer.test.ts`.
+
+- [x] **104.6 A second look at Phases 103 and 104.** What a list hides of a card still glowed, blocked light in the haze and cut into the list's own shadow, and following what moves had faults of its own without WebGPU.
+  - Done: each loop over the elements asks whether the list hides them. A paused animation costs nothing, slow moves add up, the longer of two transitions is followed to its end, frames are asked for once, lists under CSS `zoom` and lit elements in web components are followed.
+  - Test: `lists.spec.ts` ("hidden by a list…"), `fallback-moves.spec.ts`.
+  - Left: movement by a script's own `element.animate()` is seen only when something else changes; a style that changes inside a web component's shadow root; lists scaled by a `transform`.
+
+- [x] **104.7 What assistants write.** Five pages in the markup they produce (Tailwind, shadcn, plain CSS), lit by the skill to the letter, then checked.
+  - Done: the checker reads React (`className`, `cn()`, arrow functions, `style={{…}}`; it had stopped at the first `>`), doesn't warn of the heights the skill gives itself, and finds carousels that cut shadows off (`cut-shadow`) and a `box-shadow` in the page's own `<style>`. The skill starts from `theme: "page"`: with `"auto"` a page that is always light got dark shadows on a dark system. The critique says what it can't read, and flags violet against cyan.
+  - Test: `design-lint.test.ts`, `design.test.ts`, `skill.test.ts`, `server.test.ts` in the MCP package.
+  - Left: Vue's `:data-depth`, and shadows in a linked stylesheet, which only `check <url>` finds.
+
+decision: what lies over lit cards is lit as the page is, not as a raised card: it has no height to say otherwise.
+
+### Checkpoint: Phase 104
+
+- Unit: core 904, MCP 64, bench 8; lint and types clean. 243 browser tests near the changes on the final code; the whole suite on an earlier state of the day, but for two tests of live colours that depended on the moment (one takes three moments now). GPU time as before (software, n=100, medium: medians 374 and 367 ms). Core and renderer 30.98 KB gzip with WebGPU, 28.80 KB without.
+
+## Phase 105 — Lists and lights without gaps
+
+Plan: what Phases 103 and 104 left open, nearest to what people build first.
+
+- [ ] **105.1 Movement by `element.animate()`** (Framer Motion and the like) by a lamp, without WebGPU: no event tells of it.
+- [ ] **105.2 A header that stays, by a lamp, without WebGPU.** The cut-outs of the cards under it show on it. It has to stay free while the page scrolls.
+- [ ] **105.3 Lists scaled by a `transform`,** in both renderers: what they show is measured in the wrong px.
+- [ ] **105.4 Shadows in a linked stylesheet, and Vue's `:data-depth`,** in the checker.
+
+decision: what is wrong on common pages before anything new.
+
+Handoff (2026-12-23): Phases 29 to 104 are done. Next: Phase 105, in its order. Left open for want of hardware: compile times on a real graphics card (98.5, Owner checks). Notes:
+- A second pair of eyes on the finished diff found twelve faults that the tests had not (104.6): worth its time before each push.
+- A new loop over the slabs in a shader has to ask `isOutside` (or keep its own bits, away from the pixel), or it sees what lists hide.
 - The whole browser suite takes about an hour in three shards here, and longer with anything beside it. Take the snapshot when the code is final, and do quiet work meanwhile. The shards share one server: start `vite preview --port 4401` in the snapshot, then run them with `PW_PORT=4401`. There is no `rsync`; `git ls-files -co --exclude-standard | tar` does it.
 - A test that adds the first word, icon or light of a page waits for `scene.settled()` after two frames: until its shader is compiled a word is lit as a box (101.4).
 - After some loads a full reading of the page waits for the next frame, which on an idle page is the first change (45 style reads, once). `stylesheet.spec.ts` counted it half of the time and failed; it makes one change first now.
@@ -3155,3 +3234,14 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-23 · 103.5 · scrolling under a header that isn't lit shades nothing.
 - 2026-12-23 · the test for live colours took four samples to a round and depended on when it began; it takes eight.
 - 2026-12-23 · 102.5 · a page's styles for `canvas` and `svg` no longer move the lighting.
+- 2026-12-23 · 103.2, 103.3, 103.6, 103.7 · what is in a list is lit and casts there only, with no edge where it is cut; circles stay round to the last px. decision: one bit for each list, compiled in only where there is one.
+- 2026-12-23 · 103.4 · slanted edges of shapes on fine screens: 0.28 → 0.18 px off a straight line.
+- 2026-12-23 · 103.8 · a page that styles every `div` is no longer covered by the engine's own.
+- 2026-12-23 · 103.9, 104.1, 104.2 · without WebGPU a lamp's layers go with lists that scroll and cards that move, and leave out menus.
+- 2026-12-23 · checkpoint: phase 103.
+- 2026-12-23 · 104.3, 104.5 · by a lamp at night the fallback is as bright as WebGPU, within 9 levels; it was up to 27 darker.
+- 2026-12-23 · 104.6 · a review of the day's work: twelve faults fixed.
+- 2026-12-23 · decision (owner): helper agents for 24 hours.
+- 2026-12-23 · 104.7 · the checker reads React and no longer warns of the skill's own advice. decision: `theme: "page"` in the skill, not `"auto"`.
+- 2026-12-23 · 104.4 · a list that scrolls by a lamp paints its own part of the layer only.
+- 2026-12-23 · checkpoint: phase 104.

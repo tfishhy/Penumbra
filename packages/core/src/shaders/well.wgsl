@@ -55,6 +55,9 @@ fn rimAt(p: vec2f, tile: u32, z: f32, index: i32) -> f32 {
       continue;
     }
     let s = slab(k);
+    if (isOutside(s)) {
+      continue; // the part of it that its list hides
+    }
     let rim = s.params.y + wellDepth(s);
     if (z < rim - 0.05 && (i32(k) == index || inOutline(s, p))) {
       wellRim = max(wellRim, rim);
@@ -76,16 +79,6 @@ fn asOpening(p: vec2f, z: f32, i: u32, s: ptr<function, Slab>) -> f32 {
     if (i32(i) < wellTop && (*s).params.y < wellRim + 0.05) {
       (*s).params.y = -1e6;
     }
-    // In a hole that clips it (1025 + the height of its rim, over 512 in z:
-    // popups.ts), as a card in a tray that scrolls: none of its shadow falls
-    // on what the hole is cut into. In there it does, on whatever is lower.
-    let clip = floor((*s).params.z / 512.0) % 2048.0;
-    if (clip > 1024.0) {
-      (*s).params.z %= 512.0;
-      if (abs(z + 1025.0 - clip) < 0.5) {
-        (*s).params.y = -1e6;
-      }
-    }
     return 0.0;
   }
   let rim = (*s).params.y + wellDepth(*s);
@@ -93,7 +86,6 @@ fn asOpening(p: vec2f, z: f32, i: u32, s: ptr<function, Slab>) -> f32 {
     (*s).params.y = -1e6; // p isn't in it; or it glows, and its walls don't dim it
     return 0.0;
   }
-  // (Without what is over 512 in z: the box that clips it. It is lit in there.)
-  (*s).params = vec4f((*s).params.x, rim, (*s).params.z % 512.0, saturate(fract(-w) / 0.98));
+  (*s).params = vec4f((*s).params.x, rim, (*s).params.z, saturate(fract(-w) / 0.98));
   return 1.0;
 }

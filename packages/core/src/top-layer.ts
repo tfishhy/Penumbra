@@ -114,11 +114,16 @@ export function liftOver(
 ): readonly Slab[] {
   const out = [...slabs];
   // Whose each slab is: the last opened (a popover can be inside a dialog).
-  const owner = slabs.map((s) => {
+  // (One that a list cuts is found by all of it. The list's own box in there, which
+  // is clear, isn't anyone's: clip.ts.)
+  const owner = slabs.map((part) => {
+    const s = { ...part, ...part.whole };
     const has = (r: Rect) =>
       Math.abs(r.left + r.width / 2 - s.x - s.width / 2) < 0.5 &&
       Math.abs(r.top + r.height / 2 - s.y - s.height / 2) < 0.5;
-    return s.fixed ? opened.map((parts) => parts.some(has)).lastIndexOf(true) : -1;
+    return s.fixed && s.opacity !== 0
+      ? opened.map((parts) => parts.some(has)).lastIndexOf(true)
+      : -1;
   });
   opened.forEach(([box], n) => {
     if (!box) return;

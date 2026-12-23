@@ -293,6 +293,29 @@ describe("critiqueScene", () => {
     expect(f.map((x) => x.rule)).toEqual(["unreadable-dark", "neon-cliche"]);
     for (const x of f) expect(x.fix.length).toBeGreaterThan(10);
   });
+  it("flags violet against cyan as it does magenta", () => {
+    const f = critiqueScene({
+      theme: "dark",
+      lights: [
+        { type: "point", color: "#7c5cff" },
+        { type: "point", color: "#22d3ee" },
+      ],
+    });
+    expect(f.map((x) => x.rule)).toContain("neon-cliche");
+  });
+  it("says what it can't read, and doesn't pass it", () => {
+    const first = (options: unknown) => critiqueScene(options as never)[0];
+    for (const wrong of [
+      [{ type: "point" }],
+      { light: { type: "point" } },
+      { lights: { type: "point" } },
+      { lights: [{ type: "sun" }] },
+      { lights: [{ type: 3 }] },
+    ])
+      expect(first(wrong)).toMatchObject({ rule: "not-a-scene", priority: 0 });
+    expect(first({ lights: [{ type: "sun" }] })?.fix).toContain("directional");
+    expect(critiqueScene({ light: { elevation: 40 } } as never)).toEqual([]);
+  });
   it("flags two suns, but not a sun and its fill", () => {
     const sun = (angle: number, strength: number) =>
       ({ type: "directional", angle, strength }) as const;
@@ -327,11 +350,15 @@ describe("critiqueScene", () => {
     expect(rules(page({ type: "directional", strength: 0.8 }))).toEqual([]);
   });
   it("keeps the words outside of a spotlight readable", () => {
-    const spot = (strength: number, theme: "light" | "dark") => ({
+    const spot = (strength: number, theme: "light" | "dark" | "page" | "auto") => ({
       theme,
       lights: [{ type: "spot", x: 1, y: 1, strength } as const, { type: "ambient" } as const],
     });
     expect(rules(spot(0.9, "light"))).toEqual(["unreadable-outside"]);
+    // Its own background says whether a "page" is dark: not a reason to dim the hero first.
+    expect(critiqueScene(spot(0.9, "page"))[0]).toMatchObject({ priority: 2 });
+    expect(critiqueScene(spot(0.9, "page"))[0]?.fix).toMatch(/^If it is always dark/);
+    expect(critiqueScene(spot(0.9, "auto"))[0]).toMatchObject({ priority: 0 });
     expect(rules(spot(0.6, "light"))).toEqual([]);
     expect(rules(spot(0.9, "dark"))).toEqual([]);
   });

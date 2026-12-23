@@ -39,9 +39,54 @@ export function hueOf(color: string): { hue: number; saturation: number } {
 
 const turn = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
 
-export function critiqueScene(options: DesignOptions): SceneFinding[] {
+/** The types of light there are, and what else they get called. */
+const TYPES = "directional ambient point cursor spot beam tube area overhead edge".split(" ");
+const CALLED: Record<string, string> = {
+  sun: "directional",
+  moon: "directional",
+  sky: "ambient",
+  hemisphere: "ambient",
+  lamp: "point",
+  spotlight: "spot",
+  bar: "tube",
+  neon: "tube",
+  panel: "area",
+  softbox: "area",
+};
+
+/** What can't be read as a scene: with nothing said, it looked as if all was well. */
+function unreadable(options: DesignOptions): SceneFinding[] {
+  const wrong = (message: string, fix: string): SceneFinding => ({
+    rule: "not-a-scene",
+    priority: 0,
+    message,
+    fix,
+  });
+  if (Array.isArray(options))
+    return [wrong("A list isn't a scene's options.", "Put it in them: { lights: [ … ] }.")];
+  const { light } = options as { light?: unknown };
   const out: SceneFinding[] = [];
-  if (!options.lights) return out; // the theme's own rig
+  // (`light` is an option of its own: the sun's fields, without a type.)
+  if (Array.isArray(light) || (light && typeof light === "object" && "type" in light))
+    out.push(
+      wrong("`light` only changes the theme's sun.", "Lights go in a list: { lights: [ … ] }."),
+    );
+  if (options.lights !== undefined && !Array.isArray(options.lights))
+    return [...out, wrong("`lights` isn't a list.", "{ lights: [ … ] }, for one light as well.")];
+  for (const { type = "directional" } of options.lights ?? [])
+    if (!TYPES.includes(type))
+      out.push(
+        wrong(
+          `There is no light of type ${JSON.stringify(type)}.`,
+          CALLED[type] ? `Write type: "${CALLED[type]}".` : `One of ${TYPES.join(", ")}.`,
+        ),
+      );
+  return out;
+}
+
+export function critiqueScene(options: DesignOptions): SceneFinding[] {
+  const out = unreadable(options);
+  if (out.length || !options.lights) return out; // (none: the theme's own rig)
   const lights: Light[] = options.lights.map((l) => resolveLight(l));
   const night = options.night ?? 0;
   const key = keyLight(lights);
@@ -68,11 +113,15 @@ export function critiqueScene(options: DesignOptions): SceneFinding[] {
         : shade.type === "beam"
           ? "beam"
           : "light through a pattern";
+    // (With "page" the page's own background decides, and that isn't known here.)
+    const either = options.theme === "page";
     out.push({
       rule: "unreadable-outside",
-      priority: 0,
-      message: `A ${what} of strength ${shade.strength} on a light page: dark text where it doesn't fall can't be read.`,
-      fix: `Give it a strength of ${SHADE_MAX} or less, or make the page dark, with light text.`,
+      priority: either ? 2 : 0,
+      message: `A ${what} of strength ${shade.strength}${either ? ": if the page is light, or can be switched to it," : " on a light page:"} dark text where it doesn't fall can't be read.`,
+      fix: either
+        ? `If it is always dark, say theme: "dark"; else give it a strength of ${SHADE_MAX} or less.`
+        : `Give it a strength of ${SHADE_MAX} or less, or make the page dark, with light text.`,
     });
   }
   if (lights.length > 8)
@@ -119,11 +168,18 @@ export function critiqueScene(options: DesignOptions): SceneFinding[] {
     .filter((c) => c.saturation > 0.5)
     .map((c) => c.hue);
   const near = (hue: number, at: number, by: number) => turn(hue, at) <= by;
-  if (hues.some((h) => near(h, 312, 26)) && hues.some((h) => near(h, 186, 22)))
+  const cyan = (h: number) => near(h, 186, 22);
+  const violet = (h: number) => near(h, 265, 25);
+  if (
+    hues.some(cyan) &&
+    (hues.some((h) => near(h, 312, 26)) ||
+      // (Violet only in a pair of lights: the northern lights go through all between.)
+      (directed.length === 2 && hues.some(violet)))
+  )
     out.push({
       rule: "neon-cliche",
       priority: 3,
-      message: "Magenta against cyan: the first thing anyone reaches for on a dark page.",
+      message: "Magenta or violet against cyan: the first thing anyone reaches for on a dark page.",
       fix: "Take one light's colour from the brand and leave the other near white.",
     });
   else if (hues.length > 0 && hues.every((h) => near(h, 268, 24)))

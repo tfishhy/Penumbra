@@ -232,6 +232,105 @@ describe("lint_depth rules", () => {
     expect(ids(`<div data-depth="8" style="box-shadow: none">a</div>`)).toEqual([]);
   });
 
+  it("reads React as assistants write it: arrow functions, toggles, cn()", () => {
+    const jsx = (code: string) => lintHtml(readableMarkup(code));
+    const rules = (code: string) => jsx(code).map((f) => f.rule);
+    // The skill's own toggle.
+    expect(rules("<div data-depth={on ? -2 : 6} data-bevel={round} />")).toEqual([]);
+    expect(rules('<div data-depth={90} data-bevel="soft" />')).toEqual([
+      "depth-off-ladder",
+      "bevel-value",
+    ]);
+    // The `>` of an arrow doesn't end the tag.
+    const f = jsx(
+      '<main>\n  <Card onClick={() => go("}")}\n    className={cn("p-6 shadow-lg", x > 2 && "w-full")} data-depth={8}>\n    a\n  </Card>\n  <hr data-depth={90} />\n</main>',
+    );
+    expect(f.map((x) => [x.rule, x.line])).toEqual([
+      ["class-shadow", 2],
+      ["depth-off-ladder", 6],
+    ]);
+    // Elements in an attribute are read, on their own lines; so is what comes after them.
+    const field =
+      "<Field\n  render={({ field }) => (\n    <Row {...field} data-depth={90} />\n  )}\n  data-depth={99}\n/>\n<hr data-depth={90} />";
+    expect(jsx(field).map((x) => x.line)).toEqual([1, 3, 7]);
+    // A type isn't an element, and a comparison isn't a tag.
+    const typed =
+      "const [n] = useState<number>(0);\nif (a <b) {}\n<input onChange={(e: ChangeEvent<HTMLInputElement>) => set(e)} data-depth={4} />";
+    expect(jsx(typed).map((x) => [x.rule, x.line])).toEqual([["field-depth", 3]]);
+    // A chip's face, and a shadow, in a style object.
+    expect(rules('<span data-depth={2} style={{ backgroundColor: "#eee" }}>New</span>')).toEqual(
+      [],
+    );
+    expect(rules('<div data-depth={8} style={{ boxShadow: "0 1px 2px #0003" }} />')).toEqual([
+      "inline-box-shadow",
+    ]);
+    expect(rules('<div data-depth={8} style={{ boxShadow: "0 0 0 2px #28f" }} />')).toEqual([]);
+    expect(rules("<span data-depth={2} className={styles.chip}>New</span>")).toEqual([
+      "text-box-shadow",
+    ]);
+    expect(jsx("<span data-depth={2} className={styles.chip}>New</span>")[0]?.severity).toBe(
+      "info",
+    );
+  });
+
+  it("doesn't warn about the heights the skill gives", () => {
+    // An overlay is that high above what opened it; a heading's letters above their panel.
+    for (const fine of [
+      '<header data-depth="6"><ul role="menu" data-depth="16"></ul></header>',
+      '<div data-depth="8"><div class="card-tooltip" data-depth="12"></div></div>',
+      '<div data-depth="8"><h1 data-depth="12" data-depth-shape="text">Hi</h1></div>',
+      '<span class="rounded-full bg-green-100" data-depth="2">New</span>',
+    ])
+      expect(ids(fine), fine).toEqual([]);
+    expect(ids('<span class="bg-cover" data-depth="2">New</span>')).toEqual(["text-box-shadow"]);
+    // A bar, cards with a button and a chip on them, a popover, a floating button.
+    const button = (z: number) =>
+      `<button data-depth="${z}" data-depth-hover="20" data-depth-press="1">Go</button>`;
+    const page = `<nav data-depth="6"></nav><aside data-depth="2"></aside><div data-depth="8">${button(4)}<img data-depth="3"></div><div class="popover" data-depth="16"></div>${button(14)}${button(4)}`;
+    expect(ids(page)).toEqual([]);
+    // Cards on a low panel are the page's all the same.
+    const cards = [6, 8, 10, 12].map((z) => `<div data-depth="${z}"></div>`).join("");
+    expect(ids(`<main data-depth="2">${cards}</main>`)).toEqual(["too-many-levels"]);
+  });
+
+  it("finds a box-shadow in the page's own style, soft ones only", () => {
+    const on = (css: string, z = "8") =>
+      ids(
+        `<style>.card { padding: 1em; ${css} }</style><div class="card" data-depth="${z}"></div>`,
+      );
+    expect(on("box-shadow: 0 4px 12px rgba(0, 0, 0, .12)")).toEqual(["class-shadow"]);
+    expect(on("box-shadow: 0 0 0 1px #0001, 0 1px 3px #0002")).toEqual(["class-shadow"]);
+    expect(on("box-shadow: 0 4px 12px #0003", "var(--raise-card)")).toEqual(["class-shadow"]);
+    for (const fine of ["none", "0 0 0 3px #28f", "inset 0 1px 2px #0003"])
+      expect(on(`box-shadow: ${fine}`), fine).toEqual([]);
+    // Another element's, or not lit.
+    const css = "<style>.card h2, .card:hover, .card-top { box-shadow: 0 4px 12px #0003 }</style>";
+    expect(ids(`${css}<div class="card" data-depth="8"></div>`)).toEqual([]);
+    expect(on("box-shadow: 0 4px 12px #0003", "0")).toEqual([]);
+  });
+
+  it("finds a carousel that cuts its cards' shadows off", () => {
+    const row = (classes: string, card = "") =>
+      `<div class="${classes}"><a class="${card}" data-depth="8"></a><a class="${card}" data-depth="8"></a></div>`;
+    const cut = (html: string) => lintHtml(html).filter((f) => f.rule === "cut-shadow");
+    expect(cut(row("mt-4 flex gap-6 overflow-x-auto px-4"))).toHaveLength(1); // once, not per card
+    expect(cut(row("flex overflow-x-auto"))[0]).toMatchObject({ severity: "warning", line: 1 });
+    expect(cut(row("flex overflow-x-auto -my-6 py-6"))).toEqual([]);
+    expect(cut(row("flex overflow-x-auto", "my-6"))).toEqual([]);
+    expect(cut(row("flex overflow-hidden"))).toEqual([]); // an app's shell, say
+    expect(cut(`<div class="embla overflow-hidden">${row("flex")}</div>`)).toHaveLength(1);
+    const css = (padding: string) =>
+      `<style>.row { overflow-x: auto; padding: ${padding} }</style>${row("row")}`;
+    expect(cut(css("0 16px"))).toHaveLength(1);
+    expect(cut(css("24px 16px"))).toEqual([]);
+    // On a card, or in a table's cell, there is room.
+    expect(cut(`<div class="overflow-x-auto"><div class="p-4">${row("flex")}</div></div>`)).toEqual(
+      [],
+    );
+    const table = `<table><tr><td><b class="bg-white" data-depth="2">New</b></td></tr></table>`;
+    expect(cut(`<div class="overflow-x-auto">${table}</div>`)).toEqual([]);
+  });
+
   it("looks for a light's switch, and for more than one that runs", () => {
     const sign = (by: string) =>
       `<b data-depth="6" style="background:red" data-light="red" data-light-switch="${by}">Open</b>`;

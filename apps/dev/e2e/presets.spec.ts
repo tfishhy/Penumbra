@@ -88,11 +88,17 @@ for (const renderer of ["", "&renderer=css"])
     ];
     const far = (a: Rgb, b: Rgb) => Math.max(...a.map((v, k) => Math.abs(v - (b[k] ?? 0))));
     const first = await samplePixels(page, corners);
-    await advance(page, 12_000);
-    const later = await samplePixels(page, corners);
-    test.info().annotations.push({ type: "corners", description: `${first} / ${later}` });
+    // (Three moments of a round: at one alone a corner may be near its first colour again.)
+    const later: Rgb[][] = [];
+    for (let i = 0; i < 3; i++) {
+      await advance(page, 8000);
+      later.push(await samplePixels(page, corners));
+    }
+    test
+      .info()
+      .annotations.push({ type: "corners", description: `${first} / ${later.join(" / ")}` });
     for (const [i, a] of first.entries()) {
       for (const b of first.slice(i + 1)) expect(far(a, b)).toBeGreaterThan(6);
-      expect(far(a, later[i] as Rgb)).toBeGreaterThan(6);
+      expect(Math.max(...later.map((at) => far(a, at[i] as Rgb)))).toBeGreaterThan(6);
     }
   });

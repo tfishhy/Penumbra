@@ -72,6 +72,20 @@ struct Receiver {
   edgeDist: f32, // distance to the nearest slab edge, in the caller's pixels
 }
 
+// Which of the page's boxes that clip (lists that scroll) the pixel is in, one
+// bit each, noted by receiverAt as it goes over what is near; bit 0 is the page.
+// What is in such a box is there, and casts its shadow, only where the box is,
+// however high what is beside it is. (31 numbers, given in turn: two boxes with
+// the same one, seldom near each other, are taken for one.)
+// Asked of every slab near every pixel, it is a tenth of a frame: only pages
+// with something in such a box compile this (LISTS).
+override LISTS: bool = false;
+var<private> boxes: u32 = 1u;
+
+fn isOutside(s: Slab) -> bool {
+  return LISTS && ((boxes >> (u32(s.params.z / 512.0) & 31u)) & 1u) == 0u;
+}
+
 // Which surface is the pixel at p on? Usually one answer, but a pixel on a
 // slab's outline is partly on the slab and partly on whatever is below, and
 // the browser anti-aliases the real HTML edge there. A hard yes/no would leave
@@ -81,6 +95,7 @@ struct Receiver {
 // size of "a pixel" for the caller (canvas or lighting-buffer pixels).
 fn receiverAt(p: vec2f, tile: u32, pxPerCss: f32) -> Receiver {
   var r = Receiver(0.0, -1, 0.0, 0.0, 0.0, -1, 0.0, 1e9);
+  boxes = 1u;
   let count = tileCounts[tile] & 0xffffu; // the high bits: lights (bin.wgsl)
   for (var i = 0u; i < count; i++) {
     let index = tileSlabs[tile * MAX_PER_TILE + i];
@@ -97,13 +112,13 @@ fn receiverAt(p: vec2f, tile: u32, pxPerCss: f32) -> Receiver {
     let sd = sdCss * pxPerCss;
     r.edgeDist = min(r.edgeDist, abs(sd));
     let c = clamp(0.5 - sd, 0.0, 1.0);
-    // In a box that clips it, it is there only where that is (the box comes
-    // first in the page's order). What can't be cut on the way here, a shape or
-    // a turned card, went on past its list and lit the page there. (Of a box that
-    // is cut in, 1025 and up, the edge is above it: well.wgsl.)
-    let within = floor(s.params.z / 512.0) % 2048.0;
-    if (c <= 0.0 || (r.topZ < within && within < 1025.0)) {
+    // (A box comes before what is in it, in the order of the page. What can't be
+    // cut on the way here, a shape or a turned card, went on past its list.)
+    if (c <= 0.0 || isOutside(s)) {
       continue;
+    }
+    if (LISTS) {
+      boxes |= 1u << (u32(s.params.z / 16384.0) & 31u);
     }
     let z = s.params.y;
     if (z > r.topZ || isWell(s, r.topZ)) {
@@ -260,9 +275,9 @@ fn visibility(p: vec2f, z: f32, tile: u32, l: Light, lp: vec2f, owner: i32) -> v
     // 1: a hole p is in, now its opening, whose shadow is the light in there
     // (well.wgsl); else 0.
     let hole = asOpening(p, z, index, &s);
-    if (s.params.y <= z || i32(index) == owner || max(z, 0.0) < floor(s.params.z / 512.0) % 2048.0) {
+    if (s.params.y <= z || i32(index) == owner || isOutside(s)) {
       continue; // level with or below the receiver, or the light itself, or
-      // in a box that clips it, and the receiver is lower than that: outside
+      // in a list that p isn't in
     }
     var sh = castShadow(s, l, z, lp);
     if (TILT && slabs[index].look.z >= 2.0) {

@@ -34,9 +34,9 @@ Critique the lighting and fix the worst thing.
 
 Asked for lighting with no other guidance, an agent reaches for the same things every time: violet glow, everything glass, every card raised to the same height. The skill works against that:
 
-- **A source first.** Before any code it writes one sentence saying where the light comes from, in the subject's own world, and names the one element the page is about. Thirteen worked [directions](https://tfishhy.github.io/Penumbra/directions.html) show what that looks like.
+- **A source first.** Before any code it writes one sentence saying where the light comes from, in the subject's own world, and names the one element the page is about. Sixteen worked [directions](https://tfishhy.github.io/Penumbra/directions.html) show what that looks like.
 - **Words with a meaning.** `bolder`, `quieter`, `softer` and the others each change the lights in a fixed way, so a request turns into the same move every time.
-- **A checker that isn't a model.** It finds what nobody chose: one height for everything, glow everywhere, a pattern blurred to a stain, text lost in the dark.
+- **A checker that isn't a model.** It finds what nobody chose: one height for everything, glow everywhere, a second shadow from your CSS, shadows cut off by a carousel, a pattern blurred to a stain, text lost in the dark.
 - **A critique** with a score out of 20 and findings ranked P0 to P3, worst first.
 - **A memory.** Decisions go in `LIGHTING.md` in your project, so the next change belongs to the same room. A short block in it is read by the checker: `npx penumbra-light check src/` then also reports a card at a height you don't use, a second source of light, or a colour from nowhere. `npx penumbra-light directions <id>` prints that block for you.
 

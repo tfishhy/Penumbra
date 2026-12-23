@@ -388,14 +388,19 @@ export function createCssTextures() {
       // The page's own (SceneOptions.floor) goes where its colour is: on
       // <html> and <body>, each if it has one, else on the body, whose
       // background the browser then paints over the whole page. A lamp is
-      // taken to be seen from the page's middle.
+      // taken to be seen from the page's middle. (Asked for only if there is one:
+      // it lays the page out, at each frame of a scroll.)
       const html = document.documentElement;
       const coloured = (el: HTMLElement) =>
         !/, 0\)|transparent/.test(getComputedStyle(el).backgroundColor);
-      const grounds = [html, document.body].filter(coloured);
-      const box = { cx: html.scrollWidth / 2, cy: html.scrollHeight / 2 };
+      const grounds = floor ? [html, document.body].filter(coloured) : [];
+      const middle = floor ? { cx: html.scrollWidth / 2, cy: html.scrollHeight / 2 } : null;
       const page: Textured[] = floor
-        ? (grounds.length ? grounds : [document.body]).map((el) => ({ el, box, texture: floor }))
+        ? (grounds.length ? grounds : [document.body]).map((el) => ({
+            el,
+            box: middle,
+            texture: floor,
+          }))
         : [];
       for (const { el, box, texture, shine, z = 0 } of [...page, ...all]) {
         const code = textureCode(texture);

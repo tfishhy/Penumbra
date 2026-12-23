@@ -48,6 +48,7 @@ export function createDocumentAnchor(): DocumentAnchor {
   const box = document.createElement("div");
   box.setAttribute("aria-hidden", "true");
   Object.assign(box.style, {
+    all: "initial", // a page's `div { background: … }` isn't meant for this one
     position: "absolute",
     top: "0",
     left: "0",

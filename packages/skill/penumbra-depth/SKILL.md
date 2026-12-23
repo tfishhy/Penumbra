@@ -5,14 +5,14 @@ description: Design and add real lighting to a web UI with Penumbra (npm penumbr
 
 # Light a page with Penumbra
 
-Penumbra draws shadows, highlights and bounce light over live HTML (WebGPU, with a CSS box-shadow fallback). You don't write shadows: you say **how high** each element is and **what it is made of**, and the lights do the rest. The full reference is `llms.txt` in the `penumbra-light` package (or `docs/api.md` in the repo).
+Penumbra draws shadows, highlights and bounce light over live HTML (WebGPU, with a CSS box-shadow fallback). You say **how high** each element is and **what it is made of**, and the lights do the rest. Reference: `llms.txt` in the `penumbra-light` package (or `docs/api.md` in the repo).
 
 ```ts
 import { createScene } from "penumbra-light";
-createScene({ theme: "auto" }); // lights every [data-depth] element under <body>
+createScene({ theme: "page" }); // lights every [data-depth] element under <body>
 ```
 
-React (`penumbra-light/react`): `<DepthProvider theme="auto">` around the app, and `<Depth z={8} material="plastic">` instead of the attributes (other attributes such as `data-depth-hover` pass straight through). Vue (`penumbra-light/vue`) and Svelte (`penumbra-light/svelte`) have bindings of their own (`docs/api.md`).
+React (`penumbra-light/react`): `<DepthProvider theme="page">` around the app, and `<Depth z={8} material="plastic">` instead of the attributes (other attributes such as `data-depth-hover` pass straight through). Vue (`penumbra-light/vue`) and Svelte (`penumbra-light/svelte`) have bindings of their own (`docs/api.md`).
 
 **A project that keeps its styling in stylesheets or Tailwind:** the attributes can be CSS properties instead, `.card { --lit-depth: 8; --lit-material: gloss }`, with `:hover` and media queries, through `lightFromCss(scene)` from `penumbra-light/css` or `<penumbra-scene css>`. Same names, `data-depth-hover` is `--lit-hover`. Use one way in a project, not both; `npx penumbra-light check` reads the stylesheets too.
 
@@ -71,7 +71,7 @@ Light with a source reads as a place. Light without one reads as an effect, and 
 3. **Pick a material** only where it says something (default `matte` is right for most surfaces).
 4. **Add hover and press** to things you click: `data-depth-hover` rises, `data-depth-press` sinks. A card that turns under the pointer (`rotateX`/`rotateY` in CSS, 14° at most) catches the light by itself: give it colour and a lamp near it, not a white card under a sun. A toggle that stays down: change its `data-depth` with its state (`data-depth={on ? -2 : 6}`), and it sinks there by itself.
 5. **Choose the lights** (often: none, the theme's sun and sky). Add a light only when the design has a reason for one.
-6. **Shadows with the first paint,** for a page with a sun (the default lights have one): put the CSS from `firstLight(options)` (`penumbra-light/first`) in the page's `<head>`, where the HTML is made: a layout on the server, a build plugin, or pasted from `npx penumbra-light first --options '{"theme":"auto"}'`. Same options as the scene; for a theme on a class add `"dark": ".dark"`. It steps aside by itself. Skip it for a night scene lit by lamps alone.
+6. **Shadows with the first paint,** for a page with a sun (the default lights have one): put the CSS from `firstLight(options)` (`penumbra-light/first`) in the page's `<head>`, where the HTML is made: a layout on the server, a build plugin, or pasted from `npx penumbra-light first --options '{"theme":"light"}'`. Same options as the scene, but `theme` is `light` or `dark` for a page with one look, else `auto` (for a class, add `"dark": ".dark"`). Skip it for a night scene lit by lamps alone.
 7. **Check:** run `npx penumbra-light check src/`, fix every error and warning (or say why it stays), and look at the page. If it runs somewhere and the project has Playwright, `npx penumbra-light check http://localhost:3000` measures the text's contrast with the light on and off. Text must be readable in its darkest spot and under any pattern.
 
 ## Heights by role
@@ -99,7 +99,7 @@ Light with a source reads as a place. Light without one reads as an effect, and 
 
 Below 0 is cut in: walls shade the floor, the far one catches the light. Take any inset `box-shadow` (`shadow-inner`) off, and give the floor a background of its own. Good for things that are used (fields, switches, trays, slots), not for whole sections: a page of holes reads as a form.
 
-Keep it to three or four distinct heights per screen: depth reads as hierarchy, and twelve levels read as noise. Bigger depth = longer, softer shadow; past ~40 px it looks like it is flying.
+Keep the surfaces of a screen to three or four heights (what is on a card, controls and overlays aside): depth reads as hierarchy, twelve levels as noise. Bigger depth = longer, softer shadow; past ~40 px it seems to fly.
 
 In a project with design tokens, or more than a page or two, keep them in the stylesheet and write `data-depth="var(--raise-card)"`:
 
@@ -127,7 +127,7 @@ In a project with design tokens, or more than a page or two, keep them in the st
 | Live indicators, a glowing call to action | `emissive` (glows in its background colour, or `data-emission="#7c5cff"`, and tints its neighbours) |
 | An element that *is* a lamp (a status light, a screen) | `data-light` (lights its neighbours and casts their shadows away from it; bare on a `<video>`, `<img>` or `<canvas>`, it shines in what it shows) |
 | A floating element with a glow under it (an underglow, an eclipse halo) | `data-backlight` (a colour; best on dark pages) |
-| Fabric, soft goods; holographic badges; wax, jade | `velvet`; `iridescent`; `translucent` |
+| Fabric; holographic badges; wax, jade | `velvet`; `iridescent`; `translucent` |
 
 Glass and frosted panels with a tint: the engine keeps text contrast as the CSS gives it, so make sure the label passes AA on the tinted background itself.
 
@@ -141,14 +141,14 @@ The outline: whatever CSS cuts is lit as it is cut, with nothing to add. `clip-p
 
 ## Lights
 
-Start with **no `lights`**: the theme's sun (upper left) and sky fit almost every app. Use `theme: "auto"` to follow the user's dark mode, or `theme: "page"` if the site has a theme switch of its own (a `dark` class on `<html>`, say): it follows what the page shows. Give a light the brand's colour with the variable it already has: `data-light="var(--brand)"`. For a story told down the page, `time: ["6:30", "21:30"]` lets the sun cross it with the scroll; `time: "now"` is the visitor's own hour. Then, only with a reason:
+Start with **no `lights`**: the theme's sun (upper left) and sky fit almost every app. `theme: "page"` follows what the page shows, however it switches. `"auto"` asks only the visitor's system, so on a page that is always light, some get a dark page's shadows. Give a light the brand's colour with the variable it already has: `data-light="var(--brand)"`. For a story told down the page, `time: ["6:30", "21:30"]` lets the sun cross it with the scroll; `time: "now"` is the visitor's own hour. Then, only with a reason:
 
 - A hero or product shot: one `point` lamp near it (`{ type: "point", x, y, height: 300 }`, document px).
 - Playful, interactive: a `cursor` light (off under reduced motion automatically).
 - Light that comes from somewhere on the page (a door, a lamp's shade, a slot): `beam`, from an opening, spreading along the page. `shape` cuts it to a ray, a half circle, a ring, a rectangle, or `outline` to an SVG path. On a dark page give it `haze: 0.2` to be seen.
 - A light that belongs to something on the page: `at: "#lamp"` (with `from: "bottom"` for an edge) instead of page coordinates, and `target: "#hero"` on a `spot` or `beam`. Prefer these to `x` and `y`: they survive a reflow and a phone.
 - The same in markup, in any framework: `<penumbra-light type="beam" from="bottom" spread="60">` inside the element it hangs from (`import "penumbra-light/element"`). Attributes are the light's fields, with dashes. For a light that runs round a card's or a button's edge: `data-light="#8f6bff #4fd0ff" data-light-chase="5" data-glare="0.8 34"`, on one element of a page. `switch="#lamp"` lets a real checkbox, toggle button or range input on the page turn it on or dim it.
-- Live colour, for one thing on a page: `data-light data-light-colors="rainbow 16"` on a card, a button or a word (with a `data-glare`), `colors: "#ff4fa8, #7a5cff"` and `colorsPeriod: 24` on a light, or the preset `aurora` for a gradient behind everything. Two or three neighbouring hues look like light; the whole rainbow like a toy, which is sometimes right. Ten seconds a round at least, 20 to 30 behind text.
+- Live colour, for one thing on a page: `data-light data-light-colors="rainbow 16"` on a card, a button or a word (with a `data-glare`), `colors: "#ff4fa8, #7a5cff"` and `colorsPeriod: 24` on a light, or the preset `aurora` for a gradient behind everything. Two or three neighbouring hues look like light; the whole rainbow like a toy. Ten seconds a round at least, 20 to 30 behind text.
 - An entrance: `startUp: "bulb"` for a lamp, `"neon"` for a sign, `"fade"` for the rest, with `delay` to stagger two or three. Further down the page add `when: "view"`, so it happens when someone gets there. Once per light; not on a screen people open all day.
 - A stage or spotlight moment: `spot` with `target: "cursor"`.
 - A dim, moody screen: `night: 0.7` with lamps placed where the light should be.
@@ -156,7 +156,7 @@ Start with **no `lights`**: the theme's sun (upper left) and sky fit almost ever
 - Two brand colours in one light: `color` and `colorEnd` on a `tube` or `beam`. One such light on a page; keep the second a neighbour of the first on the colour wheel, or it passes through grey.
 - Warmth: `temperature: 2700` on a lamp; a time of day: `sunAt("18:30")`.
 
-Up to 8 lights on screen at once (a long page can have more: those near the screen are drawn). Effects such as `haze` and `dust` are for atmosphere, not dashboards.
+Up to 8 lights on screen at once (a long page can have more). Effects such as `haze` and `dust` are for atmosphere, not dashboards.
 
 ## Don't
 
@@ -165,15 +165,15 @@ Up to 8 lights on screen at once (a long page can have more: those near the scre
 - Don't put `glass` or `frosted` on more than what floats over content. Glass over a flat colour is a grey card.
 - Don't use more than two or three materials, and keep one of them for the hero alone.
 - Don't let more than one light move. Don't put window, blinds, leaves or water patterns behind long text.
-
+- Don't let a carousel, or any row that scrolls sideways, cut its cards' shadows off in a straight line: give it padding, taken back outside (`-my-6 py-6`).
 - Don't put `data-depth` on text, inline icons, table rows or every `div`.
 - Don't stack depths to fake hierarchy: nested depths add up.
-- Don't add `box-shadow` for elevation too; with WebGPU it doubles, and in the fallback yours wins anyway. A component library's cards and buttons have one: take it off where you light them (`elevation={0}`, `disableElevation`, `shadow="none"`, `shadow-none`).
+- Don't add `box-shadow` for elevation too; with WebGPU it doubles, and in the fallback yours wins anyway. A component library's cards and buttons have one: take it off (`elevation={0}`, `disableElevation`, `shadow="none"`, `shadow-none`).
 - Don't mark a library's `<Dialog>`, `<Menu>` or `<Select>` itself: that is often a wrapper as large as the screen. What it opens is lit above the page with nothing set. For another height, mark its panel (`DialogContent`, `slotProps.paper`).
-- Don't use z-index to say how high something is: that is `data-depth`. What is painted over a taller element is lifted just over it by itself, so give it the greater depth where it should cast a real shadow on it.
+- z-index doesn't say how high something is. What is painted over a taller element is lifted just over it by itself, so give it the greater depth where it should cast a real shadow on it.
 - Don't animate `data-depth` by hand for hover; use `data-depth-hover` (it respects reduced motion). Elements that fade or slide in (CSS, `element.animate()`, Framer Motion) need nothing: their shadows follow.
 
-The engine never changes layout, focus order or accessibility; it is safe to add to any page and to remove (`scene.destroy()`).
+The engine never changes layout, focus order or accessibility; `scene.destroy()` removes it.
 
 ## Worked examples
 

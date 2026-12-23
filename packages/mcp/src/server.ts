@@ -37,7 +37,7 @@ import {
   writeBrief,
 } from "../../core/src/design.ts";
 import { lintCss, stylesIn } from "../../core/src/design-css.ts";
-import { formatFindings, lintHtml, RULES } from "../../core/src/design-lint.ts";
+import { formatFindings, lintHtml, RULES, readableMarkup } from "../../core/src/design-lint.ts";
 import { type FirstLightOptions, firstLight } from "../../core/src/first.ts";
 import { annotateHtml, summarize } from "./annotate-html.ts";
 import { renderPreview } from "./render.ts";
@@ -251,7 +251,7 @@ export function createServer(): McpServer {
         html: z
           .string()
           .describe(
-            "A whole HTML document or a fragment, its <style> blocks included; or a stylesheet with --lit- properties.",
+            "A whole HTML document, a fragment or a JSX component, its <style> blocks included; or a stylesheet with --lit- properties.",
           ),
         disable: z
           .array(z.string())
@@ -289,7 +289,7 @@ export function createServer(): McpServer {
         // (A stylesheet by itself, or those in the page.)
         const markup = /<[a-z]/i.test(html);
         const findings = markup
-          ? [...lintHtml(html, defined(rest)), ...lintCss(stylesIn(html))]
+          ? [...lintHtml(readableMarkup(html), defined(rest)), ...lintCss(stylesIn(html))]
           : lintCss(html);
         return { content: [{ type: "text", text: formatFindings(findings) }] };
       } catch (error) {

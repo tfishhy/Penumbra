@@ -41,3 +41,39 @@ test("without WebGPU its styles for icons leave the shadows of cut shapes in pla
   expect(shadow).toEqual(shape);
   expect(fill).toBe("rgb(0, 0, 0)");
 });
+
+// Roadmap 103.8: and what it says of every `div`: a background there lay over the
+// whole page, on the box the lighting is in.
+for (const renderer of ["webgpu", "css"])
+  test(`the page's styles for every div leave the page to be seen (${renderer})`, async ({
+    page,
+  }) => {
+    await waitForScene(page, `/lab.html?light=lamp&theme=light&renderer=${renderer}`);
+    const looks = () =>
+      page.evaluate(() =>
+        [
+          ...document.querySelectorAll(
+            "[data-penumbra-overlay-anchor], [data-penumbra-layers], [data-penumbra-layers] div",
+          ),
+        ].map((el) => {
+          const s = getComputedStyle(el);
+          return [
+            s.backgroundColor,
+            s.borderTopWidth,
+            s.padding,
+            s.margin,
+            s.position,
+            s.pointerEvents,
+            s.filter,
+          ].join(" ");
+        }),
+      );
+    const before = await looks();
+    expect(before.length).toBeGreaterThan(0);
+    await page.addStyleTag({
+      content:
+        "div { background: #fff; border: 2px solid red; padding: 9px; margin: 9px; filter: blur(2px); pointer-events: auto }",
+    });
+    await page.waitForTimeout(500);
+    expect(await looks()).toEqual(before);
+  });

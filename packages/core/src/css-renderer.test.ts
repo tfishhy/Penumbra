@@ -12,10 +12,12 @@ import {
   edgeLight,
   fallbackStylesheet,
   glassShade,
+  holesIn,
   inkShadow,
   type LampBox,
   lampShadow,
   nightLayer,
+  partsBy,
   poolLayer,
   shadeLayer,
   sharesOf,
@@ -644,6 +646,52 @@ describe("poolLayer on a dark page (roadmap 19.1)", () => {
   });
 });
 
+describe("a layer in parts, by the list that cuts most of its holes (roadmap 104.4)", () => {
+  const list = [100.4, 200.3, 500.4, 500.3] as const;
+  const card = (x: number, y: number, clip?: typeof list) => ({ x, y, w: 80, h: 50, clip });
+  it("is the list and the four sides around it, on whole pixels", () => {
+    const parts = partsBy([card(110, 210, list), card(110, 480, list), card(0, 0)], 1000, 800);
+    expect(parts[0]).toEqual([100, 200, 500, 500]);
+    // All of it, and nothing twice.
+    const areas = parts.map(([l, t, r, b]) => (r - l) * (b - t));
+    expect(areas.reduce((a, b) => a + b, 0)).toBe(1000 * 800);
+    expect(partsBy([card(110, 210, list), card(110, 300, list)], 1000, 800, 2)[0]).toEqual([
+      100.5, 200.5, 500.5, 500.5,
+    ]);
+  });
+  it("is one where no list cuts more than one, or it is all of the layer", () => {
+    expect(partsBy([card(110, 210, list), card(0, 0)], 1000, 800)).toEqual([]);
+    expect(partsBy([card(110, 210, list), card(110, 300, list)], 1000, 150)).toEqual([]);
+    expect(partsBy([card(150, 250, list), card(250, 350, list)], 90, 90)).toEqual([]);
+  });
+  it("has whole holes in the list's part, and those of the page where they are", () => {
+    const holes = [card(110, 480, list), card(450, 300), card(110, 600)];
+    const [inner, above, left, right, below] = partsBy(
+      [...holes, card(110, 210, list)],
+      1000,
+      800,
+    ).map((part) => holesIn(holes, part).map(({ x, y, clip }) => [x, y, clip]));
+    // (Not cut, though it goes on past the list's end: the part ends there.)
+    expect(inner).toEqual([
+      [10, 280, undefined],
+      [350, 100, undefined],
+    ]);
+    expect([above, left]).toEqual([[], []]);
+    expect(right).toEqual([[-50, 100, undefined]]);
+    expect(below).toEqual([[110, 100, undefined]]);
+  });
+  it("keeps what reaches a part only by its blur, and cuts what another list does", () => {
+    const part = [100, 100, 300, 300] as const;
+    const soft = { x: 40, y: 150, w: 50, h: 50 };
+    expect(holesIn([soft], part)).toEqual([]);
+    expect(holesIn([{ ...soft, blur: 5 }], part)).toHaveLength(1);
+    const other = [150, 0, 250, 400] as const;
+    expect(holesIn([{ ...card(140, 150), clip: other }], part)[0]?.clip).toEqual([
+      50, -100, 150, 300,
+    ]);
+  });
+});
+
 describe("tintLayer (roadmap 20.2)", () => {
   const view = { scrollX: 0, scrollY: 0, width: 1000, height: 800 };
   const warm = resolveLight({ type: "point", x: 300, y: 400, height: 200, color: "#ff8c3c" });
@@ -660,6 +708,12 @@ describe("tintLayer (roadmap 20.2)", () => {
     expect(tintLayer([resolveLight({ type: "point", x: 1, y: 1 })], 1, view, null)).toBe("");
     // At night it is what shows on a dark one.
     const night = tintLayer([warm], 1, view, null, undefined, undefined, 1);
+    // The night lies over it: what is added is brighter by what that takes (× 0.88
+    // where the lamp doesn't reach), and with a sky, which leaves more, by less.
+    const sky = resolveLight({ type: "ambient", strength: 0.5 });
+    const lit = tintLayer([warm, sky], 1, view, null, undefined, undefined, 1);
+    const all = (css: string) => stops(css).reduce((sum, { a }) => sum + a, 0);
+    expect(all(lit)).toBeLessThan(all(night));
     expect(stops(night)[0]?.a).toBeGreaterThan(stops(tintLayer([warm], 0, view, null))[0]?.a ?? 1);
   });
 
@@ -988,6 +1042,15 @@ describe("sharesOf (what each pool's veil keeps among others)", () => {
     expect(sharesOf(Array.from({ length: 4 }, () => [50, 50, 100] as const))).toEqual([
       0.25, 0.25, 0.25, 0.25,
     ]);
+  });
+
+  it("counts a small one for the part of a large one it covers", () => {
+    const [lamp = 0, button = 0] = sharesOf([
+      [0, 0, 700],
+      [100, 0, 140],
+    ]);
+    expect(lamp).toBeGreaterThan(0.96);
+    expect(button).toBeLessThan(0.6); // all of it is in the lamp's
   });
 
   it("counts no light twice, nor those without a place", () => {

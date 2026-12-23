@@ -80,6 +80,7 @@ export function fixedRegion(
 ): Box | null {
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
   for (const s of fixed) {
+    if (s.opacity === 0) continue; // the box of a list (clip.ts): it does nothing itself
     // As if where it is on the page now.
     const cx = s.x + s.width / 2 + view.x;
     const cy = s.y + s.height / 2 + view.y;

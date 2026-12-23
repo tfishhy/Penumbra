@@ -97,6 +97,12 @@ describe("penumbra MCP server", () => {
       arguments: { html: ".card { --lit-dept: 8 }" },
     });
     expect(JSON.stringify(css.content)).toMatch(/Did you mean --lit-depth/);
+    // A React component: the arrow's `>` doesn't end the tag.
+    const jsx = await client.callTool({
+      name: "lint_depth",
+      arguments: { html: "<Card onClick={() => go()} data-depth={90} />" },
+    });
+    expect(JSON.stringify(jsx.content)).toMatch(/depth-off-ladder/);
   });
 
   it("writes the first paint's CSS for a scene's options", async () => {

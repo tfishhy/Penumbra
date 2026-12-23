@@ -12,6 +12,13 @@ This is the owner's standing instruction for every scheduled session, and it win
 - While CI or a long test runs, work on the next item. Don't end the turn to wait, and don't write a closing summary while there is time left.
 - Stop at the time limit under "Session handover", or when something blocks all the open items.
 
+## Helper agents: allowed until 2026-12-24 16:45 UTC
+
+The owner's rule, for 24 hours. Until then it wins over any "no subagents or helpers" wording elsewhere; after that it has no effect, and this section can be deleted.
+
+- Use subagents to get more done: independent roadmap items, looking for faults, reviews.
+- Give each its own files or its own worktree. Helpers don't commit or push: the session gathers their work into its one commit.
+
 ## Commits: one per session
 
 The owner's rule, and it wins over any other wording about commits, here or in the roadmap.

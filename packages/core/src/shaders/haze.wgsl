@@ -17,10 +17,24 @@ fn occlusionAt(q: vec2f, z: f32, soft: f32) -> vec3f {
   let tile = tileAt((q - u.scroll) * u.pxPerCss);
   var clear = vec3f(1.0);
   let count = tileCounts[tile] & 0xffffu; // the high bits: lights (bin.wgsl)
+  var lists = 1u; // the lists q is in, as `boxes` in shadows.wgsl has them for the pixel
   for (var i = 0u; i < count; i++) {
     let index = tileSlabs[tile * MAX_PER_TILE + i];
     let s = slab(index);
     let rise = s.params.y - z;
+    if (LISTS) {
+      let code = u32(s.params.z / 512.0);
+      if (((lists >> (code & 31u)) & 1u) == 0u) {
+        continue; // hidden by its list
+      }
+      let own = (code >> 5u) & 31u;
+      if (own != 0u) {
+        let at = toLocal(s, q - slabCenter(s));
+        if (sdRoundedBox(at, s.rect.zw, cornerRadius(s, at)) < 0.0) {
+          lists |= 1u << own;
+        }
+      }
+    }
     if (rise <= 0.0) {
       continue;
     }

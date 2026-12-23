@@ -19,7 +19,9 @@ fn bloomAt(p: vec2f, l: Light, li: u32, lp: vec2f) -> f32 {
   if (any(px < vec2f(0.0))) {
     return 0.0; // the lamp's footprint is off screen
   }
+  let own = boxes; // the pixel's, not the lamp's
   let r = receiverAt(lp, tileAt(px), u.pxPerCss);
+  boxes = own;
   if (r.top < 0 || r.cover < 0.5 || l.geom.z <= r.topZ) {
     return 0.0; // over the page itself, or the lamp is below that top
   }

@@ -35,10 +35,19 @@ export interface Slab {
    */
   fixed?: boolean;
   /**
-   * It is in a box that clips, itself a slab: the height of that. Nothing
-   * lower gets its shadow, as CSS would clip it. Whole px. Default 0.
+   * It is in a box that clips, itself a slab and earlier in the list: the `nr`
+   * of that. It is there, and casts its shadow, only where that box is, as CSS
+   * would clip it. Default: in none.
    */
-  floor?: number | undefined;
+  within?: number | undefined;
+  /**
+   * All of it, if it is cut to the part that is seen: used once the shaders know
+   * of boxes that clip. It has no edge where it is cut then, and casts the
+   * shadow of all of it, in that box.
+   */
+  whole?: Pick<Slab, "x" | "y" | "width" | "height" | "radii">;
+  /** For a box that clips: its number, 1 to 31, which no other near it should have. */
+  nr?: number | undefined;
   /**
    * The most the overlay may lighten this slab's top (0..1, default 1: no
    * limit), so its own text stays readable (contrast.ts, roadmap 9.1). The
@@ -175,9 +184,10 @@ export const SLAB_FLOATS = 16;
  * Pack slabs into the GPU layout. Per slab, four vec4f:
  *
  *   [0..3]   centre.x, centre.y, halfWidth, halfHeight
- *   [4..7]   radius, z, fixed + 2 × glow cap + 512 × floor (0 or 1, the
- *            cap in 1/255 steps, px (and, over 2^20, texture-gpu.ts); slabCenter and slabGlowCap in
- *            common.wgsl, visibility in shadows.wgsl),
+ *   [4..7]   radius, z, fixed + 2 × glow cap + 512 × the box it is in
+ *            + 16384 × its own number (0 or 1, the cap in 1/255 steps, 0 to
+ *            31 both; and, over 2^20, texture-gpu.ts; slabCenter and
+ *            slabGlowCap in common.wgsl, isOutside in shadows.wgsl),
  *            opacity (or how deep it is cut in: well-gpu.ts)
  *   [8..11]  albedo r, g, b, material slot (table index + 16 × knobs;
  *            packMaterialSlot in material.ts); how it leans rides on the colour (pack in
@@ -231,8 +241,8 @@ export function packSlabs(
     // The glow cap rides on the fixed flag: fixed + 2 × (cap in 255ths),
     // exact in a float. The default, 255 (cap 1), is no limit.
     const cap = Math.round(Math.min(Math.max(s.glowCap ?? 1, 0), 1) * 255);
-    // The floor goes over both, in steps of 512 (whole px).
-    data[o + 6] = (s.fixed ? 1 : 0) + 2 * cap + 512 * Math.min(s.floor ?? 0, 2047);
+    // Over both, in steps of 512, the numbers of the boxes that clip.
+    data[o + 6] = (s.fixed ? 1 : 0) + 2 * cap + 512 * ((s.within ?? 0) + 32 * (s.nr ?? 0));
     const material = s.material ?? 0;
     data[o + 7] = opacityOf(s) * (s.opacity ?? 1);
     const [r, g, b] = s.albedo ?? [1, 1, 1];

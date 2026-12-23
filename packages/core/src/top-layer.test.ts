@@ -38,3 +38,14 @@ test("a popover goes over the lifted dialog, and doesn't lift it", () => {
   const tip = [rect(20, 20, 60, 40)];
   expect(heights(liftOver(slabs, [dialog, tip], { x: 0, y: 0 }))).toEqual([60, 72, 84]);
 });
+
+test("what a list in a dialog cuts goes up with it, and the list's own box doesn't count", () => {
+  const cut = {
+    ...slab(20, 180, 60, 20, 38, true),
+    whole: { x: 20, y: 180, width: 60, height: 60 },
+  };
+  const list = { ...slab(10, 10, 180, 190, 0, true), opacity: 0 };
+  const slabs = [slab(0, 0, 50, 50, 60), slab(0, 0, 200, 200, 30, true), list, cut];
+  const parts = [rect(0, 0, 200, 200), rect(20, 180, 60, 60), rect(10, 10, 180, 190)];
+  expect(heights(liftOver(slabs, [parts], { x: 0, y: 0 }))).toEqual([60, 72, 0, 80]);
+});
