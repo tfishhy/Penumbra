@@ -3,15 +3,22 @@
 // round what is lit, so the edges of those cut-outs showed on it. In its place the
 // layers stay whole: it is lit as the page is. Loaded once a page has such layers.
 //
-// Not what stays while the page scrolls (fixed, sticky): the layers scroll with the
-// page and aren't painted anew, so a place kept for a header would be off at once.
+// What stays while the page scrolls (fixed, sticky) can't have such a place: the
+// layers scroll with the page and aren't painted anew. That is css-bars.ts. But for
+// what covers the whole screen, as a dialog and its backdrop: the page stands still
+// then, or is measured again at each step.
 import { paintsOver } from "./covers.ts";
+import { isSeen } from "./css-bars.ts";
 import type { LampBox } from "./css-renderer.ts";
 import { parseColor } from "./material.ts";
+
+export { createCssBars } from "./css-bars.ts";
+export { innerCuts } from "./css-inner.ts";
 
 /** Elements looked at in all, and of those the ones that may lie over something. */
 const MAX_KNOWN = 2000;
 const MAX_PLACED = 60;
+const MAX_BARS = 12;
 /** How far a cut-out's edge may be from the element it is of (its shadow), px. */
 const NEAR = 60;
 
@@ -22,6 +29,10 @@ interface Known {
 
 export function createCssCovers(root: Element, engine: Element) {
   let placed: HTMLElement[] | null = null;
+  /** What stays while the page scrolls, lit or not, and what holds it there. */
+  let staying: { el: HTMLElement; holder: Element }[] = [];
+  /** All that is fixed, and whether it covers the screen. */
+  let holders = new Map<Element, boolean>();
   // Whether one is painted over another: asked once, until the page changes.
   let over = new Map<Element, Map<Element, boolean>>();
   const isOver = (a: HTMLElement, b: HTMLElement) => {
@@ -34,20 +45,53 @@ export function createCssCovers(root: Element, engine: Element) {
     }
     return is;
   };
+  const coversScreen = (el: Element) => {
+    const { left, top, right, bottom } = el.getBoundingClientRect();
+    const { clientWidth, clientHeight } = document.documentElement;
+    return left < 2 && top < 2 && right > clientWidth - 2 && bottom > clientHeight - 2;
+  };
   const find = () => {
     const found: HTMLElement[] = [];
+    staying = [];
+    holders = new Map();
+    const held = new Map<Element, Element | null>();
+    /** What holds it in place while the page scrolls: it, or what it is in (asked before it). */
+    const holderOf = (el: Element, { position } = getComputedStyle(el)): Element | null => {
+      const up = el.parentElement;
+      const known = up && held.get(up);
+      const holder = /fixed|sticky/.test(position)
+        ? el
+        : known === undefined && up
+          ? holderOf(up)
+          : (known ?? null);
+      if (position === "fixed") holders.set(el, coversScreen(el));
+      held.set(el, holder);
+      return holder;
+    };
     for (const el of [...root.querySelectorAll<HTMLElement>("*")].slice(0, MAX_KNOWN)) {
-      if (found.length >= MAX_PLACED) break;
       const s = getComputedStyle(el);
-      if (s.position !== "absolute" || el.closest("[data-depth]") === el) continue;
+      const holder = holderOf(el, s);
+      const overlay = !!holder && holders.get(holder);
+      const isLit = el.matches("[data-depth]");
+      // (What is behind the page covers nothing.)
+      if (holder === el && Number.parseInt(s.zIndex, 10) < 0) continue;
+      const bar = holder && !overlay;
+      if (!bar && (isLit || (!overlay && s.position !== "absolute"))) continue;
       if (engine.contains(el) || !parseColor(s.backgroundColor, 0.5)) continue;
-      // (One in another is a part of it. In what stays with the screen, so does it.)
-      if (found.some((f) => f.contains(el))) continue;
-      let a: Element | null = el.parentElement;
-      while (a && !/fixed|sticky/.test(getComputedStyle(a).position)) a = a.parentElement;
-      if (!a) found.push(el);
+      // (One in another is a part of it, but for a menu that hangs from a header.)
+      const isPart = (f: Element) => f.contains(el) && /static|relative/.test(s.position);
+      if (bar) {
+        if (staying.length < MAX_PLACED && !staying.some((f) => isPart(f.el)))
+          staying.push({ el, holder });
+      } else if (found.length < MAX_PLACED && !found.some(isPart)) found.push(el);
     }
     return found;
+  };
+  /** As they are now: a dialog may have opened since. */
+  const look = () => {
+    if (placed) for (const [el, was] of holders) if (coversScreen(el) !== was) placed = null;
+    placed ??= find();
+    return placed;
   };
   return {
     /** The page has changed: they are looked for again, and what is over what. */
@@ -59,11 +103,50 @@ export function createCssCovers(root: Element, engine: Element) {
     restack() {
       over = new Map();
     },
+    /** Those that stay, over something of `lit` that may scroll to under them. */
+    bars(lit: readonly Known[]) {
+      look();
+      // (On something else that is lit there is a hole only for what glows.)
+      const holes = lit.filter(
+        ({ el, box }) =>
+          box && (!box.receiverZ || el.matches("[data-material=emissive], [data-light]")),
+      );
+      const isBar = ({ el, holder }: (typeof staying)[0]) => {
+        const { left, right } = el.getBoundingClientRect();
+        const x = (left + right) / 2 + scrollX;
+        return holes.some(
+          ({ el: b, box }) =>
+            right > left &&
+            box &&
+            Math.abs(x - box.cx) < (right - left) / 2 + box.halfW + NEAR &&
+            // (What is held with it never comes under it, and a list's head is a part of that.)
+            !holder.contains(b) &&
+            !b.contains(holder) &&
+            isOver(el, b),
+        );
+      };
+      const found: HTMLElement[] = [];
+      for (const s of staying) if (found.length < MAX_BARS && isBar(s)) found.push(s.el);
+      return found;
+    },
+    /** Whether a dialog or the like is open: the page may scroll, and what is in there doesn't. */
+    rides: (lit: readonly Known[]) =>
+      [...holders].some(
+        ([el, whole]) =>
+          whole &&
+          isSeen(el) &&
+          (placed?.some((p) => el.contains(p)) || lit.some((e) => e.box && el.contains(e.el))),
+      ),
+    /** All that is painted over one element, and whether some of it stays with the screen. */
+    over(el: HTMLElement) {
+      const all = look().filter((f) => isOver(f, el));
+      const bars = staying.filter((f) => !f.holder.contains(el) && isOver(f.el, el));
+      return { all: [...all, ...bars.map((f) => f.el)].filter(isSeen), stays: bars.length > 0 };
+    },
     /** Those over something of `lit`, as they are now, document px. */
     boxes(lit: readonly Known[]) {
-      placed ??= find();
-      return placed.flatMap((el) => {
-        if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return [];
+      return look().flatMap((el) => {
+        if (!isSeen(el)) return [];
         const r = el.getBoundingClientRect();
         const [x, y] = [r.left + scrollX, r.top + scrollY];
         const under = lit.some(

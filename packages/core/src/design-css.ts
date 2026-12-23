@@ -5,72 +5,11 @@
  * they would of that. What only a stylesheet can get wrong is checked here.
  */
 import { PROPERTIES, SCENE } from "./css-names.ts";
-import { type Finding, lintHtml } from "./design-lint.ts";
+import { parseHtml } from "./design-html.ts";
+import { type Finding, lintHtml, readableMarkup } from "./design-lint.ts";
+import { type CssRule, cssRules } from "./design-rules.ts";
 import { MATERIAL_NAMES } from "./material.ts";
 import { PRESET_NAMES } from "./presets.ts";
-
-/** A block of a stylesheet: whom it is about, and what it says. */
-export interface CssRule {
-  /** As written, with what it is nested in: `.list > .card`; "" outside of any. */
-  selector: string;
-  declarations: { name: string; value: string; line: number }[];
-}
-
-/**
- * The rules of a stylesheet, CSS or SCSS, with their lines. Not a parser of
- * all of it: blocks, declarations, comments, and strings and brackets, whose
- * insides are left alone.
- */
-export function cssRules(source: string): CssRule[] {
-  // (Comments out, their lines stay. `//` is one in SCSS, and in CSS an error.)
-  const css = source
-    .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "))
-    .replace(/(^|[\s;{}])\/\/[^\n]*/g, "$1");
-  const out: CssRule[] = [];
-  const open: CssRule[] = [];
-  let line = 1;
-  let text = "";
-  let from = 1; // the line `text` starts on
-  let quote = "";
-  let brackets = 0;
-  const say = () => {
-    const [, name = "", value = ""] = /^\s*([\w-]+)\s*:\s*([\s\S]*?)\s*$/.exec(text) ?? [];
-    if (name) open[open.length - 1]?.declarations.push({ name, value, line: from });
-    text = "";
-  };
-  for (const c of css) {
-    if (c === "\n") line++;
-    if (!text.trim()) from = line;
-    if (quote) {
-      if (c === quote) quote = "";
-      text += c;
-    } else if (c === '"' || c === "'") {
-      quote = c;
-      text += c;
-    } else if (brackets > 0 || c === "(") {
-      brackets += c === "(" ? 1 : c === ")" ? -1 : 0;
-      text += c;
-    } else if (c === "{") {
-      const own = text.trim().replace(/\s+/g, " ");
-      const around = open[open.length - 1]?.selector ?? "";
-      // (@media and the like are about nobody new.)
-      const selector = own.startsWith("@")
-        ? around
-        : own.includes("&")
-          ? own.replaceAll("&", around)
-          : `${around} ${own}`.trim();
-      const rule = { selector, declarations: [] };
-      open.push(rule);
-      out.push(rule);
-      text = "";
-    } else if (c === "}") {
-      say();
-      open.pop();
-    } else if (c === ";") say();
-    else text += c;
-  }
-  return out;
-}
 
 /** How many letters have to change to make b of a. */
 function apart(a: string, b: string): number {
@@ -168,6 +107,35 @@ export function stylesIn(markup: string): string {
     from = start + (m[2]?.length ?? 0);
   }
   return out;
+}
+
+/** A stylesheet beside the page: not one of another site, or from the site's root. */
+const isBeside = (path: string) => /^(?!\/|[a-z][\w+.-]*:)[^{}<>\n]+\.(css|scss|pcss)$/i.test(path);
+
+/**
+ * The stylesheets a page or a component takes from files beside it, as it
+ * writes them: `<link rel="stylesheet" href="./x.css">`, Vue's
+ * `<style src="./x.css">`, and `import "./x.css"` or `import s from
+ * "./x.module.css"`. Give their text to `lintHtml` as `css`.
+ */
+export function linkedStyles(markup: string): string[] {
+  const out = parseHtml(readableMarkup(markup)).elements.flatMap(({ tag, attrs }) => {
+    const rel = (attrs.get("rel") ?? "").toLowerCase().split(/\s+/);
+    // (One for print, or one that is off, doesn't draw the page.)
+    const on = rel.includes("stylesheet") && !rel.includes("alternate") && !attrs.has("disabled");
+    const path =
+      tag === "style"
+        ? attrs.get("src")
+        : tag === "link" && on && !/^\s*print\s*$/i.test(attrs.get("media") ?? "")
+          ? attrs.get("href")
+          : undefined;
+    return path ? [path.trim().replace(/[?#].*$/, "")] : [];
+  });
+  // (With a ?raw or ?url after it, an import is a text, not a style.)
+  const imports =
+    /(?:^|[;>])\s*import\s*(?:[\w$*{},\s]{1,300}?\sfrom\s*)?(["'])(\.\.?\/[^"'\n]+)\1/gm;
+  for (const m of markup.replace(/<!--[\s\S]*?-->/g, "").matchAll(imports)) out.push(m[2] ?? "");
+  return [...new Set(out.filter(isBeside))];
 }
 
 /** What is wrong or weak in the `--lit-` properties of a stylesheet, in its order. */

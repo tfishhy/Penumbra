@@ -43,8 +43,13 @@ async function scrollFrames(page: Page, frames: number) {
   };
 }
 
+/** What stays on the screen costs a scroll something of its own (the last test here). */
+const withoutBar = (page: Page) =>
+  page.evaluate(() => document.querySelector("#toolbar")?.remove());
+
 async function measure(page: Page, path: string, night: boolean, frames: number) {
   await waitForScene(page, path);
+  await withoutBar(page);
   await page.evaluate((night) => {
     document.body.style.minHeight = "3000px";
     if (night) (window as unknown as { penumbra: Scene }).penumbra.setNight(0.8);
@@ -94,6 +99,7 @@ for (const [name, query, reach] of [
 ] as const) {
   test(`scrolling under ${name} without WebGPU leaves the layers alone`, async ({ page }) => {
     await waitForScene(page, `/lab.html?${query}&haze=0&renderer=css`);
+    await withoutBar(page);
     await page.mouse.move(1270, 700);
     await page.evaluate(
       ([reach, night]) => {
@@ -125,6 +131,27 @@ for (const [name, query, reach] of [
     if (reach === 120) expect(on.styles).toBe(0);
   });
 }
+
+// Roadmap 105.2: under a bar the lamp's layers are patched in a band round it, which
+// follows in steps. That sets two styles each time, and never writes the layers.
+test("scrolling under a bar without WebGPU moves its band, and no more", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=lamp&haze=0&renderer=css");
+  await expect.poll(() => page.locator("[data-penumbra-patch]").count()).toBeGreaterThan(0);
+  await page.evaluate(() => {
+    document.body.style.minHeight = "3000px";
+  });
+  await page.waitForTimeout(600);
+  const rules = () =>
+    page.evaluate(() => document.querySelector("style[data-penumbra-night]")?.textContent);
+  const before = await rules();
+  const on = await scrollFrames(page, 30);
+  test.info().annotations.push({
+    type: "pacing",
+    description: `${on.perFrameMs.toFixed(1)} ms/frame, ${on.styles} style recalcs in 240 px`,
+  });
+  expect(await rules()).toBe(before);
+  expect(on.styles).toBeLessThanOrEqual(5); // each 72 px, and one to begin with
+});
 
 // The WebGPU path on a touch screen (the owner's iPhone): the canvas now
 // stays put while the page scrolls inside it, where before every frame

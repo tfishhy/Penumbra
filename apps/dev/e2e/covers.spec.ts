@@ -224,3 +224,32 @@ test("a scroll under a header that isn't lit shades nothing", async ({ page }) =
   expect(shaded).toBeLessThanOrEqual(1);
   expect(stain).toBeLessThan(6);
 });
+
+// Roadmap 106.1: a table's head stays in the table, not in the row it is in, so what
+// scrolled under it was taken to be somewhere else.
+test("a table's head that stays covers the chips that scroll under it", async ({ page }) => {
+  const rows = Array.from(
+    { length: 12 },
+    (_, i) => `<tr><td>${i}</td><td><b data-depth="3">on</b></td></tr>`,
+  ).join("");
+  await open(
+    page,
+    "",
+    `<style>body { margin: 0; background: #e8e8e8 }
+      .list { position: absolute; left: 60px; top: 60px; width: 400px; height: 260px; overflow: auto; background: #fff }
+      table { width: 100%; border-collapse: collapse } td { height: 36px; padding: 0 }
+      th { position: sticky; top: 0; height: 40px; background: #fff7d6; padding: 0 }
+      b { display: inline-block; width: 60px; height: 24px; background: #bbf7d0 }</style>
+      <div class="list" data-depth="8"><table><thead><tr><th></th><th id="on"></th></tr></thead>
+      <tbody>${rows}</tbody></table></div>`,
+  );
+  await drawn(page, () =>
+    page.evaluate(() => {
+      (document.querySelector(".list") as HTMLElement).scrollTop = 50;
+    }),
+  );
+  await quiet(page);
+  const found = await stained(page, "#on");
+  test.info().annotations.push({ type: "stained", description: `${found}` });
+  expect(found).toBeLessThan(6);
+});

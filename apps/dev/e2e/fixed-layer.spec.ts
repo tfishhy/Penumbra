@@ -171,3 +171,38 @@ test("the lighting stays on while the layer's code arrives", async ({ page }) =>
   );
   expect(Math.max(...off)).toBeLessThanOrEqual(2);
 });
+
+// Roadmap 105.2: a bar without a height over lit cards is cut out of the page's
+// canvas, but the layer reached only as far as what has a height: it had no light.
+test("a sticky bar without a height is lit beside a fixed one that has one", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=lamp&theme=dark&haze=0");
+  await drawn(page, () =>
+    page.evaluate(
+      (lights) => {
+        document.body.innerHTML = `<style>body { margin: 0; height: 2000px; background: #14161c }
+          i { position: absolute; top: 160px; width: 260px; height: 200px; background: #2a2d36 }
+          header { position: fixed; z-index: 5; top: 0; left: 0; width: 200px; height: 60px; background: #333 }
+          b { position: sticky; z-index: 5; top: 0; display: block; margin-left: 500px; height: 60px; background: #333 }</style>
+        <header data-depth="16"></header><b></b>
+        <i data-depth="10" style="left:380px"></i><i data-depth="10" style="left:700px"></i>`;
+        const { penumbra } = window as unknown as {
+          penumbra: { setLights(l: object[]): void; setNight(n: number): void };
+        };
+        penumbra.setNight(1);
+        penumbra.setLights(lights);
+      },
+      [LAMP],
+    ),
+  );
+  await expect(page.locator("b[data-penumbra-cover]")).toHaveCount(1);
+  await drawn(page, () => page.evaluate(() => scrollTo(0, 150)));
+  await expect(layer(page)).toHaveCount(1);
+  await quiet(page);
+  // By night, far from the lamp: much darker than its colour, all along.
+  const bar = await samplePixels(page, [
+    [800, 30],
+    [980, 30],
+  ]);
+  test.info().annotations.push({ type: "the bar", description: bar.join(" / ") });
+  for (const c of bar) expect(luma(c)).toBeLessThan(0x33 - 12);
+});

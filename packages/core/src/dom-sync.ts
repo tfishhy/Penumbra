@@ -528,10 +528,10 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     const turns = once((s) => matrixOf(s, true));
     const skips = once((s) => s.contentVisibility === "auto");
     // Overflow, folded to one value: "visible" unless either axis clips;
-    // "auto"/"scroll" if either scrolls.
+    // "auto"/"scroll" if either scrolls. (A mask leaves nothing outside its box.)
     const overflow = once((s): string => {
       const axes = [s.overflowX, s.overflowY];
-      return axes.every((v) => v === "visible")
+      return axes.every((v) => v === "visible") && !/gradient/.test(s.maskImage)
         ? "visible"
         : (axes.find((v) => v === "auto" || v === "scroll" || v === "overlay") ?? "hidden");
     });

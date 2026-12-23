@@ -9,9 +9,10 @@
  *   and none of it where the outline itself is              (out)
  *
  * so the element is not touched. It lies over everything (as shade does with
- * WebGPU), what stands higher and happens to be in the way included.
+ * WebGPU), but for what covers the element: that is cut out of it.
  */
 import { createDocumentAnchor, zoomOf } from "./anchor.ts";
+import { apart } from "./css-bars.ts";
 import { type CutLayer, cutLayers } from "./css-layers.ts";
 import type { Light } from "./light.ts";
 import { outlineOf } from "./mask-outline.ts";
@@ -55,6 +56,9 @@ export function shadowFilter(
   );
 }
 
+/** What is painted over an element, and whether some of it stays while the page scrolls. */
+type Over = (el: HTMLElement) => { all: HTMLElement[]; stays: boolean };
+
 const MARK = "data-penumbra-cutout";
 /** What says that something may start to move, or has stopped. */
 const MOVES = ["transitionrun", "transitionend", "animationstart", "animationend"];
@@ -72,6 +76,7 @@ export function createCssOutlines(zIndex = 2147483645) {
   const drawn = new Map<HTMLElement, { svg: SVGSVGElement; html: string; place: string }>();
   let shown: readonly CutOut[] = [];
   let lights: readonly Light[] = [];
+  let over: Over | undefined;
   let frame = 0;
   let count = 0;
   // Some stay where they are while the page scrolls, or are in a box that does.
@@ -119,12 +124,34 @@ export function createCssOutlines(zIndex = 2147483645) {
           cut[i] = Math.max(cut[i] as number, Math.round(v));
         });
       }
+      // And what lies over it. (Not of one that is turned: this turns with it.)
+      const above = css.transform === "none" && !e.turn ? over?.(el) : undefined;
+      held ||= !!above?.stays;
+      const [t = 0, rt = 0, bt = 0, lt = 0] = cut;
+      // (Even-odd: only as far as the outer box goes, and none over another.)
+      const right = w * k - rt;
+      const low = h * k - bt;
+      const boxes = (above?.all ?? []).flatMap((a) => {
+        const b = a.getBoundingClientRect();
+        const [x, y] = [Math.max(b.left - r.left, lt), Math.max(b.top - r.top, t)];
+        const [bw, bh] = [
+          Math.min(b.right - r.left, right) - x,
+          Math.min(b.bottom - r.top, low) - y,
+        ];
+        return bw > 0 && bh > 0 ? [{ x, y, w: bw, h: bh, radii: [] }] : [];
+      });
+      const windows = apart(boxes).map(
+        (b) => `M${px(b.x)} ${px(b.y)}h${px(b.w)}v${px(b.h)}h${px(-b.w)}z`,
+      );
+      const clip = windows.length
+        ? `clip-path:path(evenodd,"M${lt} ${t}H${px(right)}V${px(low)}H${lt}z${windows.join("")}");`
+        : cut.some((v) => v > -9999)
+          ? `clip-path:inset(${cut.map((v) => `${v}px`).join(" ")});`
+          : "";
       const place =
         `left:${at.cx - (w * k) / 2 - anchor.left}px;top:${at.cy - (h * k) / 2}px;width:${w * k}px;height:${h * k}px;` +
         `z-index:${zIndex};opacity:${opacity};transform:${css.transform};rotate:${css.rotate};scale:${css.scale};` +
-        (cut.some((v) => v > -9999)
-          ? `clip-path:inset(${cut.map((v) => `${v}px`).join(" ")});`
-          : "");
+        clip;
       return [
         {
           el,
@@ -185,7 +212,8 @@ export function createCssOutlines(zIndex = 2147483645) {
 
   return {
     /** Draw them for these elements and lights, in the next frame. */
-    paint(elements: readonly CutOut[], next: readonly Light[]) {
+    paint(elements: readonly CutOut[], next: readonly Light[], covers?: Over) {
+      over = covers;
       if (elements !== shown) {
         sizes.disconnect();
         sizes.observe(document.body);

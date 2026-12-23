@@ -11,6 +11,7 @@
 import { hueOf, LIVE_LEAST } from "./design-critique.ts";
 import { describe, type HtmlDocument, type HtmlElement, lineOf, parseHtml } from "./design-html.ts";
 import { AUTO_INTERACTION, DEEPEST, DEPTH_RANGE, FIELD_TAGS, TEXT_TAGS } from "./design-ladder.ts";
+import { flatRules } from "./design-rules.ts";
 import { TEXTURES } from "./texture-names.ts";
 
 export type Severity = "error" | "warning" | "info";
@@ -45,6 +46,11 @@ export interface LintOptions {
   night?: number;
   /** The strength of the scene's sky (ambient) light, the room's fill at night. Default 0.3. */
   fill?: number;
+  /**
+   * The text of the stylesheets the page takes from files (`linkedStyles`
+   * finds them): read like its own <style>. Default none.
+   */
+  css?: string;
 }
 
 /** What every rule's check gets. */
@@ -59,7 +65,7 @@ export interface LintContext {
   /** Height above the page: the element's depth plus its lit ancestors'. */
   absolute: (el: HtmlElement) => number;
   options: Required<LintOptions>;
-  /** The page's own stylesheets, its <style> elements. */
+  /** The page's stylesheets, its <style> elements and `options.css`, with nothing nested. */
   css: string;
   /** A finding about an element (rule id and severity are filled in by the runner). */
   at: (el: HtmlElement, message: string) => Omit<Finding, "rule" | "severity">;
@@ -83,6 +89,7 @@ const DEFAULTS: Required<LintOptions> = {
   maxLevels: 4,
   night: 0,
   fill: 0.3,
+  css: "",
 };
 
 const num = (v: string | undefined) => (v === undefined ? Number.NaN : Number(v.trim()));
@@ -148,12 +155,12 @@ const lightKind = (el: HtmlElement): "light" | "backlight" | null =>
 const hasInlineBackground = (el: HtmlElement) =>
   /(^|;)\s*background(-color|-image)?\s*:/i.test(el.attrs.get("style") ?? "");
 
-/** A rule in the page's own <style> for one of its classes sets a background. */
-const hasStyledBackground = (source: string, el: HtmlElement) =>
+/** A rule in the page's stylesheets for one of its classes sets a background. */
+const hasStyledBackground = (css: string, el: HtmlElement) =>
   (el.attrs.get("class") ?? "")
     .split(/\s+/)
     .filter((c) => /^[\w-]+$/.test(c))
-    .some((c) => new RegExp(`\\.${c}(?![\\w-])[^{}]*\\{[^}]*\\bbackground`).test(source));
+    .some((c) => new RegExp(`\\.${c}(?![\\w-])[^{}]*\\{[^}]*\\bbackground`).test(css));
 
 /** What opens over the page, by its role, its tag or its name: its height is above what it covers. */
 const floats = (el: HtmlElement) =>
@@ -344,7 +351,7 @@ export const RULES: readonly LintRule[] = [
     severity: "warning",
     summary:
       "Text with a data-depth casts the shadow of its box, a grey rectangle around letters that have none.",
-    check: ({ doc, lit, depth, at }) =>
+    check: ({ lit, depth, css, at }) =>
       lit
         .filter(
           (el) =>
@@ -358,7 +365,7 @@ export const RULES: readonly LintRule[] = [
             el.attrs.get("role") !== "button" &&
             !hasInlineBackground(el) &&
             !classesOf(el).some((c) => BACKGROUND_CLASS.test(c)) &&
-            !hasStyledBackground(doc.source, el),
+            !hasStyledBackground(css, el),
         )
         .map((el) => ({
           ...at(
@@ -636,11 +643,11 @@ export const RULES: readonly LintRule[] = [
     id: "class-shadow",
     severity: "warning",
     summary:
-      "A shadow class (Tailwind's shadow-lg), or a box-shadow in the page's <style>, on a lit element: two shadows, and one of them ignores the light.",
+      "A shadow class (Tailwind's shadow-lg), or a box-shadow in the page's CSS, on a lit element: two shadows, and one of them ignores the light.",
     check: ({ doc, lit, depth, at, css }) =>
       lit.flatMap((el) => {
         const own = classesOf(el).find((c) => SHADOW_CLASS.test(c));
-        // In the page's own <style>. (A height from a variable counts: it isn't 0.)
+        // In the page's stylesheets. (A height from a variable counts: it isn't 0.)
         const styled =
           depth(el) !== 0 &&
           !own &&
@@ -843,7 +850,7 @@ const BACKGROUND_CLASS =
   /^([\w-]+:)*bg-(?!(transparent|none|cover|contain|auto|fixed|local|scroll|center|top|right|bottom|left|repeat|no-repeat|clip|origin|blend|opacity)\b)/;
 /** shadow, shadow-lg, dark:shadow-xl…; not a shadow's colour, nor shadow-none. */
 const SHADOW_CLASS = /^([\w-]+:)*shadow(-(2xs|xs|sm|md|lg|xl|2xl|inner))?$/;
-/** What the page's <style> says of a class itself: `.a .card, .b { … }`, not `.card h2` or `.card:hover`. */
+/** What the page's CSS says of a class itself: `.a .card, .b { … }`, not `.card h2` or `.card:hover`. */
 const declarationsOf = (css: string, name: string) =>
   /^[\w-]+$/.test(name)
     ? [...css.matchAll(new RegExp(`\\.${name}\\s*(?:,[^{}]*)?\\{([^{}]*)\\}`, "g"))]
@@ -928,8 +935,12 @@ function braceEnd(source: string, at: number): number {
   return -1;
 }
 
-/** `<Depth>`'s props as the attributes it renders; React's className. */
-function attributeOf(tag: string, name: string): string {
+/** Vue's `:data-depth`, `v-bind:data-depth.attr` (and Alpine's `x-bind:`): its value is code. */
+const BOUND = /^(?:[vx]-bind)?:([\w-]+)(\.[\w.]+)?$/;
+
+/** `<Depth>`'s props as the attributes it renders; React's className, and what Vue binds. */
+function attributeOf(tag: string, written: string): string {
+  const name = written.replace(BOUND, "$1");
   if (name === "className") return "class";
   if (tag !== "Depth") return name;
   if (name === "z") return "data-depth";
@@ -953,9 +964,16 @@ function saidBy(name: string, code: string): string {
     return said.join("; ").replace(/"/g, "'") + code.replace(/[^\n]/g, "");
   }
   if (name !== "class") return `{${code.replace(/"/g, "'")}}`;
-  // cn("card", open && "wide"): every class it can have. styles.card: its name.
-  const strings = [...code.matchAll(/(["'])(.*?)\1|`([^`]*)`/g)].map((m) => m[2] ?? m[3] ?? "");
-  const words = (strings.length ? strings.join(" ") : code).replace(/[\s"'`{}()$,?.]+/g, " ");
+  // cn("card", open && "wide", { on: x }), styles.card: every class it can have.
+  // (What a value is compared with is none: kind === "shadow".)
+  const classes = [
+    ...code
+      .replace(/[!=]==?\s*(["']).*?\1/g, "")
+      .matchAll(
+        /(["'])(.*?)\1|`([^`]*)`|[{,]\s*([\w-]+)\s*:|(?:\bs|\b\w*(?:styles?|css|classes))\.(\w+)/gi,
+      ),
+  ].map((m) => m[2] ?? m[3] ?? m[4] ?? m[5] ?? "");
+  const words = (classes.length ? classes.join(" ") : code).replace(/[\s"'`{}()$,?.]+/g, " ");
   return words.trim() + code.replace(/[^\n]/g, "");
 }
 
@@ -964,7 +982,8 @@ function saidBy(name: string, code: string): string {
  * and `data-material={"glass"}` lose their braces, any other expression is
  * quoted (the `>` of an arrow function doesn't end the tag), elements in one
  * (`render={() => <Input />}`) go inside the tag, and the bindings'
- * `<Depth z={8} material="glass">` becomes the attributes it renders. Every
+ * `<Depth z={8} material="glass">` becomes the attributes it renders. Vue's
+ * `:data-depth="8"` is read like the braces, and so is `:class`. Every
  * start tag keeps its line, so findings point at the right one.
  */
 export function readableMarkup(source: string): string {
@@ -1033,7 +1052,8 @@ function readTag(source: string, at: number) {
     const attribute = attributeOf(name, word);
     i += said.length;
     if (!equals) {
-      add(attribute);
+      // (Vue's `:data-depth` alone is the variable of that name.)
+      add(BOUND.test(word) ? `${attribute}="{}"` : attribute);
       continue;
     }
     const q = source[i];
@@ -1051,7 +1071,9 @@ function readTag(source: string, at: number) {
       const quoted = q === '"' || q === "'";
       const end = quoted ? source.indexOf(q, i + 1) + 1 : i + source.slice(i).search(/[\s>]|$/);
       if (end <= 0) return null;
-      add(`${attribute}=${source.slice(i, end)}`);
+      const value = source.slice(i, end);
+      const code = quoted ? value.slice(1, -1) : value;
+      add(`${attribute}=${BOUND.test(word) ? `"${saidBy(attribute, code)}"` : value}`);
       i = end;
     }
   }
@@ -1083,9 +1105,8 @@ export function lintHtml(html: string, options: LintOptions = {}): Finding[] {
     element: describe(el),
     message,
   });
-  const css = (html.match(/<style\b[^>]*>[\s\S]*?<\/style>/gi) ?? [])
-    .join("\n")
-    .replace(/\/\*[\s\S]*?\*\//g, "");
+  const own = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1] ?? "");
+  const css = [...own, opts.css].map(flatRules).join("\n");
   const ctx: LintContext = { doc, lit, depth, litParent, absolute, options: opts, css, at };
   const findings: Finding[] = [];
   for (const rule of RULES) {

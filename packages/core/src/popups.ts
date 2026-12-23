@@ -295,7 +295,11 @@ export function createPopups(
     if (o.right <= r.left || o.left >= r.right || o.left === o.right) return false;
     if (holder.contains(under.el) || under.el.contains(holder)) return false;
     // (A sticky one stays in what it is in, and meets nothing else.)
-    if (!fixed) return !!holder.parentElement?.contains(under.el);
+    // Of a table's head that is the table, not its row; and `contents` is no box.
+    let around = holder.parentElement;
+    while (around && !fixed && /^table-|^contents/.test(getComputedStyle(around).display))
+      around = around.parentElement;
+    if (!fixed) return !!around?.contains(under.el);
     // Never under it, however far the page is scrolled: it ends before
     // that, or starts below. (In a box that scrolls it may be anywhere.)
     const { scrollHeight, clientHeight } = document.documentElement;

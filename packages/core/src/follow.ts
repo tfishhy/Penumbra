@@ -18,6 +18,8 @@ const LIT = "[data-depth]";
 const AFTER_SCROLL = 120;
 /** The same after a change of the page's markup or styles. */
 const AFTER_CHANGE = 30;
+/** What a script may answer with an animation. */
+const INPUTS = ["pointerover", "pointerout", "pointerdown", "pointerup", "click", "keydown"];
 /** One that never ends is followed only this near the screen, px. */
 const NEAR = 200;
 
@@ -167,6 +169,8 @@ export function createFollow(
     soon(AFTER_CHANGE);
     for (const r of records) findComponents(r.addedNodes);
   });
+  // What answers to a hand may be `element.animate()`: of that there is no event.
+  const onInput = () => soon(AFTER_CHANGE);
   const ended = new AbortController();
   const capture = { capture: true, passive: true, signal: ended.signal };
   const starts = ["transitionrun", "animationstart"];
@@ -177,6 +181,12 @@ export function createFollow(
       (page === root ? document : page).addEventListener(type, look, capture);
     (page === root ? document : page).addEventListener("scroll", onScroll, capture);
   };
+  for (const type of INPUTS) document.addEventListener(type, onInput, capture);
+  // A popover that opens changes nothing on the page: it had no box, and has one.
+  const onToggle = ({ target }: Event) => {
+    if (target instanceof Element && isLit(target)) reread(target);
+  };
+  document.addEventListener("toggle", onToggle, capture);
   watch(root);
   findComponents([root]);
 
@@ -197,6 +207,8 @@ export function createFollow(
     },
     step() {
       popups.step();
+      // (Whatever this frame is for, as a refresh() after a timer started one.)
+      if (!near) soon(AFTER_CHANGE);
       near = false;
       for (const [a, el] of following) {
         const runs = a.playState === "running";

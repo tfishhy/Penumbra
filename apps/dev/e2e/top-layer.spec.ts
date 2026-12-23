@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { quiet, samplePixels, waitForScene } from "./pixels.ts";
+import { framesDrawn, quiet, samplePixels, waitForScene } from "./pixels.ts";
 
 // Roadmap 45.1: dialogs and popovers sit in the browser's top layer, above
 // every z-index. What is lit in them has its light and shadows there too.
@@ -184,4 +184,32 @@ test("a web component's dialog, which is in its shadow root", async ({ page }) =
   );
   await settle(page);
   expect(await onPanel(page)).toBeGreaterThan(20);
+});
+
+// Roadmap 107.6: a popover of the page's own markup is there from the start, without a
+// box. Opened, nothing on the page changes but a `toggle` that says so.
+test("a popover that was there, closed, has a shadow of its own when it opens", async ({
+  page,
+}) => {
+  await waitForScene(page, "/lab.html?light=sun&theme=light&haze=0");
+  await page.evaluate(() => {
+    document.body.innerHTML = `<style>body { margin: 0; background: #e8e8e8 }
+        #pop { inset: auto; left: 200px; top: 150px; margin: 0; border: 0; padding: 0;
+          width: 200px; height: 120px; background: #fff }</style>
+      <div data-depth="6" style="position:absolute;left:600px;top:150px;width:120px;height:120px;background:#fff"></div>
+      <div id="pop" popover data-depth="14">A</div>`;
+  });
+  await page.waitForTimeout(2500);
+  // (Drawn without a picture: taking one adds a stylesheet, and all is read again.)
+  const frames = await framesDrawn(page);
+  await page.evaluate(() => document.querySelector<HTMLElement>("#pop")?.showPopover());
+  await expect.poll(() => framesDrawn(page), { timeout: 15_000 }).toBeGreaterThan(frames);
+  await page.waitForTimeout(1500);
+  const [near, far] = await samplePixels(page, [
+    [300, 274],
+    [500, 400],
+  ]);
+  const shadow = (far?.[0] ?? 0) - (near?.[0] ?? 0);
+  test.info().annotations.push({ type: "its shadow", description: `${shadow}` });
+  expect(shadow).toBeGreaterThan(20);
 });

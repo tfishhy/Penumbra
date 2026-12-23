@@ -751,6 +751,14 @@ describe("tintLayer (roadmap 20.2)", () => {
     const dusk = stops(tintLayer([warm], 0.5, view, null))[0]?.a ?? 0;
     expect(dusk).toBeCloseTo(day, 2);
   });
+
+  it("goes at night on a dark page, where the light added is in the lamp's colour", () => {
+    const at = (color: string, night: number) =>
+      stops(tintLayer([{ ...warm, color } as Light], night, view, null, undefined, undefined, 1));
+    // As much as of a white one, which has no veil: the colour was there twice.
+    expect(at("#ff8c3c", 1).map((s) => s.a)).toEqual(at("#ffffff", 1).map((s) => s.a));
+    expect(at("#ff8c3c", 0)[0]?.a).toBeGreaterThan(at("#ffffff", 0)[0]?.a ?? 0);
+  });
 });
 
 describe("tintCuts (roadmap 22.2)", () => {
@@ -1073,5 +1081,29 @@ describe("sharesOf (what each pool's veil keeps among others)", () => {
     expect(tintLayer([at("#ff4400"), at("#ff4400")], 0, view, null)).not.toContain(
       /background[^;]*/.exec(alone)?.[0] ?? "",
     );
+  });
+});
+
+describe("lampShadow by night (roadmap 107.2)", () => {
+  const view = { scrollX: 0, scrollY: 0, width: 1000, height: 800 };
+  const lamp = resolveLight({ type: "point", x: 300, y: 300, height: 200, radius: 900 });
+  const card = { cx: 200, cy: 300, halfW: 50, halfH: 30, z: 10, receiverZ: 0, opacity: 1 };
+  const dark = (lights: Light[], night: number, box = card) =>
+    Number(/\/ ([\d.]+)\)/.exec(lampShadow(box, lights, null, { ...view, night }))?.[1]);
+
+  it("takes away what this lamp gives of the room's light", () => {
+    const day = dark([lamp], 0);
+    // It is all that lights the room: what it doesn't reach is as dark as that gets.
+    expect(dark([lamp], 1)).toBeGreaterThan(Math.max(day, 0.75));
+    expect(dark([lamp], 0.5)).toBeCloseTo((day + dark([lamp], 1)) / 2, 1);
+    // A sky lights it as well, and then a second lamp does.
+    const sky = resolveLight({ type: "ambient", strength: 0.5 });
+    expect(dark([lamp, sky], 1)).toBeLessThan(0.45);
+    expect(dark([lamp, { ...lamp }], 1)).toBeLessThan(dark([lamp], 1) / 2);
+  });
+  it("and of a field that is cut in the same", () => {
+    const field = { ...card, z: 7, receiverZ: 10 };
+    expect(lampShadow(field, [lamp], null, { ...view, night: 1 })).toMatch(/^inset /);
+    expect(dark([lamp], 1, field)).toBeGreaterThan(0.75);
   });
 });

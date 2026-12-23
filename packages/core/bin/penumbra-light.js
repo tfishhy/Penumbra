@@ -16,10 +16,18 @@
 // .claude/skills/ (Claude Code), plus <tool>/skills/ for each other agent
 // folder the project already has. --global installs into the home folder.
 // Re-running replaces the old copy, so it also updates the skill.
-import { cpSync, existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
-import { dirname, extname, join, relative } from "node:path";
+import { dirname, extname, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const NAME = "penumbra-depth";
@@ -32,8 +40,10 @@ const USAGE = `Usage: npx penumbra-light <command>
                             root; --global installs it for every project.
   check <path...> [--json]  Find weak or lazy lighting in .html, .jsx, .tsx,
                             .vue, .svelte and .astro files, and in the --lit-
-                            properties of .css and .scss. Exits 2 when there
-                            is an error or a warning. With a \`\`\`penumbra block
+                            properties of .css and .scss. The stylesheets a
+                            page links or imports from beside it are read
+                            with it. Exits 2 when there is an error or a
+                            warning. With a \`\`\`penumbra block
                             in ./LIGHTING.md, also what leaves that brief: a
                             height, a material, a light or a colour it hasn't.
   check <url>               Open a page that runs Penumbra and find text its
@@ -143,8 +153,16 @@ function installSkill() {
 async function check(paths) {
   if (!paths.length) fail("check needs a file or folder, such as src/, or a page's URL");
   if (/^https?:\/\//i.test(paths[0])) return checkPage(paths[0]);
-  const { checkBrief, lintCss, lintHtml, parseBrief, readableMarkup, stylesAsMarkup, stylesIn } =
-    await design();
+  const {
+    checkBrief,
+    linkedStyles,
+    lintCss,
+    lintHtml,
+    parseBrief,
+    readableMarkup,
+    stylesAsMarkup,
+    stylesIn,
+  } = await design();
   const MARKUP = new Set([".html", ".htm", ".jsx", ".tsx", ".vue", ".svelte", ".astro"]);
   const STYLES = new Set([".css", ".scss", ".pcss"]);
   // The project's brief, if it keeps one: scenes are often made in plain
@@ -164,13 +182,44 @@ async function check(paths) {
     if (!existsSync(p)) fail(`${p} doesn't exist.`);
     walk(p);
   }
+  // What a page links or imports, if it is in the project (here, or in a folder
+  // that is checked) and no larger than a stylesheet is. Else, without it.
+  const roots = [".", ...paths.map((p) => (statSync(p).isDirectory() ? p : dirname(p)))].map(
+    (p) => realpathSync(p).replace(/[\\/]$/, "") + sep,
+  );
+  const sheets = new Map();
+  const readSheet = (path) => {
+    if (!sheets.has(path)) {
+      let text = "";
+      try {
+        const real = realpathSync(path);
+        const { size } = statSync(real);
+        if (roots.some((r) => real.startsWith(r)) && STYLES.has(extname(real)) && size < 1e6)
+          text = readFileSync(real, "utf8");
+      } catch {
+        // Not there: built later, or by something else.
+      }
+      sheets.set(path, text);
+    }
+    return sheets.get(path);
+  };
+  const linked = (file, text) =>
+    linkedStyles(text)
+      .map((href) => readSheet(join(dirname(file), href)))
+      .join("\n");
+  // Lighting said in one of them is checked too, under its own name.
+  for (const file of files.filter((f) => MARKUP.has(extname(f))))
+    linked(file, readFileSync(file, "utf8"));
+  const have = new Set(files.map((f) => realpathSync(f)));
+  for (const [path, text] of sheets)
+    if (text.includes("--lit-") && !have.has(realpathSync(path))) files.push(path);
   const found = files.flatMap((file) => {
     const text = readFileSync(file, "utf8");
     // A stylesheet, or those in a page or a component (lines as in the file).
     const css = STYLES.has(extname(file)) ? text : MARKUP.has(extname(file)) ? stylesIn(text) : "";
     const source = STYLES.has(extname(file)) ? "" : readableMarkup(text);
     return [
-      ...(MARKUP.has(extname(file)) ? lintHtml(source) : []),
+      ...(MARKUP.has(extname(file)) ? lintHtml(source, { css: linked(file, text) }) : []),
       ...lintCss(css),
       ...(brief ? [source, stylesAsMarkup(css)].flatMap((s) => checkBrief(s, brief)) : []),
     ].map((f) => ({ file, ...f }));

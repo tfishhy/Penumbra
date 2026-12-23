@@ -630,6 +630,26 @@ is 1. A box comes before what is in it in the order of the page, so the bit is t
 
 **A look only when something moved.** No event says that an element is elsewhere. What can move one does: a style, a class, a scroll in a box, a transition. Each asks for one look in the next frame, and it is painted only if a box is 0.3 px from where it was *painted* last. From where it was last *measured*, slow steps would never add up. For an animation without an end the next look waits twelve times as long as the last one took.
 
+## A window that stays (Phases 105 and 106)
+
+**Something fixed in something that scrolls.** Without WebGPU the lamp's layers have holes round what is lit, and they scroll with the page. A header stays, so the holes ran across it. CSS can't show a part of what scrolls through a window that stays, but it can do the opposite: a mask on an element that scrolls cuts its fixed children too. So the part to fill is said the other way round. A patch over the layer, cut to the holes, holds the layer once more without holes `L`, and over it a fixed white sheet `S` with a window where the header is. The patch multiplies the page `p`:
+
+```
+in a hole, under the header:   p · L     what the layer does elsewhere
+in a hole, beside the header:  p · 1     nothing, the hole stays
+outside of the holes:          p         no patch there
+```
+
+On a dark page a layer adds light, and "nothing" is black: `1 − (1 − p)(1 − L)`. The browser moves all of it by itself, so nothing is painted while the page scrolls.
+
+**Windows that lie over each other.** The sheet is one path, filled by the even-odd rule: a point is in it if a ray from there crosses its outline an odd number of times. Two windows on top of each other would cross twice, and close. So each window loses what the ones before it have: up to four boxes are left, above, below and on both sides.
+
+**What answers to a hand.** `element.animate()` moves things without an event. But something starts it, most often a pointer, a key, a scroll or a change of the page. A moment after each of those the engine asks the browser for its animations, once the frame's own work is done, when the answer costs nothing.
+
+**A shadow by night.** By day a lamp's shadow takes a set part of the light, its strength. By night the lamps are all there is, so what one of them doesn't reach is as dark as the room is without it. With `E` all the light at a point, `e` this lamp's and `room(E) = floor + (1 − floor)(1 − e^(−2E))`, the shadow takes `1 − room(E − e) / room(E)`: nearly all of it under a single lamp, half under two. The light a night adds to a dark page is a layer over everything, so that shadow is cut out of it too. On a card, which is kept whole in that layer, the cut is taken from what is kept: `A` without `B` is all but (`B` and all but `A`), which `mask-composite` can say.
+
+**A list under a scale.** `getBoundingClientRect()` is in px of the screen, `clientWidth` in the element's own. Their ratio, `width / offsetWidth`, is how much `zoom` and all the `scale()`s around it enlarge it. As `offsetWidth` is a whole number, the ratio is only used where it differs from the zoom by more than that rounding.
+
 ## Light at once (Phase 98)
 
 **A shadow in proportion.** A sun at elevation `ε` moves the shadow of a card `z` px up by `z · cot ε`, and blurs it by `σ = z · softness`. Both are `z` times a constant, and the constant is known before there is a page. So one CSS rule serves every card, `box-shadow: calc(z · 0.84px) calc(z · 0.84px) calc(z · 1.2px)`, with `z` from the markup: `attr(data-depth type(<number>))`. (1.2 for a softness of 0.6: a CSS blur is two sigmas.) That is all of `firstLight()`: no script, so it is there with the first paint.

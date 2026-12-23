@@ -253,6 +253,12 @@ export function createServer(): McpServer {
           .describe(
             "A whole HTML document, a fragment or a JSX component, its <style> blocks included; or a stylesheet with --lit- properties.",
           ),
+        css: z
+          .string()
+          .optional()
+          .describe(
+            "The text of the stylesheets the page links or imports, for the shadows and backgrounds they give its classes.",
+          ),
         disable: z
           .array(z.string())
           .optional()

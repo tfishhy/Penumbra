@@ -2680,14 +2680,80 @@ decision: what lies over lit cards is lit as the page is, not as a raised card: 
 
 Plan: what Phases 103 and 104 left open, nearest to what people build first.
 
-- [ ] **105.1 Movement by `element.animate()`** (Framer Motion and the like) by a lamp, without WebGPU: no event tells of it.
-- [ ] **105.2 A header that stays, by a lamp, without WebGPU.** The cut-outs of the cards under it show on it. It has to stay free while the page scrolls.
-- [ ] **105.3 Lists scaled by a `transform`,** in both renderers: what they show is measured in the wrong px.
-- [ ] **105.4 Shadows in a linked stylesheet, and Vue's `:data-depth`,** in the checker.
+- [x] **105.1 Movement by `element.animate()`** (Motion and the like), by a lamp, without WebGPU: no event tells of it.
+  - Done: a moment after a pointer, a key, a scroll or a change of the page the running animations are asked for (`findMoving`). WebGPU asked only after changes and scrolls, so a card lifted under the pointer left its shadow behind there too.
+  - Test: `fallback-moves.spec.ts` ("a card that a script animates…"), `follow.spec.ts` ("lifts under the pointer").
+  - Left: one that a timer starts, if nothing else changes with it. `scene.refresh()` tells of it.
+- [x] **105.2 A header that stays, by a lamp, without WebGPU.** The cut-outs of the cards under it showed on it: 70 beside 83, and 100 beside 77 at night over a card that glows.
+  - Done: a patch over each layer, with a window for the header (ADR 0056, `css-bars.ts`). Now no more than 3 from one point to the next, and a scroll still writes no rule.
+  - Numbers: 60 cards under a header, software, processor time a frame: 10 → 17 ms by day, 5 → 9.5 by night, at 60 frames a second. Without a header nothing changes.
+  - Found: with WebGPU a sticky bar without a height had no light at all beside a fixed element with one. The layer reached only as far as what has a height.
+  - Test: `fallback-moves.spec.ts` ("a header that stays…", "slides away", "a dialog's shadow", "in a shell"), `fixed-layer.spec.ts` ("a sticky bar without a height…"), `css-bars.test.ts`.
+- [x] **105.3 Lists scaled by a `transform`,** in both renderers: what they show was measured in the wrong px (`scroll-box.ts`).
+  - Test: `lists.spec.ts` ("scaled by a transform"), `fallback-moves.spec.ts` ("under a transform").
+- [x] **105.4 Shadows in a linked stylesheet, and Vue's `:data-depth`,** in the checker.
+  - Done: `check` reads the stylesheets a page links or imports from beside it, `:data-depth`, `v-bind:`, `:class` and `:style`. `lintHtml` takes their text as `css`, and so does the MCP server's `lint_depth`. What is for paper only (`@media print`) doesn't count.
+  - Test: `design-lint.test.ts`, `design-css.test.ts`, `cli.test.ts`.
+  - Left: `@import`, aliases (`@/x.css`), Svelte's `class:` and `style:`.
 
 decision: what is wrong on common pages before anything new.
 
-Handoff (2026-12-23): Phases 29 to 104 are done. Next: Phase 105, in its order. Left open for want of hardware: compile times on a real graphics card (98.5, Owner checks). Notes:
+## Phase 106 — One page of an app
+
+Plan: a page as an app has it (a sidebar, a bar over the page, a table that scrolls, a dialog, a toast) and one of odd but common CSS, under a sun, a lamp by night and a spotlight, scrolled, in both renderers next to each other.
+
+- [x] **106.1 A table's head that stays,** with WebGPU: the outlines and shadows of chips in the rows ran across it (164 levels off its colour).
+  - Done: a cell sticks in its table, not in its row (`meets` in `popups.ts`).
+  - Test: `covers.spec.ts` ("a table's head…").
+- [x] **106.2 Corners that aren't alike,** without WebGPU: the cut-outs took all four from the first (`boxPath`).
+  - Test: `fallback-moves.spec.ts` ("as round as each corner"), `css-bars.test.ts`.
+- [x] **106.3 A clipped card's shadow over a toast,** without WebGPU: it is drawn over the page. What covers the card is cut out of it now (`css-outline.ts`).
+  - Test: `fallback-moves.spec.ts` ("doesn't lie over a toast").
+- [x] **106.4 Coloured lamps by night on a dark page,** without WebGPU: their colour was there twice, as a veil and in the light that night adds. The page was pink where it is grey with WebGPU.
+  - Done: the veil goes as the night comes, as in `hue.wgsl`. 400 px from a pink lamp by half a night: 42 → 39, by a full one 14 → 9, with WebGPU 26 and 2.
+  - Test: `css-renderer.test.ts` ("goes at night on a dark page…").
+  - Left: the rest of that is how dark a night gets, 0.88 of the way without WebGPU and 0.97 with it.
+- [x] **106.5 Three reviews of the finished code.** Twenty-six faults that the tests hadn't found: cards in a fixed shell were bars over each other, a menu over the whole screen had the cards' edges on it, twelve sticky cells used up the places for bars, a header that slid away left its window behind, `checkVisibility` stopped the lighting in older Safari.
+  - Test: `fallback-moves.spec.ts` ("a menu over the whole screen…", "a header after a table…", "a column that stays…").
+
+decision: a header that stays gets a blended patch only near itself, and a page without one pays nothing.
+
+### Checkpoint: Phases 105 and 106
+
+- ADR 0056. HOW_IT_WORKS ("A window that stays"), api.md, troubleshooting.md, REBRIEF updated.
+- Unit: core 934, MCP 64, bench 8; lint and types clean. The whole browser suite (656) on the state before 106.4: four tests that scroll the lab without WebGPU failed, for its toolbar, and leave it out now. Then 337 near what changed since, and 187 near the last two items, all passed. GPU time p50 (software, n=100, medium) 328 ms. Core and renderer 30.99 KB gzip with WebGPU, 30.77 KB without.
+
+## Phase 107 — Things that move and fade
+
+Plan: a page of moving parts as libraries build them (a carousel moved by a `transform`, a row of logos that runs, an accordion half open, a card turned over), and controls by a lamp, in both renderers.
+
+- [x] **107.1 A row whose ends fade,** with WebGPU: a `mask-image` on what clips it faded the logos, and left their shadows and edges in full.
+  - Done: what is in there fades by what the mask leaves of its middle (`mask-fade.ts`, loaded with the first list): linear gradients, one or several.
+  - Test: `lists.spec.ts` ("what a row's mask fades away…": 14, 72 and 137 levels at the end, half way and in the middle, before 137 each), `mask-fade.test.ts`.
+  - Left: 107.4.
+- [x] **107.2 Shadows on what is lit, by night,** without WebGPU: a button looked printed on its card, and a field, a switch's track and a bowl were flat. Their shadows were as dark as by day, and the light that night adds lay over them.
+  - Done: by night a lamp's shadow takes away the lamp's share of the room's light (`nightShadow`, as `nightShade` in `night.wgsl`), and it is cut out of the light that is added (`css-inner.ts`).
+  - Numbers: a button's shadow 20 → 8 on a card of 23, the wall of a hole 51 → 8 beside a floor of 47. The fallback is 28.80 → 30.77 KB gzip with this and the two phases before.
+  - Test: `fallback-moves.spec.ts` ("by night a button's shadow…"), `css-inner.test.ts`, `css-renderer.test.ts` ("lampShadow by night").
+  - Left: by tubes, panels and the cursor light those shadows are darker, but not cut out.
+  - ![A form by night without WebGPU, before and after: fields and switches are cut in, and buttons stand on their card](images/roadmap/107.2-night-css.png)
+
+- [ ] **107.3 The cursor light, tubes and panels by night,** without WebGPU: cut their shadows on cards out of the light that is added, as 107.2 does for lamps and spotlights. The cursor's move with it, so they can't be in the layers' rules.
+- [x] **107.4 Masks on what doesn't clip,** and round gradients (107.1), with WebGPU.
+  - Done: what is masked by a gradient counts as a box that clips, as it leaves nothing outside of itself. Round gradients about the middle are read as well.
+  - Test: `lists.spec.ts` ("what the mask of a wrapper…"), `mask-fade.test.ts`.
+- [ ] **107.5 How dark a night gets.** 0.88 of the way without WebGPU and 0.97 with it: look at both on a real page, and at the contrast of its text, before one of them moves.
+- [x] **107.6 A popover of the page's own markup,** with WebGPU: opened with `popover` and `data-depth`, it had no shadow, and what is on it had one far too long. It has no box until then, and only a `toggle` tells of it.
+  - Done: that is listened for (`follow.ts`, and the fallback measures again).
+  - Test: `top-layer.spec.ts` ("a popover that was there, closed…").
+
+decision: by night a shadow takes the lamp's share of the light in both renderers, not its `strength`.
+
+Handoff (2026-12-23, evening): Phases 29 to 106 are done, and 107.1, 107.2, 107.4 and 107.6. Next: 107.3. Left open for want of hardware: compile times on a real graphics card (98.5, Owner checks), and a bar over cards on an iPhone without WebGPU (ADR 0056). Notes:
+- What found the most this time: a page as an app has it, in both renderers next to each other (six pictures in one, half a minute). Each new page of that kind showed one to three faults that no test had. Then a second pair of eyes on the diff, after each large change: 26 faults in all.
+- A test of a movement has to look before it takes a picture: `page.screenshot()` writes a style into the page, and the engine takes that for a change and looks (105.1).
+- The lab styles `.card` itself (padding, so 120 px are 160) and has a toolbar that stays: with `box-sizing: border-box`, or without `#toolbar`, a test measures what it means to.
+- `corners.ts` and the like are in the WebGPU renderer's chunk. The fallback importing one of them takes all of it along (50 KB): `pnpm run size` after each new import.
 - A second pair of eyes on the finished diff found twelve faults that the tests had not (104.6): worth its time before each push.
 - A new loop over the slabs in a shader has to ask `isOutside` (or keep its own bits, away from the pixel), or it sees what lists hide.
 - The whole browser suite takes about an hour in three shards here, and longer with anything beside it. Take the snapshot when the code is final, and do quiet work meanwhile. The shards share one server: start `vite preview --port 4401` in the snapshot, then run them with `PW_PORT=4401`. There is no `rsync`; `git ls-files -co --exclude-standard | tar` does it.
@@ -2749,6 +2815,7 @@ Handoff (2026-12-23): Phases 29 to 104 are done. Next: Phase 105, in its order. 
 
 ## Owner checks (needs real hardware or eyes)
 
+- After Phase 106: an iPhone without WebGPU, or `?renderer=css`, on a page by a lamp with a header over cards: does the header stay lit alike while a finger scrolls?
 - After 98.5: on the PC, `pnpm --filter @penumbra/dev build`, start `vite preview` there and run `node apps/dev/scripts/compile-times.ts --gpu`. Is one effect far slower to compile than the plain page?
 - After Phase 97: the new section on the home page ("Light that changes") and "Night swim" in the gallery. Do they fit the rest? Which of the four views would you put first?
 - After Phase 98: open the home page and the gallery on the PC and the iPhone, twice each. Is the light there when the page is, and when you scroll to an example?
@@ -3245,3 +3312,8 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-23 · 104.7 · the checker reads React and no longer warns of the skill's own advice. decision: `theme: "page"` in the skill, not `"auto"`.
 - 2026-12-23 · 104.4 · a list that scrolls by a lamp paints its own part of the layer only.
 - 2026-12-23 · checkpoint: phase 104.
+- 2026-12-23 · 105.1–105.4 · what scripts animate, headers over a lamp's cut-outs, lists under a scale, linked stylesheets in the checker. decision: a patch near each bar (ADR 0056), not a repaint at each step.
+- 2026-12-23 · 106.1–106.5 · a page of an app: table heads, unequal corners, toasts, coloured lamps by night, and three reviews.
+- 2026-12-23 · 107.1, 107.4 · what a mask fades takes its shadow along, with WebGPU.
+- 2026-12-23 · 107.2 · shadows on cards and in fields are as dark by night without WebGPU as with it.
+- 2026-12-23 · 107.6 · a closed popover is lit when it opens.

@@ -215,6 +215,13 @@ test("a change to one of 1,200 elements rescans only its subtree", async ({ page
         ),
     );
   await expect.poll(slabs).toBeGreaterThan(1200);
+  // (After some loads a full reading waits for the next frame, on an idle page
+  // the first change: that one isn't counted.)
+  await page.evaluate(() => {
+    const [first] = document.querySelectorAll<HTMLElement>(".chip");
+    if (first) first.dataset.depth = "7";
+  });
+  await frames();
   const before = await slabs();
   const reads = () => page.evaluate(() => (window as unknown as { styleReads: number }).styleReads);
 

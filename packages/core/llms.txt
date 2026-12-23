@@ -333,6 +333,7 @@ Glass and frosted elements with a coloured background cast coloured shadows (sta
 | A light's glow (`glare`) | ✓ | ✓ for lamps, spotlights, tubes (along their length, in both colours) and the cursor: a mask over the light's colour, screened over the page |
 | Live colours (`colors`, `data-light-colors`) | ✓ 30 times a second | ✓ 12 times a second, in the light on the page, the glow, the halos and a card's shine |
 | Patterns (`pattern`) | ✓ on each surface, moving if asked | ✓ a still layer over the page, for suns, lamps, spotlights, panels and bars, as dark in its gaps as with it |
+| What covers lit elements: menus, headers that stay, dialogs, toasts | ✓ kept clear | ✓ lit as the page is; a header by a lamp costs a scrolled frame about 7 ms of processor time where no graphics card helps |
 | Rim highlights | ✓ | ✓ a line on the edge that faces the light, in its colour, as strong as the material's |
 | Glass's bright edge, the glow along the edge of acrylic and velvet | ✓ | ✓ in inset shadows |
 | Raised tops lighter than a dark page | ✓ | ✓ the same amount |
@@ -345,7 +346,7 @@ Glass and frosted elements with a coloured background cast coloured shadows (sta
 | Bounce light | ✓ tints neighbours, glow shadows | a coloured glow around the emitter, and on the edges of its neighbours that face it |
 | Elements that are lights (`data-light`, `data-backlight`, `data-light-hover`) | ✓ | their own halo, in one colour or two, as wide as `data-glare` says, from the letters for a word and the outline for an icon; it comes on with `data-light-start`. They light what is around them as lamps do: the page in their colour, and their neighbours, which cast a shadow away from them (each from its three nearest). A backlight has its halo only |
 | Main-thread cost | ~0.3 ms per changed frame, 0 when idle | 0 per frame; a rescan on DOM changes; with lamps, one box read per element on layout changes, and a string per element per cursor frame |
-| Download (gzip) | 10 KB core + 20 KB, fetched only with WebGPU | 10 KB core + 16 KB, fetched only without WebGPU |
+| Download (gzip) | 10 KB core + 20 KB, fetched only with WebGPU | 10 KB core + 20 KB, fetched only without WebGPU |
 
 ### React: `penumbra-light/react`
 
@@ -563,7 +564,7 @@ critiqueScene(options); // [] or findings, worst first
 | `MOVES`, `applyMoves(options, ids)` | Change a scene with words, in order: `bolder`, `quieter`, `warmer`, `cooler`, `softer`, `crisper`, `darker`, `brighter`, `hazier`, `entrance`, `alive`, `distill`. Returns new options; moves keep enough sky at night to read by. |
 | `critiqueScene(options)` | Reviews the lights. Each finding has a `rule`, a `priority` (0: people can't use it, to 3: polish), a `message` and a `fix`. |
 | `lintCss(css)`, `stylesIn(markup)`, `stylesAsMarkup(css)` | The same checks for lighting in a stylesheet (`--lit-` properties), and misspelt names, scene settings outside `:root` and a `box-shadow` beside the light's own; `stylesIn` takes the `<style>` blocks out of a page or a component. |
-| `lintHtml(html)`, `readableMarkup(source)` | Checks depth markup (`RULES`); `readableMarkup` first turns JSX, Vue and Svelte attributes into HTML ones. A value the markup works out (`data-depth={on ? -2 : 6}`, `var(--raise)`) is not judged. |
+| `lintHtml(html, options?)`, `readableMarkup(source)`, `linkedStyles(source)` | Checks depth markup (`RULES`); `readableMarkup` first turns JSX, Vue and Svelte attributes into HTML ones, Vue's `:data-depth` and `:class` too. The page's `<style>` is read for shadows and backgrounds; for stylesheets in files, `linkedStyles` lists those the source links or imports from beside it, and their text goes in as `options.css` (`npx penumbra-light check` does this). A value the markup works out (`data-depth={on ? -2 : 6}`, `var(--raise)`) is not judged. |
 
 The same from a terminal: `npx penumbra-light check src/`, `check <url>` (text the lighting makes hard to read), `directions [id]`, `move <word...>` and `critique` ([use with an AI agent](https://github.com/tfishhy/Penumbra/blob/main/docs/agents.md)).
 

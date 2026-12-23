@@ -303,23 +303,28 @@ test("a slow move is followed, and the longer of two transitions to its end", as
   await expect.poll(() => shadowOf(page, "#slow"), { timeout: 10_000 }).not.toBe(before);
 });
 
-test("a list under CSS zoom shows its cards whole", async ({ page }) => {
-  await build(
-    page,
-    `<div class="list" style="zoom:2;left:50px;top:30px;width:200px;height:120px"><div class="card" data-depth="8" style="left:60px;top:15px;width:110px;height:80px"></div></div>`,
-  );
-  await page.waitForTimeout(500);
-  // (220 to 440, 90 to 250 on the screen.)
-  const [a, b, c] = red(
-    await samplePixels(page, [
-      [240, 170],
-      [330, 170],
-      [420, 170],
-    ]),
-  );
-  test.info().annotations.push({ type: "its face", description: `${a}, ${b}, ${c}` });
-  expect(Math.max(a, b, c) - Math.min(a, b, c)).toBeLessThan(6);
-});
+for (const [how, css] of [
+  ["CSS zoom", "zoom:2;left:50px;top:30px"],
+  // Roadmap 105.3.
+  ["a transform", "transform:scale(2);transform-origin:0 0;left:100px;top:60px"],
+])
+  test(`a list under ${how} shows its cards whole`, async ({ page }) => {
+    await build(
+      page,
+      `<div class="list" style="${css};width:200px;height:120px"><div class="card" data-depth="8" style="left:60px;top:15px;width:110px;height:80px"></div></div>`,
+    );
+    await page.waitForTimeout(500);
+    // (220 to 440, 90 to 250 on the screen.)
+    const [a, b, c] = red(
+      await samplePixels(page, [
+        [240, 170],
+        [330, 170],
+        [420, 170],
+      ]),
+    );
+    test.info().annotations.push({ type: "its face", description: `${a}, ${b}, ${c}` });
+    expect(Math.max(a, b, c) - Math.min(a, b, c)).toBeLessThan(6);
+  });
 
 // Roadmap 104.4: a list that scrolls had the browser paint the lamp's layer over the
 // whole page at each step, and load a picture for each card at its edge.
@@ -348,4 +353,322 @@ test("a list that scrolls changes only its own part of the lamp's layers", async
   const changed = before.rules.flatMap((rule, i) => (rule === after.rules[i] ? [] : [i]));
   expect(changed).toEqual([1]);
   expect(after.pictures).toEqual(before.pictures);
+});
+
+// Roadmap 105.1: of `element.animate()` (what Motion and others use) no event tells.
+test("a card that a script animates on a key takes its light along", async ({ page }) => {
+  await build(
+    page,
+    `<div id="go"></div>
+     <div id="around"><div class="card" data-depth="8" style="left:100px;top:150px"></div></div>
+     <div class="card" id="turns" data-depth="8" style="left:600px;top:350px"></div>`,
+  );
+  await page.waitForTimeout(500);
+  await page.evaluate(() => {
+    const on = { duration: 60_000, fill: "forwards" } as const;
+    document.querySelector("#go")?.addEventListener("keydown", () => {
+      const el = document.querySelector("#around");
+      const a = el?.animate([{ transform: "none" }, { transform: "translateX(300px)" }], on);
+      const b = document.querySelector("#turns")?.animate({ rotate: ["0deg", "90deg"] }, on);
+      // (Nearly still, two thirds of the way.)
+      for (const it of [a, b]) {
+        if (!it) continue;
+        it.currentTime = 40_000;
+        it.playbackRate = 0.001;
+      }
+    });
+  });
+  // (Read before a picture is taken: that writes a style, which is an event.)
+  const written = () =>
+    page.evaluate(() => [
+      document.querySelector("[data-penumbra-night]")?.textContent ?? "",
+      (document.querySelector("#turns") as HTMLElement).style.getPropertyValue("--penumbra-lamp"),
+    ]);
+  const [layers, lamp] = await written();
+  await page.evaluate(() =>
+    document
+      .querySelector("#go")
+      ?.dispatchEvent(new KeyboardEvent("keydown", { key: "x", bubbles: true })),
+  );
+  await page.waitForTimeout(500);
+  const [layersNow, lampNow] = await written();
+  expect(layersNow).not.toBe(layers);
+  expect(lampNow).not.toBe(lamp); // turned back: it falls away from the lamp still
+  const [middle, left, right] = await face(page, 300, 150);
+  test.info().annotations.push({ type: "animated", description: `${middle}, ${left}, ${right}` });
+  expect(Math.abs(left - middle)).toBeLessThan(4);
+  expect(Math.abs(right - middle)).toBeLessThan(4);
+  await page.evaluate(() => {
+    for (const a of document.getAnimations()) a.cancel();
+  });
+  await expect.poll(async () => (await written())[1]).toBe(lamp);
+});
+
+// Roadmap 105.2: the cut-outs of the cards that scroll under a header ran across it.
+for (const [name, theme, night] of [
+  ["by day on a dark page", "dark", 0],
+  ["by night", "dark", 1],
+  ["on a light page", "light", 0],
+] as const)
+  test(`a header that stays is lit alike over all that passes under it, ${name}`, async ({
+    page,
+  }) => {
+    await waitForScene(page, `/lab.html?light=lamp&theme=${theme}&haze=0&renderer=css`);
+    const dark = theme === "dark";
+    await build(
+      page,
+      `<style>body { height: 2000px; background: ${dark ? "#14161c" : "#ddd"} }
+         header, b { position: fixed; z-index: 5; top: 0; height: 60px; background: ${dark ? "#22252e" : "#ccc"} }
+         header { left: 0; width: 700px } b { position: sticky; display: block; margin-left: 720px }</style>
+       <header data-depth="16"></header><b></b>
+       ${[60, 260, 460, 660, 860, 1060].map((x) => `<div class="card" data-depth="8" style="left:${x}px;top:160px;height:160px"></div>`).join("")}
+       <div class="card" data-depth="8" data-material="emissive" style="left:360px;top:160px;width:60px;background:#fa4"></div>`,
+    );
+    await page.evaluate((night) => {
+      const { penumbra } = window as unknown as {
+        penumbra: { setLights(l: object[], o?: object): void; setNight(n: number): void };
+      };
+      penumbra.setNight(night);
+      // Far off, so that its light is as good as even along a card's edge.
+      const at = { x: 640, y: 900, height: 900, size: 40, radius: 3000 };
+      penumbra.setLights([{ type: "point", ...at, intensity: 1.5, strength: 0.6, color: "#fb6" }]);
+    }, night);
+    await page.waitForTimeout(700);
+    const rules = () =>
+      page.evaluate(() => document.querySelector("style[data-penumbra-night]")?.textContent);
+    const before = await rules();
+    await page.evaluate(() => scrollTo(0, 200));
+    await page.waitForTimeout(300);
+    // On cards, between them, on their shadows and on the one that glows.
+    const points = [20, 80, 130, 190, 230, 280, 330, 390, 480, 560, 640, 800, 960, 1010, 1060];
+    const px = await samplePixels(
+      page,
+      points.map((x) => [x, 30]),
+    );
+    const reds = px.map(([r]) => r);
+    test.info().annotations.push({ type: "along the header", description: reds.join(", ") });
+    // From one to the next only as much as the light itself falls off.
+    const steps = reds.slice(1).map((v, i) => Math.abs(v - (reds[i] as number)));
+    expect(Math.max(...steps)).toBeLessThan(5);
+    expect(await rules()).toBe(before); // nothing painted anew
+  });
+
+const setLights = (page: Page, lights: object[]) =>
+  page.evaluate((lights) => {
+    (window as unknown as { penumbra: { setLights(l: object[]): void } }).penumbra.setLights(
+      lights,
+    );
+  }, lights);
+
+/** The windows for the bars in the sheets over the layers, as paths (css-bars.ts). */
+const windows = (page: Page) =>
+  page.evaluate(() => {
+    const sheet = document.querySelector<HTMLElement>("[data-penumbra-patch] > :last-child");
+    return (sheet?.style.clipPath.match(/M/g)?.length ?? 1) - 1;
+  });
+const cardsAt = (tops: number[], style = "") =>
+  tops
+    .map(
+      (y) =>
+        `<div class="card" data-depth="8" style="box-sizing:border-box;left:100px;top:${y}px;${style}"></div>`,
+    )
+    .join("");
+
+test("a header that slides away takes its window in the lamp's layers along", async ({ page }) => {
+  await build(
+    page,
+    `<style>body { height: 1600px } header { position: fixed; z-index: 5; inset: 0 0 auto; height: 60px;
+       background: #22252e; transition: transform .2s } .away { transform: translateY(-100%) }</style>
+     <header></header>${cardsAt([20, 160])}`,
+  );
+  await expect.poll(() => windows(page)).toBe(1);
+  const face = async () =>
+    red(
+      await samplePixels(page, [
+        [160, 30],
+        [160, 90],
+      ]),
+    );
+  const [under, below] = await face();
+  await page.evaluate(() => document.querySelector("header")?.classList.add("away"));
+  await page.waitForTimeout(600);
+  // The card that was under it is lit as one card, all of it.
+  const [top, middle] = await face();
+  test.info().annotations.push({
+    type: "header, card",
+    description: `${under}, ${below}; then ${top}, ${middle}`,
+  });
+  expect(Math.abs(top - middle)).toBeLessThan(5);
+});
+
+test("cards in a shell that is fixed are no bars over each other", async ({ page }) => {
+  await build(
+    page,
+    `<main style="position:fixed;inset:0 0 0 40px;overflow:auto">${cardsAt([20, 160, 300])}</main>`,
+  );
+  await page.waitForTimeout(600);
+  expect(await page.locator("[data-penumbra-patch]").count()).toBe(0);
+});
+
+test("a dialog's shadow is cut out of the lamp's light as any other", async ({ page }) => {
+  await build(
+    page,
+    `${cardsAt([20, 160])}<div style="position:fixed;inset:0;z-index:9"><div data-depth="30"
+       style="position:absolute;left:300px;top:200px;width:240px;height:160px;background:#2a2d36"></div></div>`,
+  );
+  const cuts = () =>
+    page.evaluate(() => {
+      const rules = document.querySelector("style[data-penumbra-night]")?.textContent ?? "";
+      return /width='24\d(\.\d)?' height='16\d|240px 160px/.test(rules);
+    });
+  await expect.poll(cuts).toBe(true);
+  expect(await page.locator("[data-penumbra-patch]").count()).toBe(0);
+});
+
+test("a cut-out is as round as each corner of its element", async ({ page }) => {
+  await build(page, cardsAt([200], "border-radius:40px 0 40px 0"));
+  const at = { x: 400, y: 200, height: 300, size: 40, radius: 1500 };
+  await setLights(page, [{ type: "point", ...at, intensity: 1.5, strength: 0.6, color: "#fff" }]);
+  await page.waitForTimeout(500);
+  // In the square corner, on its face, and in its middle.
+  const [corner, middle] = red(
+    await samplePixels(page, [
+      [216, 204],
+      [160, 250],
+    ]),
+  );
+  test.info().annotations.push({ type: "corner", description: `${corner}, ${middle}` });
+  expect(Math.abs(corner - middle)).toBeLessThan(5);
+});
+
+test("the shadow of a card that is clipped doesn't lie over a toast", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=sun&theme=light&haze=0&renderer=css");
+  await build(
+    page,
+    `<style>body { background: #eee }</style>
+     ${cardsAt([200], "background:#fff;clip-path:inset(0 round 14px)")}
+     <div style="position:fixed;left:190px;top:240px;width:120px;height:40px;background:#fc8"></div>`,
+  );
+  await setLights(page, [
+    { type: "directional", angle: 135, elevation: 45, strength: 0.6, softness: 0.3 },
+  ]);
+  await page.waitForTimeout(700);
+  const px = await samplePixels(
+    page,
+    [195, 205, 222, 226, 232, 300].map((x) => [x, 260]),
+  );
+  test.info().annotations.push({ type: "the toast", description: px.join(" / ") });
+  for (const c of px) expect(c).toEqual([255, 204, 136]);
+});
+
+test("a column that stays in a list has a window no longer than the list", async ({ page }) => {
+  await build(
+    page,
+    `<div class="list"><div style="width:600px;height:900px;position:relative">
+       <div style="position:sticky;left:0;z-index:1;width:70px;height:900px;background:#333"></div>
+       <b data-depth="4" style="position:absolute;left:50px;top:20px;width:60px;height:30px;background:#7ad"></b>
+     </div></div>`,
+  );
+  // (The list is 140 px high, less its scrollbar.)
+  const down = () =>
+    page.evaluate(() => {
+      const sheet = document.querySelector<HTMLElement>("[data-penumbra-patch] > :last-child");
+      const [, v] = sheet?.style.clipPath.match(/M[^M]*?v ?([\d.]+)[^M]*"\)$/) ?? [];
+      return Number(v);
+    });
+  await expect.poll(down).toBeGreaterThan(100);
+  expect(await down()).toBeLessThanOrEqual(140);
+});
+
+test("a menu over the whole screen is lit alike, also when it is opened by `hidden`", async ({
+  page,
+}) => {
+  await build(
+    page,
+    `${cardsAt([20, 160])}<nav hidden style="position:fixed;inset:0;z-index:9;background:#22252e"></nav>`,
+  );
+  const at = { x: 400, y: 200, height: 300, size: 40, radius: 1500 };
+  await setLights(page, [{ type: "point", ...at, intensity: 1.5, strength: 0.6, color: "#fb6" }]);
+  await page.waitForTimeout(500);
+  await page.evaluate(() => document.querySelector("nav")?.removeAttribute("hidden"));
+  await page.waitForTimeout(500);
+  // Across the edges of the first card.
+  const line = red(
+    await samplePixels(
+      page,
+      [80, 95, 105, 160, 215, 226, 240].map((x) => [x, 70]),
+    ),
+  ) as number[];
+  test.info().annotations.push({ type: "the menu", description: line.join(", ") });
+  expect(Math.max(...line) - Math.min(...line)).toBeLessThan(6);
+});
+
+test("a header after a table with a first column that stays has its window", async ({ page }) => {
+  const rows = Array.from(
+    { length: 20 },
+    (_, i) => `<tr><td style="position:sticky;left:0;background:#333">${i}</td><td>x</td></tr>`,
+  ).join("");
+  await build(
+    page,
+    `<div class="list" style="top:300px"><table>${rows}</table></div>${cardsAt([20, 160])}
+     <header style="position:fixed;inset:0 0 auto;height:60px;background:#22252e"></header>`,
+  );
+  await expect.poll(() => windows(page)).toBe(1);
+});
+
+test("a header and tabs at the bottom each have a band of their own", async ({ page }) => {
+  await build(
+    page,
+    `<style>body { height: 2000px } header, footer { position: fixed; z-index: 5; left: 0; right: 0;
+       height: 60px; background: #22252e } header { top: 0 } footer { bottom: 0 }</style>
+     <header></header><footer></footer>${cardsAt([20, 160, 300, 440, 580, 720, 860, 1000])}`,
+  );
+  const at = { x: 160, y: 600, height: 900, size: 40, radius: 3000 };
+  await setLights(page, [{ type: "point", ...at, intensity: 1.5, strength: 0.6, color: "#fb6" }]);
+  await expect
+    .poll(() => page.locator('[data-penumbra-patch="tint"]').count(), { timeout: 5000 })
+    .toBe(2);
+  // Scrolled: over a card, its shadow and what is between two.
+  await page.evaluate(() => scrollTo(0, 130));
+  await page.waitForTimeout(400);
+  const { height } = page.viewportSize() ?? { height: 720 };
+  for (const y of [20, height - 40]) {
+    const line = red(
+      await samplePixels(
+        page,
+        [60, 95, 104, 160, 215, 224, 260].map((x) => [x, y]),
+      ),
+    ) as number[];
+    test.info().annotations.push({ type: `at ${y}`, description: line.join(", ") });
+    expect(Math.max(...line) - Math.min(...line)).toBeLessThan(5);
+  }
+});
+
+// Roadmap 107.2: the light a night's lamps add lies over the shadows on a card, and they
+// were as dark as by day: a button looked printed on, and a field flat.
+test("by night a button's shadow on its card is as dark as the room there", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=lamp&theme=dark&haze=0&night=1&renderer=css");
+  await build(
+    page,
+    `<div class="card" data-depth="8" style="box-sizing:border-box;left:100px;top:100px;width:300px;height:200px;padding:0">
+       <b data-depth="10" style="position:absolute;left:60px;top:40px;width:80px;height:40px;background:#456"></b>
+       <i data-depth="-10" style="position:absolute;left:180px;top:40px;width:80px;height:80px;background:#2a2d36"></i></div>`,
+  );
+  const at = { x: 560, y: 210, height: 160, size: 10, radius: 0 };
+  await setLights(page, [{ type: "point", ...at, intensity: 2, strength: 0.5, color: "#fff" }]);
+  await page.waitForTimeout(900);
+  const [shadow, card, wall, floor] = red(
+    await samplePixels(page, [
+      [100 + 54, 160], // left of the button, away from the lamp
+      [100 + 30, 160],
+      [100 + 255, 180], // under the wall of the hole that is nearest to it
+      [100 + 200, 180],
+    ]),
+  );
+  test.info().annotations.push({
+    type: "shadow, card; wall, floor",
+    description: `${shadow}, ${card}; ${wall}, ${floor}`,
+  });
+  expect(shadow).toBeLessThan(0.4 * card);
+  expect(wall).toBeLessThan(0.4 * floor);
 });

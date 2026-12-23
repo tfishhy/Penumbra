@@ -59,6 +59,7 @@ Without a `worker-src` directive, browsers use `script-src` (then `default-src`)
 | Symptom | Cause | Fix |
 |---|---|---|
 | Shadows longer than expected | Heights add up: `data-depth` is relative to the nearest lit ancestor. A `data-depth="12"` inside a `data-depth="12"` stands 24 px above the page. | Use smaller heights for nested elements (buttons 4 on cards 8, and so on). |
+| A shadow stays behind while a script moves its element | `element.animate()` (Motion and others) sends no event. The engine looks for it after a pointer, a key, a scroll or a change of the page, so only one that a timer starts by itself is missed | `scene.refresh()` when it starts |
 | A dropdown paints over a card but the card's shadow lands on it | A rule that no event tells of changed the order (`:has()`, `:checked +`), or the dropdown isn't lit and has no background. | `scene.refresh()` after the change; a `background`, or a `data-depth` greater than the card's; or make it a `popover`: those are put above what they cover. |
 | Shadows run across a header, a sidebar or a badge that isn't lit | It has no background, or is in the flow (`position: static`), so it isn't known to cover anything. | A `background` and `position: relative` on it, or a `data-depth` for a shadow of its own. |
 | Something small on the page has a shadow nobody asked for | It was put in late, out of the flow, with a `z-index`, so it was taken for a menu. | `data-unlit` on it, or a `data-depth` of its own. |

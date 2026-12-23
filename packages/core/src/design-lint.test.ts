@@ -309,6 +309,62 @@ describe("lint_depth rules", () => {
     expect(on("box-shadow: 0 4px 12px #0003", "0")).toEqual([]);
   });
 
+  it("reads the stylesheets it is given like the page's own", () => {
+    const on = (css: string, html = '<div class="card" data-depth="8"></div>') =>
+      lintHtml(html, { css }).map((f) => f.rule);
+    const soft = "box-shadow: 0 4px 12px #0003";
+    expect(on(`.card { ${soft} }`)).toEqual(["class-shadow"]);
+    // Nested, as SCSS and CSS have it.
+    expect(on(`.card { h2 { margin: 0 } ${soft} }`)).toEqual(["class-shadow"]);
+    expect(on(`.grid { @media (width > 9em) { .card { ${soft} } } }`)).toEqual(["class-shadow"]);
+    for (const fine of [
+      `.card { &:hover { ${soft} } }`,
+      `.card, .tile { h2 { ${soft} } &:hover { ${soft} } }`,
+      `/* .card { ${soft} } */`,
+      `:root:not([data-penumbra-lit]) .card { ${soft} }`, // until the lighting is there
+      ".card { box-shadow: none }",
+    ])
+      expect(on(fine), fine).toEqual([]);
+    expect(on(".chip { background: #eee }", '<b class="chip" data-depth="2">New</b>')).toEqual([]);
+    const row = '<div class="row"><a data-depth="8"></a></div>';
+    expect(on(".row { overflow-x: auto }", row)).toContain("cut-shadow");
+    // A CSS module's class, alone and among others.
+    for (const name of ["s.card", 'cn(styles.card, "p-4")', 'styles["card"]'])
+      expect(
+        on(`.card { ${soft} }`, readableMarkup(`<div className={${name}} data-depth={8} />`)),
+        name,
+      ).toEqual(["class-shadow"]);
+  });
+
+  it("reads what Vue binds", () => {
+    const vue = (attributes: string, tag = "div") =>
+      lintHtml(readableMarkup(`<${tag} ${attributes}>a</${tag}>`)).map((f) => f.rule);
+    expect(vue(':data-depth="90"')).toEqual(["depth-off-ladder"]);
+    expect(vue('v-bind:data-depth.attr="90"')).toEqual(["depth-off-ladder"]);
+    expect(vue(`:data-depth="8" :data-texture="'velvet'"`)).toEqual(["texture-name"]);
+    for (const fine of ["open ? 24 : 8", "a > b ? 90 : 8", "depth", "`${z}`"])
+      expect(vue(`:data-depth="${fine}" :data-bevel="round"`), fine).toEqual([]);
+    expect(vue(":data-depth")).toEqual([]);
+    const lit = ':data-depth="8"';
+    for (const shadow of [
+      `class="card" :class="{ 'shadow-lg': open, wide }"`,
+      `:class="{ shadow: open }"`,
+      `:class="[size, open ? 'shadow-lg' : 'p-2']" class="card"`,
+    ])
+      expect(vue(`${lit} ${shadow}`), shadow).toEqual(["class-shadow"]);
+    expect(vue(`${lit} :class="{ card: kind === 'shadow' }"`)).toEqual([]);
+    expect(vue(`${lit} style="color: red" :style="{ boxShadow: '0 1px 2px #0003' }"`)).toEqual([
+      "inline-box-shadow",
+    ]);
+    expect(vue(`:data-depth="2" :style="{ backgroundColor: tint }"`, "span")).toEqual([]);
+    // Lines stay, and what isn't a value isn't read.
+    const page =
+      '<Card\n  :class="{\n    card: a,\n  }"\n  @click="go" #default="{ x }"\n/>\n<hr :data-depth="90">';
+    expect(lintHtml(readableMarkup(page)).map((f) => f.line)).toEqual([7]);
+    // Svelte's braces are React's.
+    expect(vue("data-depth={90}")).toEqual(["depth-off-ladder"]);
+  });
+
   it("finds a carousel that cuts its cards' shadows off", () => {
     const row = (classes: string, card = "") =>
       `<div class="${classes}"><a class="${card}" data-depth="8"></a><a class="${card}" data-depth="8"></a></div>`;
@@ -352,5 +408,18 @@ describe("lint_depth rules", () => {
     // As React, Vue and Svelte write them.
     const jsx = `<Depth z={8} light="red" lightChase={5}></Depth>`;
     expect(ids(readableMarkup(jsx + jsx))).toEqual(["chase-many"]);
+  });
+});
+
+describe("a stylesheet's odd corners", () => {
+  const lint = (css: string) =>
+    lintHtml('<div class="card" data-depth="8">x</div>', { css }).map((f) => f.rule);
+  const shadow = ".card { box-shadow: 0 2px 8px #0003 }";
+  it("reads on after a quote that is escaped", () => {
+    expect(lint(`.q::before { content: "\\"" } ${shadow}`)).toContain("class-shadow");
+  });
+  it("leaves out what is for paper only", () => {
+    expect(lint(`@media print { ${shadow} }`)).not.toContain("class-shadow");
+    expect(lint(`@media screen { ${shadow} }`)).toContain("class-shadow");
   });
 });

@@ -68,6 +68,9 @@ function reachOf(
   return { kind: "point", lx: at[0], ly: at[1], height: Math.max(l.height, 1), size };
 }
 
+/** The box of a list (clip.ts), level with the page: it does nothing itself. */
+const isFrame = (s: Slab) => s.opacity === 0 && s.z === 0 && s.material === undefined;
+
 /**
  * The part of the screen (viewport px) that the fixed elements and what they
  * do to the page below take up, rounded out to GRID. Null if there is none.
@@ -80,13 +83,14 @@ export function fixedRegion(
 ): Box | null {
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
   for (const s of fixed) {
-    if (s.opacity === 0) continue; // the box of a list (clip.ts): it does nothing itself
+    if (isFrame(s)) continue;
     // As if where it is on the page now.
     const cx = s.x + s.width / 2 + view.x;
     const cy = s.y + s.height / 2 + view.y;
     const b = influenceBox(
       { cx, cy, halfW: s.width / 2, halfH: s.height / 2, z: s.z },
-      lights.flatMap((l) => reachOf(l, cx, cy, pointer, view) ?? []),
+      // (What only covers has no shadow, but it is taken out of the page's canvas.)
+      s.material === COVER ? [] : lights.flatMap((l) => reachOf(l, cx, cy, pointer, view) ?? []),
     );
     x0 = Math.min(x0, b.minX - view.x);
     y0 = Math.min(y0, b.minY - view.y);
@@ -286,7 +290,7 @@ export function addFixedLayer(
     const k = frame.pxPerCss;
     const data = new Float32Array(fixed.length * 8);
     fixed.forEach((s, i) => {
-      if (s.mask !== undefined || s.rotation) return; // not a box: no hole
+      if (s.mask !== undefined || s.rotation || isFrame(s)) return; // not a box: no hole
       data.set(
         [
           (s.x + s.width / 2 + view.x - originX) * k,

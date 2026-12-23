@@ -1,8 +1,9 @@
 // What a clipping ancestor (`overflow`) leaves of an element: the box that is
 // seen of it, and the corners of that. Loaded with a page's first lit element
 // that has one.
-import { zoomOf } from "./anchor.ts";
 import { cornersOf, radiusIn } from "./corners.ts";
+import { type Fade, fadeOf } from "./mask-fade.ts";
+import { insideOf, scaleOf } from "./scroll-box.ts";
 import type { Slab } from "./slab.ts";
 
 type Box = { left: number; top: number; right: number; bottom: number };
@@ -53,21 +54,19 @@ export function createClips(): Clips {
    * scrollbars): its sides in viewport px, and its corners' radii in there.
    */
   const clips = new Map<Element, [sides: Sides, radii: number[]]>();
+  /** Those of them whose ends fade (mask-fade.ts), and the box of each. */
+  const fades = new Map<Element, [Fade, DOMRect]>();
   const clipOf = (c: Element) => {
     let clip = clips.get(c);
     if (!clip) {
-      const sides = sidesOf(c.getBoundingClientRect());
-      const k = zoomOf(c);
-      const x = sides[0] + c.clientLeft * k;
-      const y = sides[1] + c.clientTop * k;
+      const box = c.getBoundingClientRect();
+      const [k] = scaleOf(c, box);
+      const style = getComputedStyle(c);
+      const fade = fadeOf(style);
+      if (fade) fades.set(c, [fade, box]);
       clip = [
-        // clientWidth is 0 for inline elements, which don't clip.
-        c.clientWidth > 0 || c.clientHeight > 0
-          ? [x, y, x + c.clientWidth * k, y + c.clientHeight * k]
-          : sides,
-        cornersOf(getComputedStyle(c)).map(
-          (css) => (radiusIn(css, c.clientWidth) - c.clientLeft) * k,
-        ),
+        insideOf(c, box) ?? sidesOf(box),
+        cornersOf(style).map((css) => (radiusIn(css, c.clientWidth) - c.clientLeft) * k),
       ];
       clips.set(c, clip);
     }
@@ -112,11 +111,22 @@ export function createClips(): Clips {
     return left4;
   };
   return {
-    forget: () => clips.clear(),
+    forget() {
+      clips.clear();
+      fades.clear();
+    },
     framed(all, slabs, x, y) {
       const boxes = new Map<string, Slab>();
       const made = all.map(({ el, clippers, nr, within }, i) => {
         const slab = slabs[i] && { ...slabs[i], nr, within };
+        for (const c of slab && fades.size ? clippers : []) {
+          const [fade, b] = fades.get(c) ?? [];
+          if (!slab || !fade || !b) continue;
+          // (Its middle, on the screen.)
+          const cx = slab.x + slab.width / 2 - (slab.fixed ? 0 : x);
+          const cy = slab.y + slab.height / 2 - (slab.fixed ? 0 : y);
+          slab.opacity = (slab.opacity ?? 1) * fade(cx - b.left, cy - b.top, b.width, b.height);
+        }
         const part = parts.get(el);
         const [box] = clippers;
         if (!slab || !part || !box) return slab ?? null;

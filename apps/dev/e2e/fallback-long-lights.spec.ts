@@ -54,6 +54,9 @@ for (const light of ["tube", "area"]) {
 test("a tube's long shadow is smooth in the fallback, as on the GPU", async ({ page }) => {
   const bands = async (q: string) => {
     await waitForScene(page, `/lab.html?light=tube&haze=0&theme=light${q}`);
+    // (What fills the cut-outs under the lab's toolbar rounds each colour once more,
+    // by one level of 255: as much as this looks for. Here it is the shadow alone.)
+    await page.addStyleTag({ content: "[data-penumbra-patch] { display: none !important }" });
     await page.waitForTimeout(1500);
     const card = await box(page, ".glass.red");
     // Its shadow runs ~115 px left of it, away from the tube: the inside

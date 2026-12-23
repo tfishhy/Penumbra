@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import { innerCuts } from "./css-inner.ts";
+import { landing } from "./css-renderer.ts";
+import { resolveLight } from "./light.ts";
+
+describe("innerCuts (roadmap 107.2)", () => {
+  const view = { scrollX: 0, scrollY: 0, width: 1000, height: 800 };
+  const tools = { landing, isLamp: () => true, sigmas: 2, most: 48 };
+  const lamp = resolveLight({ type: "point", x: 500, y: 300, height: 200 });
+  const button = { cx: 300, cy: 300, halfW: 40, halfH: 20, z: 18, receiverZ: 8, opacity: 1 };
+  const on = [200, 200, 400, 400] as const;
+  const cut = (box: typeof button, face?: typeof on, lights = [lamp]) =>
+    innerCuts(tools, [{ box, on: face }], lights, view, { x: 0, y: 0 }).cuts;
+
+  it("is a button's shadow without the button, on its card only", () => {
+    const [c] = cut(button, on);
+    // Away from the lamp, to the left; the button itself is where it stands.
+    expect(c?.x).toBeLessThan(260);
+    expect((c?.x ?? 0) + (c?.less?.x ?? 0)).toBeCloseTo(260);
+    expect((c?.y ?? 0) + (c?.less?.y ?? 0)).toBeCloseTo(280);
+    expect(c?.less).toMatchObject({ w: 80, h: 40, blur: 0 });
+    expect(c?.clip).toEqual([200, 200, 400, 400]);
+  });
+  it("is a hole without the light that falls in, on its wall by the lamp", () => {
+    const [c] = cut({ ...button, z: -2, receiverZ: 8 });
+    expect(c).toMatchObject({ x: 260, y: 280, w: 80, h: 40, blur: 0 });
+    expect(c?.less?.x).toBeLessThan(0);
+    expect(c?.less?.blur).toBeGreaterThan(0);
+  });
+  it("is nothing for a card on the page, and a share where two lamps shine", () => {
+    expect(cut({ ...button, receiverZ: 0 })).toEqual([]);
+    expect(cut(button, on, [lamp, { ...lamp }])[0]?.share).toBeCloseTo(0.5);
+  });
+  it("leaves the button beside it alone, where its shadow would cross that", () => {
+    const beside = (gap: number) =>
+      innerCuts(
+        tools,
+        [
+          { box: button, on, face: true },
+          { box: { ...button, cx: 300 - 80 - gap }, on, face: true },
+        ],
+        [lamp],
+        view,
+        { x: 0, y: 0 },
+      ).faces.map((f) => f.x);
+    expect(beside(3)).toEqual([177]);
+    expect(beside(60)).toEqual([]);
+  });
+});

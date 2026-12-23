@@ -200,3 +200,51 @@ test("a card a view transition takes to its place has its shadow on the way", as
   await quiet(page);
   expect(await shadowAt(page, 760)).toBeGreaterThan(full * 0.9);
 });
+
+// Roadmap 105.1: no event tells of `element.animate()`, and what answers to the
+// pointer with one often changes nothing else on the page.
+test("a card that a script lifts under the pointer keeps its shadow", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=sun&theme=light&haze=0&quality=low");
+  await put(page, `<section><div class="box" data-depth="14"></div></section>`);
+  await page.waitForTimeout(200);
+  await quiet(page);
+  const rest = await moving(page);
+  await page.evaluate(() => {
+    const el = document.querySelector(".box");
+    el?.addEventListener(
+      "pointerenter",
+      () => {
+        const a = el.animate([{ translate: "0" }, { translate: "300px" }], 60_000);
+        a.currentTime = 40_000;
+        a.playbackRate = 0.001;
+      },
+      { once: true },
+    );
+  });
+  // (Not a picture yet: taking one changes the page, and that is looked at too.)
+  const frames = await framesDrawn(page);
+  await page.mouse.move(180, 260);
+  await expect.poll(() => framesDrawn(page), { timeout: 10_000 }).toBeGreaterThan(frames);
+  await expect
+    .poll(async () => (await moving(page)).shadow, { timeout: 15_000 })
+    .toBeGreaterThan(rest.shadow * 0.8);
+  expect(Math.abs((await moving(page)).right - rest.right - 200)).toBeLessThan(8);
+});
+
+test("scene.refresh() tells of an animation that nothing else tells of", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=sun&theme=light&haze=0&quality=low");
+  await put(page, `<section><div class="box" data-depth="14"></div></section>`);
+  await page.waitForTimeout(200);
+  await quiet(page);
+  const still = await framesDrawn(page);
+  await page.evaluate(async () => {
+    const { penumbra } = window as unknown as { penumbra: { refresh(): void } };
+    await new Promise((r) => setTimeout(r, 300));
+    document
+      .querySelector(".box")
+      ?.animate([{ translate: "0" }, { translate: "300px" }], { duration: 60_000 });
+    penumbra.refresh();
+  });
+  // Followed: one frame after the other, not one for the refresh.
+  await expect.poll(() => framesDrawn(page), { timeout: 20_000 }).toBeGreaterThan(still + 6);
+});

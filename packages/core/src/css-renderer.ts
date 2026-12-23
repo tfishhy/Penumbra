@@ -1,4 +1,4 @@
-import { createDocumentAnchor, zoomOf } from "./anchor.ts";
+import { createDocumentAnchor } from "./anchor.ts";
 import type { EdgeGlow, Glowing, OwnLight } from "./css-near.ts";
 import type { Shine } from "./css-texture.ts";
 import { hasComponents } from "./has-components.ts";
@@ -34,6 +34,7 @@ import {
 } from "./material.ts";
 import type { Quality } from "./quality.ts";
 import type { FrameStats, Renderer } from "./renderer.ts";
+import { insideOf, scaleOf } from "./scroll-box.ts";
 import { lampPool, lightPoint, POOL_SHARE, pointShadow } from "./shadow.ts";
 import type { BounceSettings } from "./shadow-pass.ts";
 import { METAL_FACE } from "./texture-names.ts";
@@ -269,6 +270,8 @@ export interface LampView {
    * default): the bars' gradients start that far out (roadmap 25.1).
    */
   margin?: number;
+  /** How far it is night, 0..1 (lampShadow). */
+  night?: number;
 }
 
 /**
@@ -331,6 +334,8 @@ export interface LampBox {
   opacity: number;
   /** Its corner radius in px (the top-left one), 0 or absent for square. */
   radius?: number;
+  /** All four, if they aren't alike: from the top left, clockwise. */
+  radii?: readonly number[] | undefined;
   /** Coloured glass: its shadow's tint (glassShade); `opacity` is then max(b). */
   tint?: GlassTint | null;
   /** Px of its edge that are round (data-bevel). */
@@ -432,10 +437,13 @@ export function lampShadow(
     const extended = stretchedLayers(l, box, view);
     if (extended) {
       const rgb = shadowRgb(l.shadowColor, box.tint);
+      // (Its layers lie over each other: as much darker as the first of them.)
+      const most = extended.layers[0]?.alpha ?? 0;
+      const dark = most > 0 ? nightShadow(most, l, box, lights, pointer, view) / most : 1;
       let mx = 0;
       let my = 0;
       for (const layer of extended.layers) {
-        const a = round(layer.alpha * 100) / 100;
+        const a = round(Math.min(layer.alpha * dark, 0.999) * 100) / 100;
         mx += layer.dx / extended.layers.length;
         my += layer.dy / extended.layers.length;
         if (a <= 0 || cutIn) continue;
@@ -447,7 +455,7 @@ export function lampShadow(
       const [first] = extended.layers;
       if (cutIn && first && first.alpha >= 0.005)
         layers.push(
-          `inset ${round(mx)}px ${round(my)}px ${round(first.sigma * BLUR_PER_SIGMA)}px ${round(-first.spread)}px rgb(${rgb} / ${round(first.alpha * 100) / 100})`,
+          `inset ${round(mx)}px ${round(my)}px ${round(first.sigma * BLUR_PER_SIGMA)}px ${round(-first.spread)}px rgb(${rgb} / ${round(Math.min(first.alpha * dark, 0.999) * 100) / 100})`,
         );
       const side = cutIn ? -1 : 1;
       const edge = edgeLight(side * mx, side * my, shows * l.strength * extended.reach, l.color);
@@ -480,7 +488,9 @@ export function lampShadow(
         ? beams.beamReach(l, box.cx, box.cy)
         : falloff(Math.hypot(box.cx - at[0], box.cy - at[1]), l.radius);
     if (l.type === "spot") reach *= spotReach(l, box.cx, box.cy, box.receiverZ);
-    const alpha = round(Math.min(l.strength * box.opacity * reach, 1) * 100) / 100;
+    const alpha = a3(
+      nightShadow(Math.min(l.strength * box.opacity * reach, 1), l, box, lights, pointer, view),
+    );
     if (alpha <= 0) continue;
     const spread = Math.max(Math.min(cast.halfW - box.halfW, cast.halfH - box.halfH), 0);
     const side = cutIn ? -1 : 1;
@@ -500,6 +510,47 @@ export function lampShadow(
   }
   layers.push(...edges);
   return layers.length ? layers.join(", ") : NO_SHADOW;
+}
+
+/**
+ * How dark a lamp's shadow is by night, where by day it is `day` (0..1). At night
+ * the lamps are what lights the room, so what one of them doesn't reach is as dark
+ * as the room without it (nightShade in night.wgsl):
+ *   1 − room(E − e) / room(E),   room(E) = floor + (1 − floor)(1 − e^(−2E)),
+ * E all the light at the element, e this lamp's, and the floor what our night leaves.
+ */
+function nightShadow(
+  day: number,
+  of: Light,
+  { cx, cy, opacity }: LampBox,
+  lights: readonly Light[],
+  pointer: readonly [number, number] | null,
+  view: LampView | null,
+): number {
+  const night = Math.min(view?.night ?? 0, 1);
+  if (!(night > 0)) return day;
+  let [all, own] = [0, 0];
+  for (const l of lights) {
+    let e = l.type === "ambient" ? l.strength * NIGHT_SKY : l.intensity;
+    if (isLamp(l)) {
+      e *= landing(l, cx, cy, pointer, view);
+      // (Within its radius it falls off by the inverse square as well.)
+      if (l.radius > 0 && l.type !== "beam")
+        e *= landing(
+          // (Not the cone of a spotlight twice.)
+          l.type === "spot" ? ({ ...l, type: "point", radius: 0 } as Light) : { ...l, radius: 0 },
+          cx,
+          cy,
+          pointer,
+          view,
+        );
+    }
+    all += e;
+    if (l === of) own = e;
+  }
+  const room = (e: number) => 1 - CSS_NIGHT_DARK * Math.exp(-NIGHT_GAIN * e);
+  const share = 1 - room(all - own) / room(all);
+  return day * (1 - night) + share * opacity * night;
 }
 
 const LAYER = /(^|, )(inset )?(-?[\d.]+)px (-?[\d.]+)px( [\d.]+px)?( -?[\d.]+px)?/g;
@@ -1376,16 +1427,20 @@ export interface ViewRect {
   h: number;
   blur?: number;
   radius?: number;
+  /** Each corner by itself, if they aren't alike: from the top left, clockwise. */
+  radii?: readonly number[] | undefined;
   /** How much of it counts, 0..1 (all by default). */
   share?: number;
   /** Turned about its middle, radians clockwise. */
   turn?: number;
   /** Only what is in here of it: a list cuts it. */
   clip?: Window4 | undefined;
+  /** Without this, px from its corner: a shadow without what casts it. */
+  less?: { x: number; y: number; w: number; h: number; radius: number; blur: number };
 }
 
 /** Left, top, right and bottom. */
-type Window4 = readonly [number, number, number, number];
+export type Window4 = readonly [number, number, number, number];
 
 interface MaskLayer {
   image: string;
@@ -1403,13 +1458,51 @@ const FULL_MASK: MaskLayer = {
 /**
  * The mask declarations for a list of layers, top to bottom. mask-composite
  * works from the bottom up, each layer onto the result below it: the layer
- * at index `subtract` takes away what lies below it, every other one adds.
+ * at an index of `subtract` is what is left of it by those below, every other one adds.
  */
-function maskLayers(layers: readonly MaskLayer[], subtract: number): string {
+function maskLayers(layers: readonly MaskLayer[], ...subtract: number[]): string {
   const list = (k: keyof MaskLayer) => layers.map((l) => l[k]).join(", ");
-  const ops = layers.map((_, i) => (i === subtract ? "subtract" : "add")).join(", ");
+  const ops = layers.map((_, i) => (subtract.includes(i) ? "subtract" : "add")).join(", ");
   return ` mask-image: ${list("image")}; mask-position: ${list("position")}; mask-size: ${list("size")}; mask-repeat: no-repeat; mask-composite: ${ops};`;
 }
+
+/**
+ * A mask from lists of rectangles, the first on top, each taken away from the
+ * next or added to it in turn: A over (all but B), over (all but C)…
+ */
+function maskInTurn(first: readonly MaskLayer[], ...rest: (readonly ViewRect[])[]): string {
+  const layers = [...first];
+  const full: number[] = [];
+  for (const rects of rest) {
+    full.push(layers.length);
+    layers.push(FULL_MASK, ...rects.map(maskRect));
+  }
+  return maskLayers(layers, ...full);
+}
+
+/** The outline of a box, each corner with a radius of its own (made smaller alike if they don't fit). */
+export function boxPath(b: import("./css-bars.ts").Bar): string {
+  const at = (i: number) => b.radii[i] ?? 0;
+  const across = Math.max(at(0) + at(1), at(2) + at(3)) / (b.w || 1);
+  const down = Math.max(at(0) + at(3), at(1) + at(2)) / (b.h || 1);
+  const [tl, tr, br, bl] = [0, 1, 2, 3].map((i) =>
+    round(at(i) / Math.max(across, down, 1)),
+  ) as unknown as Window4;
+  const arc = (r: number, x: number, y: number) => (r ? `a${r} ${r} 0 0 1 ${x} ${y}` : "");
+  const [w, h] = [round(b.w), round(b.h)];
+  return `M${round(b.x + tl)} ${round(b.y)}h${round(w - tl - tr)}${arc(tr, tr, tr)}v${round(h - tr - br)}${arc(br, -br, br)}h${round(bl + br - w)}${arc(bl, -bl, -bl)}v${round(tl + bl - h)}${arc(tl, tl, -tl)}z`;
+}
+/** An element's corners, px, from the top left, clockwise. (corners.ts is in the other renderer's code.) */
+const cornersIn = (s: CSSStyleDeclaration, w: number, h: number): number[] =>
+  [
+    s.borderTopLeftRadius,
+    s.borderTopRightRadius,
+    s.borderBottomRightRadius,
+    s.borderBottomLeftRadius,
+  ].map((css) => {
+    const v = Number.parseFloat(css) || 0;
+    return css.split(" ")[0]?.endsWith("%") ? (v / 100) * Math.min(w, h) : v;
+  });
 
 /**
  * A mask layer for one rectangle: a hard square one is a solid gradient
@@ -1439,7 +1532,7 @@ function maskRect(r: ViewRect): MaskLayer {
   };
   const b = round(r.blur ?? 0);
   const rx = round(Math.min(Math.max(r.radius ?? 0, 0), r.w / 2, r.h / 2));
-  if (!(b > 0) && !(rx > 0) && !r.turn) {
+  if (!(b > 0) && !(rx > 0) && !r.turn && !r.radii && !r.less) {
     return {
       image: r.share ? `linear-gradient(rgb(0 0 0 / ${r.share}) 0 0)` : "linear-gradient(#000 0 0)",
       ...seen(r.x, r.y, r.w, r.h).place,
@@ -1459,13 +1552,37 @@ function maskRect(r: ViewRect): MaskLayer {
     b > 0
       ? `<filter id='b' x='-1' y='-1' width='3' height='3'><feGaussianBlur stdDeviation='${b}'/></filter>`
       : "";
+  const shape = r.radii
+    ? `<path d='${boxPath({ x: padX, y: padY, w: r.w, h: r.h, radii: r.radii })}'`
+    : `<rect x='${round(padX)}' y='${round(padY)}' width='${round(r.w)}' height='${round(r.h)}'${rx > 0 ? ` rx='${rx}'` : ""}`;
   const part = seen(r.x - padX, r.y - padY, w, h);
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' ${part.svg}>${filter}<rect x='${round(padX)}' y='${round(padY)}' width='${round(r.w)}' height='${round(r.h)}'${rx > 0 ? ` rx='${rx}'` : ""}${r.share ? ` opacity='${r.share}'` : ""}${turned}${b > 0 ? " filter='url(%23b)'" : ""}/></svg>`;
+  const { less } = r;
+  if (less) {
+    const soft = (of: number, id: string) =>
+      of > 0
+        ? `<filter id='${id}' x='-1' y='-1' width='3' height='3'><feGaussianBlur stdDeviation='${round(of)}'/></filter>`
+        : "";
+    const box = (x: number, y: number, q: typeof less) =>
+      `<rect x='${round(x)}' y='${round(y)}' width='${round(q.w)}' height='${round(q.h)}' rx='${round(Math.max(Math.min(q.radius, q.w / 2, q.h / 2), 0))}'`;
+    const own = box(padX, padY, { ...less, w: r.w, h: r.h, radius: rx });
+    const out = box(padX + less.x, padY + less.y, less);
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' ${part.svg}>${soft(b, "b")}${soft(less.blur, "c")}<mask id='m' maskUnits='userSpaceOnUse' x='0' y='0' width='${w}' height='${h}'><rect width='${w}' height='${h}' fill='white'/>${out}${less.blur > 0 ? " filter='url(%23c)'" : ""}/></mask><g mask='url(%23m)'${r.share ? ` opacity='${r.share}'` : ""}>${own}${b > 0 ? " filter='url(%23b)'" : ""}/></g></svg>`;
+    return { image: `url("data:image/svg+xml,${svg}")`, ...part.place };
+  }
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' ${part.svg}>${filter}${shape}${r.share ? ` opacity='${r.share}'` : ""}${turned}${b > 0 ? " filter='url(%23b)'" : ""}/></svg>`;
   return {
     image: `url("data:image/svg+xml,${svg}")`,
     ...part.place,
   };
 }
+
+/** What a layer lacks: `cuts` without `keeps`, and `inner`, all of it without `over`. */
+const maskOf = (
+  cuts: readonly ViewRect[],
+  keeps: readonly ViewRect[] = [],
+  inner: readonly ViewRect[] = [],
+  over: readonly ViewRect[] = [],
+) => maskInTurn([], over, inner, keeps, cuts);
 
 /**
  * A computed border radius ("18px", "50%", or "18px 10px" for an ellipse)
@@ -1615,6 +1732,7 @@ export function tintCuts(
       h: 2 * hh,
       blur: sigma,
       radius: (box.radius ?? 0) + spread,
+      ...(box.radii && { radii: box.radii.map((r) => (r ? r + spread : 0)) }),
       ...(share < 0.95 && { share: a3(share) }),
       clip: clipIn(box, origin),
       ...(box.turn && { turn: box.turn }),
@@ -1696,6 +1814,7 @@ export function tintCuts(
       w: 2 * b.halfW,
       h: 2 * b.halfH,
       radius: b.radius ?? 0,
+      radii: b.radii,
       ...(b.turn && { turn: b.turn }),
       clip: clipIn(b, origin),
     })),
@@ -1724,6 +1843,16 @@ export function sharesOf(spreads: readonly PoolShape["spread"][]): number[] {
   });
 }
 
+/** What a tint layer hasn't: see its mask. */
+interface Holes {
+  cuts: readonly ViewRect[];
+  keeps: readonly ViewRect[];
+  /** Shadows on what is kept. */
+  inner?: readonly ViewRect[];
+  /** What lies over all of them. */
+  over?: readonly ViewRect[];
+}
+
 /** A colour ("r g b"), or one that moves, at an alpha of `a`. */
 const shade = (rgb: string, a: number, moves: LiveLight["live"]) =>
   moves ? moves.shade(a) : `rgb(${rgb} / ${a3(a)})`;
@@ -1733,7 +1862,7 @@ export function tintLayer(
   night: number,
   view: LampView,
   pointer: { x: number; y: number } | null,
-  holes: { cuts: readonly ViewRect[]; keeps: readonly ViewRect[] } = { cuts: [], keeps: [] },
+  holes: Holes = { cuts: [], keeps: [] },
   frame?: FixedFrame,
   dark = 0,
 ): string {
@@ -1759,7 +1888,9 @@ export function tintLayer(
       const share = shares[i] ?? 1;
       const saturation = saturationOf(p);
       const chroma = [r, g, b].map((c) => round((c / peak) * 255)).join(" ");
-      const k = CSS_TINT_GAIN * p.intensity * saturation;
+      // (On a dark page what the night adds is in the light's colour already, and
+      // the day's veil goes, as in hue.wgsl. A light one has its colour from here.)
+      const k = CSS_TINT_GAIN * p.intensity * saturation * (1 - n * Math.min(dark, 1));
       out.unshift(
         p.make((e) => {
           const r = 1 - Math.exp(-NIGHT_GAIN * p.intensity * e);
@@ -1806,13 +1937,14 @@ export function tintLayer(
   // full layer, then the cuts. mask-composite works from the bottom up, each
   // layer onto the result below it: the cuts add into their union, the full
   // layer subtracts it (full minus the shadows), and each kept box adds back
-  // its caster's face.
-  const mask = holes.cuts.length
-    ? maskLayers(
-        [...holes.keeps.map(maskRect), FULL_MASK, ...holes.cuts.map(maskRect)],
-        holes.keeps.length,
-      )
-    : "";
+  // its caster's face. Out of those faces the shadows on them are taken, and over
+  // it all is what lies over them.
+  const { cuts, keeps, inner = [], over = [] } = holes;
+  const mask = inner.length
+    ? maskInTurn(over.map(maskRect), inner, keeps, cuts)
+    : cuts.length
+      ? maskInTurn([...over, ...keeps].map(maskRect), cuts)
+      : "";
   return `[data-penumbra-tint] { position: fixed; inset: 0; pointer-events: none; z-index: 2147483646;${paintLayers(images)}${mask} }${frame && fixed.length ? fixedPart("[data-penumbra-tint]", frame, paintLayers(fixed)) : ""}`;
 }
 
@@ -1917,10 +2049,16 @@ export interface CssRendererOptions {
 
 /** Further than this from what its list shows, an element's shadow isn't in there, px. */
 const FAR = 100;
-/** What an animation without an end has to change for its element to move. */
-const MOVERS = ["transform", "translate", "rotate", "scale", "left", "top", "right", "bottom"];
+/** What an animation has to change for its element to move. */
+const MOVERS = ["transform", "translate", "rotate", "scale", "offsetDistance"].concat(
+  "left",
+  "top",
+  "right",
+  "bottom",
+  "inset",
+);
 /** What of an element moves those after it, as it changes. */
-const LAYS_OUT = /height|width|margin|padding|grid|gap|flex/;
+const LAYS_OUT = /height|width|margin|padding|grid|gap|flex/i;
 /** The rest between two looks at one, as often as long as a look takes. */
 const ENDLESS_REST = 12;
 /** What tells of an element that is on its way. */
@@ -1929,8 +2067,16 @@ const MOVES = ["transitionrun", "animationstart", "transitionend", "animationend
   "animationcancel",
 );
 
+/** What a script may answer with an animation. */
+const INPUTS = ["pointerover", "pointerout", "pointerdown", "pointerup", "click", "keydown"].concat(
+  "toggle",
+);
+const INPUT = { passive: true, capture: true };
+
 /** For css-near.ts. */
 const TOOLS = { lampShadow, landing };
+/** For css-inner.ts. */
+const INNER = { landing, isLamp, sigmas: BLUR_PER_SIGMA, most: TINT_CUTS_MAX };
 
 /** Elements that are lights. */
 const LAMPS = "[data-light], [data-backlight], [data-light-hover]";
@@ -2081,6 +2227,13 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   let coversLoading = false;
   let coversTimer: ReturnType<typeof setTimeout> | undefined;
   let lyingOver: ViewRect[] = []; // document px
+  // What stays while the page scrolls, over them (css-bars.ts).
+  let bars: readonly HTMLElement[] = [];
+  let patches: ReturnType<typeof import("./css-bars.ts").createCssBars> | null = null;
+  /** Something lit is in a dialog: when the page scrolls under it, it is elsewhere on it. */
+  let riding = false;
+  let innerCuts: typeof import("./css-inner.ts").innerCuts | null = null;
+  const inBar = (el: Element) => bars.some((bar) => bar.contains(el));
   const loadCovers = () => {
     if (coversLoading) return;
     coversLoading = true;
@@ -2088,10 +2241,17 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       (m) => {
         if (!alive) return;
         covers = m.createCssCovers(root, anchor.box);
-        shifted();
+        innerCuts = m.innerCuts;
+        patches = m.createCssBars(boxPath, (el, w, h) => cornersIn(getComputedStyle(el), w, h));
+        lookAgain();
       },
       (error: unknown) => console.warn("penumbra: what covers lit elements is lit too", error),
     );
+  };
+  /** Where what covers lit elements is, by now. */
+  const lookAgain = () => {
+    shifted();
+    if (cutOut.length) paintOutlines();
   };
   const readBright = () => {
     brightAt ??= [...glowing].slice(0, 24).flatMap((el) => {
@@ -2152,13 +2312,15 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     const holes = pageDark
       ? lit
           // (Not letters and icons: around those it was dark in a rectangle.)
-          .filter((e) => e.receiverZ === 0 && e.box && !e.el.dataset.depthShape)
+          // (Nor what stays with the screen: it leaves its hole behind.)
+          .filter((e) => e.receiverZ === 0 && e.box && !e.el.dataset.depthShape && !inBar(e.el))
           .map(({ box }) => ({
             x: (box?.cx ?? 0) - (box?.halfW ?? 0) - view.scrollX,
             y: (box?.cy ?? 0) - (box?.halfH ?? 0) - view.scrollY,
             w: 2 * (box?.halfW ?? 0),
             h: 2 * (box?.halfH ?? 0),
             radius: box?.radius ?? 0,
+            radii: box?.radii,
             ...(box?.turn && { turn: box.turn }),
             clip: box ? clipIn(box, { x: view.scrollX, y: view.scrollY }) : undefined,
           }))
@@ -2176,7 +2338,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       ? tintCuts(
           // (Not letters, icons and frames: their shadow is none of a box, and
           // the light was gone from a rectangle behind a word.)
-          lit.flatMap((e) => (e.box && !e.el.dataset.depthShape ? [e.box] : [])),
+          lit.flatMap((e) => (e.box && !e.el.dataset.depthShape && !inBar(e.el) ? [e.box] : [])),
           lamps?.own.length ? [...lights, ...lamps.own.map((o) => o.light)] : lights,
           pointer ? [pointer.x + page.scrollX, pointer.y + page.scrollY] : null,
           page,
@@ -2189,15 +2351,51 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     for (const { x, y, ...face } of lamps?.faces ?? [])
       cuts.cuts.push({ ...face, x: x - area.x, y: y - area.y });
     // What lies over them without being lit is lit as the page is.
-    if (cuts.cuts.length || holes.length) loadCovers();
-    const over = lyingOver.map((r) => ({ ...r, x: r.x - area.x, y: r.y - area.y }));
-    cuts.keeps.push(...over);
+    // What glows stays bright (with WebGPU neither the night nor the shade
+    // dims it).
+    const bright = readBright().map((r) => ({
+      ...r,
+      x: r.x - view.scrollX,
+      y: r.y - view.scrollY,
+    }));
+    if (cuts.cuts.length || holes.length || bright.length) loadCovers();
+    const lying = lyingOver.map((r) => ({ ...r, x: r.x - area.x, y: r.y - area.y }));
+    // The shadows on a card, and the walls of a field: the light that night adds lies over them.
+    const faces = new Map(lit.map((e) => [e.el, e.box]));
+    const parents = new Set(lit.map((e) => e.el.parentElement?.closest("[data-depth]")));
+    const deep = night * pageDark > 0.2 && lampsOn;
+    if (deep) loadCovers();
+    const deeper =
+      deep && innerCuts
+        ? innerCuts(
+            INNER,
+            lit.flatMap(({ el, box }) => {
+              if (!box || el.dataset.depthShape || inBar(el)) return [];
+              const up = box.receiverZ
+                ? el.parentElement?.closest<HTMLElement>("[data-depth]")
+                : null;
+              const f = up && faces.get(up);
+              if (up && (!f || f.turn)) return [];
+              const on: Window4 | undefined = f
+                ? [f.cx - f.halfW, f.cy - f.halfH, f.cx + f.halfW, f.cy + f.halfH]
+                : undefined;
+              const { material, light } = el.dataset;
+              const face = !parents.has(el) && material !== "emissive" && light === undefined;
+              return [{ box, on, face }];
+            }),
+            lights,
+            page,
+            area,
+          )
+        : { cuts: [], faces: [] };
+    const inner = deeper.cuts;
+    const over = [...lying, ...deeper.faces];
     // In parts, where a list that scrolls has the most of them. (Not with a light
     // that goes with the screen: its fixed part has the mask of the whole layer.
     // Nor pictures of beams, or colours that move, which are the layer's.)
     const parts = tinted.some((l) => fixedToView(l) || l.colors || /beam|spot/.test(l.type))
       ? []
-      : partsBy([...holes, ...cuts.cuts], w, h, devicePixelRatio);
+      : partsBy([...holes, ...cuts.cuts, ...inner], w, h, devicePixelRatio);
     /** A layer's rule, or one for its element and one for each part. */
     const inParts = (
       el: HTMLElement,
@@ -2227,25 +2425,59 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
         ),
       ].join("\n");
     };
-    const tint = inParts(tintLayerEl, cuts.cuts.length > 0, (of, view) =>
+    const tint = inParts(tintLayerEl, cuts.cuts.length + inner.length > 0, (of, view) =>
       tintLayer(
         tinted,
         night,
         view,
         null,
-        { cuts: of(cuts.cuts), keeps: of(cuts.keeps) },
+        { cuts: of(cuts.cuts), keeps: of(cuts.keeps), inner: of(inner), over: of(over) },
         frame,
         pageDark,
       ),
     );
-    // What glows stays bright (with WebGPU neither the night nor the shade
-    // dims it).
-    const bright = readBright().map((r) => ({
-      ...r,
-      x: r.x - view.scrollX,
-      y: r.y - view.scrollY,
-    }));
     const place = `position: absolute; left: ${round(area.x - anchor.left)}px; top: ${round(area.y)}px; width: ${round(w)}px; height: ${round(h)}px;`;
+    /** For what stays over the cut-outs: each layer that has some, whole. */
+    const patchRules = () => {
+      const cut: import("./css-bars.ts").Cut[] = [];
+      const add = (
+        name: string,
+        rule: string,
+        adds: boolean,
+        cuts: readonly ViewRect[],
+        ...rest: (readonly ViewRect[])[]
+      ) => {
+        const of = anchor.box.querySelector<HTMLElement>(`[data-penumbra-layer="${name}"]`);
+        if (of && rule && cuts.length + (rest[1]?.length ?? 0))
+          cut.push({
+            of,
+            whole: anchorRule(rule, "position: absolute; inset: 0;"),
+            mask: maskOf(cuts, ...rest),
+            adds,
+          });
+      };
+      // (What glows on a bar itself stays bright.)
+      const others = bright.filter((r) => !inBar(r.el));
+      const adds = pageDark > 0;
+      add(
+        "pool",
+        poolLayer(lights, night, view, null, pageDark, [], frame),
+        adds,
+        adds ? holes : others,
+        adds ? over : [],
+      );
+      add(
+        "tint",
+        tintLayer(tinted, night, view, null, undefined, frame, pageDark),
+        pageDark > 0.5,
+        cuts.cuts,
+        cuts.keeps,
+        inner,
+        over,
+      );
+      add("night", nightLayer(all, night, view, null, frame), false, others);
+      return patches?.rules(cut, place, Math.round(options.zIndex ?? 2147483647), area) ?? "";
+    };
     const text = [
       nightLayer(all, night, view, null, frame, bright),
       inParts(poolLayerEl, holes.length > 0, (of, view) =>
@@ -2256,10 +2488,14 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     ]
       .filter(Boolean)
       .map((rule) => anchorRule(rule, place, options.zIndex))
+      .concat(patches && bars.length ? patchRules() : [])
       .join("\n");
+    if (!bars.length) patches?.rules([], "", 0);
     if (nightStyle.textContent !== text) nightStyle.textContent = text;
-    if (live) live.playLive(tintLayerEl, tint);
-    else if (tinted.some((l) => l.colors)) loadLive();
+    if (live) {
+      live.playLive(tintLayerEl, tint);
+      for (const patch of patches?.over(tintLayerEl) ?? []) live.playLive(patch, tint);
+    } else if (tinted.some((l) => l.colors)) loadLive();
     if (text && !nightStyle.isConnected) document.head.append(nightStyle);
     const patterned = lights.some(hasPattern);
     if (patterns)
@@ -2444,7 +2680,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   let outlinesLoading = false;
   let cutOut: Lit[] = [];
   const paintOutlines = () => {
-    if (outlines) outlines.paint(cutOut, lights);
+    if (cutOut.length) loadCovers();
+    if (outlines) outlines.paint(cutOut, lights, covers?.over);
     else if (!outlinesLoading && cutOut.length) {
       outlinesLoading = true;
       import("./css-outline.ts").then(
@@ -2485,7 +2722,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     tracking = lampsOn || !!halos || lights.some((l) => l.type === "directional" && tints(l));
     if (tracking && !was) {
       measure();
-      findEndless();
+      findMoving();
     }
     return was;
   };
@@ -2512,32 +2749,31 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   /** Where each element was when it was painted last, and what lay over them. */
   const painted = new WeakMap<Element, LampBox | null>();
   let paintedOver = "[]";
+  let paintedBars: readonly HTMLElement[] = [];
   const measure = () => {
     moved = nearMoved = true;
     const x = window.scrollX;
     const y = window.scrollY;
     const rects = lit.map((e) => e.shown.getBoundingClientRect()); // reads, then no writes
-    // Corner radii (a style read): the cut-outs follow rounded corners.
-    const radii = lit.map((e) => getComputedStyle(e.shown).borderTopLeftRadius);
     const shows = new Map<Element, readonly number[]>();
     const windowOf = (c: Element) => {
       let w = shows.get(c);
       if (!w) {
-        const r = c.getBoundingClientRect();
-        const k = zoomOf(c); // (the first is in px of the screen, the rest aren't)
-        const [left, top] = [r.left + c.clientLeft * k + x, r.top + c.clientTop * k + y];
-        const [wide, high] = [c.clientWidth * k, c.clientHeight * k];
-        // (0 for an inline one, which doesn't clip.)
-        w =
-          wide || high
-            ? [left, top, left + wide, top + high]
-            : [-Infinity, -Infinity, Infinity, Infinity];
+        const inside = insideOf(c, c.getBoundingClientRect());
+        w = inside
+          ? inside.map((v, side) => v + (side % 2 ? y : x))
+          : [-Infinity, -Infinity, Infinity, Infinity];
         shows.set(c, w);
       }
       return w;
     };
     lit.forEach((e, i) => {
       const r = rects[i];
+      const k = (r && !e.turn && scaleOf(e.shown, r)[0]) || 1;
+      // (A style read: the cut-outs follow rounded corners.)
+      const radii = r
+        ? cornersIn(getComputedStyle(e.shown), r.width / k, r.height / k).map((v) => v * k)
+        : [];
       const all = e.clippers.map(windowOf);
       const side = (k: number, most: "max" | "min") =>
         Math[most](...all.map((w) => w[k] as number));
@@ -2553,7 +2789,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       e.box =
         r && !out
           ? {
-              radius: cornerRadius(radii[i] ?? "", r.width, r.height),
+              radius: Math.min(radii[0] ?? 0, r.width / 2, r.height / 2),
+              ...(new Set(radii).size > 1 && { radii }),
               cx: r.left + r.width / 2 + x,
               cy: r.top + r.height / 2 + y,
               // (What is measured of a turned one is the upright box around it.)
@@ -2571,6 +2808,9 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
             }
           : null;
     });
+    bars = covers?.bars(lit) ?? [];
+    patches?.set(bars);
+    riding = !!covers?.rides(lit);
     lyingOver = (covers?.boxes(lit) ?? []).map((r) => ({
       ...r,
       radius: cornerRadius(r.radius, r.w, r.h),
@@ -2585,7 +2825,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     frame = 0;
     if (!alive) return;
     const t0 = performance.now();
-    const view = viewNow();
+    const view: LampView = { ...viewNow(), night };
+    patches?.place();
     // Not for a scroll alone, unless a light goes with the screen.
     const again = moved || !!shining?.changing || lights.some(fixedToView);
     if (nearMoved) shining = null;
@@ -2604,6 +2845,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     if (again) {
       for (const e of lit) painted.set(e.el, e.box);
       paintedOver = JSON.stringify(lyingOver);
+      paintedBars = bars;
     }
     const at = pointer ? ([pointer.x + view.scrollX, pointer.y + view.scrollY] as const) : null;
     // (What glows is on the page as its neighbours are: not again for a scroll.)
@@ -2692,10 +2934,12 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   // shadow and its place in the layers go with it. (What is measured, and at
   // most once a frame.)
   let shifting = 0;
+  /** Whether where things are matters to the layers: by a lamp, and to a night with something that glows. */
+  const follows = () => tracking || (night > 0 && glowing.size > 0);
   /** Those with another style or class, which may be turned by it. */
   const restyledNow = new Set<Element>();
   const shifted = (turned = false) => {
-    if (!(tracking || turned) || shifting) return;
+    if (!(follows() || turned) || shifting) return;
     shifting = requestAnimationFrame(() => {
       shifting = 0;
       const start = performance.now();
@@ -2704,7 +2948,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       for (const el of restyledNow)
         if (!turning.has(el)) some = turnTo(el, turnedAt.get(el) ?? 0) || some;
       restyledNow.clear();
-      if (!tracking) {
+      if (!follows()) {
         if (some) relayout();
         return;
       }
@@ -2722,12 +2966,17 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
           `${a.clip}` === `${b.clip}`);
       if (
         lit.some((e) => !same(painted.get(e.el), e.box)) ||
-        paintedOver !== JSON.stringify(lyingOver)
+        paintedOver !== JSON.stringify(lyingOver) ||
+        paintedBars.length !== bars.length ||
+        paintedBars.some((el, i) => el !== bars[i])
       ) {
         brightAt = null;
         cancelAnimationFrame(frame); // (the one that was asked for: this is it)
         paint();
-      } else [moved, nearMoved] = before;
+      } else {
+        [moved, nearMoved] = before;
+        patches?.place(); // (a header that slides away moves nothing lit)
+      }
       for (const el of moving)
         if (!el.isConnected || !el.getAnimations().some(isPassing)) moving.delete(el);
       for (const el of endless)
@@ -2759,13 +3008,55 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   const isEndless = (a: Animation) =>
     a.effect?.getComputedTiming().endTime === Number.POSITIVE_INFINITY &&
     !!(a.effect as KeyframeEffect).getKeyframes?.().some((k) => MOVERS.some((p) => p in k));
-  const findEndless = () => {
-    if (!tracking) return;
+  const changes = (a: Animation, test: (property: string) => boolean) =>
+    !!(a.effect as Partial<KeyframeEffect> | null)
+      ?.getKeyframes?.()
+      .some((k) => Object.keys(k).some(test));
+  /** Looked at, and nothing to us: what they run on holds nothing lit, or stays where it is. */
+  let idle = new WeakSet<Animation>();
+  // What runs by now, said or not: of `element.animate()` there is no event.
+  const findMoving = () => {
+    if (!lit.length) return;
+    let some = false;
     for (const a of document.getAnimations()) {
       const el = (a.effect as KeyframeEffect | null)?.target;
-      if (el && !endless.has(el) && isEndless(a) && holdsLit(el)) endless.add(el);
+      if (
+        !el ||
+        idle.has(a) ||
+        (a.effect as KeyframeEffect).pseudoElement ||
+        moving.has(el) ||
+        endless.has(el) ||
+        !isRunning(a)
+      )
+        continue;
+      const lays = changes(a, (p) => LAYS_OUT.test(p));
+      // (A bar that loads for ever, by its width, moves nothing.)
+      const ours = holdsLit(el) || bars.some((bar) => el.contains(bar));
+      if (isEndless(a) ? !ours : !(lays || (ours && changes(a, (p) => MOVERS.includes(p))))) {
+        idle.add(a);
+        continue;
+      }
+      startTurning(el);
+      if (!follows()) continue;
+      if (isEndless(a)) endless.add(el);
+      else if (isPassing(a)) moving.add(el);
+      else continue;
+      some = true;
     }
-    if (endless.size) shifted();
+    if (some) shifted();
+  };
+  // Asked for a moment after what may have started one: by then the frame's own
+  // work is done, and the answer costs no styles of its own (as in follow.ts).
+  let lookTimer: ReturnType<typeof setTimeout> | undefined;
+  const lookSoon = () => {
+    lookTimer ??= setTimeout(() => {
+      requestAnimationFrame(() => {
+        lookTimer = setTimeout(() => {
+          lookTimer = undefined;
+          if (alive) findMoving();
+        });
+      });
+    }, 30);
   };
   /** Through the shadow roots of web components too. */
   const holds = (outer: Node, el: Element) =>
@@ -2777,15 +3068,20 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     );
     if (!at.length) return;
     for (const el of at) if (holdsLit(el)) restyledNow.add(el);
-    if (records.some((r) => r.attributeName === "class")) covers?.restack();
+    if (records.some((r) => r.attributeName !== "style")) {
+      covers?.restack();
+      if (cutOut.length) paintOutlines(); // (under a menu that has opened)
+    }
+    lookSoon();
     shifted(restyledNow.size > 0);
   });
   restyled.observe(document.documentElement, {
     subtree: true,
-    attributeFilter: ["style", "class"],
+    attributeFilter: ["style", "class", "hidden", "open"],
   });
   const onInnerScroll = ({ target }: Event) => {
-    if (tracking && target !== document && holdsLit(target as Node)) shifted();
+    lookSoon(); // (what comes into view may slide in)
+    if (follows() && target !== document && holdsLit(target as Node)) shifted();
   };
   // A transition or an animation that ends some time: at each frame of it.
   const moving = new Set<Element>();
@@ -2793,31 +3089,35 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     if (!(target instanceof Element)) return;
     // (What is after something that opens is pushed along: a transition of its height.)
     if (
-      tracking &&
+      follows() &&
       !/end|cancel/.test(type) &&
       target
         .getAnimations()
         .some(
           (a) =>
             isPassing(a) &&
-            (LAYS_OUT.test((a as CSSTransition).transitionProperty ?? "") || holdsLit(target)),
+            (LAYS_OUT.test((a as CSSTransition).transitionProperty ?? "") ||
+              holdsLit(target) ||
+              bars.some((bar) => target.contains(bar))),
         )
     )
       moving.add(target);
-    if (type === "animationstart") findEndless();
+    if (type === "animationstart") findMoving();
     shifted();
   };
   for (const type of MOVES) document.addEventListener(type, onMove, { passive: true });
   document.addEventListener("scroll", onInnerScroll, { passive: true, capture: true });
-  // One that is paused under the pointer goes on without a word of it.
-  const onPointer = () => {
-    if (endless.size) shifted();
+  // One that is paused under the pointer goes on without a word of it, and what
+  // answers to a hand is often moved by `element.animate()`.
+  const onInput = (e: Event) => {
+    if (endless.size || e.type === "toggle") shifted(); // (a popover has opened)
+    lookSoon();
   };
-  for (const type of ["pointerover", "pointerout"])
-    document.addEventListener(type, onPointer, { passive: true });
+  for (const type of INPUTS) document.addEventListener(type, onInput, INPUT);
   // A cursor or a bar is fixed to the viewport: it lands elsewhere on the
   // page when it scrolls.
   const onScroll = () => {
+    if (riding) shifted();
     if (tracking || night > 0 || patterns) schedule();
   };
   const resizes = new ResizeObserver(relayout);
@@ -2864,6 +3164,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       ...root.querySelectorAll("[data-depth]"),
     ];
     const boxes = new Map<HTMLElement, HTMLElement>();
+    idle = new WeakSet();
     count = elements.length;
     const next = new Map<string, readonly [string, string]>();
     const nowGlowing = new Set<HTMLElement>();
@@ -3043,7 +3344,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     if (covers)
       coversTimer = setTimeout(() => {
         covers?.forget();
-        shifted();
+        lookAgain();
       }, 200);
   };
 
@@ -3078,6 +3379,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   };
   const observer = new MutationObserver(() => {
     scan();
+    lookSoon();
     findLights();
   });
   observer.observe(root, WATCHED);
@@ -3136,13 +3438,14 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     if (turning.size) turnFrame = requestAnimationFrame(turn);
     else scan(); // where it has come to, exactly
   };
-  const onTurn = ({ target }: Event) => {
+  const startTurning = (target: EventTarget | null) => {
     if (!(target instanceof Element) || turning.has(target)) return;
     if (!holdsLit(target) || !isTurning(target)) return;
     // (Its angle as it was when `lit` was read: before it began.)
     turning.set(target, turnedAt.get(target) ?? 0);
     turnFrame ||= requestAnimationFrame(turn);
   };
+  const onTurn = ({ target }: Event) => startTurning(target);
   for (const type of ["transitionrun", "animationstart"])
     document.addEventListener(type, onTurn, { passive: true });
   const themes = new MutationObserver(() => onTheme());
@@ -3204,8 +3507,11 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       write();
     },
     setNight(next) {
+      const same = night === next || !lampsOn;
       night = next;
-      writeNight();
+      if (same) return writeNight();
+      moved = true; // the lamps' shadows too, as dark as the room is by then
+      schedule();
     },
     setSlabs() {
       // Manual mode needs WebGPU: CSS can only light elements.
@@ -3227,6 +3533,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     refresh() {
       parts?.forget();
       scan();
+      findMoving();
     },
     destroy() {
       alive = false;
@@ -3249,8 +3556,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", onScroll);
       for (const type of MOVES) document.removeEventListener(type, onMove);
-      for (const type of ["pointerover", "pointerout"])
-        document.removeEventListener(type, onPointer);
+      for (const type of INPUTS) document.removeEventListener(type, onInput, INPUT);
+      clearTimeout(lookTimer);
       document.removeEventListener("scroll", onInnerScroll, { capture: true });
       cancelAnimationFrame(shifting);
       clearTimeout(coversTimer);

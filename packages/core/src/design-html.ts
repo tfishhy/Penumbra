@@ -220,7 +220,11 @@ export function parseHtml(source: string): HtmlDocument {
           j = e;
         }
       }
-      if (name && name !== "=" && !attrs.has(name)) attrs.set(name, decodeEntities(value));
+      const before = attrs.get(name);
+      if (name && name !== "=" && before === undefined) attrs.set(name, decodeEntities(value));
+      // Vue's `class` beside `:class` (and style): an element has both.
+      else if (name === "class" || name === "style")
+        attrs.set(name, `${before}${name === "class" ? " " : "; "}${decodeEntities(value)}`);
       attrEnd = j;
     }
 

@@ -69,6 +69,43 @@ describe("penumbra-light check, directions and move", () => {
     expect(r.stdout).toContain("3 file(s) checked, 2 finding(s)");
   });
 
+  it("reads the stylesheets a page links and a component imports", () => {
+    dir = mkdtempSync(join(tmpdir(), "penumbra-cli-"));
+    const app = join(dir, "app");
+    mkdirSync(join(app, "css"), { recursive: true });
+    const shadow = ".card { box-shadow: 0 4px 12px #0003 }";
+    writeFileSync(join(app, "css", "x.css"), shadow);
+    writeFileSync(join(app, "s.module.css"), `${shadow}\n.b { --lit-materal: gloss }`);
+    writeFileSync(join(dir, "outside.css"), shadow);
+    const page = (href: string) =>
+      `<link rel="stylesheet" href="${href}">\n<div class="card" data-depth="8"></div>`;
+    writeFileSync(join(app, "a.html"), page("css/x.css"));
+    writeFileSync(
+      join(app, "B.tsx"),
+      'import s from "./s.module.css";\nexport const B = () => <div className={s.card} data-depth={8} />;',
+    );
+    writeFileSync(join(app, "gone.html"), page("./gone.css"));
+    writeFileSync(join(app, "out.html"), page("../outside.css"));
+    const check = (file: string) => {
+      const r = spawnSync(process.execPath, [bin, "check", file, "--json"], {
+        cwd: app,
+        encoding: "utf8",
+      });
+      expect(r.stderr).toBe("");
+      return JSON.parse(r.stdout).map((f: { file: string; line: number; rule: string }) =>
+        [f.file, f.line, f.rule].join(" "),
+      );
+    };
+    expect(check("a.html")).toEqual(["a.html 2 class-shadow"]);
+    // What is wrong in the stylesheet itself has its name, once.
+    const both = ["B.tsx 2 class-shadow", "s.module.css 2 css-property"];
+    expect(check("B.tsx")).toEqual(both);
+    expect(check(".").sort()).toEqual([...both, "a.html 2 class-shadow"].sort());
+    // Not there, or not of this project.
+    expect(check("gone.html")).toEqual([]);
+    expect(check("out.html")).toEqual([]);
+  });
+
   it("lists the controls, and prints one", () => {
     dir = mkdtempSync(join(tmpdir(), "penumbra-cli-"));
     expect(exec(["control"]).stdout).toContain("switch");

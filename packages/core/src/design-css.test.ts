@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkBrief, parseBrief } from "./design-brief.ts";
-import { cssRules, lintCss, stylesAsMarkup, stylesIn } from "./design-css.ts";
+import { linkedStyles, lintCss, stylesAsMarkup, stylesIn } from "./design-css.ts";
+import { cssRules } from "./design-rules.ts";
 
 const rules = (css: string) => lintCss(css).map((f) => `${f.line} ${f.rule}`);
 
@@ -22,6 +23,29 @@ describe("cssRules", () => {
       ["background", 3],
     ]);
     expect(found[3]?.declarations).toEqual([{ name: "--lit-depth", value: "12", line: 7 }]);
+  });
+});
+
+describe("linkedStyles", () => {
+  it("lists the stylesheets beside a page, as it writes them", () => {
+    expect(
+      linkedStyles(`<link rel="stylesheet" href="./a.css?v=2"><link href=b.css rel="preload stylesheet">
+<link rel="stylesheet" href="https://x.com/c.css"><link rel="stylesheet" href="//x.com/c.css">
+<link rel="stylesheet" href="/root.css"><link rel="icon" href="d.css">
+<link rel="stylesheet" media="print" href="print.css"><link rel="alternate stylesheet" href="e.css">
+<!-- <link rel="stylesheet" href="old.css"> --><style src="../f.scss" scoped></style>`),
+    ).toEqual(["./a.css", "b.css", "../f.scss"]);
+    expect(
+      linkedStyles(`import "./a.css";
+import s from './b.module.css'
+import * as t from "../c.scss";
+import React, { useState } from "react";
+import { x } from "./x";
+import raw from "./raw.css?raw";
+import "bootstrap/dist/css/bootstrap.css";
+// import "./old.css";
+<script>import "./d.css";</script>`),
+    ).toEqual(["./a.css", "./b.module.css", "../c.scss", "./d.css"]);
   });
 });
 

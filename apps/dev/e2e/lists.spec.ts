@@ -229,3 +229,71 @@ for (const [what, query, body] of hidden)
     ])
       expect(Math.abs((a?.[2] ?? 0) - (b?.[2] ?? 0))).toBeLessThan(8);
   });
+
+// Roadmap 105.3: what a list shows was measured without the scale() it is under.
+test("a list scaled by a transform lights all of what it shows", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=sun&theme=light&haze=0");
+  await drawn(page, () =>
+    page.evaluate(() => {
+      document.body.innerHTML = `<style>body { margin: 0; background: #e8e8e8 }
+          section { position: absolute; left: 80px; top: 80px; width: 210px; height: 120px;
+            overflow: auto; transform-origin: 0 0 }
+          i { position: absolute; left: 130px; top: 40px; width: 60px; height: 50px; background: #fff }</style>
+        <section style="scale:2"><i data-depth="10"></i></section>
+        <section style="left:600px;scale:0.5"><i data-depth="10"></i>
+          <i data-depth="10" style="top:125px"></i><div style="height:300px"></div></section>`;
+    }),
+  );
+  await quiet(page);
+  const [under, beside, page0, hidden] = (
+    await samplePixels(page, [
+      [80 + 330, 80 + 183], // under the large one's lower edge
+      [80 + 383, 80 + 140], // and right of it
+      [80 + 60, 80 + 140],
+      [600 + 95, 80 + 66], // under the small list, where its second one would be
+    ])
+  ).map(([r]) => r) as [number, number, number, number];
+  test.info().annotations.push({
+    type: "scaled",
+    description: `${under}, ${beside}; page ${page0}, past the small list ${hidden}`,
+  });
+  expect(page0 - under).toBeGreaterThan(15);
+  expect(page0 - beside).toBeGreaterThan(5);
+  expect(Math.abs(page0 - hidden)).toBeLessThan(3);
+});
+
+// Roadmap 107.1: a row whose ends fade (a mask) had the shadows of what was gone there.
+for (const [name, overflow] of [
+  ["a row", "hidden"],
+  ["a wrapper that clips nothing itself", "visible"], // 107.4
+])
+  test(`what the mask of ${name} fades away takes its shadow along`, async ({ page }) => {
+    await waitForScene(page, "/lab.html?light=sun&theme=light&haze=0");
+    await drawn(page, () =>
+      page.evaluate((overflow) => {
+        document.body.innerHTML = `<style>body { margin: 0; background: #e8e8e8 }
+          section { position: absolute; left: 100px; top: 100px; width: 800px; height: 120px; overflow: ${overflow};
+            mask-image: linear-gradient(90deg, transparent, #000 40%, #000 60%, transparent) }
+          i { position: absolute; top: 30px; width: 60px; height: 50px; background: #fff }</style>
+        <section><i data-depth="10" style="left:0"></i><i data-depth="10" style="left:130px"></i>
+          <i data-depth="10" style="left:370px"></i></section>`;
+      }, overflow),
+    );
+    await quiet(page);
+    const [gone, half, whole, page0] = (
+      await samplePixels(page, [
+        [100 + 30, 184], // under each one's lower edge
+        [100 + 160, 184],
+        [100 + 400, 184],
+        [100 + 300, 184],
+      ])
+    ).map(([r]) => r) as [number, number, number, number];
+    test.info().annotations.push({
+      type: "shadows",
+      description: `${page0 - gone}, ${page0 - half}, ${page0 - whole}`,
+    });
+    expect(page0 - whole).toBeGreaterThan(20);
+    expect((page0 - gone) / (page0 - whole)).toBeLessThan(0.25);
+    expect((page0 - half) / (page0 - whole)).toBeGreaterThan(0.3);
+    expect((page0 - half) / (page0 - whole)).toBeLessThan(0.75);
+  });
