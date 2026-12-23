@@ -142,20 +142,21 @@ export function presetLights(name: PresetName, view: { width: number; height: nu
           )
           .concat([{ type: "ambient", strength: 0.3 }]),
       };
-    // A gradient that lives: four soft pools of colour over the page and the
-    // cards on it, each on its way through colours of its own, and drifting.
+    // First light over the sea: peach and gold above, water and sky below, each
+    // on its way to its neighbour. Four soft pools of colour over the page and the
+    // cards on it, drifting.
     case "aurora":
       return {
         lights: [
-          ...["#7a5cff", "#2fb8ff", "#ff4fa8", "#2fd8a8"].map(
+          ...["#f96", "#fc5", "#5cb", "#6be"].map(
             (color, i, all): LightInput => ({
               type: "point",
-              x: w * (i % 2 ? 0.88 : 0.15),
-              y: h * (i > 1 ? 0.92 : 0.08),
+              x: w * (i % 2 ? 0.9 : 0.1),
+              y: h * (i > 1 ? 0.9 : 0.1),
               height: 420,
               radius: w * 0.3 + h * 0.6,
               color,
-              colors: `${color}, ${all[(i + 1) % 4]}`,
+              colors: `${color}, ${all[i ^ 1]}`,
               colorsPeriod: 24,
               drift: w * 0.08,
               strength: 0.16,

@@ -244,11 +244,11 @@ The one card of several that matters. A light runs round its edge and over the p
 
 ## Box that is listening
 
-The place to type a question. Colours flow slowly round its edge and over the page beside it: it is awake, and waits.
+The place to type a question. Lamplight and leaf green go slowly round its edge and over the page beside it: it is awake, and waits.
 
 ```html
-<form class="ask" data-depth="12" data-light="#2fb8ff"
-  data-light-colors="#2fb8ff, #7a5cff, #ff6fa8, #7a5cff 16" data-glare="0.7 34">
+<form class="ask" data-depth="12" data-light="#ffb95e"
+  data-light-colors="#ffb95e, #d9c56a, #7fb87a, #d9c56a 20" data-glare="0.5 30">
   <label for="ask">Ask about your garden</label>
   <input id="ask" name="q" placeholder="Why are the leaves yellow?" autocomplete="off">
   <button type="submit" data-depth="4" data-depth-hover="8" data-depth-press="1">Ask</button>

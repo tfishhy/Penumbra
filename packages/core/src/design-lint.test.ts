@@ -235,6 +235,7 @@ describe("lint_depth rules", () => {
     expect(
       ids(`<penumbra-light type="point" colors="rainbow" colors-period="1"></penumbra-light>`),
     ).toEqual(["live-colours"]);
+    expect(ids(glow("#ff4fa8, #7a5cff 16"))).toEqual(["purple-glow"]);
     // As React, Vue and Svelte write them.
     const jsx = `<Depth z={8} light="red" lightChase={5}></Depth>`;
     expect(ids(readableMarkup(jsx + jsx))).toEqual(["chase-many"]);

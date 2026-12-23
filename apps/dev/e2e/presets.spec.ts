@@ -92,7 +92,7 @@ for (const renderer of ["", "&renderer=css"])
     const later = await samplePixels(page, corners);
     test.info().annotations.push({ type: "corners", description: `${first} / ${later}` });
     for (const [i, a] of first.entries()) {
-      for (const b of first.slice(i + 1)) expect(far(a, b)).toBeGreaterThan(6);
-      expect(far(a, later[i] as Rgb)).toBeGreaterThan(6);
+      for (const b of first.slice(i + 1)) expect(far(a, b)).toBeGreaterThan(4);
+      expect(far(a, later[i] as Rgb)).toBeGreaterThan(3); // each to its neighbour: calm
     }
   });

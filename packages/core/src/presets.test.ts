@@ -27,14 +27,14 @@ describe("lighting presets", () => {
     expect(sun.type).toBe("directional");
     if (sun.type === "directional") expect(sun.elevation).toBeLessThan(20);
   });
-  it("aurora is four soft lamps that drift, each going to the next one's colour", () => {
+  it("aurora is four soft lamps that drift, each going to its neighbour's colour", () => {
     const { theme, lights } = presetLights("aurora", view);
     expect(theme).toBeUndefined(); // for a page of either kind
     const lamps = lights.filter((l) => l.type === "point");
     expect(lamps).toHaveLength(4);
     for (const [i, lamp] of lamps.entries()) {
       expect(lamp.drift).toBeGreaterThan(0);
-      expect(lamp.colors).toBe(`${lamp.color}, ${lamps[(i + 1) % 4]?.color}`);
+      expect(lamp.colors).toBe(`${lamp.color}, ${lamps[i ^ 1]?.color}`);
     }
   });
   it("overcast has no direct light; gallery hangs three spots", () => {

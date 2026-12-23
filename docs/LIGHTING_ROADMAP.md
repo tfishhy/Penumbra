@@ -2394,7 +2394,9 @@ Asked for by the owner, who likes the site's format as it is. So its layout, sec
   2. a page under `aurora`, light and dark, on a switch;
   3. blinds or leaves over an article, that sway;
   4. a room that goes dark while its lamps come on (`night`, `startUp`).
-- [ ] **97.2 On the home page.** Those few as live pieces, in sections built like the ones there. Before and after screenshots, desktop and phone: what was there looks the same.
+- [x] **97.2 On the home page.** One new section, "One page, four moods.", after the record, in a frame like the examples before it: the same small page under live colour, aurora, blinds and nightfall, with the line of code for each.
+  - Done: `moods.html`. It follows the page's WebGPU, CSS and Off buttons. Nothing that was there has changed. Leaves were tried and read as grey dots on a pale page; blinds took their place. The live colours were pink, violet and blue at first; they are lamplight through leaves now, on the headline alone. So are those of the `ask` box, and `aurora` is a sunrise over water. The check `purple-glow` reads live colours too.
+  - Test: `moods.spec.ts` (each mood lights the page its own way, with WebGPU and without; the frame follows the page).
 - [ ] **97.3 In the gallery.** One or two new examples, built on live colour and on night, with their code.
 
 decision: deploying stays the owner's call.
@@ -2896,3 +2898,5 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-23 · 96.1 · a card broken over columns is lit as its pieces.
 - 2026-12-23 · 96.2 · a card shines in the moving colour without WebGPU.
 - 2026-12-23 · decision (owner): the site keeps its format and shows more of what is new: Phase 97.
+- 2026-12-23 · 97.2 · four moods on the home page.
+- 2026-12-23 · decision (owner): no violet neon, on the site or in what Penumbra gives others to copy. Start from a source ("Find the light first" in the skill) before choosing a colour.

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="robots" content="noindex" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Penumbra: one page, four moods</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300;6..72,400&family=Hanken+Grotesk:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" />
+<link rel="stylesheet" href="/src/home.css" />
+<link rel="stylesheet" href="/src/moods.css" />
+<script>if (parent !== window) document.documentElement.classList.add("embed");</script>
+</head>
+<body>
+<main class="garden-page" id="moods">
+  <fieldset class="kinds" aria-label="Kind of light">
+    <button type="button" data-mood="live" aria-pressed="true">Live colour</button>
+    <button type="button" data-mood="aurora" aria-pressed="false">Aurora</button>
+    <button type="button" data-mood="blinds" aria-pressed="false">Blinds</button>
+    <button type="button" data-mood="nightfall" aria-pressed="false">Nightfall</button>
+  </fieldset>
+  <section class="garden">
+    <h3 id="word" data-depth="6" data-depth-shape="text">Open late</h3>
+    <p>The botanical garden keeps its glasshouses open after dark for three evenings in June.</p>
+    <a class="ticket" id="ticket" href="#ticket" data-depth="8" data-depth-hover="14" data-depth-press="3">Get a ticket</a>
+    <ul>
+      <li data-depth="8"><b>Friday</b><span>The palm house, by lamplight</span></li>
+      <li data-depth="8"><b>Saturday</b><span>Orchids and a string trio</span></li>
+      <li data-depth="8"><b>Sunday</b><span>Moths, with a guide</span></li>
+    </ul>
+  </section>
+  <p class="line"><span aria-hidden="true">›</span> <code id="code"></code></p>
+</main>
+<output id="status" class="ready-mark" aria-hidden="true"></output>
+<script type="module" src="/src/moods.ts"></script>
+</body>
+</html>

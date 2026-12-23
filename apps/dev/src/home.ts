@@ -122,12 +122,14 @@ function show(text: string, state: string) {
 // The framed examples follow the page's renderer and mood.
 const materials = document.querySelector<HTMLIFrameElement>("iframe.materials");
 const record = document.querySelector<HTMLIFrameElement>("iframe.record");
+const moods = document.querySelector<HTMLIFrameElement>("iframe.moods-frame");
 const time = $<HTMLInputElement>("#time");
 function syncMaterials() {
   materials?.contentWindow?.postMessage(
     { penumbraRenderer: renderer, penumbraTime: Number(time.value) },
     location.origin,
   );
+  moods?.contentWindow?.postMessage({ penumbraRenderer: renderer }, location.origin);
   record?.contentWindow?.postMessage(
     { penumbraRenderer: renderer, penumbraMood: mood },
     location.origin,
@@ -135,6 +137,7 @@ function syncMaterials() {
 }
 materials?.addEventListener("load", syncMaterials);
 record?.addEventListener("load", syncMaterials);
+moods?.addEventListener("load", syncMaterials);
 
 /** (Re)start the scene for the chosen renderer; off destroys it. */
 function start() {

@@ -1,0 +1,133 @@
+/* One page under four kinds of light (moods.html), framed on the home page. */
+html,
+html.embed body {
+  margin: 0;
+  overflow-x: hidden;
+}
+body {
+  background: transparent;
+}
+.garden-page {
+  --ground: #e9e7e1;
+  --card: #fbfaf7;
+  --say: #23231f;
+  position: relative;
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 24px clamp(18px, 5vw, 56px) 20px;
+  background: var(--ground);
+  color: var(--say);
+  transition: background-color 900ms;
+}
+.garden-page.dark {
+  --ground: #1b2822;
+  --card: #26362e;
+  --say: #eeeadd;
+}
+html,
+body {
+  background: #e9e7e1;
+}
+html:has(.dark),
+html:has(.dark) body {
+  background: #1b2822;
+}
+.garden-page .kinds {
+  position: static;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 5px;
+  border-radius: 24px;
+  background: var(--card);
+}
+.garden-page .kinds button {
+  color: inherit;
+}
+.garden-page .kinds button[aria-pressed="true"] {
+  background: var(--say);
+  color: var(--ground);
+}
+.garden {
+  max-width: 880px;
+  margin: clamp(28px, 6vw, 60px) auto 0;
+}
+.garden h3 {
+  width: fit-content;
+  margin: 0;
+  font:
+    400 clamp(54px, 11vw, 112px) / 1.05 Newsreader,
+    Georgia,
+    serif;
+  letter-spacing: -0.02em;
+  color: inherit;
+}
+.garden > p {
+  max-width: 34em;
+  margin: 18px 0 26px;
+  font-size: 18px;
+  line-height: 1.5;
+}
+.ticket {
+  display: inline-block;
+  padding: 13px 26px;
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--say);
+  font-weight: 600;
+  text-decoration: none;
+}
+.garden ul {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+  margin: 40px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.garden li {
+  display: grid;
+  gap: 4px;
+  padding: 20px 22px;
+  border-radius: 14px;
+  background: var(--card);
+  line-height: 1.4;
+}
+.garden-page .line {
+  max-width: 880px;
+  margin: 34px auto 0;
+  overflow-x: auto;
+  font:
+    13px / 1.6 "JetBrains Mono",
+    monospace;
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .garden-page .kinds button {
+    padding-inline: 9px;
+  }
+  .garden ul {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .garden-page {
+    transition: none;
+  }
+}
+.garden-page .line code {
+  padding: 0;
+  background: none;
+  color: inherit;
+}
+/* For the browser tests, which wait for it. */
+.ready-mark {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}

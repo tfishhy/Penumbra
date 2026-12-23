@@ -571,10 +571,13 @@ export const RULES: readonly LintRule[] = [
     summary: "Violet glow is the default look of generated pages.",
     check: ({ doc, at }) =>
       doc.elements.flatMap((el) => {
-        const color = glowColor(el);
-        if (!color?.startsWith("#")) return [];
-        const { hue, saturation } = hueOf(color);
-        return saturation > 0.4 && hue >= 244 && hue <= 292
+        const live = el.attrs.get("data-light-colors") ?? el.attrs.get("colors") ?? "";
+        const color = [glowColor(el) ?? "", ...live.split(/[\s,]+/)].find((c) => {
+          if (!/^#[\da-f]{3,6}$/i.test(c)) return false;
+          const { hue, saturation } = hueOf(c);
+          return saturation > 0.4 && hue >= 244 && hue <= 292;
+        });
+        return color
           ? [
               at(
                 el,

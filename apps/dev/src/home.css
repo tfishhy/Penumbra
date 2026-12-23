@@ -567,6 +567,18 @@ h4 {
 }
 /* The record playground (record.html): its own scene, so its controls
    light that example and nothing else on the page. It reports its height. */
+iframe.moods-frame {
+  display: block;
+  width: 100%;
+  height: 640px;
+  border: 0;
+  border-radius: 18px;
+}
+@media (max-width: 640px) {
+  iframe.moods-frame {
+    height: 800px;
+  }
+}
 iframe.record {
   display: block;
   width: 100%;

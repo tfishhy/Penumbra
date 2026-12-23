@@ -65,6 +65,7 @@ export default defineConfig({
         readmePricing: resolve(import.meta.dirname, "readme-pricing.html"),
         play: resolve(import.meta.dirname, "play.html"),
         record: resolve(import.meta.dirname, "record.html"),
+        moods: resolve(import.meta.dirname, "moods.html"),
         // The docs pages, generated from docs/*.md by scripts/docs.ts.
         ...docsPages(),
       },
