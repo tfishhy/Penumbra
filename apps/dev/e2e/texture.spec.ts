@@ -202,3 +202,38 @@ test("without WebGPU a lamp leaves a soft bright patch on a glossy card (roadmap
   const gain = (a: ArrayLike<number>, b: ArrayLike<number>) => (a[0] ?? 0) - (b[0] ?? 0);
   expect(gain(near, far)).toBeGreaterThan(gain(dullNear, dullFar) + 12);
 });
+
+test("without WebGPU a tube is seen in polished metal as long as it is (roadmap 94.2)", async ({
+  page,
+}) => {
+  await waitForScene(page, "/fixture.html?renderer=css");
+  await page.evaluate(() => {
+    const el = document.createElement("div");
+    el.id = "chrome";
+    el.dataset.depth = "12";
+    el.dataset.material = "chrome";
+    el.style.cssText =
+      "position:fixed;left:40px;top:40px;width:500px;height:160px;background:#806a40";
+    document.body.append(el);
+    const scene = (window as unknown as { penumbra: { setLights(l: unknown[]): void } }).penumbra;
+    scene.setLights([
+      { type: "ambient", strength: 0.3 },
+      { type: "tube", x1: 140, y1: 120, x2: 400, y2: 120, height: 100, radius: 600, strength: 0.8 },
+    ]);
+  });
+  await expect(page.locator("#chrome")).toHaveAttribute("data-penumbra-grain", /\d/);
+  await page.waitForTimeout(300);
+  const on = await samplePixels(page, [
+    [145, 120],
+    [270, 120],
+    [395, 120],
+  ]);
+  const off = await samplePixels(page, [
+    [145, 150],
+    [270, 150],
+    [395, 150],
+    [470, 120], // past its end
+  ]);
+  const darkest = Math.min(...on.map((p) => p[0] ?? 0));
+  expect(darkest).toBeGreaterThan(Math.max(...off.map((p) => p[0] ?? 0)) + 40);
+});

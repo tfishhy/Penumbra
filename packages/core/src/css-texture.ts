@@ -8,7 +8,7 @@
  * Behind the content, so nothing on it changes, not even its text. The tile
  * repeats without a seam since its random numbers do (`wrap`).
  */
-import type { Light } from "./light.ts";
+import type { AreaLight, Light, PointLight, SpotLight, TubeLight } from "./light.ts";
 import { falloff, shadowStep, spotReach } from "./light.ts";
 import { type Material, parseColor } from "./material.ts";
 import { METAL_FACE, TEXTURES, textureCode } from "./texture-names.ts";
@@ -106,8 +106,9 @@ export interface Shine {
 const SHEEN_STOPS = [0, 0.15, 0.3, 0.45, 0.6, 0.8, 1];
 /** Less of one than this isn't seen, and isn't drawn. */
 const SHEEN_LEAST = 0.02;
-/** Nor more: the words on the surface stay readable. */
+/** Nor more, so that words on it stay readable; but a sharp glint (GLINT_SHININESS) is small. */
 const SHEEN_MOST = 0.3;
+const GLINT_SHININESS = 40;
 
 /**
  * The soft bright patch each lamp leaves on a glossy surface (roadmap 94.1), as
@@ -118,6 +119,11 @@ const SHEEN_MOST = 0.3;
  * vector half-way between the lamp and the eye, which is √((1 + h/√(d² + h²)) / 2).
  * To the power of the shininess, times the sheen. So it is brightest right under
  * the lamp, and one next to a card brightens the card's near side.
+ *
+ * A tube and a panel are seen as long as they are: d is the way to their nearest
+ * point. Level or upright, that is a capsule, drawn in three pieces next to each
+ * other: half a round patch at either end, and one that is the same all along
+ * between them. One at a slant is taken for its point nearest to the card.
  */
 export function sheenOf(
   { of, colour }: Shine,
@@ -130,18 +136,20 @@ export function sheenOf(
   const wide = 1 / (1 - Math.min(of.anisotropy ?? 0, 0.8));
   return lights.flatMap((l) => {
     // (Not the cursor's: every card would be styled anew at every move.)
-    if (l.type !== "point" && l.type !== "spot" && l.type !== "area") return [];
+    if (l.type !== "point" && l.type !== "spot" && l.type !== "area" && l.type !== "tube")
+      return [];
     const h = l.height - z;
     if (h <= 0) return [];
     const peak = of.sheen * l.intensity * (l.type === "spot" ? spotReach(l, cx, cy, z) : 1);
     const at = (d: number) =>
       Math.min(
         peak * ((1 + h / Math.hypot(d, h)) / 2) ** (of.shininess / 2) * falloff(d, l.radius),
-        SHEEN_MOST,
+        of.shininess < GLINT_SHININESS ? SHEEN_MOST : 1,
       );
+    const { x, y, halfX, halfY, thick } = capsule(l, cx, cy);
     const near = Math.hypot(
-      Math.max(Math.abs(l.x - cx) - halfW, 0) / wide,
-      Math.max(Math.abs(l.y - cy) - halfH, 0),
+      Math.max(Math.abs(x - cx) - halfW - halfX - thick, 0) / wide,
+      Math.max(Math.abs(y - cy) - halfH - halfY - thick, 0),
     );
     if (at(near) < SHEEN_LEAST) return [];
     // As far as there is any of it, found by halves.
@@ -156,14 +164,77 @@ export function sheenOf(
     const rgb = (parseColor(l.color) ?? [1, 1, 1]).map((v, i) =>
       Math.round(255 * v * (own ? (1 + (own[i] ?? 1)) / 2 : 1)),
     );
+    const full = thick + hi;
     const stops = SHEEN_STOPS.map((t) => {
       const a = Math.round(at(t * hi) * 500) / 500;
-      return `rgb(${rgb.join(" ")} / ${a}) ${100 * t}%`;
+      return [`rgb(${rgb.join(" ")} / ${a})`, (thick + t * hi) / full] as const;
     });
     const px = (v: number) => `${Math.round(v)}px`;
-    const place = `${px(l.x - cx + halfW)} ${px(l.y - cy + halfH)}`;
-    return [`radial-gradient(${px(hi * wide)} ${px(hi)} at ${place}, ${stops.join(", ")})`];
+    const round = (px0: number, py0: number) =>
+      `radial-gradient(${px(full * wide)} ${px(full)} at ${px(px0)} ${px(py0)}, ${stops
+        .map(([c, t]) => `${c} ${Math.round(1000 * t) / 10}%`)
+        .join(", ")})`;
+    // The middle of the light, in the box's own px.
+    const [mx, my] = [x - cx + halfW, y - cy + halfH];
+    const half = halfX || halfY;
+    if (!half) return [round(mx, my)];
+    const [m, across, w] = halfX ? [mx, my, 2 * halfW] : [my, mx, 2 * halfH];
+    // Where the pieces meet, in whole px within the box, so that no seam shows.
+    const [from, to] = [m - half, m + half].map((v) => Math.round(Math.min(Math.max(v, 0), w)));
+    const reach = halfX ? full : full * wide;
+    const sides = [...stops].reverse().map(([c, t]) => [c, across - t * reach] as const);
+    const others = stops.map(([c, t]) => [c, across + t * reach] as const);
+    const piece = (start = 0, end = 0, image = (_: number) => "") => {
+      if (end <= start) return [];
+      const [at, size] = [px(start), px(end - start)];
+      const where = halfX ? `${at} 0 / ${size} 100%` : `0 ${at} / 100% ${size}`;
+      return [`${image(start)} ${where} no-repeat`];
+    };
+    const cap = (end: number) => (start: number) =>
+      halfX ? round(end - start, my) : round(mx, end - start);
+    return [
+      ...piece(0, from, cap(m - half)),
+      ...piece(
+        from,
+        to,
+        () =>
+          `linear-gradient(${halfX ? "180deg" : "90deg"}, ${[...sides, ...others]
+            .map(([c, v]) => `${c} ${px(v)}`)
+            .join(", ")})`,
+      ),
+      ...piece(to, w, cap(m + half)),
+    ];
   });
+}
+
+/**
+ * A light as a line with a thickness, from its middle: level (halfX) or upright
+ * (halfY), or neither for a point, which one at a slant is taken for.
+ */
+function capsule(l: PointLight | SpotLight | AreaLight | TubeLight, cx: number, cy: number) {
+  const at = { x: 0, y: 0, halfX: 0, halfY: 0, thick: 0 };
+  let along: Pair;
+  if (l.type === "tube") {
+    Object.assign(at, { x: (l.x1 + l.x2) / 2, y: (l.y1 + l.y2) / 2 });
+    along = [(l.x2 - l.x1) / 2, (l.y2 - l.y1) / 2];
+  } else {
+    Object.assign(at, { x: l.x, y: l.y });
+    if (l.type !== "area") return at;
+    const [long, short] = [Math.max(l.width, l.depth), Math.min(l.width, l.depth)];
+    const turn = ((l.angle + (l.width < l.depth ? 90 : 0)) * Math.PI) / 180;
+    at.thick = short / 2;
+    along = [(Math.cos(turn) * (long - short)) / 2, (Math.sin(turn) * (long - short)) / 2];
+  }
+  const [ax, ay] = along.map(Math.abs) as [number, number];
+  if (ay <= 0.1 * ax) at.halfX = ax;
+  else if (ax <= 0.1 * ay) at.halfY = ay;
+  else {
+    const t = ((cx - at.x) * along[0] + (cy - at.y) * along[1]) / (ax * ax + ay * ay);
+    const near = Math.min(Math.max(t, -1), 1);
+    at.x += along[0] * near;
+    at.y += along[1] * near;
+  }
+  return at;
 }
 
 interface Textured {
@@ -338,11 +409,21 @@ export function createCssTextures() {
       // of the page's that names a colour alone and so clears the image.
       const text = [...rules]
         .map(([image, id]) => {
-          const layers = image.split("|").map((layer) => layer.split(/(?<=\)) (?=0 0 \/)/));
+          const layers = image
+            .split("|")
+            .map((layer) => layer.split(/(?<=\)) (?=\d+(?:px)? \d+(?:px)? \/)/));
           const url = layers.map(([picture]) => picture).join(", ");
-          // (A sheen and a metal's face cover it once: "auto", the default.)
-          const size = layers.map(([, rest]) => (rest ? rest.split("/ ")[1] : "auto")).join(", ");
-          return `[${MARK}="${id}"] { background-image: ${url} !important; background-size: ${size} !important; background-repeat: repeat !important; }`;
+          // (A round sheen and a metal's face cover it once: all the defaults.)
+          const [at, size] = [0, 1].map((k) =>
+            layers
+              .map(
+                ([, rest]) =>
+                  rest?.split(" / ")[k]?.replace(" no-repeat", "") ?? (k ? "auto" : "0 0"),
+              )
+              .join(", "),
+          );
+          const again = layers.map(([, rest]) => (rest?.includes("no-") ? "no-repeat" : "repeat"));
+          return `[${MARK}="${id}"] { background-image: ${url} !important; background-position: ${at} !important; background-size: ${size} !important; background-repeat: ${again.join(", ")} !important; }`;
         })
         .join("\n");
       const wrote =

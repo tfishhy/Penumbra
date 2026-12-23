@@ -100,6 +100,37 @@ describe("a lamp's sheen without WebGPU (roadmap 94.1)", () => {
     expect(sheenOf({ of: { ...MATERIALS.plastic, sheen: 0 } }, box, 16, [lamp()])).toEqual([]);
   });
 
+  it("is as long as a tube, in three pieces that meet, each in its own part of the box", () => {
+    const tube = (x1: number, y1: number, x2: number, y2: number) =>
+      sheenOf(plastic, box, 16, [
+        lamp({
+          type: "tube",
+          x1,
+          y1,
+          x2,
+          y2,
+          height: 100,
+          radius: 600,
+          x: undefined,
+          y: undefined,
+        }),
+      ]);
+    const level = tube(250, 200, 350, 200);
+    expect(level.map((i) => i.slice(0, 6))).toEqual(["radial", "linear", "radial"]);
+    const where = (images: string[]) =>
+      images.map((i) => / (\S+ \S+ \/ \S+ \S+) no-repeat$/.exec(i)?.[1]);
+    expect(where(level)).toEqual([
+      "0px 0 / 50px 100%",
+      "50px 0 / 100px 100%",
+      "150px 0 / 50px 100%",
+    ]);
+    // Upright and longer than the box: the same all over it.
+    expect(where(tube(300, 0, 300, 900))).toEqual(["0 0px / 100% 100px"]);
+    // At a slant, its nearest point.
+    expect(tube(100, 0, 300, 200)[0]).toContain("at 100px 50px");
+    expect(tube(100, 0, 300, 200)).toHaveLength(1);
+  });
+
   it("is spread along brushed metal, and in the metal's colour", () => {
     const [image = ""] = sheenOf({ of: MATERIALS.brushed, colour: "rgb(200 100 0)" }, box, 16, [
       lamp({ color: "#fff" }),
