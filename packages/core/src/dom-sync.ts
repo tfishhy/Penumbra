@@ -151,7 +151,7 @@ const MOVING = "[data-depth-animated]";
 const FAINT = 0.02;
 /** What rises, sinks or shines by itself, or by the pointer (lift.ts). */
 const LIFTS =
-  "[data-depth-hover], [data-depth-press], [data-light-hover], [data-light-start], [data-light-switch], [data-light-chase]";
+  "[data-depth-hover], [data-depth-press], [data-light-hover], [data-light-start], [data-light-switch], [data-light-chase], [data-light-colors]";
 /** Elements that are lights. */
 const LAMPS = "[data-light], [data-backlight], [data-light-hover]";
 
@@ -381,6 +381,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       "data-light-start",
       "data-light-switch",
       "data-light-chase",
+      "data-light-colors",
       "data-backlight",
       "data-glare",
       "data-warmth",

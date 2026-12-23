@@ -2338,7 +2338,11 @@ Plan: light that moves by itself: gradients that flow, glows that change colour,
   - Done: `animate-light.ts`, mixed in OKLab so that no step between two colours is grey or dark. A tube, a panel and a beam carry them from end to end. A round takes at least a second. Reduced motion shows the light's own `color`.
   - Test: `animate-light.test.ts`, and `lights-range.spec.ts` (the two ends of a tube, at two moments).
   - Cost: nothing for lights without; with it the scene redraws 30 times a second, as for a flicker.
-- [ ] **95.2 Live glow on elements.** The same for `data-light` and `data-backlight`: `data-light-colors`, on a button, a card's edge, a word. Also in `--lit-*`, React, Vue and Svelte. A way in: the running light (`data-light-chase`) sets `slab.lightRun` each frame in `lamp-attributes.ts`; the same place can set the light's two colours from `colourAt` in `animate-light.ts`. A ring's two ends must meet: no `colorEnd` there, or a colour that goes out and comes back.
+- [x] **95.2 Live glow on elements.** The same for `data-light` and `data-backlight`: a button, a card's edge, a word.
+  - ![A card, a button and a word whose glow goes from green to orange, and the page and the cards round them in those colours](images/roadmap/95.2-live-glow.png)
+  - Done: `data-light-colors="rainbow 8"` (colours, then the seconds of a round), `--lit-light-colors`, and `lightColors` in React, Vue and Svelte. The colours flow from the element's left edge to its right, so both ways round its outline they meet. With `data-light-chase` the running light has one colour at a time. Reduced motion shows the element's own colour, or without one the first two.
+  - Test: `light-run.spec.ts` ("live colours": the two edges change places in half a round; nothing is drawn under reduced motion) and `animate-light.test.ts`.
+  - Cost: nothing for elements without; the mixing code comes with the first that has it. Drawn 30 times a second while on screen.
 - [ ] **95.3 A live gradient as a page's background.** Three or four large, soft pools of colour that drift slowly behind the content and light the cards over them. A ready-made preset, with the text on it kept readable.
 - [ ] **95.4 The same without WebGPU.** Nothing animates there today. CSS can: `@property` and keyframes on the layers' colours, no script per frame.
 - [ ] **95.5 For design tools.** A move ("alive"), a direction built on it, a gallery example, and the check: one live light on a page, no round under 4 s behind text.
@@ -2828,3 +2832,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-23 · 94.2 · a tube and a panel shine in glossy cards as long as they are, without WebGPU.
 - 2026-12-23 · 94.4 · the design check warns of a spotlight, a beam or a pattern that leaves the words around it unreadable. decision: a warning, not a limit in the engine: on a dark page a strong one is fine.
 - 2026-12-23 · 95.1 · live colours: lights that go through a rainbow or colours of your own, flowing along tubes, panels and beams.
+- 2026-12-23 · 95.2 · live colours on elements: `data-light-colors`. decision: the time of a round is the last word of the value, not an attribute of its own.

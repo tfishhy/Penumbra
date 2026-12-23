@@ -745,7 +745,7 @@ export function readableMarkup(source: string): string {
           name === "hover" || name === "press" ? `${sp}data-depth-${name}=` : `${sp}data-${name}=`,
         )
         .replace(
-          /(\s)light(Hover|Start|Switch|Chase)=/g,
+          /(\s)light(Hover|Start|Switch|Chase|Colors)=/g,
           (_, sp, name: string) => `${sp}data-light-${name.toLowerCase()}=`,
         ),
     );

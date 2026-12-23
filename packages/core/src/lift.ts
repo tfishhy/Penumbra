@@ -12,6 +12,7 @@
  * reduced motion it jumps.
  */
 
+import type { Hues } from "./animate-light.ts";
 import { inStyle } from "./material.ts";
 import type { ElementStart } from "./start-up.ts";
 
@@ -27,6 +28,8 @@ export interface Lift {
   start?: ElementStart;
   /** Its light runs round it (data-light-chase): once in so many ms. */
   lap?: number;
+  /** It goes through colours (data-light-colors). */
+  hues?: Hues | null;
   /** On screen: only then does it run. */
   seen?: boolean;
 }
@@ -97,6 +100,8 @@ export interface Lifts {
   glow(el: HTMLElement): number;
   /** Where its light is on its way round it, 0..1; undefined: it doesn't run. */
   run(el: HTMLElement): number | undefined;
+  /** The colours of its left and right edge now (data-light-colors); undefined: its own. */
+  hues(el: HTMLElement): [Rgb, Rgb] | undefined;
   /** The colour of its light now: `rgb`, but for a bulb that is warming up. */
   color(el: HTMLElement, rgb: Rgb): Rgb;
   /** Advance every moving lift by one frame; whether any moved. `seen`: whether the lighting shows yet. */
@@ -149,7 +154,7 @@ export function createLifts(onDirty: () => void): Lifts {
       }
     }
   };
-  // Lights that run round their element.
+  // Lights that run round their element, or go through colours.
   let drawnAt = 0;
   const onScreen =
     typeof IntersectionObserver === "undefined"
@@ -161,13 +166,36 @@ export function createLifts(onDirty: () => void): Lifts {
           }
           if (runs()) wake();
         });
-  const runs = () => [...lifts.values()].some((l) => l.lap && l.seen);
+  const runs = () =>
+    [...lifts.values()].some((l) => (l.lap || (l.hues && !reducedMotion())) && l.seen);
+  // Colours are mixed by the code that does it for lights.
+  let mixer: typeof import("./animate-light.ts") | undefined;
+  let mixerLoading = false;
   const readLaps = () => {
     for (const [el, l] of lifts) {
+      const was = !!(l.lap || l.hues);
+      const raw = el.dataset.lightColors;
+      if (!raw) delete l.hues;
+      else if (mixer) {
+        if (l.hues?.raw !== raw) {
+          l.hues = mixer.huesOf(raw);
+          wake();
+        }
+      } else if (!mixerLoading) {
+        mixerLoading = true;
+        import("./animate-light.ts").then(
+          (m) => {
+            mixer = m;
+            readLaps();
+          },
+          (error: unknown) => console.warn("penumbra: live colours failed to load", error),
+        );
+      }
       const lap = reducedMotion() ? 0 : Math.max(Number(el.dataset.lightChase) || 0, 0) * 1000;
-      if (lap && !l.lap) onScreen?.observe(el);
-      if (!lap && l.lap) onScreen?.unobserve(el);
       l.lap = lap;
+      const now = !!(lap || l.hues);
+      if (now && !was) onScreen?.observe(el);
+      if (!now && was) onScreen?.unobserve(el);
     }
   };
   const canHover = () => window.matchMedia?.("(hover: hover)").matches ?? true;
@@ -239,6 +267,13 @@ export function createLifts(onDirty: () => void): Lifts {
     run(el) {
       const lap = lifts.get(el)?.lap;
       return lap ? (lastStep / lap) % 1 : undefined;
+    },
+    hues(el) {
+      const hues = lifts.get(el)?.hues;
+      if (!hues) return;
+      // (Held still, one that says its own colour has that.)
+      if (!reducedMotion()) return mixer?.huesAt(hues, lastStep);
+      return el.dataset.light || el.dataset.backlight ? undefined : mixer?.huesAt(hues, 0);
     },
     color(el, rgb) {
       const start = lifts.get(el)?.start;

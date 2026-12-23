@@ -126,6 +126,8 @@ export interface DepthActionOptions {
   lightSwitch?: string;
   /** Its light runs round it, once in so many seconds (data-light-chase). */
   lightChase?: number;
+  /** Its light goes through colours, "rainbow" or your own, and the seconds of a round: "rainbow 8" (data-light-colors). */
+  lightColors?: string;
   /** Embossed text: true, or "engraved" (data-depth-text). */
   text?: boolean | "engraved";
 }
@@ -147,6 +149,7 @@ const ATTRIBUTES: Record<keyof DepthActionOptions, string> = {
   lightStart: "data-light-start",
   lightSwitch: "data-light-switch",
   lightChase: "data-light-chase",
+  lightColors: "data-light-colors",
   text: "data-depth-text",
 };
 

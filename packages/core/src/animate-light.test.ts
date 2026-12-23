@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { animateLight } from "./animate-light.ts";
+import { animateLight, huesAt, huesOf } from "./animate-light.ts";
 import { isAnimated, type LightInput, resolveLight, type TubeLight } from "./light.ts";
 import { parseColor } from "./material.ts";
 import { adaptLights } from "./theme.ts";
@@ -50,4 +50,31 @@ describe("a light that goes through colours (roadmap 95.1)", () => {
 
   it("stays as it is with no colour it knows", () =>
     expect(at({ colors: "nonsense", color: "#abcdef" }, 3)).toBe("#abcdef"));
+});
+
+describe("an element's live colours (roadmap 95.2)", () => {
+  const hex = (raw: string, ms: number) =>
+    huesAt(huesOf(raw) as NonNullable<ReturnType<typeof huesOf>>, ms).map((c) =>
+      c.map((v) => Math.round(v * 255)).join(" "),
+    );
+
+  it("reads colours and the seconds of a round", () => {
+    expect(huesOf("rainbow 8")).toMatchObject({ period: 8000 });
+    expect(huesOf("rainbow 8s")).toMatchObject({ period: 8000 });
+    expect(huesOf("rainbow")).toMatchObject({ period: 12000 });
+    expect(huesOf("rgb(255 0 0), #00f 2.5")).toMatchObject({ period: 2500 });
+    expect(huesOf("rgb(255 0 0), #00f 2.5")?.stops).toHaveLength(2);
+    expect(huesOf("rgb(255 0 0), #00f")?.stops).toHaveLength(2);
+    // Never quicker than once a second.
+    expect(huesOf("#f00, #00f 0.1")).toMatchObject({ period: 1000 });
+    expect(huesOf("nonsense")).toBeNull();
+    expect(huesOf("")).toBeNull();
+  });
+
+  it("the right edge has the colour the left one had", () => {
+    expect(hex("#f00, #00f 10", 0)).toEqual(["255 0 0", "0 0 255"]);
+    expect(hex("#f00, #00f 10", 5000)).toEqual(["0 0 255", "255 0 0"]);
+    const later = hex("rainbow 10", 5000);
+    expect(later[1]).toBe(hex("rainbow 10", 2000)[0]);
+  });
 });

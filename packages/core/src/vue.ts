@@ -224,6 +224,8 @@ export interface DepthProps {
   lightSwitch?: string;
   /** Its light runs round it, once in so many seconds (data-light-chase). */
   lightChase?: number;
+  /** Its light goes through colours, "rainbow" or your own, and the seconds of a round: "rainbow 8" (data-light-colors). */
+  lightColors?: string;
   /** The element (or component) to render. Default "div". */
   as?: string | Component;
 }
@@ -253,6 +255,7 @@ export const Depth = defineComponent({
     lightStart: String,
     lightSwitch: String,
     lightChase: Number,
+    lightColors: String,
     as: { type: [String, Object, Function] as PropType<string | Component>, default: "div" },
   },
   setup(props, { slots }) {
@@ -275,6 +278,7 @@ export const Depth = defineComponent({
           "data-light-start": props.lightStart,
           "data-light-switch": props.lightSwitch,
           "data-light-chase": props.lightChase,
+          "data-light-colors": props.lightColors,
         },
         // A function slot, so a component passed as `as` gets it as its
         // default slot too (for a plain element Vue calls it at once).

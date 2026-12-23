@@ -20,6 +20,7 @@ export const PROPERTIES: Readonly<Record<string, string>> = {
   "light-start": "data-light-start",
   "light-switch": "data-light-switch",
   "light-chase": "data-light-chase",
+  "light-colors": "data-light-colors",
   backlight: "data-backlight",
   glare: "data-glare",
   warmth: "data-warmth",

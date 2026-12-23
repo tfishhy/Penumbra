@@ -182,6 +182,8 @@ type DepthOwnProps<T extends ElementType> = {
   lightSwitch?: string;
   /** Its light runs round it, once in so many seconds (data-light-chase). */
   lightChase?: number;
+  /** Its light goes through colours, "rainbow" or your own, and the seconds of a round: "rainbow 8" (data-light-colors). */
+  lightColors?: string;
   /** The element to render. Default "div". */
   as?: T;
 };
@@ -209,6 +211,7 @@ export function Depth<T extends ElementType = "div">({
   lightStart,
   lightSwitch,
   lightChase,
+  lightColors,
   as,
   ...rest
 }: DepthProps<T>): ReactNode {
@@ -231,6 +234,7 @@ export function Depth<T extends ElementType = "div">({
     "data-light-start": lightStart,
     "data-light-switch": lightSwitch,
     "data-light-chase": lightChase,
+    "data-light-colors": lightColors,
   });
 }
 

@@ -26,21 +26,20 @@ function toLab(rgb: readonly number[]): Triple {
   ];
 }
 
-function fromLab([L, a, b]: Triple): string {
+/** OKLab to sRGB, 0..1, cut to what a screen has. */
+function fromLab([L, a, b]: Triple): Triple {
   const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
   const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
   const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
-  const hex = [
+  return [
     4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
     -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
     -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
-  ].map((v) =>
-    Math.round(255 * encoded(Math.min(Math.max(v, 0), 1)))
-      .toString(16)
-      .padStart(2, "0"),
-  );
-  return `#${hex.join("")}`;
+  ].map((v) => encoded(Math.min(Math.max(v, 0), 1))) as Triple;
 }
+
+const hexOf = (rgb: Triple) =>
+  `#${rgb.map((v) => `0${Math.round(255 * v).toString(16)}`.slice(-2)).join("")}`;
 
 /** The colours of a light (Light.colors), read once. */
 const read = new Map<string, Triple[]>();
@@ -58,12 +57,38 @@ function stopsOf(colors: string): Triple[] {
 }
 
 /** The colour `turn` rounds (0..1 is one) into `stops`, the last going over into the first. */
-function colourAt(stops: readonly Triple[], turn: number): string {
+function colourAt(stops: readonly Triple[], turn: number): Triple {
   const at = (turn - Math.floor(turn)) * stops.length;
   const i = Math.floor(at) % stops.length;
   const [a, b] = [stops[i] as Triple, stops[(i + 1) % stops.length] as Triple];
   return fromLab(a.map((v, k) => v + ((b[k] as number) - v) * (at - Math.floor(at))) as Triple);
 }
+
+/** How far the far end of what has two is behind its near one, in rounds. */
+const lag = (stops: readonly Triple[]) => Math.max(1 / stops.length, 0.3);
+
+/** The colours of an element that is a light (data-light-colors), and how long a round takes. */
+export interface Hues {
+  raw: string;
+  stops: readonly Triple[];
+  /** In ms. */
+  period: number;
+}
+
+/** "rainbow 8", "#ff4fd8, #2fb8ff": colours, then the seconds of a round. Null: none. */
+export function huesOf(raw: string): Hues | null {
+  const [, colors = "", seconds] = /^(.*?)(?:\s+(\d*\.?\d+)s?)?\s*$/s.exec(raw) ?? [];
+  const stops = stopsOf(colors);
+  return stops.length
+    ? { raw, stops, period: Math.max(Number(seconds ?? 12), PERIOD_LEAST) * 1000 }
+    : null;
+}
+
+/** Its left and its right edge's colour at `ms`. */
+export const huesAt = ({ stops, period }: Hues, ms: number): [Triple, Triple] => [
+  colourAt(stops, ms / period),
+  colourAt(stops, ms / period - lag(stops)),
+];
 
 /**
  * A light going through its `colors`, as it is at `t` seconds. The far end of
@@ -74,10 +99,10 @@ function coloured(light: Light, t: number): Light {
   const stops = stopsOf(light.colors ?? "");
   if (!stops.length) return light;
   const turn = t / Math.max(light.colorsPeriod ?? 12, PERIOD_LEAST);
-  const color = colourAt(stops, turn);
+  const color = hexOf(colourAt(stops, turn));
   if (light.type !== "tube" && light.type !== "area" && light.type !== "beam")
     return { ...light, color };
-  return { ...light, color, colorEnd: colourAt(stops, turn - Math.max(1 / stops.length, 0.3)) };
+  return { ...light, color, colorEnd: hexOf(colourAt(stops, turn - lag(stops))) };
 }
 
 /**

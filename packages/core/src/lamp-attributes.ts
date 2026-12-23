@@ -18,7 +18,7 @@ export interface Lamp {
   end: Rgb | null;
   /** data-backlight: it hides under the element instead of over it. */
   behind: boolean;
-  /** It changes by itself (lift.ts): data-light-hover, -start, -switch, -chase. */
+  /** It changes by itself (lift.ts): data-light-hover, -start, -switch, -chase, -colors. */
   moves: boolean;
   /**
    * A <video>, <img> or <canvas> with a bare data-light: it shines in the
@@ -47,7 +47,8 @@ const isMedia = (el: Element): el is Media =>
 export function readLamp(el: HTMLElement, style: CSSStyleDeclaration, albedo: Rgb): Lamp {
   // data-backlight: a light hidden under the element (an underglow); it
   // shines its own value, else the element's colour. data-light wins.
-  const { light, backlight, lightHover, lightStart, lightSwitch, lightChase } = el.dataset;
+  const { light, backlight, lightHover, lightStart, lightSwitch, lightChase, lightColors } =
+    el.dataset;
   const behind = light === undefined && backlight !== undefined;
   const value = light ?? backlight ?? lightHover ?? "";
   const [first, second] = colorsIn(inStyle(value, style));
@@ -57,7 +58,8 @@ export function readLamp(el: HTMLElement, style: CSSStyleDeclaration, albedo: Rg
     end: parseColor(second),
     behind,
     moves:
-      (light === undefined && !behind) || (lightStart ?? lightSwitch ?? lightChase) !== undefined,
+      (light === undefined && !behind) ||
+      (lightStart ?? lightSwitch ?? lightChase ?? lightColors) !== undefined,
     // (Its own colour until the first sample.)
     media: !value && isMedia(el) ? el : null,
     glare: [unitOf(glare), ...halo.map(Number)],
@@ -72,10 +74,14 @@ export function lampOn(slab: Slab, lamp: Lamp, el: HTMLElement, lifts: Lifts | n
   // needs is compiled by then.)
   if (!(lit > 0 || el.dataset.lightStart !== undefined)) return;
   const now = (rgb: Rgb) => (lamp.moves && lifts?.color(el, rgb)) || rgb;
-  slab.light = now(lamp.light);
-  if (lamp.end) slab.lightEnd = now(lamp.end);
-  if (lit < 1) slab.lightAmount = lit;
+  // Live colours go from its left edge to its right. One that runs round it
+  // has the first alone: its outline comes back to where it began.
   const run = lamp.moves ? lifts?.run(el) : undefined;
+  const hues = lamp.moves ? lifts?.hues(el) : undefined;
+  slab.light = now(hues?.[0] ?? lamp.light);
+  const end = hues ? (run === undefined ? hues[1] : null) : lamp.end;
+  if (end) slab.lightEnd = now(end);
+  if (lit < 1) slab.lightAmount = lit;
   if (run !== undefined) slab.lightRun = run;
   if (lamp.behind) slab.lightBehind = true;
   if (lamp.glare[0]) slab.lightGlare = lamp.glare;

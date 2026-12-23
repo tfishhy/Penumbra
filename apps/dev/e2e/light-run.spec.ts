@@ -111,6 +111,56 @@ test("off the screen it costs nothing", async ({ page }) => {
   expect(await framesDrawn(page)).toBe(frames);
 });
 
+// Roadmap 95.2: a light that goes through colours (data-light-colors).
+/** Where a colour lies between red (1) and blue (-1). */
+const red = ([r, , b]: Rgb) => (r - b) / Math.max(r + b, 1);
+/** Its code and its shaders are fetched and compiled in real time. */
+const arrive = async (page: Page) => {
+  for (let i = 0; i < 4; i++) {
+    await advance(page, 64);
+    await page.evaluate(() =>
+      (window as unknown as { penumbra: { settled(): Promise<void> } }).penumbra.settled(),
+    );
+    await page.evaluate(
+      () => new Promise((r) => new IntersectionObserver(r).observe(document.body)),
+    );
+  }
+};
+
+test("live colours: its two edges change places in half a round", async ({ page }) => {
+  await waitForStillScene(page, PAGE);
+  await put(page, 'data-light-colors="#ff0000, #0000ff 4"');
+  await arrive(page);
+  const [right, left] = [SIDES[1], SIDES[3]] as [[number, number], [number, number]];
+  const seen: number[] = [];
+  for (let i = 0; i < 5; i++) {
+    const [l, r] = (await samplePixels(page, [left, right])) as [Rgb, Rgb];
+    seen.push(red(l) - red(r));
+    await advance(page, 1000);
+  }
+  // (A quarter of a round further both are halfway.)
+  const widest = Math.max(...seen.map(Math.abs));
+  expect(widest).toBeGreaterThan(0.6);
+  const at = seen.findIndex((d) => Math.abs(d) === widest);
+  const half = at < 3 ? at + 2 : at - 2;
+  expect((seen[at] ?? 0) * (seen[half] ?? 0)).toBeLessThan(0);
+});
+
+test("live colours: still under reduced motion, in its own colour", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await waitForScene(page, PAGE);
+  await put(page, 'data-light-colors="#ff0000, #0000ff 1"');
+  await expect
+    .poll(async () => Math.min(...(await samplePixels(page, SIDES)).map(luma)), { timeout: 30_000 })
+    .toBeGreaterThan(60);
+  await page.waitForTimeout(500);
+  await quiet(page);
+  const frames = await framesDrawn(page);
+  for (const [r, , b] of await samplePixels(page, SIDES)) expect(Math.abs(r - b)).toBeLessThan(25);
+  await page.waitForTimeout(1200);
+  expect(await framesDrawn(page)).toBe(frames);
+});
+
 test("two coloured lights leave no dark seam where they meet on a dark page", async ({ page }) => {
   await waitForScene(page, PAGE);
   await page.evaluate(() => {
