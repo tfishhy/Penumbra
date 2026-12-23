@@ -272,6 +272,18 @@ describe("critiqueScene", () => {
     expect(rules(panes(0.02))).toEqual([]);
     expect(rules(applyMoves(panes(0.02), Array(8).fill("softer")))).toEqual([]);
   });
+  it("keeps the words outside of a beam, or between leaves, readable", () => {
+    const page = (light: Parameters<typeof resolveLight>[0]) => ({
+      theme: "light" as const,
+      lights: [light, { type: "ambient" } as const],
+    });
+    expect(rules(page({ type: "beam", x: 1, y: 1, strength: 0.8 }))).toEqual([
+      "unreadable-outside",
+    ]);
+    const sun = { type: "directional", pattern: { shape: "leaves" }, softness: 0.02 } as const;
+    expect(rules(page({ ...sun, strength: 0.8 }))).toContain("unreadable-outside");
+    expect(rules(page({ type: "directional", strength: 0.8 }))).toEqual([]);
+  });
   it("keeps the words outside of a spotlight readable", () => {
     const spot = (strength: number, theme: "light" | "dark") => ({
       theme,

@@ -21,6 +21,11 @@ export interface Move {
   apply(options: DesignOptions): DesignOptions;
 }
 
+/** The strongest spotlight, beam or pattern that leaves dark text around it readable (4.5:1). */
+export const SHADE_MAX = 0.6;
+/** Does it shade the page where it doesn't fall, not only behind elements? */
+export const shades = (l: Light) => l.type === "spot" || l.type === "beam" || !!l.pattern;
+
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const r3 = (v: number) => Math.floor(v * 1000) / 1000;
@@ -134,7 +139,13 @@ export const MOVES: readonly Move[] = [
         l.type === "ambient"
           ? fill(l, 0.7, o.night)
           : {
-              strength: r2(clamp(l.strength * 1.35, 0, 0.85)),
+              strength: r2(
+                clamp(
+                  l.strength * 1.35,
+                  0,
+                  shades(l) && o.theme !== "dark" ? Math.max(SHADE_MAX, l.strength) : 0.85,
+                ),
+              ),
               intensity: r2(clamp(l.intensity * 1.2, 0, 2)),
               ...lower(l, 0.78),
             },
