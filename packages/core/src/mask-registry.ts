@@ -261,12 +261,17 @@ async function svgImage(svg: string): Promise<ImageBitmap> {
  * the first above all: it shrinks the shape's own image, often several
  * times over, and the default reads only a few of the pixels under each
  * texel, which left grain in the letters' edges.
+ *
+ * The canvases are kept out of the GPU (`willReadFrequently`), as the letters'
+ * own is: they are drawn while the shaders compile, and copying one that is on
+ * the GPU waits for all that is before it there. One glowing heading held up
+ * its page for 1.6 s (software rendering).
  */
 function mipChain(image: ImageBitmap, span: number): OffscreenCanvas[] {
   const levels: OffscreenCanvas[] = [];
   const pad = (MASK_SLOT_PX - MASK_CONTENT_PX) / 2;
   const base = new OffscreenCanvas(MASK_SLOT_PX * span, MASK_SLOT_PX);
-  const ctx = base.getContext("2d");
+  const ctx = base.getContext("2d", { willReadFrequently: true });
   if (ctx) {
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(image, pad * span, pad, MASK_CONTENT_PX * span, MASK_CONTENT_PX);
@@ -275,7 +280,7 @@ function mipChain(image: ImageBitmap, span: number): OffscreenCanvas[] {
   for (let l = 1; l < MASK_MIPS; l++) {
     const size = MASK_SLOT_PX >> l;
     const level = new OffscreenCanvas(size * span, size);
-    const ctx = level.getContext("2d");
+    const ctx = level.getContext("2d", { willReadFrequently: true });
     if (ctx) {
       ctx.imageSmoothingQuality = "high";
       ctx.drawImage(levels[l - 1] as OffscreenCanvas, 0, 0, size * span, size);

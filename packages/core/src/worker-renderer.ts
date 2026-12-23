@@ -198,7 +198,6 @@ export async function createWorkerRenderer(
   document.addEventListener("scroll", onScroll, { capture: true, passive: true });
 
   return {
-    surface: canvas,
     lost,
     async settled() {
       // As on the main thread: the page is read here, not by the next frame.

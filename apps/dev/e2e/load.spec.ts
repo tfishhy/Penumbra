@@ -61,3 +61,30 @@ test("what appears later is compiled for before it does", async ({ page }) => {
     .toBeGreaterThan(8);
   expect(await compiled()).toBe(6);
 });
+
+// A glowing heading held the page up for 1.6 s as it loaded: its letters were
+// canvases on the GPU, and copying from there waits for the shaders that are
+// being compiled. In memory they are copied at once.
+test("letters are drawn in memory, not on the busy GPU", async ({ page }) => {
+  await page.addInitScript(() => {
+    const kept: boolean[] = [];
+    Object.assign(window, { kept });
+    const copy = GPUQueue.prototype.copyExternalImageToTexture;
+    GPUQueue.prototype.copyExternalImageToTexture = function (from, ...rest) {
+      if (from.source instanceof OffscreenCanvas)
+        kept.push(
+          // (Missing from TypeScript's own types.)
+          (
+            from.source.getContext("2d") as unknown as {
+              getContextAttributes(): { willReadFrequently: boolean };
+            }
+          ).getContextAttributes().willReadFrequently,
+        );
+      return copy.call(this, from, ...rest);
+    };
+  });
+  await page.goto("/letters.html?quality=low");
+  const kept = () =>
+    page.evaluate(() => [...new Set((window as unknown as { kept: boolean[] }).kept)]);
+  await expect.poll(kept).toEqual([true]);
+});

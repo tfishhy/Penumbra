@@ -26,6 +26,9 @@ const RULES = `@property ${LIT} { syntax: "<number>"; inherits: false; initial-v
 const at = (color: string, share: number) =>
   `color-mix(in srgb, ${color} calc(var(${LIT}) * ${Math.round(share * 100)}%), transparent)`;
 
+/** An element that is as bright as its light: a rounded box in the page's px. */
+type Face = { x: number; y: number; w: number; h: number; radius: number };
+
 /**
  * The halo as a list of shadows. `glare` is data-glare's: how strong, how far
  * its halo spreads (px). For a box: a tight rim (none for a backlight, which
@@ -86,7 +89,7 @@ export interface CssGlow {
    * What light the page's lamps give now, for the pools they light at night,
    * and whether that is changing by itself (one is coming on, or going out).
    */
-  lamps(): { lights: Light[]; changing: boolean };
+  lamps(): { lights: Light[]; changing: boolean; faces: Face[] };
   /** Looks in the shadow roots of the page's web components too. */
   look(parts: Components): void;
   destroy(): void;
@@ -216,6 +219,7 @@ export function createCssGlow(root: Element, onChange: () => void = () => {}): C
   return {
     lamps() {
       const lights: Light[] = [];
+      const faces: Face[] = [];
       let changing = false;
       for (const el of starts.keys()) {
         // (One under its element lights only what is around it: its halo.)
@@ -234,6 +238,17 @@ export function createCssGlow(root: Element, onChange: () => void = () => {}): C
         const own = parseColor(first) ?? parseColor(emission) ?? parseColor(style.backgroundColor);
         const end = parseColor(second);
         const shaped = depthShape === "text" || isShape(el);
+        const face = parseColor(style.backgroundColor);
+        // (A tenth: a face said in other words than its light, or mixed a little.)
+        if (own && face && !shaped && !style.transform.includes("matrix"))
+          if (own.every((v, i) => Math.abs(v - (face[i] ?? 0)) < 0.1))
+            faces.push({
+              x: r.left + window.scrollX,
+              y: r.top + window.scrollY,
+              w: r.width,
+              h: r.height,
+              radius: Number.parseFloat(style.borderTopLeftRadius) || 0,
+            });
         const grow = shaped ? 0 : 0.17;
         // The light the engine makes of it, in the page's px.
         const { lightColors } = el.dataset;
@@ -256,7 +271,7 @@ export function createCssGlow(root: Element, onChange: () => void = () => {}): C
           ...(lightColors && !still && live?.saidIn(lightColors)),
         });
       }
-      return { lights, changing };
+      return { lights, changing, faces };
     },
     look(components) {
       parts = components;

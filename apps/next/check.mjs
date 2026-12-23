@@ -8,7 +8,8 @@
 //   4. the moods page (roadmap 20.3) switches between three moods at
 //      runtime, easing the lights and night (setLights/setNight with 1200 ms),
 //      and its neon mood tints the page cyan under the tube;
-//   5. no errors in the console, on any page.
+//   5. with scripts off, the card has its shadow all the same (first light);
+//   6. no errors in the console, on any page.
 // Exits non-zero on any failure. Not run in CI.
 import { execFileSync, spawn } from "node:child_process";
 import { dirname } from "node:path";
@@ -178,7 +179,18 @@ try {
   );
   await page.screenshot({ path: `${here}/check-moods-neon.png` });
 
-  // 5. Errors.
+  // 5. The first paint, as it is before any script: the shadows are there.
+  const bare = await browser.newPage({
+    viewport: { width: 1280, height: 720 },
+    javaScriptEnabled: false,
+  });
+  await bare.goto(base);
+  await bare.screenshot({ path: `${here}/check-first.png` });
+  const first = await bare.locator("#card").evaluate((el) => getComputedStyle(el).boxShadow);
+  check(/10\.\d+px 10\.\d+px/.test(first), `the card's shadow is in the first paint (${first})`);
+  await bare.close();
+
+  // 6. Errors.
   check(errors.length === 0, `no console errors${errors.length ? `: ${errors.join(" | ")}` : ""}`);
   await page.screenshot({ path: `${here}/check-about.png` });
 } finally {

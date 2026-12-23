@@ -198,3 +198,22 @@ test("without WebGPU an icon is cut in by its own outline", async ({ page }) => 
   await icon.evaluate((el) => el.setAttribute("data-depth", "4"));
   await expect(icon).not.toHaveAttribute("data-penumbra-cut", /./);
 });
+
+// A carousel in a tray: the card at its end is cut off there, and its shadow
+// went on over the page.
+test("what a tray clips casts no shadow outside of it", async ({ page }) => {
+  await put(
+    page,
+    `<div class="box" data-depth="-6" style="left: 100px; overflow: hidden; background: #dcdcdc">
+       <b data-depth="14" style="left: 30px; top: 40px; width: 120px; height: 110px"></b>
+       <b data-depth="14" style="left: 200px; top: 40px; width: 200px; height: 110px"></b></div>`,
+  );
+  const [outside, page_, inside, tray] = await at(page, [
+    [406, 200], // on the page, right of the tray, beside the card
+    [500, 420],
+    [256, 200], // in the tray, right of the first card
+    [256, 285],
+  ]);
+  expect(Math.abs(outside - page_)).toBeLessThan(3);
+  expect(inside).toBeLessThan(tray - 20);
+});

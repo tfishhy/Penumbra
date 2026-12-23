@@ -76,6 +76,16 @@ fn asOpening(p: vec2f, z: f32, i: u32, s: ptr<function, Slab>) -> f32 {
     if (i32(i) < wellTop && (*s).params.y < wellRim + 0.05) {
       (*s).params.y = -1e6;
     }
+    // In a hole that clips it (1025 + the height of its rim, over 512 in z:
+    // popups.ts), as a card in a tray that scrolls: none of its shadow falls
+    // on what the hole is cut into. In there it does, on whatever is lower.
+    let clip = floor((*s).params.z / 512.0) % 2048.0;
+    if (clip > 1024.0) {
+      (*s).params.z %= 512.0;
+      if (abs(z + 1025.0 - clip) < 0.5) {
+        (*s).params.y = -1e6;
+      }
+    }
     return 0.0;
   }
   let rim = (*s).params.y + wellDepth(*s);

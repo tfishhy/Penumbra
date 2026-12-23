@@ -54,8 +54,11 @@ export async function waitForScene(page: Page, path = "/fixture.html"): Promise<
     const scene = (window as unknown as { penumbra?: { settled?(): Promise<void> } }).penumbra;
     await scene?.settled?.();
   });
-  // The lighting fades in on load (fadeIn, 400 ms): sample it in full.
-  await page.waitForFunction(() => !document.querySelector("[data-penumbra-fading]"));
+  // The lighting fades in on load (fadeIn, 120 ms): sample it in full.
+  await page.waitForFunction(() => {
+    const { penumbra } = window as unknown as { penumbra?: { mode?: string } };
+    return penumbra?.mode !== "webgpu" || document.documentElement.dataset.penumbraLit === "";
+  });
 }
 
 /** Bounding box of a selector, as plain numbers. */

@@ -3,6 +3,7 @@ import { createScene, type LightInput, type SceneOptions } from "penumbra-light"
 import tablesPage from "../component.html?raw";
 import radioPage from "../desk.html?raw";
 import notebookPage from "../notebook.html?raw";
+import poolPage from "../swim.html?raw";
 import barPage from "../switches.html?raw";
 import recordsPage from "../tilt.html?raw";
 import { alpineHTML } from "./gallery-alpine";
@@ -308,6 +309,7 @@ const ROOMS = {
   records: { source: recordsPage, wide: [1060, 530], phone: [560, 830] },
   radio: { source: radioPage, wide: [850, 570], phone: [400, 720] },
   notebook: { source: notebookPage, wide: [900, 640], phone: [400, 940] },
+  pool: { source: poolPage, wide: [1000, 570], phone: [400, 800] },
 } as const;
 
 function mountRoom(fig: HTMLElement, { source, wide, phone }: (typeof ROOMS)[keyof typeof ROOMS]) {

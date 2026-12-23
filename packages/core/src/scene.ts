@@ -138,8 +138,10 @@ export interface SceneOptions extends OverlayOptions {
    * to show it at once. WebGPU draws its first lit frame a moment after the
    * page (it compiles its shaders first, off the page's thread); fading in
    * makes that read as intended rather than as shadows popping in. Off
-   * under prefers-reduced-motion. The CSS fallback has no delay and
-   * doesn't fade.
+   * under prefers-reduced-motion, and on a page that has its shadows from
+   * its own stylesheet until then (`penumbra-light/first`). The CSS fallback
+   * has no delay and doesn't fade. Once the lighting is shown in full,
+   * `<html>` has `data-penumbra-lit`.
    */
   fadeIn?: number | false;
 }
@@ -706,19 +708,29 @@ export function createScene(options: SceneOptions = {}): Scene {
     // lighting's own strength (a shader uniform) ramps from 0 to 1, so the
     // canvas composites as ever (animating its CSS opacity stalled
     // Chromium's software compositor).
-    const fade = options.fadeIn === false ? 0 : Math.max(options.fadeIn ?? 120, 0);
-    const fader = fade > 0 && !prefs.current.reducedMotion ? next?.setFade : undefined;
-    fader?.call(next, 0);
+    // `--penumbra-fade` on the page is the default: 0 where the stylesheet has
+    // drawn the shadows already (first.ts).
+    const fader = next?.setFade;
+    const fade =
+      !fader || options.fadeIn === false || prefs.current.reducedMotion
+        ? 0
+        : Math.max(
+            options.fadeIn ??
+              Number(
+                getComputedStyle(document.documentElement).getPropertyValue("--penumbra-fade") ||
+                  120,
+              ),
+            0,
+          );
+    fader?.(0);
     const adopted = adopt(next, nextMode);
     // Ready means the GPU's pipelines for what was set (adopt applied it
     // all) and for the page's elements have compiled, off the page's thread.
     await loading;
     await renderer?.settled?.();
-    seenFrom = performance.now() + (fader ? fade : 0);
+    seenFrom = performance.now() + fade;
     if (starting) applyLights(true);
-    if (fader && next && !destroyed) {
-      // Marked while it runs, so a page (or a test) can wait for it.
-      next.surface?.setAttribute("data-penumbra-fading", "");
+    if (next && !destroyed) {
       let t0 = -1;
       // Whether the GPU has finished what was submitted by the last step.
       let caughtUp = true;
@@ -730,14 +742,20 @@ export function createScene(options: SceneOptions = {}): Scene {
         // last step's work isn't done yet (a slow device, software
         // rendering), a fade would be choppy and pile up GPU work, so the
         // lighting is shown in full instead.
-        const t = caughtUp ? Math.min((now - t0) / fade, 1) : 1;
+        const t = caughtUp && fade ? Math.min((now - t0) / fade, 1) : 1;
         caughtUp = false;
         void next.gpuDone?.().then(() => {
           caughtUp = true;
         });
-        fader.call(next, t * t * (3 - 2 * t)); // smoothstep: eases in and out
-        if (t < 1) requestAnimationFrame(step);
-        else next.surface?.removeAttribute("data-penumbra-fading");
+        fader?.(t * t * (3 - 2 * t)); // smoothstep: eases in and out
+        requestAnimationFrame(t < 1 ? step : lit);
+      };
+      // The frame that shows it in full was asked for before this one, so it
+      // has been drawn just now: what the page's own CSS did in the meantime
+      // (first.ts) goes in the same frame. Also for a page (or a test) to wait
+      // for.
+      const lit = () => {
+        document.documentElement.dataset.penumbraLit = "";
       };
       requestAnimationFrame(step);
     }

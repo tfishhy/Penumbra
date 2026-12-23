@@ -571,3 +571,11 @@ A box is lit by a formula: how far a point is from a rounded rectangle. CSS can 
 **Drift.** A lamp's place is moved by two sines with periods that have no common multiple in sight (23 and 37 s across, 29 and 41 s down), so it never seems to repeat. Where it starts in them comes from its own position: no two lamps move together.
 
 **The glow of a card, on what stands on it.** A glare falls off with the distance from the outline, `e^(−d²/c²)`. Inside of the outline that distance was taken for 0, which put a button on a glowing card under all of the rim's light. It counts inwards now as well.
+
+## Light at once (Phase 98)
+
+**A shadow in proportion.** A sun at elevation `ε` moves the shadow of a card `z` px up by `z · cot ε`, and blurs it by `σ = z · softness`. Both are `z` times a constant, and the constant is known before there is a page. So one CSS rule serves every card, `box-shadow: calc(z · 0.84px) calc(z · 0.84px) calc(z · 1.2px)`, with `z` from the markup: `attr(data-depth type(<number>))`. (1.2 for a softness of 0.6: a CSS blur is two sigmas.) That is all of `firstLight()`: no script, so it is there with the first paint.
+
+**The change from one to the other** has to be in one frame, or the page has no shadows for a moment, or has them twice. The scene shows its light in full and asks for a frame; then it asks for one more callback. Callbacks run in the order they were asked for, so the second runs right after the canvas was drawn, and before the browser shows either. There it marks `<html>`, and the CSS rules stop applying.
+
+**Many lights, one limit.** Without WebGPU each light is a layer of colour over the page. Layers multiply what they leave: four of 30 % leave `0.7⁴`, a quarter of the words under them. The GPU adds the light up first and limits the sum. CSS can't add before it covers, so each layer is thinner from the start: `1 / (1 + Σ overlap²)`, where the overlap of two pools is `1 − d / (r₁ + r₂)`, 0 for two that only touch and 1 for two in the same place. Squared, as a pool is faint well before its reach ends.

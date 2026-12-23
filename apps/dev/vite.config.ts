@@ -1,6 +1,8 @@
 import { existsSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
+import { firstLight } from "penumbra-light/first";
 import { defineConfig } from "vite";
+import { EVENING } from "./src/home-evening.ts";
 
 function docsPages(): Record<string, string> {
   const dir = resolve(import.meta.dirname, "docs");
@@ -12,7 +14,70 @@ function docsPages(): Record<string, string> {
   );
 }
 
+/** What the home page's light loads with import(), as the network panel shows it. */
+const HOME_NEEDS = [
+  "webgpu",
+  "gpu-timer",
+  "auto-quality",
+  "hue",
+  "caustics",
+  "bloom",
+  "lift",
+  "follow",
+  "has-components",
+];
+
 export default defineConfig({
+  plugins: [
+    {
+      // The home page's shadows with its first paint, until WebGPU has drawn.
+      name: "first-light",
+      transformIndexHtml: (_, { filename }) =>
+        filename === resolve(import.meta.dirname, "index.html")
+          ? [
+              {
+                tag: "style",
+                children: firstLight({ lights: EVENING }),
+                injectTo: "head",
+              },
+            ]
+          : [],
+    },
+    {
+      // The renderer and what this page's lights need are found only once the
+      // scripts before them have run, each step a round trip to the server.
+      // Asked for from the head they come with the rest; only where there is
+      // WebGPU to use them.
+      name: "early-renderer",
+      transformIndexHtml: {
+        order: "post",
+        handler: (_, { filename, bundle }) => {
+          if (!bundle || filename !== resolve(import.meta.dirname, "index.html")) return [];
+          const chunks = Object.values(bundle).filter((c) => c.type === "chunk");
+          const files = new Set<string>();
+          const add = (file: string) => {
+            const chunk = chunks.find((c) => c.fileName === file);
+            if (!chunk || files.has(file)) return;
+            files.add(file);
+            chunk.imports.forEach(add);
+          };
+          for (const name of HOME_NEEDS) {
+            const chunk = chunks.find((c) => c.name === name);
+            // (Renamed or gone: say so, or the hint is quietly of no use.)
+            if (!chunk) throw new Error(`HOME_NEEDS: there is no chunk "${name}"`);
+            add(chunk.fileName);
+          }
+          return [
+            {
+              tag: "script",
+              children: `if(navigator.gpu)for(const f of${JSON.stringify([...files])}){const l=document.createElement("link");l.rel="modulepreload";l.href=f;document.head.append(l)}`,
+              injectTo: "head-prepend",
+            },
+          ];
+        },
+      },
+    },
+  ],
   // Relative asset URLs: the build works from any path, such as the
   // /penumbra/ subpath on GitHub Pages.
   base: "./",
@@ -66,6 +131,8 @@ export default defineConfig({
         standing: resolve(import.meta.dirname, "standing.html"),
         play: resolve(import.meta.dirname, "play.html"),
         record: resolve(import.meta.dirname, "record.html"),
+        moving: resolve(import.meta.dirname, "moving.html"),
+        swim: resolve(import.meta.dirname, "swim.html"),
         // The docs pages, generated from docs/*.md by scripts/docs.ts.
         ...docsPages(),
       },

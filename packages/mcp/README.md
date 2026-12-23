@@ -9,6 +9,7 @@ An MCP server for assistants adding depth to a UI with [penumbra-light](../core)
 | [`lint_depth`](#lint_depth) | Warns about depth markup that reads badly once lit. | — |
 | `lighting_direction` | Sixteen ways to light a page, each with a source of light, composed around the hero element. Start here for a page that should be memorable. | — |
 | `adjust_scene` | Changes scene options with words (bolder, quieter, softer…) and reviews the result, worst first. | — |
+| `first_light` | The CSS that gives a page its shadows with the first paint, until the lighting has loaded: for the page's `<head>`, from the scene's options. |
 | `copy_lamp` | A finished piece of markup with a light in it (a neon sign, a neon word, a lit mark, a picture light, a reading line, a loading bar, cards that light up), to paste and restyle. | — |
 | `copy_control` | A form's control cut into the page or standing out of it (a field, a switch, a choice of three, a key, a checkbox, a meter, a place to drop files), with no script, to paste and restyle. | — |
 | [`scene_options`](#scene_options) | Composes `createScene` options for a mood (time of day, indoors or out, dark page, gloss, lamps). | — |

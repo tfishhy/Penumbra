@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="robots" content="noindex" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Penumbra: light that changes</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300;6..72,400&family=Hanken+Grotesk:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" media="print" onload="this.media='all'" />
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300;6..72,400&family=Hanken+Grotesk:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" /></noscript>
+<link rel="stylesheet" href="/src/home.css" />
+<link rel="stylesheet" href="/src/moving.css" />
+<script>if (parent !== window) document.documentElement.classList.add("embed");</script>
+</head>
+<body>
+<main class="moving">
+  <div class="play">
+    <div class="play-stage" id="stage">
+      <fieldset class="kinds" aria-label="Light">
+        <button type="button" data-view="colour" aria-pressed="true">Live colour</button>
+        <button type="button" data-view="aurora" aria-pressed="false">Aurora</button>
+        <button type="button" data-view="blinds" aria-pressed="false">Blinds</button>
+        <button type="button" data-view="evening" aria-pressed="false">Nightfall</button>
+      </fieldset>
+
+      <section class="view" data-for="colour" aria-label="Live colour">
+        <h3 class="sign" data-depth="6" data-depth-shape="text" data-light="#7a5cff" data-light-colors="#2fb8ff, #7a5cff, #ff6fa8, #7a5cff 16">Ask me anything</h3>
+        <form class="ask" data-depth="12" data-light="#2fb8ff" data-light-colors="#2fb8ff, #7a5cff, #ff6fa8, #7a5cff 16" data-glare="0.7 34">
+          <label for="question">Ask about your garden</label>
+          <input id="question" name="q" placeholder="Why are the leaves yellow?" autocomplete="off" />
+          <button type="submit" data-depth="4" data-depth-hover="8" data-depth-press="1">Ask</button>
+        </form>
+      </section>
+
+      <section class="view" data-for="aurora" aria-label="Aurora" hidden>
+        <div class="days">
+          <article data-depth="10"><h3>Thu</h3><p>Pottery, 6 pm</p></article>
+          <article data-depth="18"><h3>Fri</h3><p>Night train to Lyon</p></article>
+          <article data-depth="10"><h3>Sat</h3><p>Market, then the lake</p></article>
+        </div>
+        <button type="button" class="flip" id="theme" aria-pressed="false" data-depth="6" data-depth-hover="10" data-depth-press="1">Dark page</button>
+      </section>
+
+      <section class="view" data-for="blinds" aria-label="Blinds" hidden>
+        <article class="story" data-depth="8">
+          <p class="mono">Sunday reading</p>
+          <h3>The house that kept its shutters closed</h3>
+          <p>For eleven summers nobody saw the front room. Then the new owners pulled a cord, and the afternoon came in, one slat at a time.</p>
+        </article>
+      </section>
+
+      <section class="view" data-for="evening" aria-label="Nightfall" hidden>
+        <div class="lamps-row" aria-hidden="true"><i id="lamp-1"></i><i id="lamp-2"></i></div>
+        <div class="tables">
+          <article data-depth="12"><h3>Table 4</h3><p>Two, by the window</p></article>
+          <article data-depth="12"><h3>Table 9</h3><p>Six, a birthday</p></article>
+        </div>
+        <button type="button" class="flip" id="dusk" aria-pressed="false" data-depth="6" data-depth-hover="10" data-depth-press="1">Let night fall</button>
+      </section>
+    </div>
+    <aside class="play-code">
+      <p class="mono faint">All it takes</p>
+      <pre class="code" id="code"></pre>
+      <p class="note" id="note"></p>
+    </aside>
+  </div>
+</main>
+<script type="module" src="/src/moving.ts"></script>
+</body>
+</html>

@@ -227,6 +227,32 @@ What a page can do about that moment:
 
 - **Don't hold the script back.** A `<script type="module">` waits for the stylesheets before it; a font stylesheet from another server delays the lighting by as long as it takes. Load it with `media="print" onload="this.media='all'"`.
 - **Start frames early.** A scene in an `<iframe>` starts when the frame loads: with `loading="lazy"` that is close to when it is looked at. Set `frame.loading = "eager"` once the page itself is lit.
+- **Draw the shadows with the first paint.** `firstLight()` from `penumbra-light/first` is 700 bytes of CSS for the page's head: the sun's shadows until WebGPU has drawn ([how](api.md#shadows-with-the-first-paint-penumbra-lightfirst)). Where the lighting changes the page, the change that is left when it takes over is 2.3 levels of 255 on average on a light page (39 without) and 0.7 on a dark one (12.5 without).
+- **Ask for the renderer early.** The WebGPU part is a chunk of its own, found only when your script has run: one more round trip to the server. A hint in the page's head saves it (671 → 601 ms to the first compile, at 100 ms a round trip). With Vite:
+
+  ```js
+  // vite.config.js
+  export default {
+    plugins: [
+      {
+        name: "light-early",
+        transformIndexHtml: {
+          order: "post",
+          handler: (_, { bundle = {} }) =>
+            Object.values(bundle)
+              .filter((file) => file.name?.startsWith("webgpu-"))
+              .map((file) => ({
+                tag: "link",
+                attrs: { rel: "modulepreload", href: `/${file.fileName}` },
+                injectTo: "head",
+              })),
+        },
+      },
+    ],
+  };
+  ```
+
+  Browsers without WebGPU fetch those 21 KB for nothing, so leave it out if most of your readers have none.
 - **Call `preload()`** where the scene is created late (below).
 
 To keep the download out of your page's critical path, load the engine after the page has loaded:

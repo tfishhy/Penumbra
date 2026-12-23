@@ -2386,7 +2386,14 @@ Plan: the shapes still taken for boxes, and pages that people really build, with
   - Test: `standing.spec.ts` on `/standing.html`.
   - Fields on a glowing card keep 3.5:1 at the least (2.6 before), less than the 4.5 aimed at: their own shade comes on top of the glow.
   - Left: without WebGPU, at night, labels on and near glowing elements still lose too much (13:1 to 3.5).
-- [ ] **96.4 Live light in the gallery:** one whole page built on it.
+- [x] **96.4 Live light in the gallery:** one whole page built on it.
+  - ![A pool's page at night and by day, its water glowing from violet to turquoise over the cards beside it](images/roadmap/96.4-night-swim.png)
+  - Done: `swim.html`, in the gallery as "Night swim". The water is one element with `data-light-colors`; daylight, the pool lights and a dimmer are plain form controls that the markup names. No script.
+  - Test: `gallery.spec.ts` ("the pool's colours light the deck, day and night").
+- [x] **96.5 Labels among several lights, without WebGPU,** left from 96.3.
+  - Found: each light is a veil of its own over the page, up to 30 % of it. Beside four glowing cards they lay on top of each other, words included: labels at 2.4:1, where the GPU leaves them 4.5.
+  - Done: the GPU adds the light up and gives the sum one limit; here each pool keeps a share, by how far the reaches of the others overlap its own (`sharesOf`). One light alone looks as before. The same labels have 3.6:1 or more now, most of them over 4.
+  - Test: `standing.spec.ts` ("…renderer=css&night=0.7"), `css-renderer.test.ts` ("sharesOf").
 
 decision: faults on real pages before new effects.
 
@@ -2403,8 +2410,14 @@ Asked for by the owner: the lighting came about half a second after what it ligh
   - Found: what is still invisible (a section that fades in, a closed dialog) was not looked at, so its glass or glow was compiled for at the moment it appeared. And with more than eight lights, the first bar or panel to come near did the same.
   - Done: once the page is lit, `ahead.ts` reads from the markup what all its elements will need, and that is compiled in the background. Effects whose code arrives one by one are compiled together.
   - Test: `load.spec.ts` ("what appears later is compiled for before it does").
-- [ ] **98.4 Light with the first paint.** The sun's shadows as CSS until WebGPU is ready, for pages that want it: a few hundred bytes for the plain case, not the whole fallback. Measure how much the change from one to the other shows.
-- [ ] **98.5 Smaller shaders.** What a page's set takes to compile, by effect, on a real graphics card as well as in software; then the most expensive part first.
+- [x] **98.4 Light with the first paint.** The sun's shadows as CSS until WebGPU is ready, for pages that want it: a few hundred bytes for the plain case, not the whole fallback. Measure how much the change from one to the other shows.
+  - ![A page of cards, light and dark: on the left its CSS shadows at the first paint, on the right WebGPU's](images/roadmap/98.4-first-paint.png)
+  - Done: ADR 0052. `firstLight(options)` in `penumbra-light/first` (or `npx penumbra-light first`): 550 bytes of CSS for the page's head. The scene takes over by itself, in one frame, and marks `<html>` with `data-penumbra-lit`. The home page has it.
+  - The change that is left, on average where the lighting changes the page: 39 → 2.3 levels of 255 on a light page, 12.5 → 0.7 on a dark one.
+  - Test: `first.spec.ts`, `first.test.ts`, `cli.test.ts`.
+- [x] **98.5 Smaller shaders: measured, in software.** What a page's set takes to compile, by effect.
+  - Found: nothing to cut. Plain shading takes 207 ms, and with any one effect 160 to 250, which is as far as two runs of the same differ. The time is spread over the shading itself; no function in it is compiled more often than it has to be. The other large shader, for the edges, takes as long, at the same time.
+  - Left: the same on a real graphics card, where the compiler is another. `node apps/dev/scripts/compile-times.ts --gpu` says it (see Owner checks).
 
 decision: the look is right from its first frame, rather than simple first and better later.
 
@@ -2417,12 +2430,74 @@ Asked for by the owner, who likes the site's format as it is. So its layout, sec
   2. a page under `aurora`, light and dark, on a switch;
   3. blinds or leaves over an article, that sway;
   4. a room that goes dark while its lamps come on (`night`, `startUp`).
-- [ ] **97.2 On the home page.** Those few as live pieces, in sections built like the ones there. Before and after screenshots, desktop and phone: what was there looks the same.
-- [ ] **97.3 In the gallery.** One or two new examples, built on live colour and on night, with their code.
+- [x] **97.2 On the home page.** Those four as live pieces, in a section built like the ones there. Before and after screenshots, desktop and phone: what was there looks the same.
+  - ![The new section's four views: a box to ask in with a live edge, the aurora behind three cards, blinds over an article, two tables under lamps](images/roadmap/97.2-light-that-changes.png)
+  - Done: "Light that changes", after the record: one frame with four views and the code of each. Above and below it the page is as it was. It is written into the page (`moving-frame.ts`), as the site publishes no page for it. Off the screen nothing in it moves.
+  - Test: `moving.spec.ts`.
+- [x] **97.3 In the gallery.** Done with 96.4: the pool has both, live colour and night.
 
 decision: deploying stays the owner's call.
 
-Handoff (2026-12-23): Phases 29 to 95 are done; nothing is half done. Next: Phase 98 (light at once, asked for by the owner), then Phase 96, then new things on the site (Phase 97: the owner likes its format, so add, don't redesign). Notes:
+### Checkpoint: Phases 96, 97 and 98
+
+- Unit: core 842, MCP 64; 585 browser tests; lint and types clean. Core and renderer 31.00 KB gzip with WebGPU, 23.9 KB without. GPU time 297 ms (software, n=100, medium), no frames while idle.
+- ADR 0052 (shadows with the first paint). HOW_IT_WORKS ("Light at once"), api.md, performance.md, REBRIEF updated.
+
+## Phase 99 — First light where pages are made
+
+Plan: the first paint's shadows are only worth something if they are easy to have, so: the frameworks, the assistants, and what the plain case leaves out. Then what is left between the two renderers.
+
+- [x] **99.1 In the frameworks.** Where `firstLight()` goes in Next, Nuxt, SvelteKit, Astro and plain Vite, tried in each example that is in the repository.
+  - Done: a section in `frameworks.md`; the Next.js example has it in its layout. New: `dark`, for a page whose theme hangs on a class (`firstLight({ theme: "page", dark: ".dark" })`), as most of these do.
+  - Test: `pnpm --filter @penumbra/next check` (the card's shadow with scripts off). Astro was built once with it. Nuxt and SvelteKit aren't in the repository: their lines are written from their docs, not tried.
+- [x] **99.2 For assistants.** The skill has a step for it, and the MCP server a tool, `first_light`.
+  - Test: `server.test.ts`.
+  - decision: no rule in the checker. It would be said of every page that is fine without, and a checker that always has something to say isn't read.
+- [x] **99.3 Heights from the stylesheet.** With `penumbra-light/css` a card's height is in `--lit-depth`, and the first paint has no shadow for it.
+  - Done: `elements` names those that have one, as CSS has no selector for "has this property".
+  - Test: `first.spec.ts` ("heights in the stylesheet, before any script").
+- [x] **99.4 A glowing word doesn't hold up its page.** Found on the home page, whose new section has one: lit at 2.2 s, and at 0.9 s without it.
+  - Found: letters are drawn on canvases for the shader. Those were on the GPU, and copying from there waits for what is before it, the shaders being compiled: 1.6 s in which the page stood still (software).
+  - Done: they are kept in memory (`willReadFrequently`). Nothing blocks now. The section's own scene starts once the page is lit, as the other examples do.
+  - Test: `load.spec.ts` ("letters are drawn in memory, not on the busy GPU").
+- [x] **99.5 The renderer asked for early.** The home page's head asks for the WebGPU chunk and its effects, only where there is WebGPU: one to two round trips less. How to in `performance.md`.
+  - A trap for whoever measures here: about 1 s after a navigation Chromium closes the blank page before it, and in software that waits for the GPU, up to 2 s. It looks as if the page blocks itself. Compare when the first compile is asked for, in runs where that is before 1 s, or take a trace.
+- [x] **99.6 The label on a light, without WebGPU, at night.** What is written on a glowing element itself had 3.0:1 where the GPU leaves it 3.7.
+  - Done: an element whose face has the colour of its light has no veil on it: 4.3:1, what the page itself gives it.
+  - Test: `standing.spec.ts` ("a label on a light keeps its contrast at night…").
+
+- [x] **99.7 What glows, with the first paint.** `firstLight()` had the shadows only: a page with a glowing button was dark until WebGPU had drawn.
+  - Done: the pool, the rim and the halo from behind, each one or two shadows in the colour the markup names, fitted to what the scene shows from 2 to 100 px off a card. Beside a backlight on a light page: 226,166,197 against 226,167,198. 700 bytes gzip in all (550 before).
+  - Test: `first.spec.ts` ("the glow of … with the first paint", six cases).
+
+decision: what makes pages quicker to look right goes before new effects.
+
+## Phase 100 — The last gaps between the two, and pages nobody planned
+
+Plan: what still differs without WebGPU, then an hour with odd but common pages: that has found more than any plan.
+
+- [x] **100.1 Shadows of cards inside of a spotlight's shade,** without WebGPU: looked at, and left.
+  - Twelve cards under a spotlight, with and without a sun: the page, the shade and the shadows are within 6 levels of WebGPU's. What is left is a thin dark edge where the shadow of a card in the light reaches past the cone. A `box-shadow` has one strength all over, so it can't fade there.
+- [ ] **100.2 A rim's highlight, and light on the sides of cards near a glowing element,** without WebGPU.
+- [x] **100.3 Odd pages.** Nineteen pieces of common CSS on one page, then a page with `zoom` on `<html>`, one from right to left, and an app shell that scrolls inside, each in both renderers next to each other.
+  - Found: a card that a tray (`data-depth` below 0) cuts off, as the last of a carousel, cast its shadow on over the page: 127 levels too dark there. What is outside of a box counted as "lower than it", and outside of a hole nothing is.
+  - Done: a hole that clips says so with the height of its rim (`popups.ts`, `well.wgsl`). Nothing for pages without one.
+  - Test: `cut-in.spec.ts` ("what a tray clips casts no shadow outside of it").
+  - Left as they are, without WebGPU: cells of a table with `border-collapse: collapse` have no shadow, and `content-visibility: auto` cuts them off. Both are the browser's rules for `box-shadow`.
+  - Fine as they were: a `<dialog>` with a form in it, and a card moved by a view transition (looked at once it had arrived, not on its way).
+- [x] **100.4 First light on real sites:** nothing to add. A page in plain HTML takes what `npx penumbra-light first` prints. The gallery's frames start 1400 px before they are looked at, and are lit by then.
+- [x] **100.5 Odd shapes at night.** Sixteen of them under a warm lamp and a blue tube, in both renderers.
+  - Found, without WebGPU: a dark rectangle behind a word. A lamp's colour is left out where a shadow falls, and for letters, icons and frames that was their box.
+  - Done: they leave it whole. Test: `fallback-pools.spec.ts` ("…behind a word").
+  - Left: the same for a turned card, whose cut is the upright box round it. And letters and icons cast no shadow of a lamp there, only the sun's.
+
+decision: the difference between the renderers is measured on one page under every kind of light, not guessed from the code.
+
+Handoff (2026-12-23): Phases 29 to 98 are done. Next: 100.2, then what 100.5 left. Left open for want of hardware: compile times on a real graphics card (98.5, Owner checks). Notes:
+- The whole browser suite takes about an hour in three shards here, and longer with anything beside it. Take the snapshot when the code is final, and do quiet work meanwhile. The shards share one server: start `vite preview --port 4401` in the snapshot, then run them with `PW_PORT=4401`. There is no `rsync`; `git ls-files -co --exclude-standard | tar` does it.
+- `<html data-penumbra-lit>` says that a page is lit in full (it was `data-penumbra-fading` on the canvas). `waitForScene` waits for it.
+- What a page loads for its first light: `apps/dev/vite.config.ts` (`HOME_NEEDS`) names the chunks, and the build fails if one is gone.
+- Only `index`, `gallery`, `play` and `record` are published. Something new on those pages has to be in them (`moving-frame.ts`, the gallery's `srcdoc`), or it is a hole on the site.
 - Pausing the browsers of a running suite (for a bench, say) makes its tests time out: two failed that way, and passed alone.
 - A limit in a new contrast test needs some room: labels measure up to 0.2 lower on CI.
 - The first compile waits for `settled()`: a pass that nobody asks it of never draws.
@@ -2473,6 +2548,8 @@ Handoff (2026-12-23): Phases 29 to 95 are done; nothing is half done. Next: Phas
 
 ## Owner checks (needs real hardware or eyes)
 
+- After 98.5: on the PC, `pnpm --filter @penumbra/dev build`, start `vite preview` there and run `node apps/dev/scripts/compile-times.ts --gpu`. Is one effect far slower to compile than the plain page?
+- After Phase 97: the new section on the home page ("Light that changes") and "Night swim" in the gallery. Do they fit the rest? Which of the four views would you put first?
 - After Phase 98: open the home page and the gallery on the PC and the iPhone, twice each. Is the light there when the page is, and when you scroll to an example?
 - After Phase 90: on the PC and the iPhone, what does `penumbra.stats().gpu` say on `/outlines.html`, next to `/fixture.html`? In software a few cut-outs make a frame half as long again; a graphics card should mind far less.
 - After Phase 92: do metals look right on a real screen? They run from light to dark along the light now, on pages that exist already. `/showcase.html` and `/controls.html`.
@@ -2929,3 +3006,13 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-23 · 98.3 · what appears on scroll is compiled for before it is there.
 - 2026-12-23 · decision (owner): load speed before the rest: Phase 98.
 - 2026-12-23 · decision: effects of invisible elements stay compiled in; a page pays for them from the start as it would once they have appeared.
+- 2026-12-23 · 98.4 · the sun's shadows with the first paint, `penumbra-light/first`. decision: no fade over them, as they would be there twice.
+- 2026-12-23 · 98.5 · compile times by effect: nothing stands out in software.
+- 2026-12-23 · 97.2, 96.4, 97.3 · "Light that changes" on the home page, "Night swim" in the gallery. decision: written into their pages, so that what is published stays the owner's list.
+- 2026-12-23 · 96.5 · lights beside each other share one veil without WebGPU: labels 2.4 → 3.6:1 at the least.
+- 2026-12-23 · 99.1–99.3 · first light in the frameworks, for assistants, and for heights in the stylesheet.
+- 2026-12-23 · 99.4, 99.5 · a glowing word no longer blocks its page (1.6 s → 0, software); the home page asks for its renderer early.
+- 2026-12-23 · 99.6 · a glowing element's own face has no veil without WebGPU: its label 3.0 → 4.3:1.
+- 2026-12-23 · 99.7 · elements that are lights glow with the first paint.
+- 2026-12-23 · 100.3 · a clipped card in a tray no longer casts its shadow outside.
+- 2026-12-23 · 100.1, 100.4, 100.5 · looked at the shade of spotlights and at first light on real sites; no more dark box behind a word at night without WebGPU.

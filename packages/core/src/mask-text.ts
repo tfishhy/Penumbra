@@ -19,7 +19,7 @@ export async function textImage(el: Element): Promise<ImageBitmap> {
     Math.max(1, Math.ceil(box.width * SCALE)),
     Math.max(1, Math.ceil(box.height * SCALE)),
   );
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) throw new Error("no 2d context");
   ctx.scale(SCALE, SCALE);
   ctx.textBaseline = "alphabetic";

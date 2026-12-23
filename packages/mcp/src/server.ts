@@ -2,7 +2,7 @@
 import { fileURLToPath } from "node:url";
 /**
  * penumbra-mcp: an MCP server (stdio) for assistants adding depth to a UI.
- * Four tools:
+ * Among its tools:
  * - `preview_depth` renders a page with and without Penumbra and returns
  *   both screenshots, so the assistant can see what it did (Chromium);
  * - `annotate_depth` adds data-depth (and obvious materials) to HTML by
@@ -10,6 +10,8 @@ import { fileURLToPath } from "node:url";
  * - `lint_depth` warns about depth markup that reads badly once lit;
  * - `scene_options` composes createScene options for a mood (time of day,
  *   indoors or out, dark page, gloss, lamps) from the engine's controls.
+ * - `first_light` writes the CSS that gives a page its shadows with the first
+ *   paint, until the lighting has loaded.
  * Only preview_depth needs a browser. Run it with
  * `node packages/mcp/src/server.ts` (Node 22.18+ runs the TypeScript
  * directly), after building penumbra-light (`pnpm --filter penumbra-light build`).
@@ -36,6 +38,7 @@ import {
 } from "../../core/src/design.ts";
 import { lintCss, stylesIn } from "../../core/src/design-css.ts";
 import { formatFindings, lintHtml, RULES } from "../../core/src/design-lint.ts";
+import { type FirstLightOptions, firstLight } from "../../core/src/first.ts";
 import { annotateHtml, summarize } from "./annotate-html.ts";
 import { renderPreview } from "./render.ts";
 import { composeScene } from "./scene-options.ts";
@@ -71,7 +74,9 @@ export const INSTRUCTIONS = [
     "[lights] (with CUSTOM_ELEMENTS_SCHEMA), Solid attr:night and prop:lights, Lit " +
     LIT +
     ' (render into the light DOM), plain HTML night="0.6" and el.lights = [...] in a ' +
-    "script. Recipes: docs/frameworks.md in the Penumbra repository.",
+    "script. Recipes: docs/frameworks.md in the Penumbra repository. A page with a sun (the default " +
+    "lights have one) also gets the CSS of first_light in its <head>, so that its shadows are there " +
+    "with the first paint.",
 ].join("\n\n");
 
 /** A tool failure as a tool error, not a crash of the server. */
@@ -428,6 +433,37 @@ export function createServer(): McpServer {
         };
       } catch (error) {
         return failure("adjust_scene", error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "first_light",
+    {
+      title: "Shadows with the first paint",
+      description:
+        "The lighting starts a moment after the page is there. This writes about 700 bytes of CSS for the " +
+        "page's <head> that shows the sun's and the sky's shadows until then; it steps aside by itself. " +
+        "Give it the options the scene has. Where the HTML is made on a server or in a build, call " +
+        "firstLight(options) from penumbra-light/first there instead of pasting this. Of no use for a " +
+        "scene lit by lamps alone.",
+      inputSchema: {
+        options: z
+          .record(z.string(), z.unknown())
+          .optional()
+          .describe(
+            "createScene options (theme, lights, light, preset, night count), and two more: `dark`, " +
+              'what <html> matches when a page that switches its theme itself is dark (".dark"), and ' +
+              "`elements`, a selector for elements whose height is a --lit-depth in the stylesheet.",
+          ),
+      },
+    },
+    async ({ options = {} }) => {
+      try {
+        const css = firstLight(options as FirstLightOptions);
+        return { content: [{ type: "text", text: `<style>\n${css}\n</style>` }] };
+      } catch (error) {
+        return failure("first_light", error);
       }
     },
   );

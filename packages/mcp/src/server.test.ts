@@ -37,6 +37,7 @@ describe("penumbra MCP server", () => {
       "scene_options",
       "lighting_direction",
       "adjust_scene",
+      "first_light",
       "copy_lamp",
       "copy_control",
     ]);
@@ -96,6 +97,17 @@ describe("penumbra MCP server", () => {
       arguments: { html: ".card { --lit-dept: 8 }" },
     });
     expect(JSON.stringify(css.content)).toMatch(/Did you mean --lit-depth/);
+  });
+
+  it("writes the first paint's CSS for a scene's options", async () => {
+    const client = await connect();
+    const r = await client.callTool({
+      name: "first_light",
+      arguments: { options: { theme: "page", dark: ".dark" } },
+    });
+    const text = (r.content as { text: string }[])[0]?.text ?? "";
+    expect(text).toMatch(/^<style>\n:root\{--penumbra-fade:0\}/);
+    expect(text).toContain(":root:is(.dark)");
   });
 
   it("composes scene options as JSON, and validates its input", async () => {

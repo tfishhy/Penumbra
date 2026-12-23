@@ -17,6 +17,7 @@ import {
   nightLayer,
   poolLayer,
   shadeLayer,
+  sharesOf,
   stretchedShadow,
   tintCuts,
   tintLayer,
@@ -912,5 +913,45 @@ describe("shadeLayer (roadmap 93.4)", () => {
     const spot = resolveLight({ type: "spot", x: 1, y: 1 });
     expect(shadeLayer([spot], 0, view, 0)).toBe("");
     expect(shadeLayer([spot], 1, view, 1)).toBe("");
+  });
+});
+
+describe("sharesOf (what each pool's veil keeps among others)", () => {
+  it("is all of it for one alone, or beside one it only touches", () => {
+    expect(sharesOf([[0, 0, 100]])).toEqual([1]);
+    expect(
+      sharesOf([
+        [0, 0, 100],
+        [200, 0, 100],
+      ]),
+    ).toEqual([1, 1]);
+  });
+
+  it("is an even part for lights in the same place", () => {
+    expect(sharesOf(Array.from({ length: 4 }, () => [50, 50, 100] as const))).toEqual([
+      0.25, 0.25, 0.25, 0.25,
+    ]);
+  });
+
+  it("counts no light twice, nor those without a place", () => {
+    const tube = { type: "tube" } as unknown as Light;
+    expect(
+      sharesOf([
+        [0, 0, 100, tube],
+        [50, 0, 100, tube],
+        [0, 0, 0],
+      ]),
+    ).toEqual([1, 1, 1]);
+  });
+
+  it("leaves a coloured lamp all of its veil beside a white one", () => {
+    const view = { scrollX: 0, scrollY: 0, width: 1000, height: 800 };
+    const at = (color: string) =>
+      resolveLight({ type: "point", x: 500, y: 400, radius: 300, color });
+    const alone = tintLayer([at("#ff4400")], 0, view, null);
+    expect(tintLayer([at("#ff4400"), at("#ffffff")], 0, view, null)).toBe(alone);
+    expect(tintLayer([at("#ff4400"), at("#ff4400")], 0, view, null)).not.toContain(
+      /background[^;]*/.exec(alone)?.[0] ?? "",
+    );
   });
 });

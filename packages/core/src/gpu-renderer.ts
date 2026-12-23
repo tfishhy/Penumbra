@@ -203,7 +203,6 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
   document.addEventListener("scroll", onScroll, { capture: true, passive: true });
 
   return {
-    surface: overlay.canvas,
     lost: overlay.lost,
     setFade(fade) {
       seen = fade >= 1;

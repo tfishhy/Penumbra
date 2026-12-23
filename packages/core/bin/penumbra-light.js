@@ -8,6 +8,7 @@
 //   critique    review a scene's lights
 //   lamp        list the lamps to copy, or print one
 //   control     the same for a form's controls, cut into the page
+//   first       the CSS that gives a page its shadows with the first paint
 //
 // `skill` teaches AI coding agents (Claude Code, Codex, Cursor, Copilot,
 // Gemini CLI and others that read SKILL.md) how to light a UI with Penumbra.
@@ -53,14 +54,19 @@ const USAGE = `Usage: npx penumbra-light <command>
                             neon sign, a picture light...). With an id, print
                             it with its CSS and what the page needs.
   control [id]              The same for a form's controls, cut into the page
-                            and standing out of it (a field, a switch, a key...).`;
+                            and standing out of it (a field, a switch, a key...).
+  first                     Print CSS for the page's <head>: the sun's shadows
+                            with the first paint, until the lighting is there.
+                            For a scene with options, --options '{"theme":"auto"}'
+                            (as JSON: theme, lights, light, preset, night).`;
 
 const args = process.argv.slice(2);
 const flags = {};
 const words = [];
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
-  if (a === "--page" || a === "--hero" || a === "--accent") flags[a.slice(2)] = args[++i] ?? "";
+  if (a === "--page" || a === "--hero" || a === "--accent" || a === "--options")
+    flags[a.slice(2)] = args[++i] ?? "";
   else if (a.startsWith("-")) flags[a.replace(/^-+/, "")] = true;
   else words.push(a);
 }
@@ -81,10 +87,11 @@ const LIGHTING =
 const SHEETS = "style[data-penumbra-fallback], style[data-penumbra-night]";
 
 // The build in the package; the TypeScript source in the repo before one.
-const design = () => {
-  const built = join(here, "..", "dist", "design.js");
-  return import(existsSync(built) ? built : join(here, "..", "src", "design.ts"));
+const load = (name) => {
+  const built = join(here, "..", "dist", `${name}.js`);
+  return import(existsSync(built) ? built : join(here, "..", "src", `${name}.ts`));
 };
+const design = () => load("design");
 
 if (flags.help || flags.h || !command) console.log(USAGE);
 else if (command === "skill") installSkill();
@@ -94,9 +101,21 @@ else if (command === "move") await move(rest);
 else if (command === "critique") await critique();
 else if (command === "lamp") await lamp(rest[0]);
 else if (command === "control") await control(rest[0]);
+else if (command === "first") await first();
 else {
   console.log(USAGE);
   process.exit(1);
+}
+
+async function first() {
+  let options = {};
+  try {
+    options = JSON.parse(flags.options || "{}");
+  } catch {
+    fail("--options needs the scene's options as JSON.");
+  }
+  const { firstLight } = await load("first");
+  console.log(firstLight(options));
 }
 
 function installSkill() {

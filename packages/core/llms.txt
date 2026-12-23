@@ -177,7 +177,7 @@ Returns at once. The renderer starts asynchronously, and every setting made befo
 | `floor` | `{ gloss?: number, texture?: string }` | `{ gloss: 0 }` | The page as a surface. `texture` gives it a grain, as `data-texture` gives an element one (`"linen"`, `"fine plaster"`…): a cloth or a wall under everything else; text that lies straight on it should be large or few.  `gloss` (0–1) makes it a polished desk or a wet street: raised elements show a faint mirror image just below their outline, in their own colour, blurred and fainter the higher they stand (a white card on a white page leaves none, as in life); a text- or alpha-shaped element (`data-depth-shape`) mirrors its letters or shape, not its box. Lamps and other positioned lights leave a soft bright patch in their colour, their own mirror image, 0.75 × their height below where they hang, broader the higher and larger they are. Its shader loads on first use; nothing at 0. Without WebGPU, the CSS fallback draws each element's reflection as one more box-shadow in its background colour (no lamp patches; an element with no background reflects nothing). |
 | `renderer` | `"auto" \| "webgpu" \| "css"` | `"auto"` | `"auto"`: WebGPU, else the CSS fallback; also if the GPU device is lost later (a driver reset or GPU process crash): the canvas goes, the fallback takes over with the same lights, theme, night and other settings, and `mode` becomes `"css"`. `"webgpu"` never falls back (`mode` becomes `"none"`); `"css"` always uses the fallback. |
 | `zIndex` | `number` | `2147483647` | The lighting's stacking level (CSS z-index), above everything by default. Lower it to keep your own chrome above the light: a sticky header or floating toolbar with a higher z-index is drawn over the lighting, unlit. (A lit one keeps its shadow through a scroll too: it is drawn on a canvas of its own, fixed to the screen; see [scrolling](https://github.com/tfishhy/Penumbra/blob/main/docs/scrolling.md).) |
-| `fadeIn` | `number \| false` | `120` | Fade the lighting in when it first appears, ms; `false` (or 0) shows it at once. WebGPU draws its first lit frame a moment after the page (it compiles its shaders off the page's thread first): the fade makes that read as intended. Off under `prefers-reduced-motion`; the CSS fallback has no delay and doesn't fade. On `<penumbra-scene>`: `fade-in="0"`. |
+| `fadeIn` | `number \| false` | `120` | Fade the lighting in when it first appears, ms; `false` (or 0) shows it at once. WebGPU draws its first lit frame a moment after the page (it compiles its shaders off the page's thread first): the fade makes that read as intended. Off under `prefers-reduced-motion`; the CSS fallback has no delay and doesn't fade. On `<penumbra-scene>`: `fade-in="0"`. `--penumbra-fade` on `:root` changes the default. For shadows before that moment, see `penumbra-light/first` below. |
 | `worker` | `boolean` | `false` | Run the GPU work in a worker (OffscreenCanvas). Falls back to the main thread where unsupported, and where a strict CSP without `worker-src blob:` stops the worker from starting. See [ADR 0007](https://github.com/tfishhy/Penumbra/blob/main/docs/decisions/0007-opt-in-worker-rendering.md). |
 | `slabs` | `Slab[]` | — | Manual mode: light these rectangles instead of the DOM (WebGPU only). |
 | `maxDpr` | `number` | `2` | Cap on the canvas's device-pixel ratio. |
@@ -482,6 +482,28 @@ On `:root`, given a scene: `--lit-night`, `--lit-time`, `--lit-preset`, `--lit-t
 - It adds 3 KB gzip to pages that use it. With 1,000 lit elements a hover, a class or a new element costs under 0.5 ms, and nothing runs in between.
 
 In React, Vue and Svelte, call it with the provider's scene: `useEffect(() => { const css = lightFromCss(scene); return () => css.destroy(); }, [scene])`, with `scene` from `useScene()`.
+
+### Shadows with the first paint: `penumbra-light/first`
+
+WebGPU draws a moment after the page is there. `firstLight()` returns CSS for the page's `<head>`, about 700 bytes gzip, that shows the sun's and the sky's shadows until then, and the glow of elements that are lights. Give it the options the scene gets:
+
+```js
+// Where the HTML is made: on the server, or in a build.
+import { firstLight } from "penumbra-light/first";
+
+const head = `<style>${firstLight({ theme: "auto" })}</style>`;
+```
+
+For a page written by hand, print it once and paste it: `npx penumbra-light first --options '{"theme":"auto"}'`.
+
+- Options: `theme`, `lights`, `light`, `preset` and `night`, as the scene's. Where the page switches its theme itself, `dark` says what `<html>` matches when it is dark: `firstLight({ theme: "page", dark: ".dark" })`.
+- There is nothing to switch off. In the frame that shows the lighting in full, the scene puts `data-penumbra-lit` on `<html>`, and these rules stop applying. The lighting then doesn't fade in (`--penumbra-fade: 0`), as the shadows would be there twice.
+- It draws boxes and letters (`data-depth-shape="text"`) that stand above the page, and on a dark page how much lighter they are. A `data-light` or `data-backlight` with a colour glows. Lamps, glass, other shapes, two colours at once and what is cut in come with the scene.
+- A `box-shadow` of your own wins over it. Heights in your stylesheet (`--lit-depth`) count for the elements you name: `firstLight({ elements: ".card, .button" })`; CSS can't look for them by itself.
+- In browsers without a typed `attr()`, the usual whole heights up to 48 have a shadow.
+- A scene that can't start (`renderer: "webgpu"` without WebGPU) leaves these shadows in place.
+
+`data-penumbra-lit` is there on every page once it is lit, with or without this stylesheet: your own CSS can wait for it.
 
 ### Svelte: `penumbra-light/svelte`
 

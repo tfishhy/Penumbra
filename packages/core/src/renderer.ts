@@ -61,8 +61,6 @@ export interface SceneStats {
  * and hands the renderer final values.
  */
 export interface Renderer {
-  /** The element the lighting is drawn in (WebGPU's canvas). */
-  surface?: HTMLElement;
   /** How much of the lighting is shown, 0..1: the load fade (WebGPU). */
   setFade?(fade: number): void;
   /** Resolves when the GPU has finished all work submitted so far (WebGPU). */

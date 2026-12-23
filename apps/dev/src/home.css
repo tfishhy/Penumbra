@@ -575,6 +575,16 @@ iframe.record {
   overflow: hidden;
   background: transparent;
 }
+/* Light that changes (moving.html), the same way. */
+.moving-frame {
+  display: block;
+  width: 100%;
+  height: 542px;
+  border: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  background: transparent;
+}
 /* Time of day: a thin strip of sky, dawn on the left, night on the right.
      The input is 44px tall so it's easy to grab; the track drawn is 8px. */
 .pday {

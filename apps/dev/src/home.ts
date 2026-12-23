@@ -1,4 +1,5 @@
 import { createScene, type LightInput, type Quality, type Scene, sunAt } from "penumbra-light";
+import { EVENING } from "./home-evening.ts";
 
 // The product page (index.html): Penumbra's landing page, lit by Penumbra.
 //
@@ -33,6 +34,8 @@ if (renderer === "webgpu" && !hasWebGPU) renderer = "css";
 let mood: Mood = (params.get("mood") as Mood | null) ?? "lamp";
 if (!["day", "lamp", "night"].includes(mood)) mood = "lamp";
 let lampOn = true;
+// The head's shadows are the evening's: none of them in another light, or in none.
+if (mood !== "lamp" || renderer === "off") document.documentElement.dataset.penumbraLit = "";
 
 const status = $<HTMLOutputElement>("#status");
 let scene: Scene | null = null;
@@ -103,14 +106,7 @@ function lighting(): { lights: LightInput[]; night: number } {
       night: 0.48,
     };
   // Evening: a warm afternoon sun across the page, and the hero's light.
-  return {
-    lights: [
-      { type: "directional", ...sunAt(15.5), strength: 0.55 } as LightInput,
-      ...own,
-      { type: "ambient", strength: 0.38 },
-    ],
-    night: 0,
-  };
+  return { lights: [...EVENING, ...own], night: 0 };
 }
 
 function show(text: string, state: string) {
@@ -122,6 +118,7 @@ function show(text: string, state: string) {
 // The framed examples follow the page's renderer and mood.
 const materials = document.querySelector<HTMLIFrameElement>("iframe.materials");
 const record = document.querySelector<HTMLIFrameElement>("iframe.record");
+const changing = document.querySelector<HTMLIFrameElement>("iframe.moving-frame");
 const time = $<HTMLInputElement>("#time");
 function syncMaterials() {
   materials?.contentWindow?.postMessage(
@@ -132,9 +129,16 @@ function syncMaterials() {
     { penumbraRenderer: renderer, penumbraMood: mood },
     location.origin,
   );
+  changing?.contentWindow?.postMessage({ penumbraRenderer: renderer }, location.origin);
 }
 materials?.addEventListener("load", syncMaterials);
 record?.addEventListener("load", syncMaterials);
+changing?.addEventListener("load", syncMaterials);
+/** Its scene would compile at the same time as this page's: filled once that is lit. */
+const fillChanging = () => {
+  if (changing && !changing.srcdoc)
+    void import("./moving-frame.ts").then((m) => m.fillMoving(changing, renderer));
+};
 
 /** (Re)start the scene for the chosen renderer; off destroys it. */
 function start() {
@@ -144,6 +148,7 @@ function start() {
   (window as unknown as { penumbra: Scene | null }).penumbra = null;
   if (renderer === "off") {
     show("Unlit: the plain page", "ready");
+    fillChanging();
     return;
   }
   const { lights, night } = lighting();
@@ -167,7 +172,8 @@ function start() {
     );
     // The framed examples start their own scenes: now that this page is lit,
     // rather than when they are scrolled to.
-    for (const frame of [materials, record]) if (frame) frame.loading = "eager";
+    for (const frame of [materials, record, changing]) if (frame) frame.loading = "eager";
+    fillChanging();
   });
 }
 
@@ -352,7 +358,9 @@ addEventListener("resize", () => {
 const layoutObserver = new ResizeObserver(() => {
   if (mood === "night") relightSoon();
 });
-for (const section of $$(".hero, .facts, #difference, #playground, #agents, #built, #install")) {
+for (const section of $$(
+  ".hero, .facts, #difference, #playground, #moving, #agents, #built, #install",
+)) {
   layoutObserver.observe(section);
 }
 paintNight(false);
@@ -372,13 +380,22 @@ time.addEventListener("input", () => {
 
 // The framed examples report their height so nothing scrolls inside them.
 addEventListener("message", (e) => {
-  const data = e.data as { penumbraPlayHeight?: number; penumbraRecordHeight?: number } | null;
+  const data = e.data as {
+    penumbraPlayHeight?: number;
+    penumbraRecordHeight?: number;
+    penumbraMovingHeight?: number;
+  } | null;
   const play = data?.penumbraPlayHeight;
   if (materials && typeof play === "number" && play >= 400 && e.source === materials.contentWindow)
     materials.style.height = `${play}px`;
   const tall = data?.penumbraRecordHeight;
   if (record && typeof tall === "number" && tall > 0 && e.source === record.contentWindow)
     record.style.height = `${tall}px`;
+  const frame = data?.penumbraMovingHeight;
+  if (changing && typeof frame === "number" && frame > 0 && e.source === changing.contentWindow)
+    changing.style.height = `${frame}px`;
+  // (It listens from now on: what was switched while it loaded.)
+  if (frame) syncMaterials();
 });
 
 // Soft in-page jumps (Install, Try the playground, …). Wheel / touch / keys

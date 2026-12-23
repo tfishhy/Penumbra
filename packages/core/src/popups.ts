@@ -38,6 +38,9 @@ const MAX_KNOWN = 4000;
 /** Changed elements looked at per frame. More is a page being built, not a menu. */
 const MAX_CHANGED = 200;
 
+/** Above every height: added to a rim's, it says that the box is a hole. */
+const HOLE = 1025;
+
 /** What is needed of a lit element to find what passes under it (dom-sync.ts has the rest). */
 export interface Standing {
   el: HTMLElement;
@@ -48,7 +51,7 @@ export interface Standing {
   clippers: readonly Element[];
   /** It is in a box that scrolls. */
   scrolls: boolean;
-  /** Set by raise: the height of the lit element that clips it, or 0. */
+  /** Set by raise: the height of the lit element that clips it (or HOLE + its rim's), or 0. */
   floor?: number | undefined;
 }
 
@@ -253,7 +256,15 @@ export function createPopups(
     for (const e of all) {
       const on = e.on && byEl.get(e.on);
       const clips = on && e.clippers.some((c) => on.el.contains(c));
-      e.floor = clips ? Math.max(Math.floor(on.z + (higher.get(on.el) ?? 0)), 0) : on?.floor;
+      if (!on || !clips) {
+        e.floor = on?.floor;
+        continue;
+      }
+      const z = on.z + (higher.get(on.el) ?? 0);
+      // Of a box that is cut in, what is outside is level with its rim and not
+      // lower than it: said as HOLE + the rim's height (asOpening in well.wgsl).
+      const depth = Number.parseFloat(on.el.dataset.depth ?? "");
+      e.floor = depth < 0 ? HOLE + Math.max(Math.round(z - depth), 0) : Math.max(Math.floor(z), 0);
     }
   };
   const lift = (all: readonly Standing[]) => {

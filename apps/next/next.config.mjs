@@ -10,6 +10,7 @@
 export default {
   turbopack: {
     resolveAlias: {
+      "penumbra-light/first": "../../packages/core/dist/first.js",
       "penumbra-light/react": "../../packages/core/dist/react.js",
       "penumbra-light": "../../packages/core/dist/index.js",
     },

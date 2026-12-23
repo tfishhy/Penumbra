@@ -915,15 +915,17 @@ export function nightLayer(
     : rule;
 }
 
+/** A part of a light, `of` which it is one. */
+type Half = Light & { of?: Light };
 /** A tube that goes from one colour to another as two of one each; others as `oneColor`. */
 const halvesOf = (l: Light): Light[] => {
   const end = l.colors && live ? l.color : endOf(l);
   if (l.type !== "tube" || !end) return [oneColor(l)];
   const [x, y] = [(l.x1 + l.x2) / 2, (l.y1 + l.y2) / 2];
   const { colorEnd: _, ...one } = l;
-  const halves = [
-    { ...one, x2: x, y2: y },
-    { ...one, x1: x, y1: y, color: end },
+  const halves: Half[] = [
+    { ...one, x2: x, y2: y, of: l },
+    { ...one, x1: x, y1: y, color: end, of: l },
   ];
   return l.colors && live ? halves.map((half, i) => moving(half, i ? 0.8 : 0.2)) : halves;
 };
@@ -944,6 +946,8 @@ interface PoolShape {
   color: readonly [number, number, number];
   /** The gradient, each stop painted for its E. */
   make: (paint: Paint) => string;
+  /** Its middle, in the layer's px, how far it reaches from there, and the light it is a part of. */
+  spread: readonly [x: number, y: number, reach: number, of?: Light | undefined];
   /** Its colour, if that moves. */
   live?: LiveLight["live"];
   /** The light, if it is a beam. */
@@ -992,6 +996,8 @@ function poolShapes(
     const i = Math.min(l.intensity, 1);
     let make: (paint: Paint) => string;
     let cone: ((paint: Paint) => string) | undefined;
+    // (Beams and bars at the edge: no middle, and near no other light.)
+    let spread: PoolShape["spread"] = [0, 0, 0];
     if (l.type === "beam") {
       const draw = beams;
       if (!draw) continue;
@@ -1003,6 +1009,7 @@ function poolShapes(
           : pointer && { x: pointer.x + view.scrollX, y: pointer.y + view.scrollY };
       if (!p) continue;
       const r = outer(l);
+      spread = [p.x - view.scrollX, p.y - view.scrollY, r];
       const stops = profile(l, 0, r, law(l));
       const at = `${round(p.x - view.scrollX)}px ${round(p.y - view.scrollY)}px`;
       make = (paint) => `radial-gradient(circle ${round(r)}px at ${at}, ${stops(paint)})`;
@@ -1024,6 +1031,7 @@ function poolShapes(
       // An ellipse r beyond the shape on both axes; the stops follow the
       // distance across its shorter axis (0 over the shape).
       const near = Math.min(hx, hy);
+      spread = [shape.c[0] - view.scrollX, shape.c[1] - view.scrollY, near + r, (l as Half).of];
       const across = profile(l, near, r, law(l), near + r);
       const at = `${round(shape.c[0] - view.scrollX)}px ${round(shape.c[1] - view.scrollY)}px`;
       const size = `${round(hx + r)}px ${round(hy + r)}px`;
@@ -1047,6 +1055,7 @@ function poolShapes(
       rgb: `${round(r * 255)} ${round(g * 255)} ${round(b * 255)}`,
       color: [r, g, b],
       make,
+      spread,
       ...((l as LiveLight).live && { live: (l as LiveLight).live }),
       ...(l.type === "beam" && { beam: l, cut: { light: l, make } }),
       ...(l.type === "spot" && cone && { cut: { light: l, make: cone } }),
@@ -1455,6 +1464,26 @@ export function tintCuts(
   };
 }
 
+/**
+ * The share of its veil each pool keeps for the others it is among. One lies
+ * over the next, so four side by side covered the page four times, and what is
+ * written there with it (labels at 2.5:1, where one light leaves them 3.8). The
+ * GPU adds the light up first and gives the sum one limit. Here a pool counts
+ * those near it, each by how far their reaches overlap: none that only touch,
+ * all of one in the same place, and squared, as a pool is faint well before
+ * its reach ends. (The two halves of one tube are one light.)
+ */
+export function sharesOf(spreads: readonly PoolShape["spread"][]): number[] {
+  return spreads.map(([x, y, r, of], i) => {
+    let others = 0;
+    spreads.forEach(([x2, y2, r2, of2], j) => {
+      if (i !== j && r > 0 && r2 > 0 && !(of && of === of2))
+        others += Math.max(1 - Math.hypot(x2 - x, y2 - y) / (r + r2), 0) ** 2;
+    });
+    return 1 / (1 + others);
+  });
+}
+
 /** A colour ("r g b"), or one that moves, at an alpha of `a`. */
 const shade = (rgb: string, a: number, moves: LiveLight["live"]) =>
   moves ? moves.shade(a) : `rgb(${rgb} / ${a3(a)})`;
@@ -1471,20 +1500,25 @@ export function tintLayer(
   const n = Math.min(Math.max(night, 0), 1);
   const veils = (shapes: readonly PoolShape[]) => {
     const out: string[] = [];
-    for (const p of shapes) {
+    // At night a lamp's light is added to a dark page, white or not.
+    const added = NIGHT_ADD * n * Math.min(dark, 1);
+    const saturationOf = ({ live: own, color }: PoolShape) =>
+      own?.saturation ?? 1 - Math.min(...color) / Math.max(...color);
+    const drawn = shapes.filter(
+      (p) => Math.max(...p.color) > 0 && (saturationOf(p) > 0.01 || added > 0),
+    );
+    const shares = sharesOf(drawn.map((p) => p.spread));
+    for (const [i, p] of drawn.entries()) {
       const [r, g, b] = p.color;
       const peak = Math.max(r, g, b);
-      if (!(peak > 0)) continue;
-      const saturation = p.live?.saturation ?? 1 - Math.min(r, g, b) / peak;
-      // At night a lamp's light is added to a dark page, white or not.
-      const added = NIGHT_ADD * n * Math.min(dark, 1);
-      if (saturation <= 0.01 && !(added > 0)) continue;
+      const share = shares[i] ?? 1;
+      const saturation = saturationOf(p);
       const chroma = [r, g, b].map((c) => round((c / peak) * 255)).join(" ");
       const k = CSS_TINT_GAIN * p.intensity * saturation;
       out.unshift(
         p.make((e) => {
           const lit = added * (1 - Math.exp(-NIGHT_GAIN * p.intensity * e));
-          return shade(chroma, Math.min(k * e + lit, CSS_TINT_MAX), p.live);
+          return shade(chroma, share * Math.min(k * e + lit, CSS_TINT_MAX), p.live);
         }),
       );
     }
@@ -1773,23 +1807,22 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     const all = lamps?.lights.length ? [...lights, ...lamps.lights.map(oneColor)] : lights;
     // (A tube of two colours tints each half of its way in its own.)
     const tinted = [...given, ...(lamps?.lights ?? [])].flatMap(halvesOf);
-    const tint = tintLayer(
-      tinted,
-      night,
-      view,
-      null,
-      tracking
-        ? tintCuts(
-            lit.flatMap((e) => (e.box ? [e.box] : [])),
-            lights,
-            pointer ? [pointer.x + page.scrollX, pointer.y + page.scrollY] : null,
-            page,
-            area,
-          )
-        : undefined,
-      frame,
-      pageDark,
-    );
+    const cuts = tracking
+      ? tintCuts(
+          // (Not letters, icons and frames: their shadow is none of a box, and
+          // the light was gone from a rectangle behind a word.)
+          lit.flatMap((e) => (e.box && !e.el.dataset.depthShape ? [e.box] : [])),
+          lights,
+          pointer ? [pointer.x + page.scrollX, pointer.y + page.scrollY] : null,
+          page,
+          area,
+        )
+      : { cuts: [], keeps: [] };
+    // What shines in its own colour is lit by nothing else as far as one sees:
+    // no veil on its face, or its label paled (3.0:1, and 3.7 with WebGPU).
+    for (const { x, y, ...face } of lamps?.faces ?? [])
+      cuts.cuts.push({ ...face, x: x - area.x, y: y - area.y });
+    const tint = tintLayer(tinted, night, view, null, cuts, frame, pageDark);
     // What glows stays bright (with WebGPU neither the night nor the shade
     // dims it).
     brightAt ??= [...glowing].slice(0, 24).flatMap((el) => {

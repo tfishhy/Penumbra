@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A pool after dark | Penumbra</title>
+    <meta name="description" content="A pool's page whose water glows in colours that change, over the deck and the cards beside it." />
+    <link rel="icon" type="image/svg+xml" href="./penumbra.svg" />
+    <!-- Roadmap 96.4 and 97.3: live colour and night, in markup alone. The
+         water is one element that is a light: its colours flow over the deck
+         and over what stands beside it. -->
+    <style>
+      :root { color-scheme: dark; }
+      :root:has(#day:checked) { color-scheme: light; }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; background: light-dark(#e4e6e3, #15181b);
+        color: light-dark(#1b2a30, #e8eef0); font: 17px/1.5 system-ui, sans-serif; }
+      body, .deck, .hours { transition: background-color 0.6s, color 0.6s; }
+      main { max-width: 1000px; margin: 0 auto; padding: 44px 40px; display: grid;
+        grid-template-columns: 250px 1fr; gap: 34px 60px; align-items: start; }
+      h1 { grid-column: 1 / -1; margin: 0; font: 700 74px/0.95 Futura, "Century Gothic", "Avenir Next", system-ui, sans-serif;
+        letter-spacing: -0.045em; }
+      .water { position: relative; height: 290px; border-radius: 30px; overflow: hidden;
+        background: linear-gradient(light-dark(#7cc9da, #1d6f88), light-dark(#4fa9c4, #14506b)); }
+      .water ol { list-style: none; margin: 0; padding: 0; height: 100%; display: grid; grid-template-rows: repeat(3, 1fr); }
+      .water li { display: flex; align-items: center; justify-content: space-between; padding: 0 26px 0 30px; font-weight: 600;
+        color: light-dark(#06303d, #f2fbff); }
+      .water li + li { border-top: 5px dotted light-dark(#fffc, #ffffff70); }
+      .hours { padding: 24px 24px 28px; border-radius: 18px; background: light-dark(#fff, #23282c); }
+      .hours h2 { margin: 0 0 12px; font: 700 21px/1.2 inherit; }
+      .hours dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; }
+      .hours dd { margin: 0; font-variant-numeric: tabular-nums; }
+      .hours p { margin: 16px 0 0; }
+      .deck { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 14px 34px; margin: 0; padding: 18px 24px; border: 0;
+        border-radius: 18px; background: light-dark(#fff, #23282c); }
+      .deck label { display: flex; align-items: center; gap: 12px; font-weight: 600; }
+      .deck input { width: 20px; height: 20px; margin: 0; accent-color: light-dark(#14708a, #7fd6ea); }
+      .deck input[type="range"] { width: 150px; }
+      @media (max-width: 760px) {
+        main { grid-template-columns: 1fr; gap: 28px; padding: 36px 24px; }
+        h1 { font-size: 58px; }
+        .water { height: 230px; order: -1; }
+        h1 { order: -2; }
+      }
+    </style>
+  </head>
+  <body>
+    <penumbra-scene theme="page" night="0.6" night-switch="#day" transition="600">
+      <main>
+        <h1 data-depth="6" data-depth-shape="text">Night swim</h1>
+        <section class="hours" data-depth="14">
+          <h2>After dark</h2>
+          <dl>
+            <dt>Thursday</dt><dd>21–23</dd>
+            <dt>Friday</dt><dd>21–24</dd>
+            <dt>Saturday</dt><dd>21–24</dd>
+          </dl>
+          <p>The water is 27°, the towels are warm.</p>
+        </section>
+        <div class="water" data-depth="4" data-light="#2fd0e6" data-light-colors="#2fd0e6, #4f7dff, #b46bff, #4f7dff 20"
+          data-glare="0.5 60" data-light-start="bulb" data-light-switch="#pool, #dim">
+          <ol>
+            <li>Lane 1 <span>easy</span></li>
+            <li>Lane 2 <span>steady</span></li>
+            <li>Lane 3 <span>floating is fine</span></li>
+          </ol>
+        </div>
+        <fieldset class="deck" data-depth="8" aria-label="Lights">
+          <label><input type="checkbox" id="day" /> Daylight</label>
+          <label><input type="checkbox" id="pool" checked /> Pool lights</label>
+          <label>Dim <input type="range" id="dim" min="10" max="100" value="100" /></label>
+        </fieldset>
+      </main>
+    </penumbra-scene>
+    <output id="status" style="position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; overflow: hidden"></output>
+    <script type="module">
+      import "penumbra-light/element";
+
+      // For the tests: the scene, and when it is ready.
+      window.penumbra = document.querySelector("penumbra-scene").scene;
+      await window.penumbra.ready;
+      document.querySelector("#status").dataset.state = "ready";
+    </script>
+  </body>
+</html>

@@ -87,7 +87,7 @@ test("the playground's controls leave the page's lighting alone", async ({ page 
 test("the hero's light moves the shadows, and night darkens the page", async ({ page }) => {
   // The hero alone: the page's framed demos each draw a scene of their own,
   // and one software GPU for all three takes minutes (their tests are above).
-  await page.route(/play\.html|record\.html/, (route) => route.abort());
+  await page.route(/play\.html|record\.html|moving-frame/, (route) => route.abort());
   await waitForScene(page, "/?renderer=webgpu&mood=night&quality=low");
   expect(await page.evaluate(() => document.documentElement.classList.contains("night"))).toBe(
     true,

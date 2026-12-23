@@ -102,6 +102,8 @@ import { lightFromCss } from "penumbra-light/css";
 lightFromCss(scene);
 ```
 
+The lighting starts a moment after the page is there. To have the shadows with the first paint, put half a kilobyte of CSS in the page's head: `npx penumbra-light first` prints it, or [`firstLight()`](docs/api.md#shadows-with-the-first-paint-penumbra-lightfirst) makes it on your server. It steps aside when the lighting is ready.
+
 For the lights, you can also start from a preset: `studio`, `desk-lamp`, `sunset`, `neon-night`, `overcast`, `gallery` or `aurora`.
 
 React, Vue and Svelte each have bindings ([frameworks](docs/frameworks.md)). In plain HTML, wrap the page in `<penumbra-scene>`.

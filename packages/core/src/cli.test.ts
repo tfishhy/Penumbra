@@ -148,3 +148,19 @@ describe("penumbra-light check, directions and move", () => {
     expect(exec(["move", "pop"], "{}").stderr).toContain("bolder");
   });
 });
+
+describe("penumbra-light first", () => {
+  it("prints the first paint's CSS for a scene's options", () => {
+    const css = run(".", "first", "--options", '{"theme":"dark"}');
+    expect(css).toContain(":root:not([data-penumbra-lit])");
+    expect(css).toContain("100vmax");
+  });
+
+  it("says so when the options aren't JSON", () => {
+    const r = spawnSync(process.execPath, [bin, "first", "--options", "dark"], {
+      encoding: "utf8",
+    });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("as JSON");
+  });
+});

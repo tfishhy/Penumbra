@@ -432,3 +432,36 @@ test("on a dark page a spotlight's cone shows without WebGPU as well", async ({ 
     expect(left).toBeGreaterThan(aim * 0.5); // a shadow keeps what text needs
   }
 });
+
+// The light's colour is cut out where a shadow falls: for a word in the shape of
+// its box, a dark rectangle behind the letters.
+test("a coloured lamp lights the page behind a word", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 600 });
+  const behind = async (shape: string) => {
+    await waitForScene(page, "/lab.html?light=lamp&theme=dark&haze=0&renderer=css");
+    await page.evaluate((shape) => {
+      document.querySelector("#toolbar")?.remove();
+      const stage = document.querySelector<HTMLElement>(".stage");
+      if (!stage) return;
+      stage.className = "";
+      stage.innerHTML = `<h2 ${shape} style="position:absolute;left:300px;top:200px;width:300px;height:150px;margin:0;font-size:30px">Hi</h2>`;
+      const { penumbra } = window as unknown as {
+        penumbra: { setLights(l: object[]): void; setNight(n: number): void };
+      };
+      const lamp = { type: "point", x: 450, y: 120, height: 90, radius: 420, color: "#3a9bff" };
+      penumbra.setLights([lamp]);
+      penumbra.setNight(0.7);
+    }, shape);
+    await page.waitForTimeout(400);
+    return (await samplePixels(page, [
+      [450, 330],
+      [450, 365],
+    ])) as Rgb[];
+  };
+  const none = await behind("");
+  const word = await behind('data-depth="10" data-depth-shape="text"');
+  for (const [i, colour] of word.entries())
+    colour.forEach((v, c) => {
+      expect(Math.abs(v - (none[i]?.[c] ?? 0))).toBeLessThan(4);
+    });
+});

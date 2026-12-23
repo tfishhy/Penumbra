@@ -82,6 +82,7 @@ beforeEach(() => {
   made.length = 0;
   deviceDestroyed = false;
   vi.stubGlobal("navigator", { gpu: {} }); // a browser with WebGPU
+  vi.stubGlobal("requestAnimationFrame", () => 0); // (the load fade: not of interest here)
 });
 afterEach(() => {
   vi.unstubAllGlobals();

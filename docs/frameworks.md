@@ -23,6 +23,37 @@ export default function Report() {
 
 You can also use regular HTML with `data-depth` inside the provider. Avoid starting a second scene with `createScene()` in the same component.
 
+### Shadows with the first paint
+
+The provider starts in the browser, after hydration. Until then [`firstLight()`](api.md#shadows-with-the-first-paint-penumbra-lightfirst) can show the sun's shadows. It is a string of CSS for the `<head>`, made on the server or in the build, from the same options as the scene:
+
+```jsx
+// app/layout.jsx (Next.js), a server component
+import { firstLight } from "penumbra-light/first";
+
+const css = firstLight({ theme: "light" });
+
+export default function RootLayout({ children }) {
+  return (
+    <html lang="en">
+      <head>
+        <style dangerouslySetInnerHTML={{ __html: css }} />
+      </head>
+      <body>{children}</body>
+    </html>
+  );
+}
+```
+
+| | Where it goes |
+|---|---|
+| **Nuxt** | `useHead({ style: [{ innerHTML: firstLight({ theme: "light" }) }] })` in `app.vue` |
+| **SvelteKit** | in `+layout.svelte`: `<svelte:head>{@html "<style>" + css + "</style>"}</svelte:head>` |
+| **Astro** | in the layout's `<head>`: `<style is:inline set:html={firstLight({ theme: "light" })} />` |
+| **Vite, no server** | a plugin with `transformIndexHtml: () => [{ tag: "style", children: firstLight({ theme: "light" }), injectTo: "head" }]` |
+
+Put it before your own styles or after them: its rules have no specificity, so yours win either way. If a class on `<html>` switches your theme, pass `theme: "page", dark: ".dark"`.
+
 ## Vue
 
 ```vue

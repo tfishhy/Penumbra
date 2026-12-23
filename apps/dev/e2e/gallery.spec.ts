@@ -80,3 +80,28 @@ test("the tables' lamps and the records work in their frames", async ({ page }) 
     .toBeLessThan(-0.5);
   expect(errors).toEqual([]);
 });
+
+test("the pool's colours light the deck, day and night", async ({ page }) => {
+  await page.goto("/gallery.html");
+  await page.locator("#pool").scrollIntoViewIfNeeded();
+  const pool = page.frameLocator("#pool iframe");
+  const state = () =>
+    pool.locator("penumbra-scene").evaluate((el) => {
+      const { scene } = el as HTMLElement & { scene: { mode: string; theme: string } | null };
+      return scene ? `${scene.mode} ${scene.theme}` : "";
+    });
+  await expect.poll(state, { timeout: 90_000 }).toBe("webgpu dark");
+  // The deck, right under the water: lit by it, or not.
+  const deck = async () => {
+    const b = await box(page, "#pool .lg-viewport");
+    const [rgb = [0, 0, 0]] = await samplePixels(page, [
+      [b.cx + 0.15 * b.width, b.y + 0.79 * b.height],
+    ]);
+    return rgb[2];
+  };
+  await expect.poll(deck, { timeout: 60_000 }).toBeGreaterThan(70);
+  await pool.getByLabel("Pool lights").uncheck();
+  await expect.poll(deck, { timeout: 60_000 }).toBeLessThan(50);
+  await pool.getByLabel("Daylight").check();
+  await expect.poll(state).toBe("webgpu light");
+});

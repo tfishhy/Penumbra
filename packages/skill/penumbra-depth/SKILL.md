@@ -71,7 +71,8 @@ Light with a source reads as a place. Light without one reads as an effect, and 
 3. **Pick a material** only where it says something (default `matte` is right for most surfaces).
 4. **Add hover and press** to things you click: `data-depth-hover` rises, `data-depth-press` sinks. A card that turns under the pointer (`rotateX`/`rotateY` in CSS, 14° at most) catches the light by itself: give it colour and a lamp near it, not a white card under a sun. A toggle that stays down: change its `data-depth` with its state (`data-depth={on ? -2 : 6}`), and it sinks there by itself.
 5. **Choose the lights** (often: none, the theme's sun and sky). Add a light only when the design has a reason for one.
-6. **Check:** run `npx penumbra-light check src/`, fix every error and warning (or say why it stays), and look at the page. If it runs somewhere and the project has Playwright, `npx penumbra-light check http://localhost:3000` measures the text's contrast with the light on and off. Text must be readable in its darkest spot and under any pattern.
+6. **Shadows with the first paint,** for a page with a sun (the default lights have one): put the CSS from `firstLight(options)` (`penumbra-light/first`) in the page's `<head>`, where the HTML is made: a layout on the server, a build plugin, or pasted from `npx penumbra-light first --options '{"theme":"auto"}'`. Same options as the scene; for a theme on a class add `"dark": ".dark"`. It steps aside by itself. Skip it for a night scene lit by lamps alone.
+7. **Check:** run `npx penumbra-light check src/`, fix every error and warning (or say why it stays), and look at the page. If it runs somewhere and the project has Playwright, `npx penumbra-light check http://localhost:3000` measures the text's contrast with the light on and off. Text must be readable in its darkest spot and under any pattern.
 
 ## Heights by role
 
