@@ -97,7 +97,12 @@ fn receiverAt(p: vec2f, tile: u32, pxPerCss: f32) -> Receiver {
     let sd = sdCss * pxPerCss;
     r.edgeDist = min(r.edgeDist, abs(sd));
     let c = clamp(0.5 - sd, 0.0, 1.0);
-    if (c <= 0.0) {
+    // In a box that clips it, it is there only where that is (the box comes
+    // first in the page's order). What can't be cut on the way here, a shape or
+    // a turned card, went on past its list and lit the page there. (Of a box that
+    // is cut in, 1025 and up, the edge is above it: well.wgsl.)
+    let within = floor(s.params.z / 512.0) % 2048.0;
+    if (c <= 0.0 || (r.topZ < within && within < 1025.0)) {
       continue;
     }
     let z = s.params.y;

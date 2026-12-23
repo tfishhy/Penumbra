@@ -13,6 +13,7 @@ import {
   type MaskRegistry,
   maskCode,
   maskSpan,
+  SHAPE_ONLY,
   wantsMask,
 } from "./mask.ts";
 import { outlineOf } from "./mask-outline.ts";
@@ -229,10 +230,16 @@ export function createMaskRegistry(onReady: () => void): MaskRegistry {
           slab.radii = slab.radii.map((r, i) => r * (round[i] ?? 1)) as unknown as Corners;
         }
       }
-      // (A word that isn't drawn yet, or that there is no room for, casts
+      // (One that isn't drawn yet, or a word that there is no room for, casts
       // nothing: the shadow of its box is a grey slab behind it.)
-      if (slot === undefined) return !isText(el);
-      slab.mask = slot;
+      const asked = !!(el as HTMLElement).dataset.depthShape;
+      if (slot === undefined)
+        return !(
+          isText(el) ||
+          shapes.get(el)?.drawn === false ||
+          (asked && pending.has(wants.get(el) ?? ""))
+        );
+      slab.mask = slot + (asked ? SHAPE_ONLY : 0);
       slab.radii = [0, 0, 0, 0]; // (its corners are in its shape)
       return true;
     },

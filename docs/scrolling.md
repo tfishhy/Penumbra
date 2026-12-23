@@ -13,13 +13,13 @@ The canvas is part of the document, not fixed to the screen, so the browser scro
 
 A few things are placed on the screen rather than in the document, and their shadows change as the page moves under them. With any of these the GPU redraws on every scrolled frame:
 
-- a lit `position: fixed` or `sticky` element (a header with `data-depth`);
+- a `position: fixed` or `sticky` element that is lit (a header with `data-depth`), or, by a lamp or at night, one that lit ones pass under;
 - a `cursor`, `overhead` or `edge` light, or a sun with `parallax`;
 - bounce light (any element that glows).
 
 A fixed element, or a sticky one while it is stuck, is drawn on a second canvas that is fixed to the screen, so its shadow holds still with it. That canvas costs about 40 % more drawing for a full-width header, and isn't used with haze, bounce light or a light on the fixed element itself, in worker mode, once quality `"auto"` has started to switch effects off, or when the fixed elements and their shadows cover over half the screen. Then their shadows, like the cursor's light always, can trail a fast scroll by a frame.
 
-A header that needn't be lit is cheaper still: pass a lower `zIndex` to `createScene`, give the header a higher one, and draw its shadow in CSS.
+A header that needn't be lit is cheaper still: leave out its `data-depth`, give it a background, and draw its shadow in CSS. Under suns and a sky it is only a hole in the lighting, and a scroll shades nothing. (Or pass a lower `zIndex` to `createScene`, and give the header a higher one.)
 
 With `worker: true` or your own `parent`, the canvas is fixed to the screen and can trail a scroll by a frame.
 
@@ -61,7 +61,7 @@ On a page with nothing fixed to the screen, expect a frame only when the canvas 
 | You see | Likely cause |
 |---|---|
 | Shadows slide only inside a scroll box moved by a script | The box moves with `transform`, without a scroll event. Put `data-depth-animated` on what moves while it moves. |
-| Lighting drawn over a sticky header | The header has no `data-depth`: the lighting is above everything. Give it one, and it stands above what passes under it, whatever the number. Or lower the scene's `zIndex` below the header's. |
+| Lighting drawn over a sticky header | The header has no background of its own (or a very transparent one), or `data-unlit` on it. With a background it is kept clear by itself; with a `data-depth` it has a shadow too. Or lower the scene's `zIndex` below the header's. |
 | An unlit strip at the edge during a very fast flick | The flick outran the canvas's spare height; it is lit again within a frame or two. |
 | Scrolling is slow on a phone | Look at the page's own costs first: large `backdrop-filter` blurs and `position: sticky` tables usually cost more than the lighting. |
 

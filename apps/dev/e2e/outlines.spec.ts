@@ -379,3 +379,80 @@ test("a card that goes on in the next column is a card in each, with the page be
   expect(Math.abs(between - open)).toBeLessThan(8);
   expect(face).toBeGreaterThan(open);
 });
+
+// Roadmap 102.1: a corner larger than half a side was lit as one of half of it,
+// and one beside a cut as a sharp one: white wedges beside every half circle, and
+// beside a round avatar at the edge of its list.
+test("a half circle, and a circle a list cuts, are lit in their own shape", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=sun&theme=light&haze=0");
+  await drawn(page, () =>
+    page.evaluate(() => {
+      document.body.innerHTML = `<style>body { margin: 0; background: #e8e8e8 } div { position: absolute }</style>
+        <div data-depth="10" style="left:80px;top:80px;width:160px;height:80px;background:#fff;border-radius:999px 999px 0 0"></div>
+        <div style="left:320px;top:40px;width:200px;height:140px;overflow:auto;background:#fff">
+          <div data-depth="10" style="left:40px;top:62px;width:80px;height:80px;background:#fff;border-radius:50%"></div>
+          <div style="height:400px"></div></div>`;
+    }),
+  );
+  await quiet(page);
+  // `out` px outside of a circle, at `angle` below the horizontal (the sun is up
+  // on the left).
+  const at = (cx: number, cy: number, r: number, angle: number, out: number) => {
+    const a = (angle * Math.PI) / 180;
+    return [cx + (r + out) * Math.cos(a), cy + (r + out) * Math.sin(a)] as [number, number];
+  };
+  const [half, halfTop, page0, round, cut, list] = (
+    await samplePixels(page, [
+      at(160, 160, 80, -20, 4),
+      at(160, 160, 80, -40, 4),
+      [60, 300],
+      at(400, 142, 40, 20, 4),
+      at(400, 142, 40, 55, 4), // near the cut, 2 px above the circle's lowest point
+      [490, 60],
+    ])
+  ).map(([r]) => r) as [number, number, number, number, number, number];
+  test.info().annotations.push({
+    type: "shade",
+    description: `half circle ${half} ${halfTop} on ${page0}; cut circle ${round} ${cut} on ${list}`,
+  });
+  expect(page0 - half).toBeGreaterThan(25);
+  expect(page0 - halfTop).toBeGreaterThan(15);
+  expect(list - round).toBeGreaterThan(25);
+  expect(list - cut).toBeGreaterThan(25);
+});
+
+// Roadmap 102.4: a shape and a turned card can't be cut to a box, and were kept
+// whole at the edge of their list: past it they lit the page like a card there,
+// and took the list's own shadow away.
+test("a turned card and a shape end where their list does", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=sun&theme=light&haze=0");
+  await drawn(page, () =>
+    page.evaluate(() => {
+      document.body.innerHTML = `<style>body { margin: 0; background: #e8e8e8 }
+          section { position: absolute; left: 80px; top: 80px; width: 420px; height: 160px; overflow: auto; background: #fff }
+          i { position: absolute; width: 90px; height: 90px; background: #fff }</style>
+        <section data-depth="8">
+          <i data-depth="8" style="left:40px;top:110px;rotate:8deg"></i>
+          <i data-depth="8" style="left:180px;top:110px;clip-path:polygon(10% 0,90% 0,100% 100%,0 100%)"></i>
+          <div style="height:500px"></div></section>`;
+    }),
+  );
+  await quiet(page);
+  // The list's shadow on the page, 4 px below it: under each, and beside them.
+  const y = 80 + 160 + 4;
+  const [turned, shape, plain, open] = (
+    await samplePixels(page, [
+      [80 + 85, y],
+      [80 + 225, y],
+      [80 + 350, y],
+      [600, 400],
+    ])
+  ).map(([r]) => r) as [number, number, number, number];
+  test.info().annotations.push({
+    type: "below the list",
+    description: `turned ${turned}, shape ${shape}, neither ${plain}; page ${open}`,
+  });
+  expect(open - plain).toBeGreaterThan(25);
+  expect(Math.abs(turned - plain)).toBeLessThan(8);
+  expect(Math.abs(shape - plain)).toBeLessThan(8);
+});

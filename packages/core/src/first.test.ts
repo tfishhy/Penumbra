@@ -55,4 +55,13 @@ describe("firstLight", () => {
   it("stays small", () => {
     expect(firstLight({ theme: "auto" }).length).toBeLessThan(6600);
   });
+
+  it("leaves out what only covers lit elements", () => {
+    // Marked before the light is there (covers.ts), it flashed a shadow.
+    const shadows = firstLight()
+      .split("\n")
+      .filter((l) => l.includes("{box-shadow:var("));
+    expect(shadows.length).toBeGreaterThan(0);
+    for (const rule of shadows) expect(rule).toMatch(/:not\([^)]*\[data-penumbra-cover\]/);
+  });
 });

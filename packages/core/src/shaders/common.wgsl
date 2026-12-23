@@ -171,12 +171,16 @@ fn slabAt(i: u32) -> Slab {
 
 // With its rotation and corner radii (one more 16-byte load).
 // frame.x is cos θ + 4·(mask slot + 1): |cos θ| ≤ 1, so rounding x/4
-// recovers the slot part exactly.
+// recovers the slot part exactly. A slot of 128 or more is a shape that shows
+// only as that: packed 4096 px too low, so that slabAt, which knows no shapes,
+// neither draws a shadow of its box nor takes it for a surface.
 fn slabFrameAt(i: u32) -> Slab {
   let f = slabs[i].frame;
   let m = round(f.x / 4.0);
+  var params = slabs[i].params;
+  params.y += 4096.0 * floor(m / 129.0);
   let rot = vec2f(f.x - 4.0 * m, f.y);
-  return Slab(slabs[i].rect, slabs[i].params, rot, vec4f(unpackRadii(f.z), unpackRadii(f.w)), i32(m) - 1);
+  return Slab(slabs[i].rect, params, rot, vec4f(unpackRadii(f.z), unpackRadii(f.w)), i32(m) - 1);
 }
 
 // Two radii in one float, as packed by packSlabs: a + 4096·b, with a and b

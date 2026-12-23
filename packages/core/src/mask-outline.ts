@@ -47,6 +47,18 @@ export function cornerCurve(bend: number, steps = 24): [number, number][] {
   });
 }
 
+/** How much smaller CSS makes corners that would overlap, all alike (Backgrounds 5.5): at most 1. */
+const fitOf = (w: number, h: number, corners: readonly Corner[]) => {
+  const [tl, tr, br, bl] = corners as [Corner, Corner, Corner, Corner];
+  return Math.min(
+    1,
+    w / (tl.rx + tr.rx || 1),
+    w / (bl.rx + br.rx || 1),
+    h / (tl.ry + bl.ry || 1),
+    h / (tr.ry + br.ry || 1),
+  );
+};
+
 /** A box's edge as an SVG path, clockwise from the top-left corner, which is at (left, top). */
 export function outlinePath(
   w: number,
@@ -55,15 +67,8 @@ export function outlinePath(
   left = 0,
   top = 0,
 ): string {
-  // Radii that would overlap are all made smaller alike (CSS Backgrounds 5.5).
   const [tl, tr, br, bl] = corners as [Corner, Corner, Corner, Corner];
-  const fit = Math.min(
-    1,
-    w / (tl.rx + tr.rx || 1),
-    w / (bl.rx + br.rx || 1),
-    h / (tl.ry + bl.ry || 1),
-    h / (tr.ry + br.ry || 1),
-  );
+  const fit = fitOf(w, h, corners);
   // Each corner: where it is, and which way its two sides run from it. The
   // curve starts on the side the path comes along.
   const at = [
@@ -235,7 +240,15 @@ export function outlineOf(el: HTMLElement, skew?: DOMMatrix): Outline {
   } else if (legend > 0) {
     // A fieldset is drawn from the middle of its legend's height down.
     path = outlinePath(w, h - legend, cornersOf(w, h - legend), 0, legend);
-  } else if (clip === "none" && !mask && !skew && !corners.some(isBent)) {
+  } else if (
+    clip === "none" &&
+    !mask &&
+    !skew &&
+    !corners.some(isBent) &&
+    // A corner may take up a whole side (a half circle); the shaders' box has
+    // half of one at most.
+    2 * Math.max(...corners.map((c) => c.rx)) * fitOf(w, h, corners) <= Math.min(w, h) + 2
+  ) {
     return { round: corners.map((c) => roundFor(c.bend)) };
   }
   // A clip from the page's own SVG comes along.

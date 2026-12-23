@@ -127,6 +127,7 @@ Hand this file to any AI or person to explain what the product is and where it s
   - a CodeMirror playground with share links in the URL;
   - deliberately not deployed. No Cloudflare.
 - **The fallback closes in, and shapes as they are** (Phases 100 and 101, ADR 0053): without WebGPU, what glows lights its neighbours, edges have their light's colour, dark cards have the sky's lift, and turned elements are lit from the right side; in both, words and icons cast the shape the page shows (joined scripts, emoji, sprites, icons styled by a stylesheet).
+- **Pages as they are** (Phase 102, ADR 0054): a header, a sidebar or a badge that isn't lit is kept clear of the light under it, and lit elements that overlap are lit in the order they are painted in; half circles, and what a list cuts, are lit in their own shape; a focus ring keeps its colour; a page's styles for `canvas` and `svg` don't reach the engine's own.
 
 ## How to run it locally
 

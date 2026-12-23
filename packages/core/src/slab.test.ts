@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MASK_SLOTS, maskCode, SHAPE_ONLY } from "./mask.ts";
 import { MATERIAL_NAMES } from "./material.ts";
 import {
   changedRange,
@@ -37,13 +38,14 @@ describe("packSlabs", () => {
     ]);
   });
 
-  it("packs per-corner radii, each clamped to a pill", () => {
+  it("packs per-corner radii, made to fit as CSS does", () => {
     const data = packSlabs([
       { x: 0, y: 0, width: 100, height: 40, radius: 4, z: 1, radii: [4, 15.5, 99, 0] },
     ]);
-    // TL 4, TR 15.5 → 8 + 4096 × 31; BR 99 clamps to 20, BL 0 → 40 + 0.
-    expect(data[14]).toBe(8 + 4096 * 31);
-    expect(data[15]).toBe(40);
+    // TR and BR are 114.5 px on a side of 40, so all are 2.86 times smaller:
+    // 1.4, 5.4 and 34.6, in steps of half a px.
+    expect(data[14]).toBe(3 + 4096 * 11);
+    expect(data[15]).toBe(69);
   });
 
   it("packs the rotation as its cosine and sine", () => {
@@ -60,6 +62,19 @@ describe("packSlabs", () => {
     expect(data[12]).toBeCloseTo(1 + 4 * 3);
     expect(data[13]).toBeCloseTo(0);
     expect(needsFrame({ x: 0, y: 0, width: 1, height: 1, radius: 0, z: 1, mask: 0 })).toBe(true);
+  });
+
+  it("keeps a shape that was asked for below the page until the shaders know shapes", () => {
+    const card = { x: 0, y: 0, width: 10, height: 10, radius: 0, z: 8 };
+    // slabFrameAt adds 4096 × floor((mask + 1) / 129); slabAt knows no shapes.
+    const lifted = (mask = -1) => {
+      const z = packSlabs([mask < 0 ? card : { ...card, mask }])[5] as number;
+      return [z, z + 4096 * Math.floor((mask + 1) / 129)];
+    };
+    expect(lifted()).toEqual([8, 8]);
+    expect(lifted(maskCode(MASK_SLOTS - 1, 4))).toEqual([8, 8]); // cut by CSS
+    expect(lifted(SHAPE_ONLY)).toEqual([8 - 4096, 8]);
+    expect(lifted(SHAPE_ONLY + maskCode(MASK_SLOTS - 1, 4))).toEqual([8 - 4096, 8]);
   });
 
   it("packs albedo and material index, and the material's opacity with the geometry", () => {

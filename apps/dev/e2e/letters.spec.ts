@@ -1,5 +1,14 @@
 import { expect, test } from "@playwright/test";
-import { box, type Rgb, samplePixels, waitForScene } from "./pixels.ts";
+import {
+  box,
+  drawn,
+  framesDrawn,
+  quiet,
+  type Rgb,
+  samplePixels,
+  waitForFrames,
+  waitForScene,
+} from "./pixels.ts";
 
 // Roadmap 12.3: a heading with data-depth-shape="text" casts the shadow of
 // its letters, not its box (letters.html: "Lumen" at 120 px, 16 px up, a
@@ -188,3 +197,56 @@ for (const [name, html] of [
     };
     await expect.poll(alike, { timeout: 40_000 }).toBeGreaterThan(0.6);
   });
+
+// Roadmap 101.4: the first word of a page had the shadow of its box, a grey
+// slab, until the shaders that know shapes were compiled.
+test("a word casts nothing while the shader for shapes compiles", async ({ page }) => {
+  await page.addInitScript(() => {
+    const held: (() => void)[] = [];
+    const w = window as unknown as { hold: boolean; held: typeof held };
+    w.hold = false;
+    w.held = held;
+    const create = GPUDevice.prototype.createRenderPipelineAsync;
+    GPUDevice.prototype.createRenderPipelineAsync = async function (descriptor) {
+      if (w.hold) await new Promise<void>((r) => held.push(r));
+      return create.call(this, descriptor);
+    };
+  });
+  await waitForScene(page, "/letters.html?shape=box");
+  const title = page.locator("#title");
+  const b = await box(page, "#title");
+  // Beside the heading, where the shadow of its box falls.
+  const beside = async () =>
+    (await samplePixels(page, [[b.right + 10, b.cy]])).map(luma)[0] as number;
+  await drawn(page, () => title.evaluate((el) => el.removeAttribute("data-depth")));
+  const none = [await beside(), ...(await row(page))];
+  await page.evaluate(() => {
+    (window as unknown as { hold: boolean }).hold = true;
+  });
+  const since = await framesDrawn(page);
+  await title.evaluate((el: HTMLElement) => {
+    el.dataset.depthShape = "text";
+    el.dataset.depth = "16";
+  });
+  await page.waitForFunction(
+    () => (window as unknown as { held: unknown[] }).held.length > 0,
+    undefined,
+    { timeout: 30_000 },
+  );
+  await waitForFrames(page, since + 1);
+  const during = [await beside(), ...(await row(page))];
+  await page.evaluate(() => {
+    const w = window as unknown as { hold: boolean; held: (() => void)[] };
+    w.hold = false;
+    for (const go of w.held) go();
+  });
+  await quiet(page);
+  const after = [await beside(), ...(await row(page))];
+  const most = (v: number[]) => Math.max(...v.map((l, i) => Math.abs(l - (none[i] ?? 0))));
+  test.info().annotations.push({
+    type: "held",
+    description: `furthest from no shadow: held ${most(during).toFixed(1)}, compiled ${most(after).toFixed(1)}`,
+  });
+  expect(most(during)).toBeLessThan(3);
+  expect(most(after)).toBeGreaterThan(40);
+});

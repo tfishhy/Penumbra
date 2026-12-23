@@ -65,7 +65,9 @@ export function createCssOutlines(zIndex = 2147483645) {
   const anchor = createDocumentAnchor();
   const style = document.createElement("style");
   style.textContent =
-    `[${MARK}] { position: absolute; overflow: visible; pointer-events: none; }` +
+    // (Whatever the page's stylesheet says of its own icons.)
+    `[${MARK}] { all: initial; position: absolute; overflow: visible; pointer-events: none; }` +
+    `[${MARK}] path { fill: #000; stroke: none; opacity: 1; }` +
     `@media print, (forced-colors: active) { [${MARK}] { display: none; } }`;
   const drawn = new Map<HTMLElement, { svg: SVGSVGElement; html: string; place: string }>();
   let shown: readonly CutOut[] = [];

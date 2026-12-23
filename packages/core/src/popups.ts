@@ -14,7 +14,9 @@
 //    or its place in the document);
 //  - there is something lit for it to be over.
 
+import { type Box, createCovers } from "./covers.ts";
 import { inStyle, parseColor } from "./material.ts";
+import type { Slab } from "./slab.ts";
 
 const LIT = "[data-depth]";
 /** Not ours to mark: the lighting itself, what asks to be left alone, what is above the lighting. */
@@ -63,6 +65,8 @@ export interface Popups {
   raise(all: readonly Standing[]): void;
   /** How much higher an element stands than it was given, px. */
   raised(el: Element): number;
+  /** Whether this only covers what is lit (covers.ts); its slab is made so. */
+  covers(slab: Slab, el: Element): boolean;
   /** Before the page is read: marks what has opened since. */
   step(): void;
   /** Those that are not in the scene's root. */
@@ -87,6 +91,8 @@ export function createPopups(
 
   /** What was over the page when the scene started. */
   const standing = new WeakSet<Element>();
+  /** What was put in, or has another class: it may cover something now, or no more. */
+  const restyled = new Set<Element>();
   const isPlaced = (s: CSSStyleDeclaration) => s.position === "fixed" || s.position === "absolute";
   const isShown = (el: Element) =>
     el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
@@ -102,7 +108,7 @@ export function createPopups(
     let looked = 0;
     const look = (part: Element) => {
       if (!(part instanceof HTMLElement) || part.matches(LEAVE) || ++looked > MAX_LOOKED) return;
-      if (part.matches(LIT)) return; // whoever made it knows
+      if (part.matches(LIT) && !covers.has(part)) return; // whoever made it knows
       const s = getComputedStyle(part);
       if (s.display === "none") return;
       const { width, height } = part.getBoundingClientRect();
@@ -202,6 +208,7 @@ export function createPopups(
       if (type === "attributes") {
         const el = target as Element;
         const theirs = el.matches(LIT) && !ours.has(el as HTMLElement);
+        if (attributeName !== "style") restyled.add(el);
         if (theirs || standing.has(el) || (attributeName === "style" && settled.has(el))) continue;
         if (!changed.has(el)) changed.set(el, false);
       }
@@ -209,6 +216,7 @@ export function createPopups(
         if (!(node instanceof HTMLElement)) continue;
         if (target === body) late.add(node);
         changed.set(node, true);
+        restyled.add(node);
       }
       outside ||= !root.contains(target);
       for (const node of removedNodes)
@@ -222,6 +230,17 @@ export function createPopups(
     childList: true,
     attributeFilter: ["class", "style", "hidden", "open"],
   });
+  // Those that are over the page and have no height.
+  const covers = createCovers({
+    boxesIn,
+    zOf,
+    isOpened: (el) => ours.has(el as HTMLElement),
+    passes(bar, r, fixed, under, o) {
+      const holder = holderOf(bar, fixed ? "fixed" : "sticky");
+      return !!holder && meets(holder, r, fixed, under, o);
+    },
+    reread,
+  });
   // Open before the scene was there, as a dialog in the page's first render: it
   // has to say so, as a panel at the end of the page may be a part of it.
   let after = false;
@@ -234,8 +253,11 @@ export function createPopups(
   }
   // What is over the page from the start is a part of it, as a header that was
   // left unlit: a class it gets later doesn't open it.
-  for (const el of [...body.querySelectorAll("*")].slice(0, MAX_KNOWN))
-    if (!late.has(el) && isPlaced(getComputedStyle(el)) && isShown(el)) standing.add(el);
+  for (const el of [...body.querySelectorAll("*")].slice(0, MAX_KNOWN)) {
+    const s = getComputedStyle(el);
+    covers.look(el, s);
+    if (!late.has(el) && isPlaced(s) && isShown(el)) standing.add(el);
+  }
 
   /** What holds an element in place while the page scrolls: it, or something it is in. */
   const holderOf = (el: Element, position: string) => {
@@ -249,6 +271,7 @@ export function createPopups(
   // shadows ran across it. It stands over the highest that can pass there,
   // and does so all the time: its shadow doesn't jump as they come and go.
   const raise = (all: readonly Standing[]) => {
+    covers.update(all);
     lift(all);
     // What a lit box clips has its shadow in there only, as in CSS: it casts
     // none on what is lower than the box, which is what is outside of it.
@@ -267,14 +290,28 @@ export function createPopups(
       e.floor = depth < 0 ? HOLE + Math.max(Math.round(z - depth), 0) : Math.max(Math.floor(z), 0);
     }
   };
-  const lift = (all: readonly Standing[]) => {
-    higher = new Map();
-    if (!all.some((e) => e.fixed || e.sticky)) return;
-    // The highest first: the search ends at the first that passes under it.
-    const tallest = [...all].sort((a, b) => b.z - a.z);
-    const rects = new Map(all.map((e) => [e.el, e.el.getBoundingClientRect()]));
+  /** Whether a lit element at `o` can come under a bar at `r` that stays with `holder`. */
+  const meets = (holder: Element, r: Box, fixed: boolean, under: Standing, o: Box) => {
+    // Never side by side with it, or in it, or what it is in.
+    if (o.right <= r.left || o.left >= r.right || o.left === o.right) return false;
+    if (holder.contains(under.el) || under.el.contains(holder)) return false;
+    // (A sticky one stays in what it is in, and meets nothing else.)
+    if (!fixed) return !!holder.parentElement?.contains(under.el);
+    // Never under it, however far the page is scrolled: it ends before
+    // that, or starts below. (In a box that scrolls it may be anywhere.)
     const { scrollHeight, clientHeight } = document.documentElement;
     const furthest = scrollHeight - clientHeight; // that the page scrolls
+    return under.scrolls || (o.bottom + scrollY > r.top && o.top + scrollY - furthest < r.bottom);
+  };
+  const lift = (all: readonly Standing[]) => {
+    higher = new Map(
+      all.flatMap((e) => (covers.stacked(e.el) ? [[e.el, covers.stacked(e.el)]] : [])),
+    );
+    if (!all.some((e) => e.fixed || e.sticky)) return;
+    const zNow = (e: Standing) => e.z + covers.stacked(e.el);
+    // The highest first: the search ends at the first that passes under it.
+    const tallest = [...all].sort((a, b) => zNow(b) - zNow(a));
+    const rects = new Map(all.map((e) => [e.el, e.el.getBoundingClientRect()]));
     for (const e of all) {
       const already = e.on && higher.get(e.on);
       if (already) higher.set(e.el, already);
@@ -285,23 +322,11 @@ export function createPopups(
       const level = Number.parseInt(getComputedStyle(holder).zIndex, 10) || 0;
       for (const under of tallest) {
         const o = rects.get(under.el);
-        if (under.z + OVER <= e.z) break;
+        if (zNow(under) + OVER <= e.z) break;
         if (under.fixed || under.sticky || !o) continue;
-        // Never side by side with it, or in it, or what it is in.
-        if (o.right <= r.left || o.left >= r.right || o.width === 0) continue;
-        if (holder.contains(under.el) || under.el.contains(holder)) continue;
-        // Never under it, however far the page is scrolled: it ends before
-        // that, or starts below. (In a box that scrolls it may be anywhere.)
-        if (
-          e.fixed &&
-          !under.scrolls &&
-          (o.bottom + scrollY <= r.top || o.top + scrollY - furthest >= r.bottom)
-        )
-          continue;
-        // (A sticky one stays in what it is in, and meets nothing else.)
-        if (!e.fixed && !holder.parentElement?.contains(under.el)) continue;
-        if (ours.has(under.el) || isAbove(under.el, level)) continue;
-        higher.set(e.el, under.z + OVER - e.z);
+        if (!meets(holder, r, e.fixed, under, o)) continue;
+        if (ours.has(under.el) || covers.has(under.el) || isAbove(under.el, level)) continue;
+        higher.set(e.el, zNow(under) + OVER - e.z);
         break;
       }
     }
@@ -317,7 +342,23 @@ export function createPopups(
   return {
     raise,
     raised: (el) => higher.get(el) ?? 0,
+    covers(slab, el) {
+      if (!covers.has(el)) return false;
+      covers.plain(slab);
+      return true;
+    },
     step() {
+      let left = MAX_KNOWN;
+      let again = false;
+      for (const top of restyled)
+        for (const el of [top, ...top.querySelectorAll("*")]) {
+          if (!left--) break;
+          const s = getComputedStyle(el);
+          covers.look(el, s);
+          again ||= s.position !== "static";
+        }
+      restyled.clear();
+      if (again) reread(null);
       if (!changed.size) return;
       const now = [...changed].slice(0, MAX_CHANGED);
       changed.clear();
@@ -342,9 +383,10 @@ export function createPopups(
         reread(box);
       }
     },
-    outside: () => [...ours].filter((el) => el.isConnected && !root.contains(el)),
+    outside: () => [...ours, ...covers.all()].filter((el) => el.isConnected && !root.contains(el)),
     destroy() {
       observer.disconnect();
+      covers.destroy();
       for (const el of ours) delete el.dataset.depth;
     },
   };

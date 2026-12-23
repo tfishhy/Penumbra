@@ -79,105 +79,87 @@ export const MATERIAL_NAMES = [
 ] as const;
 export type MaterialName = (typeof MATERIAL_NAMES)[number];
 
+/** What a material has unless it says otherwise: nothing but its edge. */
+const PLAIN = { sheen: 0, shininess: 1, metal: 0, transmission: 0, fresnel: 0, emission: 0 };
+
 export const MATERIALS: Record<MaterialName, Material> = {
   // Paper, plastic with a rough finish: a faint rim, no glint.
   matte: {
+    ...PLAIN,
     rim: 0.35,
     bevel: 1.5,
-    sheen: 0,
-    shininess: 1,
-    metal: 0,
-    transmission: 0,
-    fresnel: 0,
-    emission: 0,
   },
   // Polished plastic or lacquer: a crisp white rim and a sharp glint (a
   // lamp's soft reflection), and it mirrors nearby glowing elements, less
   // than metal does (reflect).
   gloss: {
+    ...PLAIN,
     rim: 0.6,
     bevel: 1.5,
     sheen: 0.15,
     shininess: 48,
-    metal: 0,
-    transmission: 0,
     fresnel: 0.04,
-    emission: 0,
     reflect: 0.5,
   },
   // Polished metal: strong highlights in the element's own colour, and it
   // mirrors nearby glowing elements (reflect).
   metal: {
+    ...PLAIN,
     rim: 0.8,
     bevel: 2,
     sheen: 0.25,
     shininess: 24,
     metal: 1,
-    transmission: 0,
-    fresnel: 0,
-    emission: 0,
     reflect: 0.8,
   },
   // Clear glass: lets most light through (light shadows), bright all-round rim.
   glass: {
+    ...PLAIN,
     rim: 0.5,
     bevel: 2,
     sheen: 0.2,
     shininess: 64,
-    metal: 0,
     transmission: 0.65,
     fresnel: 0.5, // 1.15: brighter grazing edges (was 0.35)
-    emission: 0,
   },
   // Frosted glass: like glass, but scatters: softer rim and glint.
   frosted: {
+    ...PLAIN,
     rim: 0.4,
     bevel: 3,
     sheen: 0.1,
     shininess: 10,
-    metal: 0,
     transmission: 0.45,
     fresnel: 0.18,
-    emission: 0,
   },
   // A glowing surface: emits its colour onto its neighbours (bounce light).
   // No highlights of its own: a light source outshines what it reflects, and
   // a white rim or sheen on it read as a washed-out outline (roadmap 0.1).
   emissive: {
+    ...PLAIN,
     rim: 0,
     bevel: 1.5,
-    sheen: 0,
     shininess: 48,
-    metal: 0,
-    transmission: 0,
-    fresnel: 0,
     emission: 1,
   },
   // Brushed metal: like metal, but its glints are streaks along the
   // brushing, over fine brushing lines.
   brushed: {
+    ...PLAIN,
     rim: 0.7,
     bevel: 2,
     sheen: 0.3,
     shininess: 32,
     metal: 1,
-    transmission: 0,
-    fresnel: 0,
-    emission: 0,
     anisotropy: 0.85,
     reflect: 0.8,
   },
   // Paper: matte, with light scattered inside the sheet coming back out
   // near its edges (a soft, warm-white brightening just inside the outline).
   paper: {
+    ...PLAIN,
     rim: 0.25,
     bevel: 1,
-    sheen: 0,
-    shininess: 1,
-    metal: 0,
-    transmission: 0,
-    fresnel: 0,
-    emission: 0,
     subsurface: 0.5,
   },
   // Satin plastic (a phone case, a toy): a broad, soft highlight that spreads
@@ -186,14 +168,12 @@ export const MATERIALS: Record<MaterialName, Material> = {
   // rather than lacquer: the reflection is blurred by the microscopic
   // roughness of a moulded surface.
   plastic: {
+    ...PLAIN,
     rim: 0.45,
     bevel: 2,
     sheen: 0.22,
     shininess: 6,
-    metal: 0,
-    transmission: 0,
     fresnel: 0.03,
-    emission: 0,
   },
   // Chrome, a mirror: each light shows as a small, sharp, near-white
   // reflection right under it. The very high exponent narrows the lobe to a
@@ -202,55 +182,46 @@ export const MATERIALS: Record<MaterialName, Material> = {
   // keeps the reflection neutral (chrome mirrors colours rather than tinting
   // them), and it mirrors nearby glowing elements fully.
   chrome: {
+    ...PLAIN,
     rim: 0.9,
     bevel: 2,
     sheen: 1,
     shininess: 1500,
     metal: 0.15,
-    transmission: 0,
     fresnel: 0.1,
-    emission: 0,
     reflect: 1,
   },
   // Acrylic: thick, dyed glass. Lets light through like glass, and the light
   // trapped inside the sheet glows out of its cut edges, all around, in the
   // sheet's colour (edgeGlow).
   acrylic: {
+    ...PLAIN,
     rim: 0.5,
     bevel: 2,
     sheen: 0.25,
     shininess: 64,
-    metal: 0,
     transmission: 0.5,
     fresnel: 0.3,
-    emission: 0,
     edgeGlow: 1.2,
   },
   // Velvet or fabric: no glint at all, a weak directional rim, and a wide
   // bevel whose sheen brightens toward the silhouette on every side (the
   // pile seen along its fibres).
   velvet: {
+    ...PLAIN,
     rim: 0.15,
     bevel: 8,
-    sheen: 0,
-    shininess: 1,
-    metal: 0,
-    transmission: 0,
-    fresnel: 0,
-    emission: 0,
     velvet: 1.6,
   },
   // Iridescent or holographic: a broad highlight whose hue cycles with the
   // light's angle (a thin film's interference colours).
   iridescent: {
+    ...PLAIN,
     rim: 0.5,
     bevel: 2,
     sheen: 0.3,
     shininess: 6,
-    metal: 0,
-    transmission: 0,
     fresnel: 0.05,
-    emission: 0,
     iridescence: 1,
   },
   // Translucent (wax, jade, a paper lantern): lets light through diffusely,
@@ -258,14 +229,11 @@ export const MATERIALS: Record<MaterialName, Material> = {
   // colour when a light comes from low behind it (translucency). Unlike
   // glass it has no refraction: the light inside is scattered, not bent.
   translucent: {
+    ...PLAIN,
     rim: 0.3,
     bevel: 2,
     sheen: 0.05,
     shininess: 8,
-    metal: 0,
-    transmission: 0,
-    fresnel: 0,
-    emission: 0,
     translucency: 0.5,
   },
 };

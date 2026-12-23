@@ -208,7 +208,7 @@ A preset is a function from a name and the viewport size to a light list, plus a
 
 ## Real pages and weak devices (Phase 6)
 
-**Clipping.** Browsers hide what an `overflow` ancestor cuts off, but the engine reads each lit element's whole box, so before Phase 6 content scrolled out of a scroll box, or hanging out of an `overflow: hidden` card, still cast a shadow onto the page. At scan time the DOM sync now walks each lit element's ancestors once and keeps those whose overflow isn't `visible` on either axis. It skips the body, whose overflow belongs to the viewport, and stops at a `position: fixed` ancestor, which escapes them. At read time the element's rect is intersected with each clipper's padding box (`getBoundingClientRect` plus `clientLeft/Top`, `clientWidth/Height`, so borders and scrollbars are excluded), measured once per read and shared by all the elements inside it. What remains becomes the slab; nothing left means no slab. A rotated or alpha-shaped element that is only partly hidden keeps its whole shape, since its shape can't be cut to a box.
+**Clipping.** Browsers hide what an `overflow` ancestor cuts off, but the engine reads each lit element's whole box, so before Phase 6 content scrolled out of a scroll box, or hanging out of an `overflow: hidden` card, still cast a shadow onto the page. At scan time the DOM sync now walks each lit element's ancestors once and keeps those whose overflow isn't `visible` on either axis. It skips the body, whose overflow belongs to the viewport, and stops at a `position: fixed` ancestor, which escapes them. At read time the element's rect is intersected with each clipper's padding box (`getBoundingClientRect` plus `clientLeft/Top`, `clientWidth/Height`, so borders and scrollbars are excluded), measured once per read and shared by all the elements inside it. What remains becomes the slab; nothing left means no slab. A rotated or alpha-shaped element that is only partly hidden keeps its whole shape, since its shape can't be cut to a box; the shader leaves it out wherever the pixel isn't on the lit box that clips it (Phase 102).
 
 **Scroll boxes.** Slabs are in document space, so a page scroll changes only a uniform. A scroll box's scroll moves its content in the document, though, and scroll events don't bubble: the renderers now listen with `capture: true` on the document, which sees every scroll in the page. A scroll whose target isn't the document re-reads only the entries that sit inside a scrolling clipper, just as a page scroll re-reads only sticky ones.
 
@@ -589,6 +589,22 @@ A box is lit by a formula: how far a point is from a rounded rectangle. CSS can 
 **An icon takes its surroundings along.** An SVG made into an image is a document of its own: no stylesheet of the page's reaches it, and no `<symbol>` from elsewhere. So the computed style of each part is written onto a copy, and what it names by `#id` is put inside, until nothing is missing.
 
 **A shelf with 32 places.** Shapes lie in one texture. When it is full, those more than a screen away give up their place to what is in view, and ask again when they come near.
+
+## What the page puts over it (Phase 102)
+
+**A plate that casts nothing.** The canvas is over the whole page, so with WebGPU the light doesn't know that a header hides a card. For each positioned element with a background, the engine compares where it and the lit elements are painted (CSS 2.2, appendix E: the `z-index` of the outermost ancestor that has one, then the order in the document). One that is over a lit element becomes a slab 3 px above it with an opacity of 0 and a material that is all zeros: a surface that shadows from below can't reach, with no shadow and no edge of its own.
+
+**Only the hole moves.** While a page scrolls inside its canvas, its lighting stays as it is, but a header stays with the screen, and so does the hole for it. If all that is fixed only covers, and no lamp shines on it, the picture is drawn once without the hole and kept. Each frame of the scroll copies it and cuts the hole where it is now: a copy and six vertices instead of the whole page's shading.
+
+**Laid on each other.** The same order holds among lit elements. Each pair that overlaps gives an edge, from the one below to the one above, and every element above has to be higher than the one below: a little (1 px) if they were given the same height, 3 px if it was given less. What is on an element goes up with it, so one pass may upset another, and it goes round until nothing changes. It ends, as an order of painting has no circles. Finding the pairs takes a sweep from the top of the page down: an element is compared only with those that start before it ends.
+
+**Corners as CSS fits them.** Where two radii along a side are longer than it, CSS makes all four smaller alike, by `min(side / (r₁ + r₂))`. So a single corner can take up a whole side, as in a half circle. The formula for a rounded box mirrors one quarter of it and can do half a side at most: a larger corner is drawn as a shape. What a scroll box cuts keeps a box: a corner loses about 1.7 px of radius for each px that is cut off beside it, which follows the chord of a circle closely while little is cut.
+
+**On the card only where the list is.** What isn't a box is kept whole when a scroll box cuts it, with the height `F` of that box (`floor` in `slab.ts`). The search for the surface a pixel is on goes through the elements in the page's order, so the box comes before what is in it: an element with an `F` counts only where the highest surface so far is at least that high. The shadow code has the same test for what the shadow falls on.
+
+**A ring is a part of the element.** A focus outline lies outside the box, where its shadow is darkest. The slab grows by the ring's width, so the shadow starts beyond it.
+
+**A shape waits under the page.** Until the shaders that know shapes are compiled, a word was a box. Its slab is now packed 4096 px too low, and only the function that also reads which shape it is lifts it back up. So a shader that knows no shapes neither shades nor lights it, at no cost to either.
 
 ## Light at once (Phase 98)
 

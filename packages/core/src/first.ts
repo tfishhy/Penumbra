@@ -150,11 +150,17 @@ function rig(options: FirstLightOptions, theme: Theme): Light[] {
 /** The stylesheet, to put in the page's head. The options are the scene's. */
 export function firstLight(options: FirstLightOptions = {}): string {
   // What isn't lit by then, doesn't cast (an emitter), or casts otherwise
-  // (cut in, glass, its own shape).
+  // (cut in, glass, its own shape), or only covers what is lit (covers.ts).
   const through = MATERIAL_NAMES.filter(
     (name) => name === "emissive" || lightThrough(MATERIALS[name]) > 0,
   ).map((name) => `[data-material="${name}"]`);
-  const off = ['[data-depth^="-"]', '[data-depth="0"]', "[data-depth-shape]", ...through];
+  const off = [
+    '[data-depth^="-"]',
+    '[data-depth="0"]',
+    "[data-depth-shape]",
+    "[data-penumbra-cover]",
+    ...through,
+  ];
   const lit = options.elements ? `:is([data-depth],${options.elements})` : "[data-depth]";
   // No specificity: a `box-shadow` of the page's own wins, as it does over
   // the fallback's.

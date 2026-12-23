@@ -133,16 +133,17 @@ test("live colours: its two edges change places in half a round", async ({ page 
   await arrive(page);
   const [right, left] = [SIDES[1], SIDES[3]] as [[number, number], [number, number]];
   const seen: number[] = [];
-  for (let i = 0; i < 5; i++) {
+  // Eight to a round: with four, a start between two of them never came near the widest.
+  for (let i = 0; i < 8; i++) {
     const [l, r] = (await samplePixels(page, [left, right])) as [Rgb, Rgb];
     seen.push(red(l) - red(r));
-    await advance(page, 1000);
+    await advance(page, 500);
   }
   // (A quarter of a round further both are halfway.)
   const widest = Math.max(...seen.map(Math.abs));
   expect(widest).toBeGreaterThan(0.6);
   const at = seen.findIndex((d) => Math.abs(d) === widest);
-  const half = at < 3 ? at + 2 : at - 2;
+  const half = at < 4 ? at + 4 : at - 4;
   expect((seen[at] ?? 0) * (seen[half] ?? 0)).toBeLessThan(0);
 });
 

@@ -163,6 +163,7 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
       return false;
     }
     sinceDraw = 0;
+    const same = still && !sceneDirty && !partlyDrawn;
     sceneDirty = false;
     const partial = sameView(view, shown, true) && start - drawnAt < ANIMATING_MS;
     shown = view;
@@ -175,6 +176,7 @@ export function createGpuRenderer(overlay: Overlay, options: GpuRendererOptions)
       view.scrollY,
       frame.viewport,
       partial,
+      same,
     );
     if (partlyDrawn) settle = setTimeout(drawWhole, 2 * ANIMATING_MS);
 

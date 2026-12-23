@@ -2527,7 +2527,10 @@ Plan: 100.7 showed that letters go wrong in ways no test page had. So: one page 
   - ![Icons and pictures of ten kinds, each with its own shadow](images/roadmap/101.3-icons.png)
   - Done: `mask-image.ts` takes the computed styles and the symbols along, those of a sprite in another file too.
   - Test: `letters.spec.ts`, `mask-image.test.ts`.
-- [ ] **101.4 No box while the shader compiles.** A word or an icon that is added to a page without any casts the shadow of its box until the code for shapes is compiled. What to do is clear (leave such slabs out until then); the core has no room for it, so something has to go first.
+- [x] **101.4 No box while the shader compiles.** A word or an icon that is added to a page without any cast the shadow of its box until the code for shapes was compiled.
+  - Done: such a slab is packed far below the page, and only the shaders that know shapes lift it back up. An icon that is still being drawn casts nothing either.
+  - Room: the code for what scroll boxes cut (`clip.ts`) loads with the first one, and materials say only what is special about them. Core and renderer 30.81 KB (30.99 before).
+  - Test: `letters.spec.ts` ("…while the shader for shapes compiles").
 - [x] **101.5 A card that is turning, without WebGPU,** had its old shadow until it had arrived.
   - Done: while a transition or an animation turns something lit, its shadow is turned back at each frame. Nothing runs otherwise.
   - Test: `turned.spec.ts` ("…that is turning stays on the side away from the sun").
@@ -2544,7 +2547,70 @@ decision: a word with no room for its shape casts nothing, rather than its box: 
 - Without WebGPU, 100 cards of which 8 are lights: 0 ms a frame while scrolling (0.4 before), about 3 ms when a light changes.
 - ADR 0053. HOW_IT_WORKS, api.md, troubleshooting.md, REBRIEF updated.
 
-Handoff (2026-12-23): Phases 29 to 100 are done. Next: 101.4, then a next phase: pages nobody planned have found the most so far (every way to set a word, every kind of icon, a dashboard; forms, tables of numbers and long articles haven't been looked at that way). Left open for want of hardware: compile times on a real graphics card (98.5, Owner checks). Notes:
+## Phase 102 — Pages nobody planned, once more
+
+Plan: a page of forms and tables, a long article, an app shell and a page with things over its cards, each in both renderers, by day and by night. What differs is wrong in one of them.
+
+![Before and after: a header and a button that aren't lit, a half circle, cut avatars and a focus ring](images/roadmap/102-covers-corners-rings.png)
+
+- [x] **102.1 Round corners.** With WebGPU a corner was at most half a side round, and sharp where a scroll box cut the element.
+  - Found: white wedges beside half circles and wide arches, and beside round avatars at the edge of their list.
+  - Done: corners are made to fit as CSS does it, larger ones are drawn as shapes, and a cut circle keeps its arcs.
+  - Test: `outlines.spec.ts` ("a half circle, and a circle a list cuts…"), `clip.test.ts`.
+  - Left: with less than half of a circle to be seen there is a step of up to 3 px in the middle of its arc.
+- [x] **102.2 Focus rings.** An element's shadow fell on its own ring: blue came out dark grey on two sides.
+  - Done: the shadow starts beyond the ring, an `outline` or a `box-shadow` that is only spread (`ring.ts`).
+  - Test: `ring.spec.ts`, `ring.test.ts`.
+- [x] **102.3 What covers lit elements.** The largest find so far: shadows ran across every header, sidebar and button that wasn't lit itself. The docs had it down as something for the page to see to.
+  - Done: they are found by the order in which CSS paints, and kept clear (`covers.ts`, ADR 0054).
+  - Cost: a look at the page after each change (102.7 has the numbers), and for a bar that stays in place see 103.5.
+  - Test: `covers.spec.ts`, `covers.test.ts`.
+
+- [x] **102.4 Shapes and turned cards in a list.** Words, icons, cards cut by CSS and turned ones can't be cut to a box. With WebGPU they were kept whole at the edge of a scroll box, lit the page past it and took the box's own shadow away.
+  - Done: a pixel is on such an element only where it is on the lit box that clips it too. One comparison in the shader; frames take as long as before (338 and 333 ms, now 332 and 339; software, n=100, medium).
+  - Test: `outlines.spec.ts` ("a turned card and a shape end where their list does").
+  - Left: past a list, their shadow still falls on a card beside it that is as high as the list, and nothing is cut where the scroll box itself isn't lit.
+- [x] **102.5 The page's own styles.** `canvas { max-width: … }` or `svg { margin: … }` in a page's stylesheet was said of the engine's own as well: without WebGPU, the shadows of cut shapes were 4 px off on a test page.
+  - Done: the engine's canvases and shapes start from none of the page's styles.
+  - Test: `page-styles.spec.ts`.
+
+- [x] **102.6 A card that is pressed.** What a lit box clips is told by the box's height. Pressed (`data-depth-press`), or while it rises, the box was lower than that, and all that was on it lost its shadow.
+  - Done: the height goes with the box.
+  - Test: `pressed-box.spec.ts`.
+- [x] **102.7 Laid on each other.** Of two lit elements as high as each other, the one underneath showed its edge on the one on top, as in a row of faces or a fan of cards; a taller one underneath showed all of its shade.
+  - Done: what is painted on top stands at least a little higher, with what is on it (`stackOf` in `covers.ts`).
+  - Cost: with that of 102.3, a change on the page with 500 cards takes 12 ms instead of 3, with 60 cards 1.8 instead of 0.7. It is held to a twentieth of the time.
+  - Test: `covers.spec.ts` ("…in the order they are painted in"), `covers.test.ts`.
+
+decision: painting order wins over the heights that were given, where they disagree. A picture in which it doesn't can't be.
+
+decision: what covers a card gets no shadow of its own. Whoever wants one gives it a height.
+
+decision: a shape that isn't there yet casts nothing, but a card cut by CSS keeps the shadow of its box until then: that one is nearly right.
+
+### Checkpoint: Phase 102
+
+- Unit: core 886, MCP 64, bench 8; 620 browser tests; lint and types clean. Core and renderer 30.90 KB gzip with WebGPU, 26.42 KB without. GPU time as before (software, n=100, medium: 332 and 339 ms, 338 and 333 before, side by side).
+- ADR 0054. HOW_IT_WORKS, api.md, scrolling.md, troubleshooting.md, REBRIEF and the skill updated.
+
+## Phase 103 — What moves and what changes
+
+Plan: Phase 102 looked at pages that hold still. The same pages once more while something happens on them: the order that `:hover` changes, a list that scrolls, a card that is dragged, a menu that opens over a stack. In both renderers, frame by frame under a held clock.
+
+- [x] **103.1 An order that `:hover` changes.** A face in a row that comes to the front under the pointer (`z-index` in a `:hover` rule) was still lit as if it were under the next. No event tells of it but the pointer's own.
+  - Done: the order is looked at again when the pointer enters or leaves one that overlaps another, and not otherwise.
+  - Test: `covers.spec.ts` ("a card that comes to the front under the pointer…").
+- [ ] **103.2 The shadow past a list.** What is cut off by a list still casts its shadow on a card beside it that is as high. The slab would have to say which box clips it, not only how high that is.
+- [ ] **103.3 A circle with less than half of it to be seen** has a step of up to 3 px in its arc (102.1). A box with a corner on one side only would do; it is the hottest formula in the shader, so measure first.
+- [ ] **103.4 The edges of shapes on fine screens.** A half circle is 128 texels across and shows steps along its edge at two device px to a CSS px. More cells for a shape where the screen is fine and the shelf has room.
+- [x] **103.5 A scroll under a bar that isn't lit.** Since 102.3 a page was shaded anew at each frame of a scroll as soon as something fixed covered a card, for the hole that stays with the screen, and the bar cost a fifth more on top.
+  - Done: under suns and a sky such a bar is only a hole. The picture without it is kept, copied and cut again; nothing is shaded while the page scrolls inside its canvas, and the second canvas and its shaders aren't used.
+  - Test: `covers.spec.ts` ("a scroll under a header that isn't lit shades nothing": 8 of 8 frames were).
+  - Left: by a lamp or at night a bar is lit like the page, and shaded each time.
+
+decision: movement before new lights. What has been found in this phase and the last two was wrong on every second page.
+
+Handoff (2026-12-23): Phases 29 to 102 are done. Next: Phase 103, in its order. Left open for want of hardware: compile times on a real graphics card (98.5, Owner checks). Notes:
 - The whole browser suite takes about an hour in three shards here, and longer with anything beside it. Take the snapshot when the code is final, and do quiet work meanwhile. The shards share one server: start `vite preview --port 4401` in the snapshot, then run them with `PW_PORT=4401`. There is no `rsync`; `git ls-files -co --exclude-standard | tar` does it.
 - A test that adds the first word, icon or light of a page waits for `scene.settled()` after two frames: until its shader is compiled a word is lit as a box (101.4).
 - After some loads a full reading of the page waits for the next frame, which on an idle page is the first change (45 style reads, once). `stylesheet.spec.ts` counted it half of the time and failed; it makes one change first now.
@@ -2555,6 +2621,8 @@ Handoff (2026-12-23): Phases 29 to 100 are done. Next: 101.4, then a next phase:
 - A limit in a new contrast test needs some room: labels measure up to 0.2 lower on CI.
 - The first compile waits for `settled()`: a pass that nobody asks it of never draws.
 - To see where a page's start goes, wrap `createRenderPipelineAsync` and `requestDevice` in an init script and log their times.
+- What is over what: `covers.ts` works out the painting order and marks what covers lit elements (`data-penumbra-cover`). A test page put into the document after the scene has started is taken for something that opened over it (`popups.ts`); put it there before (see `open` in `covers.spec.ts`).
+- `pnpm build` in `packages/core` alone leaves the pages with the old engine: build at the root before a browser test.
 - One commit per session, at the end ("Commits" in `CLAUDE.md`). So CI sees the work once: run the whole browser suite on a snapshot in a second checkout from about halfway on, three shards at once, while work goes on.
 - `presets.html` takes 2 to 10 s a frame in software. A test there needs a small viewport and a held clock.
 - What found the most this time: one page under every kind of light, with WebGPU and without, next to each other in one picture (`?renderer=css`, or `navigator.gpu` undefined before the scene starts). Text formulas agree where pictures don't. Then measure: the first px of an edge, one card of every material, in both.
@@ -3076,3 +3144,14 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-23 · 101.1–101.3 · words and icons cast the shape the page shows. decision: 32 cells for shapes (11 MB) instead of 16.
 - 2026-12-23 · 101.6 · the checker warns of a `data-depth-shape` that does nothing.
 - 2026-12-23 · 101.5 · the shadow of a turning card keeps to its side without WebGPU.
+- 2026-12-23 · 101.4 · no grey box behind a word while its shader compiles; core and renderer 30.99 → 30.81 KB.
+- 2026-12-23 · 102.1 · half circles, and circles that a list cuts, are lit in their own shape.
+- 2026-12-23 · 102.2 · a focus ring keeps its colour.
+- 2026-12-23 · 102.3 · headers, sidebars and badges that aren't lit are no longer drawn over.
+- 2026-12-23 · 102.4 · words, icons and turned cards end where their list does.
+- 2026-12-23 · 102.6 · what is on a card keeps its shadow while the card is pressed.
+- 2026-12-23 · 102.7 · rows of faces and fans of cards are lit in the order they are painted in.
+- 2026-12-23 · 103.1 · a card that comes to the front under the pointer is lit in front.
+- 2026-12-23 · 103.5 · scrolling under a header that isn't lit shades nothing.
+- 2026-12-23 · the test for live colours took four samples to a round and depended on when it began; it takes eight.
+- 2026-12-23 · 102.5 · a page's styles for `canvas` and `svg` no longer move the lighting.

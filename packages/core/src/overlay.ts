@@ -261,6 +261,8 @@ export function createOverlayCanvas(): HTMLCanvasElement {
   canvas.setAttribute("aria-hidden", "true");
   canvas.dataset.penumbraOverlay = "";
   Object.assign(canvas.style, {
+    // None of what the page's stylesheet says of its own canvases.
+    all: "initial",
     position: "fixed",
     inset: "0",
     width: "100%",

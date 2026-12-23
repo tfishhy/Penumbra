@@ -7,6 +7,8 @@
 import type { Components } from "./components.ts";
 import { hasComponents } from "./has-components.ts";
 import { createPopups, type Popups } from "./popups.ts";
+import { createRings, type Ringed } from "./ring.ts";
+import type { Slab } from "./slab.ts";
 
 /** Keyframe entries that change neither where an element is nor how much of it there is to see. */
 const STILL =
@@ -32,6 +34,11 @@ export interface Follow {
   /** Bars that stand higher than they were given, over what passes under them (popups.ts). */
   raise: Popups["raise"];
   raised: Popups["raised"];
+  /**
+   * The last of an element's slab: with its focus ring (ring.ts), if it is there
+   * as a `whole`, or as one that only covers what is lit (covers.ts).
+   */
+  finish(slab: Slab, of: Ringed & { el: Element }, whole: boolean): void;
   /** What opened over the page outside of the root, lit like the rest (popups.ts). */
   outside(): HTMLElement[];
   /** Whether anything is: then there has to be a next frame. */
@@ -173,6 +180,7 @@ export function createFollow(
   watch(root);
   findComponents([root]);
 
+  const rings = createRings(LIT, onDirty, ended.signal);
   const popups = createPopups(root, reread, onDirty);
 
   soon(0);
@@ -184,6 +192,9 @@ export function createFollow(
     outside: popups.outside,
     raise: popups.raise,
     raised: popups.raised,
+    finish(slab, of, whole) {
+      if (!popups.covers(slab, of.el) && whole) rings.ring(slab, of);
+    },
     step() {
       popups.step();
       near = false;

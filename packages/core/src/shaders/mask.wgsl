@@ -1,9 +1,10 @@
 // Shadows of alpha shapes: appended once a page has one (common.wgsl explains
 // the atlas).
 // A shape takes 1, 2 or 4 cells side by side: `slot` is its first cell
-// + 16·log2(cells) (maskCode in src/mask.ts).
+// + 32·log2(cells), + 128 if it shows only as its shape (maskCode, SHAPE_ONLY in
+// src/mask.ts).
 fn maskCells(slot: i32) -> f32 {
-  return f32(1 << u32(slot / 32));
+  return f32(1 << u32(slot / 32 % 4));
 }
 // CSS px per texel of level 0, the coarser way, for a shape of half size
 // `half`.

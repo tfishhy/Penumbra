@@ -28,6 +28,8 @@ import { createTopLayer } from "./top-layer.ts";
 const GRID = 64;
 /** Over this share of the screen the layer costs more than it is worth. */
 const MOST = 0.5;
+/** The material of what only covers lit elements (NOTHING in covers.ts). */
+const COVER = 15;
 /** A glossy page mirrors an element this far below it, per px of height (reflect.wgsl). */
 const MIRRORED = 1.5;
 
@@ -125,7 +127,8 @@ export function addFixedLayer(
       device,
       format,
       alphaMode: "premultiplied",
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+      usage:
+        GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST,
     });
   };
   // Not when the app has placed the lighting under its own chrome (zIndex).
@@ -135,6 +138,7 @@ export function addFixedLayer(
   let lights: readonly Light[] = [];
   let pointer: Pointer = null;
   let bounce = false;
+  let night = 0;
   // The page's colour (fixed.wgsl).
   const ground = device.createBuffer({
     label: "penumbra ground",
@@ -151,6 +155,7 @@ export function addFixedLayer(
       args = [slabs];
     }
     if (name === "setLights") [lights, pointer] = args as [readonly Light[], Pointer];
+    if (name === "setNight") night = args[0] as number;
     if (name === "setPageColor") setGround(args[0] as number[]);
     if (name === "setBounce") bounce = args[0] !== null;
     // Its resolution follows the page's (below).
@@ -162,6 +167,7 @@ export function addFixedLayer(
   canvas.dataset.penumbraFixed = "";
   canvas.setAttribute("aria-hidden", "true");
   Object.assign(canvas.style, {
+    all: "initial", // (as the page's canvas: overlay.ts)
     position: "fixed",
     pointerEvents: "none",
     display: "none",
@@ -188,7 +194,6 @@ export function addFixedLayer(
   const ready = Promise.all([
     pipeline("vs_hole", "fs_hole", { color: fade, alpha: fade }),
     pipeline("vs_all", "fs_layer"),
-    whole.settled(),
   ]).then(
     ([hole, layer]) => {
       if (destroyed) return;
@@ -199,6 +204,19 @@ export function addFixedLayer(
     (error: unknown) => console.warn("penumbra: the fixed layer failed to compile", error),
   );
 
+  // The second pass's shaders, once there is something for it to draw: a page
+  // whose header isn't lit doesn't wait for them.
+  let second: Promise<void> | undefined;
+  let secondReady = false;
+  const askSecond = () => {
+    second ??= whole.settled().then(() => {
+      secondReady = true;
+      if (destroyed) return;
+      split();
+      onChange();
+    });
+  };
+
   // What goes over lit dialogs and popovers (top-layer.ts): this layer alone
   // if it is in use, else the page's whole canvas, unless the backdrop blurs
   // the page.
@@ -207,6 +225,13 @@ export function addFixedLayer(
   let fixed: Slab[] = [];
   // Whether the page's canvas is without the fixed elements now.
   let on = false;
+  // All that is fixed only covers what is lit, as a header without a height, and
+  // the light is that of the sky and suns: then there is nothing to draw for it
+  // but its hole, and the layer isn't used.
+  let holesOnly = false;
+  const isCover = (s: Slab) =>
+    s.material === COVER && s.opacity === 0 && s.mask === undefined && !s.rotation && !s.lean;
+  const isFlat = (l: Light) => l.type === "ambient" || (l.type === "directional" && !l.pattern);
   // Too much of the screen, last time it was worked out.
   let tooLarge = false;
   // Quality "auto" has begun to switch effects off: the GPU has no time to
@@ -215,23 +240,114 @@ export function addFixedLayer(
   /** Gives each pass its slabs. Returns how many the page's took up. */
   const split = (): number => {
     fixed = slabs.filter((s) => s.fixed);
+    holesOnly = night <= 0 && fixed.every(isCover) && lights.every(isFlat);
+    if (fixed.length && !holesOnly) askSecond();
     // Left whole: light that comes from a fixed element (it is on the page
     // too), bounce light and haze (they reach far past any element).
     on =
       !!pipelines &&
       !!context &&
-      !tooLarge &&
-      !struggling() &&
+      (holesOnly || (secondReady && !tooLarge && !struggling())) &&
       fixed.length > 0 &&
       !fixed.some((s) => s.light) &&
       !(bounce && slabs.some((s) => s.material === EMISSIVE)) &&
       !lights.some((l) => (l.haze ?? 0) > 0);
-    if (!on) canvas.style.display = "none";
-    top?.raise(on ? canvas : top.filtered ? null : anchor);
+    const layered = on && !holesOnly;
+    if (!layered) canvas.style.display = "none";
+    top?.raise(layered ? canvas : top.filtered ? null : anchor);
     return main.setSlabs(on ? slabs.filter((s) => !s.fixed) : slabs);
   };
 
   let holes: GPUBuffer | null = null;
+  const pass = (
+    encoder: GPUCommandEncoder,
+    view: GPUTextureView,
+    p: GPURenderPipeline,
+    entries: GPUBindGroupEntry[],
+    loadOp: GPULoadOp,
+    instances: number,
+    vertices: number,
+  ) => {
+    const rp = encoder.beginRenderPass({
+      colorAttachments: [{ view, loadOp, storeOp: "store" }],
+    });
+    rp.setPipeline(p);
+    rp.setBindGroup(0, device.createBindGroup({ layout: p.getBindGroupLayout(0), entries }));
+    rp.draw(vertices, instances);
+    rp.end();
+  };
+  /** Holes in the page's canvas where a fixed element is on top. */
+  const cut = (
+    ...[encoder, frame, originX, originY, viewport]: Parameters<ShadowPass["encode"]>
+  ) => {
+    if (!pipelines) return;
+    const view = viewport ?? { x: originX, y: originY };
+    const k = frame.pxPerCss;
+    const data = new Float32Array(fixed.length * 8);
+    fixed.forEach((s, i) => {
+      if (s.mask !== undefined || s.rotation) return; // not a box: no hole
+      data.set(
+        [
+          (s.x + s.width / 2 + view.x - originX) * k,
+          (s.y + s.height / 2 + view.y - originY) * k,
+          (s.width / 2) * k,
+          (s.height / 2) * k,
+          Math.min(s.radius, s.width / 2, s.height / 2) * k,
+          frame.width,
+          frame.height,
+        ],
+        i * 8,
+      );
+    });
+    if (!holes || holes.size < data.byteLength) {
+      holes?.destroy();
+      holes = device.createBuffer({
+        label: "penumbra holes",
+        size: data.byteLength,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+      });
+    }
+    device.queue.writeBuffer(holes, 0, data);
+    const entries = [{ binding: 0, resource: { buffer: holes } }];
+    pass(encoder, frame.view, pipelines[0] as GPURenderPipeline, entries, "load", fixed.length, 6);
+  };
+
+  // The page's picture without its holes, kept while only they move: as the
+  // page scrolls inside its canvas, the header stays where it is on the screen.
+  // It is copied then, and not shaded again.
+  let kept: GPUTexture | null = null;
+  let shaded = true;
+  const drawWithHoles = (
+    ...[encoder, frame, originX, originY, viewport, partial, same]: Parameters<ShadowPass["encode"]>
+  ) => {
+    const { width, height, clearValue, pxPerCss } = frame;
+    const page = overlay.context.getCurrentTexture();
+    let partly = false;
+    shaded = !same || kept?.width !== width || kept.height !== height || main.followsView;
+    if (shaded) {
+      if (kept?.width !== width || kept.height !== height) {
+        kept?.destroy();
+        kept = device.createTexture({
+          label: "penumbra page",
+          size: [width, height],
+          format,
+          usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+        });
+      }
+      const inner = {
+        ...{ width, height, clearValue, pxPerCss, originX, originY },
+        view: kept.createView(),
+      };
+      partly = main.encode(encoder, inner, originX, originY, viewport, partial);
+    }
+    encoder.copyTextureToTexture({ texture: kept as GPUTexture }, { texture: page }, [
+      width,
+      height,
+    ]);
+    cut(encoder, frame, originX, originY, viewport);
+    return partly;
+  };
+
   let textures: GPUTexture[] = [];
   let placed = "";
   const draw = (
@@ -253,50 +369,8 @@ export function addFixedLayer(
     }
     const k = frame.pxPerCss;
     const page = overlay.context.getCurrentTexture();
-    // Holes where a fixed element is on top.
-    const data = new Float32Array(fixed.length * 8);
-    fixed.forEach((s, i) => {
-      if (s.mask !== undefined || s.rotation) return; // not a box: no hole
-      data.set(
-        [
-          (s.x + s.width / 2 + view.x - originX) * k,
-          (s.y + s.height / 2 + view.y - originY) * k,
-          (s.width / 2) * k,
-          (s.height / 2) * k,
-          Math.min(s.radius, s.width / 2, s.height / 2) * k,
-          page.width,
-          page.height,
-        ],
-        i * 8,
-      );
-    });
-    if (!holes || holes.size < data.byteLength) {
-      holes?.destroy();
-      holes = device.createBuffer({
-        label: "penumbra holes",
-        size: data.byteLength,
-        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-      });
-    }
-    device.queue.writeBuffer(holes, 0, data);
-    const [hole, layer] = pipelines as [GPURenderPipeline, GPURenderPipeline];
-    const pass = (
-      view: GPUTextureView,
-      p: GPURenderPipeline,
-      entries: GPUBindGroupEntry[],
-      loadOp: GPULoadOp,
-      instances: number,
-      vertices: number,
-    ) => {
-      const rp = encoder.beginRenderPass({
-        colorAttachments: [{ view, loadOp, storeOp: "store" }],
-      });
-      rp.setPipeline(p);
-      rp.setBindGroup(0, device.createBindGroup({ layout: p.getBindGroupLayout(0), entries }));
-      rp.draw(vertices, instances);
-      rp.end();
-    };
-    pass(frame.view, hole, [{ binding: 0, resource: { buffer: holes } }], "load", fixed.length, 6);
+    cut(encoder, frame, originX, originY, viewport);
+    const layer = pipelines[1] as GPURenderPipeline;
 
     // The layer's part of the page's canvas, in its pixels.
     const px = Math.round((box.minX + view.x - originX) * k);
@@ -341,6 +415,7 @@ export function addFixedLayer(
       view,
     );
     pass(
+      encoder,
       context.getCurrentTexture().createView(),
       layer,
       [
@@ -368,9 +443,10 @@ export function addFixedLayer(
 
   const own: Partial<ShadowPass> = {
     encode(...args) {
-      if (on && struggling()) split();
+      if (on && !holesOnly && struggling()) split();
       if (!on) return main.encode(...args);
       allowCopy();
+      if (holesOnly) return drawWithHoles(...args);
       const partly = main.encode(...args);
       draw(...args);
       return partly;
@@ -378,17 +454,23 @@ export function addFixedLayer(
     setSlabs(next) {
       tooLarge = false;
       const was = on;
+      const before = JSON.stringify(fixed);
       tell("setSlabs", [next]);
       const uploaded = split();
-      // The fixed ones moving is a change too.
-      return on || was ? Math.max(uploaded, 1) : uploaded;
+      // The fixed ones moving is a change too. (A sticky one is read again at
+      // each frame of a scroll, and mostly is where it was on the screen.)
+      return (on || was) && (on !== was || JSON.stringify(fixed) !== before)
+        ? Math.max(uploaded, 1)
+        : uploaded;
     },
     async settled() {
-      await Promise.all([main.settled(), whole.settled(), ready]);
+      await Promise.all([main.settled(), ready]);
+      await second;
     },
     afterSubmit() {
-      main.afterSubmit();
-      if (on) whole.afterSubmit();
+      // (Not shaded: no time to tell quality "auto" of.)
+      if (!on || !holesOnly || shaded) main.afterSubmit();
+      if (on && !holesOnly) whole.afterSubmit();
     },
     destroy() {
       destroyed = true;
@@ -397,6 +479,7 @@ export function addFixedLayer(
       whole.destroy();
       canvas.remove();
       holes?.destroy();
+      kept?.destroy();
       ground.destroy();
       for (const t of textures) t.destroy();
     },
@@ -412,7 +495,7 @@ export function addFixedLayer(
         tell(name, args);
         const result = (value as (...a: unknown[]) => unknown)(...args);
         // A light or the glow may decide whether the layer can be used.
-        if (name === "setLights" || name === "setBounce") split();
+        if (/^set(Lights|Bounce|Night)$/.test(name)) split();
         return result;
       };
     },

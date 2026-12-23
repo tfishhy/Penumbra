@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MASK_SLOTS, type MaskRegistry, maskCode, maskSpan } from "./mask.ts";
+import { MASK_SLOTS, type MaskRegistry, maskCode, maskSpan, SHAPE_ONLY } from "./mask.ts";
 import type { Slab } from "./slab.ts";
 
 // No DOM in Node: the text rasteriser is mocked (each call returns a promise
@@ -48,7 +48,7 @@ const slotOf = (reg: MaskRegistry, el: Element): number | undefined => {
   const { offsetWidth: width, offsetHeight: height } = el as HTMLElement;
   const slab = { width, height } as Slab;
   reg.shape(slab, el, el);
-  return slab.mask;
+  return slab.mask === undefined ? undefined : slab.mask % SHAPE_ONLY;
 };
 
 describe("text shapes", () => {

@@ -398,3 +398,36 @@ test("a list that opens out of a component is over the card it covers", async ({
   expect(across).toBeLessThan(2); // the list's own white
   expect(beside).toBeGreaterThan(SHOWN);
 });
+
+// Roadmap 102.7: which of two is painted on top is asked of all that overlap, and
+// a component doesn't say that what is in its shadow root is on it.
+test("what a lit component has in its shadow root stands on it", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=sun&theme=light&haze=0");
+  await page.evaluate(() =>
+    customElements.define(
+      "x-tile",
+      class extends HTMLElement {
+        connectedCallback() {
+          this.attachShadow({ mode: "open" }).innerHTML =
+            '<style>:host{display:block;background:#fff}i{position:absolute;left:30px;top:30px;width:70px;height:60px;background:#fff}</style><i data-depth="8"></i>';
+        }
+      },
+    ),
+  );
+  await put(page, '<x-tile style="left:100px;z-index:1" data-depth="8"></x-tile>');
+  await quiet(page);
+  // Beside the part in there, on the component; the component's own face; and
+  // beside it, on the page, where its shadow is if it is 8 px up and no more.
+  const px = await samplePixels(page, [
+    [100 + 30 + 70 + 4, 200 + 60],
+    [100 + 10, 200 + 110],
+    [100 + 160 + 4, 200 + 60],
+    [600, 500],
+  ]);
+  const [[beside = 0] = [], [face = 0] = [], [below = 0] = [], [open = 0] = []] = px;
+  test
+    .info()
+    .annotations.push({ type: "shade", description: `${beside} on ${face}, ${below} on ${open}` });
+  expect(face - beside).toBeGreaterThan(30);
+  expect(open - below).toBeGreaterThan(30);
+});

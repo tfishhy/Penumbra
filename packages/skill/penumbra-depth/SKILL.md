@@ -87,7 +87,7 @@ Light with a source reads as a place. Light without one reads as an effect, and 
 | Text input, select, search field | — or `-3` to `-5` | Fields sit *in* the surface: flat, or cut into it, a little darker than their card. All of them the same. |
 | Toggle or slider track, segmented control, tray of keys | `-4` to `-8` | Cut in. What is in it counts from its floor: a knob at `8` in a track at `-6` stands 2 px out. |
 | Toggle knob, slider thumb | `3`–`6` | Over a flat track (a cut-in one: its depth more). `plastic` or `metal`. |
-| Top bar, nav (sticky or fixed) | `6`–`8` | It stands above what scrolls under it by itself, whatever the number. |
+| Top bar, nav (sticky or fixed) | `6`–`8` | It stands above what scrolls under it by itself, whatever the number. Without a height it has no shadow, and is kept clear of the shadows under it as long as it has a background. |
 | Floating action button | `14`, hover `20`, press `6` | |
 | Tooltip | `12` | |
 | Dropdown, menu, popover | `16` | Above whatever opened it. One a library puts at the end of `<body>` needs no mark: it gets a height by itself. |
@@ -170,7 +170,7 @@ Up to 8 lights on screen at once (a long page can have more: those near the scre
 - Don't stack depths to fake hierarchy: nested depths add up.
 - Don't add `box-shadow` for elevation too; with WebGPU it doubles, and in the fallback yours wins anyway. A component library's cards and buttons have one: take it off where you light them (`elevation={0}`, `disableElevation`, `shadow="none"`, `shadow-none`).
 - Don't mark a library's `<Dialog>`, `<Menu>` or `<Select>` itself: that is often a wrapper as large as the screen. What it opens is lit above the page with nothing set. For another height, mark its panel (`DialogContent`, `slotProps.paper`).
-- Don't use z-index to say what is higher: heights come only from `data-depth`. Where an element paints over a taller one, give it the greater depth. (Fixed and sticky bars, and what a library opens over the page, have it by themselves.)
+- Don't use z-index to say how high something is: that is `data-depth`. What is painted over a taller element is lifted just over it by itself, so give it the greater depth where it should cast a real shadow on it.
 - Don't animate `data-depth` by hand for hover; use `data-depth-hover` (it respects reduced motion). Elements that fade or slide in (CSS, `element.animate()`, Framer Motion) need nothing: their shadows follow.
 
 The engine never changes layout, focus order or accessibility; it is safe to add to any page and to remove (`scene.destroy()`).

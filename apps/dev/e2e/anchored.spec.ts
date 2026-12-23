@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { samplePixels, waitForScene } from "./pixels.ts";
+import { quiet, samplePixels, waitForScene } from "./pixels.ts";
 
 // Roadmap 21.1: on iOS Safari the page scrolls on its own thread and the
 // lighting was redrawn a frame or two later, so with a fixed canvas the
@@ -253,6 +253,10 @@ test.describe("on a touch screen", () => {
       );
   test("a scroll inside the still canvas draws nothing", async ({ page }) => {
     await waitForScene(page, "/fixture.html");
+    // (Fixed, and over the cards: what they are lit by has a hole there, which
+    // stays with the screen. Roadmap 102.3.)
+    await page.evaluate(() => document.querySelector("#controls")?.remove());
+    await quiet(page);
     await tall(page);
     // 20 frames of 2 px: 40 px, inside the 48 px the canvas keeps ahead.
     const drawn = await drawsWhileScrolling(20, 2)({ page });

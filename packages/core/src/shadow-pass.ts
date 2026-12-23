@@ -126,6 +126,9 @@ export interface ShadowPass {
    * `partial`: draw only a strip around the viewport (PARTIAL_REACH), for
    * animation over a page that isn't scrolling. Returns whether it did: the
    * rest of the canvas is then empty until a whole frame is drawn.
+   *
+   * `same`: nothing has changed since the last frame but where the viewport is
+   * (for fixed-layer.ts).
    */
   encode(
     encoder: GPUCommandEncoder,
@@ -134,6 +137,7 @@ export interface ShadowPass {
     scrollY: number,
     view?: { x: number; y: number; width: number; height: number },
     partial?: boolean,
+    same?: boolean,
   ): boolean;
   /** Run after the frame was submitted (starts the GPU timing readback). */
   afterSubmit(): void;
@@ -594,24 +598,17 @@ export function createShadowPass(
   const uniformU32 = new Uint32Array(uniformData);
   uniformF32.set([1, 1, 1], 12); // pageColor: white until the page says otherwise
   uniformF32[22] = 1; // fade: the lighting in full (see setFade)
-  const uniformBuffer = device.createBuffer({
-    size: UNIFORM_BYTES,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  });
+  const buffer = (size: number, usage: number) => device.createBuffer({ size, usage });
+  const uniforms = (size: number) => buffer(size, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
+  const uniformBuffer = uniforms(UNIFORM_BYTES);
 
-  const lightsBuffer = device.createBuffer({
-    size: LIGHTS_BYTES,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  });
+  const lightsBuffer = uniforms(LIGHTS_BYTES);
   let lightData = new Float32Array(MAX_LIGHTS * LIGHT_FLOATS);
   // Any slab is position: fixed (placed against the viewport).
   let anyFixed = false;
   // Positioned lights' shapes (bars, panels), a separate array: see
   // lightShapes in common.wgsl.
-  const lightShapesBuffer = device.createBuffer({
-    size: SHAPES_FLOATS * 4,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  });
+  const lightShapesBuffer = uniforms(SHAPES_FLOATS * 4);
   let shapeData = new Float32Array(SHAPES_FLOATS);
   // Lights on the right or bottom edge are placed from the viewport's size:
   // the last lights set, and the viewport (CSS px) they were packed for.
@@ -646,10 +643,7 @@ export function createShadowPass(
   };
   // The material table is fixed for now: written once.
   const materialData = packMaterials();
-  const materialsBuffer = device.createBuffer({
-    size: materialData.byteLength,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  });
+  const materialsBuffer = uniforms(materialData.byteLength);
   device.queue.writeBuffer(materialsBuffer, 0, materialData);
   let lightCount = 0;
   let slabCount = 0;
@@ -774,15 +768,12 @@ export function createShadowPass(
     if (slabBuffer && count <= slabCapacity) return;
     slabCapacity = Math.max(1, 2 ** Math.ceil(Math.log2(Math.max(count, 1))));
     slabBuffer?.destroy();
-    slabBuffer = device.createBuffer({
-      size: slabCapacity * SLAB_BYTES,
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-    });
+    slabBuffer = buffer(
+      slabCapacity * SLAB_BYTES,
+      GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    );
     boxBuffer?.destroy();
-    boxBuffer = device.createBuffer({
-      size: slabCapacity * 16,
-      usage: GPUBufferUsage.STORAGE,
-    });
+    boxBuffer = buffer(slabCapacity * 16, GPUBufferUsage.STORAGE);
     bindGroups = null;
   };
 
@@ -791,14 +782,8 @@ export function createShadowPass(
     tileCapacity = 2 ** Math.ceil(Math.log2(Math.max(tiles, 1)));
     tileCountsBuffer?.destroy();
     tileSlabsBuffer?.destroy();
-    tileCountsBuffer = device.createBuffer({
-      size: tileCapacity * 4,
-      usage: GPUBufferUsage.STORAGE,
-    });
-    tileSlabsBuffer = device.createBuffer({
-      size: tileCapacity * MAX_PER_TILE * 4,
-      usage: GPUBufferUsage.STORAGE,
-    });
+    tileCountsBuffer = buffer(tileCapacity * 4, GPUBufferUsage.STORAGE);
+    tileSlabsBuffer = buffer(tileCapacity * MAX_PER_TILE * 4, GPUBufferUsage.STORAGE);
     bindGroups = null;
   };
 

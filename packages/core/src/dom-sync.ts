@@ -1,6 +1,8 @@
 import { zoomOf } from "./anchor.ts";
+import type { Clips, Corners } from "./clip.ts";
 import type { Components } from "./components.ts";
 import { glowCap } from "./contrast.ts";
+import { cornersOf, fitRadii, radiusIn } from "./corners.ts";
 import type { Frame } from "./frame.ts";
 import type { Lamp } from "./lamp-attributes.ts";
 import type { MaskImage, MaskRegistry } from "./mask.ts";
@@ -288,6 +290,10 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     return null;
   };
 
+  // What scroll boxes and the like leave of an element (clip.ts), with the first in one.
+  let clips: Clips | null = null;
+  const clipCode = () => import("./clip.ts");
+
   // Web components (components.ts), loaded by follow.ts with the first.
   let parts: Components | undefined;
   const up = (a: Element) => (parts ? parts.up(a) : a.parentElement);
@@ -490,8 +496,17 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
    */
   const heights = (e: Entry) => {
     let z = e.z + (follow?.raised(e.el) ?? 0);
-    if (lifts) for (const el of e.chain) z += lifts.offset(el);
-    return { z, sunk: Math.max(-e.depth - (lifts?.offset(e.el) ?? 0), 0) };
+    let under = 0; // how far what it is on is lifted (below 0: pressed, or still rising)
+    for (const el of lifts ? e.chain : []) {
+      const by = lifts?.offset(el) ?? 0;
+      z += by;
+      if (el !== e.el) under += by;
+    }
+    // (The box that clips it may be lower than at rest, and what is in it is
+    // still in it. One that is cut in, HOLE in popups.ts, has a rim that stays.)
+    const floor =
+      e.floor && e.floor < 1025 && under < 0 ? Math.max(Math.floor(e.floor + under), 0) : e.floor;
+    return { z, floor, sunk: Math.max(-e.depth - (lifts?.offset(e.el) ?? 0), 0) };
   };
 
   // --- Scan: find elements and cache their costly properties ----------------
@@ -578,6 +593,9 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
           const o = overflow(a);
           if (o !== "visible") {
             clippers.push(a);
+            load(clipCode, (m) => {
+              clips = m.createClips();
+            });
             if (o !== "hidden" && o !== "clip") scrolls = true;
           }
         }
@@ -700,37 +718,6 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
   // window.scrollX access is a call into the browser, and reading them per
   // element cost more than the rects themselves (0.4 ms for 500 elements).
   type Box = { left: number; top: number; right: number; bottom: number };
-  // A box as its sides, in the order left, top, right, bottom: then corner i of
-  // `border-radius` (from the top left, clockwise) is between sides i and i + 1.
-  type Sides = [number, number, number, number];
-  const sidesOf = (b: Box): Sides => [b.left, b.top, b.right, b.bottom];
-  /**
-   * What a clipping ancestor shows (its padding box, inside its borders and
-   * scrollbars): its sides in viewport px, and its corners' radii in there.
-   * Cached for one read phase.
-   */
-  let clips = new Map<Element, [sides: Sides, radii: number[]]>();
-  const clipOf = (c: Element) => {
-    let clip = clips.get(c);
-    if (!clip) {
-      const sides = sidesOf(c.getBoundingClientRect());
-      const k = zoomOf(c);
-      const [left, top] = sides;
-      const x = left + c.clientLeft * k;
-      const y = top + c.clientTop * k;
-      clip = [
-        // clientWidth is 0 for inline elements, which don't clip.
-        c.clientWidth > 0 || c.clientHeight > 0
-          ? [x, y, x + c.clientWidth * k, y + c.clientHeight * k]
-          : sides,
-        cornersOf(getComputedStyle(c)).map(
-          (css) => (radiusIn(css, c.clientWidth) - c.clientLeft) * k,
-        ),
-      ];
-      clips.set(c, clip);
-    }
-    return clip;
-  };
 
   // A sticky element is stuck while the page scrolls and it doesn't: then it
   // is fixed to the screen, like the elements that always are. Remembered
@@ -755,42 +742,14 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     let r: Box & { width: number; height: number } =
       follow?.place(e.box) ??
       (pieces.length === 1 ? (pieces[0] as DOMRect) : e.box.getBoundingClientRect());
-    // Its corners where a rounded one of what the element is in cuts them (as
-    // round as that), and those that aren't there, a side being cut off.
-    const within = [0, 0, 0, 0];
+    let { width: w0, height: h0 } = r; // all of it
     const odd = e.odd || (pieces.length > 1 && e.box.tagName !== "TABLE");
-    let cut: boolean[] = [];
-    if (e.clippers.length > 0) {
-      // Cut the box to what its clipping ancestors show. Nothing visible:
-      // no slab. Rotated and shaped elements are kept whole when partly
-      // visible (their shape can't be cut to a box).
-      let { left, top, right, bottom } = r;
-      for (const c of e.clippers) {
-        const [clip] = clipOf(c);
-        left = Math.max(left, clip[0]);
-        top = Math.max(top, clip[1]);
-        right = Math.min(right, clip[2]);
-        bottom = Math.min(bottom, clip[3]);
-      }
-      if (right - left < 0.5 || bottom - top < 0.5) return null;
-      if (!(e.frame || odd)) {
-        const sides = [left, top, right, bottom];
-        const own = sidesOf(r);
-        for (const c of e.clippers) {
-          const [clip, radii] = clipOf(c);
-          // How far each side is from the clip's own.
-          const off = sides.map((v, i) => Math.abs(v - (clip[i] as number)));
-          radii.forEach((radius, i) => {
-            // Off its corner, along a side, less of its arc is left.
-            within[i] = Math.max(
-              within[i] as number,
-              radius - 1.7 * ((off[i] as number) + (off[(i + 1) % 4] as number)),
-            );
-          });
-        }
-        cut = sides.map((v, i) => v !== own[i]);
-        r = new DOMRect(left, top, right - left, bottom - top);
-      }
+    let corners: Corners | undefined;
+    if ((clips || e.scrolls) && e.clippers.length > 0) {
+      // Nothing of it visible, or in a list that may go on past its box: no slab.
+      const seen = clips?.cut(e.clippers, r, !!e.frame || odd);
+      if (!seen) return null;
+      [r = r, corners] = seen;
     }
     // Document space for normal elements (so scrolling changes nothing);
     // viewport space for fixed ones (the shader adds scroll back).
@@ -799,28 +758,28 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     const sy = fixed ? 0 : scrollY;
     // An animated element's transform can change every frame: re-read it.
     const frame = e.animated ? frameOf(e.el, e.box) : e.frame;
-    let width = r.width;
-    let height = r.height;
+    let { width, height } = r;
     if (frame && frames) {
       // getBoundingClientRect is the box around the rotated element; its
       // centre is the element's centre, but its size isn't the element's.
       // The layout size times the transform's scale is.
       const [w, h] = frames.sizeOf(e.box);
-      width = w * frame.scaleX * e.zoom;
-      height = h * frame.scaleY * e.zoom;
+      w0 = width = w * frame.scaleX * e.zoom;
+      h0 = height = h * frame.scaleY * e.zoom;
     }
     const scale = (frame ? Math.min(frame.scaleX, frame.scaleY) : 1) * e.zoom;
     // (In the element's own px, so a percentage counts in those.)
-    const px = (css: string | undefined) => radiusIn(css, Math.min(width, height) / scale) * scale;
-    const radius = px(e.radii[0]);
+    const px = (css: string | undefined) => radiusIn(css, Math.min(w0, h0) / scale) * scale;
+    let radii = fitRadii(e.radii.map(px), w0, h0);
+    if (corners) radii = corners(radii);
     const slab: Slab = {
       x: r.left + r.width / 2 - width / 2 + sx + (frame?.offset[0] ?? 0),
       y: r.top + r.height / 2 - height / 2 + sy + (frame?.offset[1] ?? 0),
       width,
       height,
-      radius,
+      radius: radii[0] as number,
+      radii: radii as unknown as NonNullable<Slab["radii"]>,
       ...heights(e),
-      floor: e.floor,
       fixed,
       material: e.material,
       albedo: e.albedo,
@@ -833,13 +792,18 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
     slab.texture = e.texture;
     if (e.lamp) lamps?.lampOn(slab, e.lamp, e.el, lifts);
     if (e.knobs) slab.knobs = e.knobs;
-    slab.radii = e.radii.map((c, i) =>
-      Math.max(within[i] as number, cut[i] || cut[(i + 1) % 4] ? 0 : px(c)),
-    ) as unknown as NonNullable<Slab["radii"]>;
     if (masks) {
-      // (A percentage on an oblong is an ellipse.)
-      if (odd || (e.radii[0]?.includes("%") && Math.abs(width - height) > 4))
-        if (shapes()?.shape(slab, e.el, e.box) === false) return null;
+      const whole = width === w0 && height === h0;
+      // (A percentage on an oblong is an ellipse, and a corner larger than half
+      // a side, as a half circle's, is more than the shaders' box can do.)
+      if (
+        odd ||
+        (whole &&
+          ((e.radii[0]?.includes("%") && Math.abs(width - height) > 4) ||
+            2 * Math.max(...radii) > Math.min(width, height) + 2))
+      )
+        if (!(shapes()?.shape(slab, e.el, e.box) ?? !e.el.dataset.depthShape)) return null;
+      follow?.finish(slab, e, whole);
     }
     return slab;
   };
@@ -849,7 +813,7 @@ export function createDomSync(root: Element, onDirty: () => void, masks = false)
       follow?.step();
       if (needsRescan) rescan();
       const { scrollX, scrollY } = window;
-      clips = new Map();
+      clips?.forget();
 
       const lifted = lifts?.step(seen) ?? false;
       if (needsRead) {
@@ -962,19 +926,6 @@ export function holdsFixed(
     (s.containerType ?? "normal") !== "normal"
   );
 }
-
-/** A computed corner radius in px (an elliptical one's first), on a box `size` across. */
-const radiusIn = (css: string | undefined, size: number): number =>
-  (Number.parseFloat(css ?? "") || 0) * (css?.includes("%") ? size / 100 : 1);
-
-// The four corners' `border-radius`, from the shorthand: one style read, which
-// costs about as much as measuring a box. As CSS has it, what isn't said is as
-// the corner across from it, or the first. (What is after a slash makes them
-// elliptical: mask-outline.ts.)
-const cornersOf = (style: CSSStyleDeclaration): string[] => {
-  const [a = "", b = a, c = a, d = b] = style.borderRadius.replace(/ \/.*/, "").split(" ");
-  return [a, b, c, d];
-};
 
 /** An element's opaque background colour, or null if it has none (or is see-through). */
 function backgroundOf(el: Element | null): [number, number, number] | null {

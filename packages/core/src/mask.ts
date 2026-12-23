@@ -53,6 +53,13 @@ export function maskSpan(width: number, height: number): number {
  */
 export const maskCode = (cell: number, span: number) => cell + MASK_SLOTS * Math.log2(span);
 
+/**
+ * Added to the code of a shape that was asked for (`data-depth-shape`): it casts
+ * nothing until the shaders know shapes. Its box's shadow is a grey slab behind
+ * a word. (A card cut by CSS keeps its box's until then, which is nearly right.)
+ */
+export const SHAPE_ONLY = 128;
+
 /** One rasterised slot: its mip chain, largest first. */
 export interface MaskImage {
   /** Its first cell in the atlas. */
@@ -66,10 +73,11 @@ export interface MaskRegistry {
    * Give an element's slab its shape, once rasterised: what
    * `data-depth-shape` asks for, or the outline CSS gives its `box` (clip-path, mask,
    * corner-shape, elliptical corners, several lines: mask-outline.ts), drawn
-   * again when that changes. The slab stays a box while its shape loads, if
-   * the atlas is full, or if it can't be drawn (a cross-origin image without
-   * CORS). The first call starts rasterising it. False: it is a word that has
-   * none yet, and casts nothing until then.
+   * again when that changes. The slab stays a box if the atlas is full, if it
+   * can't be drawn (a cross-origin image without CORS), or while the outline
+   * CSS gives it loads. The first call starts rasterising it. False: it casts
+   * nothing for now: a shape that was asked for and isn't there yet, or a word
+   * there is no room for.
    */
   shape(slab: Slab, el: Element, box: Element): boolean;
   /** Slots rasterised since the last call, to upload. */

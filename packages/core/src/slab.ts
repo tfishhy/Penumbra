@@ -1,3 +1,4 @@
+import { fitRadii } from "./corners.ts";
 import {
   hasKnobs,
   MATERIAL_NAMES,
@@ -215,10 +216,16 @@ export function packSlabs(
     data[o + 1] = s.y + hh;
     data[o + 2] = hw;
     data[o + 3] = hh;
-    const clampRadius = (r: number) => Math.min(Math.max(r, 0), hw, hh);
-    const radius = clampRadius(s.radius);
-    data[o + 4] = radius;
-    data[o + 5] = s.z;
+    const [tl = 0, tr = 0, br = 0, bl = 0] = fitRadii(
+      s.radii ?? [s.radius, s.radius, s.radius, s.radius],
+      2 * hw,
+      2 * hh,
+    );
+    data[o + 4] = tl;
+    // A shape that was asked for is out of the way, far below the page, until
+    // the shaders know shapes: slabFrameAt lifts it back up (4096 × 1 when its
+    // code is 128 or more: SHAPE_ONLY in mask.ts).
+    data[o + 5] = s.z - 4096 * ((s.mask as number) >> 7);
     // The shader adds `fixed × scroll` to the centre: fixed slabs follow
     // the viewport, the rest stay put in the document.
     // The glow cap rides on the fixed flag: fixed + 2 × (cap in 255ths),
@@ -234,11 +241,10 @@ export function packSlabs(
     data[o + 10] = b;
     data[o + 11] = packMaterialSlot(material, s.knobs);
     const angle = s.rotation ?? 0;
-    data[o + 12] = Math.cos(angle) + (s.mask === undefined ? 0 : 4 * (s.mask + 1));
+    data[o + 12] = Math.cos(angle) + 4 * ((s.mask ?? -1) + 1);
     data[o + 13] = Math.sin(angle);
-    const [tl, tr, br, bl] = (s.radii ?? [radius, radius, radius, radius]).map(clampRadius);
-    data[o + 14] = packRadii(tl ?? 0, tr ?? 0);
-    data[o + 15] = packRadii(br ?? 0, bl ?? 0);
+    data[o + 14] = packRadii(tl, tr);
+    data[o + 15] = packRadii(br, bl);
   });
   return data;
 }
