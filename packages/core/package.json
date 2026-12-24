@@ -1,6 +1,6 @@
 {
   "name": "penumbra-light",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Real light for the web: soft shadows, lamps, glass and glow over live HTML, drawn with WebGPU (CSS fallback). React, Vue and Svelte bindings.",
   "license": "MIT",
   "type": "module",
