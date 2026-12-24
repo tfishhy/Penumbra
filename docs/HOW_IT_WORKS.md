@@ -696,6 +696,16 @@ On a dark page a layer adds light, and "nothing" is black: `1 − (1 − p)(1 �
 
 **Between day and night.** With `n` of a night the page has `room − (1 − n)(1 − k)` of its light, `k` what the day's shadows leave. Two layers can only multiply: `room · (1 − d)`. They are equal for `d = (1 − n)(1 − k) / room`. Without that division the shade beside a spotlight was too bright at dusk, though by day (`room = 1`) and by night (`1 − n = 0`) it was right.
 
+## Light over the shade, without WebGPU (Phase 111)
+
+**Light is added last.** Beside a spotlight half of the page's light is missing: the page is multiplied with 0.5. A halo is light on its way to the eye, so it goes on top of that: `page · 0.5 · (1 − β) + colour · β`. As a `box-shadow` it was under the layer that multiplies, `(page · (1 − β) + colour · β) · 0.5`, and green came out as navy. So the halos are drawn over the layers there.
+
+**A light fills the shade.** The page has `W = 1 + Σ w` of light, and beside the cone `w` of it is missing. One light more, worth `v`: `w` of `W + v`. The shade is `W / (W + v)` times what it was, so `v / (W + v)` of it goes. A backlight reaches the page and not the faces of the cards over it. There a veil in the page's own colour does it: over the shade it is lighter, and over the lit page it changes nothing, as it is that colour.
+
+**A lamp is only missing once.** Where the shadows of a card and of a button on it fall on the same spot, that spot misses one lamp. Two `box-shadow`s give `0.5 · 0.5`. In one layer all shadows are painted in full, black on black is black, and the layer's opacity says once how dark they are. Each thing casts on every height below it, by `(z − z₀) / (h − z)` of its way from the lamp's foot, and white sheets with the outlines of the cards, one for each height, keep the lower shadows off the higher faces.
+
+**The night of a dark page.** Between white walls a lamp's light comes back from everywhere, so a night leaves 12 % of a light page. Dark walls throw nothing back, and it leaves 5 %. With one number for both, a dark page was twice as bright by night as it should be.
+
 ## Light at once (Phase 98)
 
 **A shadow in proportion.** A sun at elevation `ε` moves the shadow of a card `z` px up by `z · cot ε`, and blurs it by `σ = z · softness`. Both are `z` times a constant, and the constant is known before there is a page. So one CSS rule serves every card, `box-shadow: calc(z · 0.84px) calc(z · 0.84px) calc(z · 1.2px)`, with `z` from the markup: `attr(data-depth type(<number>))`. (1.2 for a softness of 0.6: a CSS blur is two sigmas.) That is all of `firstLight()`: no script, so it is there with the first paint.

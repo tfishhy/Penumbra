@@ -9,7 +9,10 @@
 // prints the mean difference in levels of 255, and the share of px that are more than
 // 25 off. The scenes and their pages are in compare/. On a machine where the right side
 // is unlit, set PW_ANGLE=swiftshader (see playwright.config.ts).
-import { readFile } from "node:fs/promises";
+//
+// The right side takes nearly all of the time. --keep=folder writes its pictures there
+// and takes them from there the next time: for work on the left side alone.
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
 
@@ -39,6 +42,8 @@ const [out = "compare.png", only = ""] = words;
 const url =
   process.argv.find((a) => a.startsWith("--url="))?.slice("--url=".length) ??
   "http://localhost:4173";
+const keep = process.argv.find((a) => a.startsWith("--keep="))?.slice("--keep=".length);
+if (keep) await mkdir(keep, { recursive: true });
 const here = join(import.meta.dirname, "compare");
 const file = JSON.parse(await readFile(join(here, "scenes.json"), "utf8")) as {
   lights: Record<string, object[]>;
@@ -50,7 +55,15 @@ const scenes = file.scenes.filter((s) => nameOf(s).includes(only));
 if (!scenes.length) throw new Error(`no scene has "${only}" in its name`);
 
 /** Pictures of all scenes in one renderer. */
-async function shoot(query: string): Promise<string[]> {
+async function shoot(query: string, keep?: string): Promise<string[]> {
+  const kept = (s: Scene) =>
+    keep &&
+    join(
+      keep,
+      `${JSON.stringify(s)
+        .replace(/[^a-z0-9.]+/gi, "-")
+        .slice(0, 200)}.png`,
+    );
   const browser = await chromium.launch({
     args: [
       "--enable-unsafe-webgpu",
@@ -65,6 +78,12 @@ async function shoot(query: string): Promise<string[]> {
   page.on("pageerror", (e) => console.error(e.message));
   const shots: string[] = [];
   for (const s of scenes) {
+    const place = kept(s);
+    const known = place && (await readFile(place, "base64").catch(() => ""));
+    if (known) {
+      shots.push(known);
+      continue;
+    }
     const theme = s.dark ? "dark" : "light";
     await page.goto(
       `${url}/lab.html?light=lamp&theme=${theme}&haze=0&quality=medium&night=${s.night ?? 0}${query}`,
@@ -102,13 +121,15 @@ async function shoot(query: string): Promise<string[]> {
         await penumbra.gpu?.device.queue.onSubmittedWorkDone();
       }
     });
-    shots.push((await page.screenshot()).toString("base64"));
+    const shot = await page.screenshot();
+    if (place) await writeFile(place, shot);
+    shots.push(shot.toString("base64"));
   }
   await browser.close();
   return shots;
 }
 
-const [css, gpu] = await Promise.all([shoot("&renderer=css"), shoot("")]);
+const [css, gpu] = await Promise.all([shoot("&renderer=css"), shoot("", keep)]);
 const browser = await chromium.launch();
 const sheet = await browser.newPage({ viewport: { width: 2 * W, height: H * scenes.length } });
 await sheet.setContent(

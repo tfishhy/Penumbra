@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { innerCuts } from "./css-inner.ts";
+import { filledIn, fills, innerCuts } from "./css-inner.ts";
 import { footOf, landing, nightShadow } from "./css-renderer.ts";
 import { resolveLight } from "./light.ts";
 
@@ -53,5 +53,26 @@ describe("innerCuts (roadmap 107.2)", () => {
       ).faces.map((f) => f.x);
     expect(beside(3)).toEqual([177]);
     expect(beside(60)).toEqual([]);
+  });
+});
+
+describe("fills (roadmap 111.1)", () => {
+  const sum = (lights: readonly { strength: number }[]) =>
+    lights.reduce((all, l) => all + l.strength / (1 - l.strength), 1);
+  it("is what one light more takes off the shade of a cone", () => {
+    const spot = resolveLight({ type: "spot", strength: 0.5 });
+    const sun = resolveLight({ type: "directional", strength: 0.3 });
+    const sky = resolveLight({ type: "ambient", strength: 0.2 });
+    const others = [{ strength: 0.5 }, { strength: 0.3 }];
+    // w / W before, w / (W + v) after.
+    const [before, after] = [1 / sum(others), 1 / sum([...others, { strength: 0.4 }])];
+    expect(1 - fills(0.4, [spot, sun, sky])).toBeCloseTo(after / before, 6);
+    expect(fills(0, [spot])).toBe(0);
+  });
+  it("reaches as far round an element as its light", () => {
+    const area = resolveLight({ type: "area", x: 300, y: 200, width: 100, depth: 60, radius: 200 });
+    const [r] = filledIn([area], [resolveLight({ type: "spot", strength: 0.5 })], { x: 10, y: 20 });
+    expect(r).toMatchObject({ x: 300 - 50 - 86 - 10, y: 200 - 30 - 86 - 20, w: 272, h: 232 });
+    expect(filledIn([{ ...area, radius: 0 } as typeof area], [], { x: 0, y: 0 })).toEqual([]);
   });
 });

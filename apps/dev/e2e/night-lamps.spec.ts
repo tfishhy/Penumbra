@@ -95,7 +95,7 @@ test("without WebGPU no box shows round a cut-out card", async ({ page }) => {
   });
 });
 
-test("without WebGPU a backlight's halo stays under a header, in its list, and goes with the scene", async ({
+test("without WebGPU a backlight's halo stays under a header, goes on past its list, and goes with the scene", async ({
   page,
 }) => {
   await open(page, true, LIGHT, 0.9);
@@ -112,7 +112,7 @@ test("without WebGPU a backlight's halo stays under a header, in its list, and g
     [90, 140], // on the header, where the halo is under it
     [90, 165],
     [775, 370],
-    [775, 395], // the card goes on here, and the list doesn't
+    [775, 395], // the card goes on here, and the list doesn't: light does
   ]);
   test.info().annotations.push({
     type: "on the header, under it; in the list, past it",
@@ -121,7 +121,9 @@ test("without WebGPU a backlight's halo stays under a header, in its list, and g
   expect(pinker(header)).toBeLessThan(15);
   expect(pinker(below)).toBeGreaterThan(50);
   expect(pinker(inList)).toBeGreaterThan(50);
-  expect(pinker(past)).toBeLessThan(15);
+  // (With WebGPU 208 132 169 there in the list, and 160 97 123 past it.)
+  expect(pinker(past)).toBeGreaterThan(20);
+  expect(pinker(past)).toBeLessThan(pinker(inList));
   // Nothing of it is left once the scene is gone.
   const left = await page.evaluate(() => {
     const { penumbra } = window as unknown as { penumbra: { destroy(): void } };

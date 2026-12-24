@@ -3,12 +3,14 @@ import {
   besideCone,
   cropTo,
   levelsOf,
+  markLeaving,
   openAt,
   REPEAT,
   sheetCss,
   sheetOf,
   turnedPath,
 } from "./css-pattern.ts";
+import type { LampBox } from "./css-renderer.ts";
 import { type LightInput, resolveLight, shadowStep } from "./light.ts";
 
 const SHAPES = ["window", "blinds", "leaves", "water"] as const;
@@ -114,9 +116,31 @@ describe("what stands on the page, by height (roadmap 109.2)", () => {
       [16, "[80 60 40 80 8]"],
       [24, "[250 60 100 80 8]"],
     ]);
-    expect(page).toEqual([high, low]);
+    // (What stands on a card has the page under it, too: roadmap 111.2.)
+    expect(page).toEqual([{ ...on, on: low, receiverZ: 0 }, high, low]);
     expect(levels[0]?.casts).toEqual([on]);
     expect(levels[1]?.casts).toEqual([]);
+  });
+  it("keeps a header that stays out of the sheets, over all of them", () => {
+    const header = box(500, 24, 0, { stays: true, bar: 0 });
+    const { page, levels, bars } = levelsOf([box(100, 10), header], [], area, path);
+    expect(page).toHaveLength(1);
+    expect(levels.map((l) => l.z)).toEqual([10]);
+    expect(bars).toEqual([header]);
+  });
+  it("marks a button whose shadow leaves its card, and the card, not one in its middle", () => {
+    const card = box(300, 10, 0, { halfW: 150, halfH: 100 });
+    const by = (cy: number) => ({ ...box(300, 22, 10, { halfW: 30, halfH: 15 }), cy });
+    const lamp = resolveLight({ type: "point", x: 300, y: -100, height: 260, radius: 0 });
+    const foot = () => ({ lx: 300, ly: -100, height: 260, size: 10 });
+    for (const [cy, past] of [
+      [184, true],
+      [100, false],
+    ] as const) {
+      const all = [card, by(cy), box(700, 10)] as LampBox[];
+      markLeaving(all, [lamp], foot);
+      expect(all.map((b) => !!b.leaves)).toEqual([past, past, false]);
+    }
   });
   it("cuts it where its list does, leaves out what is hardly higher, and covers it last", () => {
     const inList = box(100, 10, 0, { clip: [70, 0, 900, 900] });

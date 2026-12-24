@@ -14,7 +14,7 @@
  */
 import type { FixedFrame, LampBox, PoolShape } from "./css-renderer.ts";
 import { shaftImage, shaftsOf } from "./css-shafts.ts";
-import { endOf, type Light } from "./light.ts";
+import { endOf, falloff, type Light, shadowStep } from "./light.ts";
 import { parseColor } from "./material.ts";
 
 type Rgb = readonly [number, number, number];
@@ -191,6 +191,8 @@ function boxCss(glow: Glow, part: "halo" | "core", left: number): string {
 }
 
 const MARK = "data-penumbra-glare";
+/** Further than what counts of the way to a light (LENGTH in css-shafts.ts), px. */
+const FROM_AFAR = 1000;
 /** While something moves its shafts wait until it has stood still for so long, ms. */
 const REST = 120;
 
@@ -201,7 +203,13 @@ export interface Standing {
   boxes(): readonly LampBox[];
   /** Where a lamp lights a point from: itself, or of a tube or a panel what is nearest. */
   footOf(light: Light, at: { cx: number; cy: number }): { lx: number; ly: number } | null;
+  /** Where the cursor is, document px. */
+  pointer?: { x: number; y: number } | null;
 }
+/** As far as a cursor without a radius lights the air that one sees, by its height. */
+const TORCH = 8;
+/** Px between the points of its picture, all that is worked out for a frame. */
+const TORCH_CELL = 16;
 
 /** `box`: where the fallback's layers go; `left`: where that starts, document px. */
 export function createCssGlare(box: HTMLElement, left: () => number) {
@@ -210,6 +218,65 @@ export function createCssGlare(box: HTMLElement, left: () => number) {
   let air: HTMLElement | null = null;
   let airCss = "";
   // Each lamp's shafts, as a picture, and what they are of.
+  /** The cursor's air, with the shafts in it: a picture that is drawn anew as it moves. */
+  let torch: HTMLCanvasElement | null = null;
+  /** (Not as a mask: that would be a new image to load for each frame.) */
+  const drawTorch = (
+    p: (PoolShape & { haze: number }) | undefined,
+    { area, boxes, pointer }: Standing,
+    zIndex: number,
+  ): boolean => {
+    const l = p?.light;
+    if (pointer && l?.type === "cursor") torch ??= document.createElement("canvas");
+    const canvas = torch;
+    const pen = canvas?.getContext?.("2d");
+    if (!p || !pen || !canvas || !pointer || l?.type !== "cursor") {
+      canvas?.remove();
+      return false;
+    }
+    const r = Math.min(l.radius || TORCH * l.height, 1000);
+    const [x, y] = [pointer.x - r, pointer.y - r];
+    // (Only on the layers' own part of the page: past its end it would make that longer.)
+    const [l0, t0] = [Math.max(x, area.x, 0), Math.max(y, area.y, 0)];
+    const part = {
+      ...{ x: l0, y: t0 },
+      w: Math.min(x + 2 * r, area.x + area.w) - l0,
+      h: Math.min(y + 2 * r, area.y + area.h) - t0,
+    };
+    if (part.w < 1 || part.h < 1) {
+      canvas.remove();
+      return true;
+    }
+    const made = shaftsOf(pointer.x, pointer.y, boxes(), part, undefined, TORCH_CELL);
+    const w = made?.cols ?? Math.ceil(part.w / TORCH_CELL);
+    const h = made?.rows ?? Math.ceil(part.h / TORCH_CELL);
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    const image = pen.createImageData(w, h);
+    const { data } = image;
+    const peak = Math.max(...p.color, 1e-3);
+    const [red, green, blue] = p.color.map((v) => (255 * v) / peak) as [number, number, number];
+    const full = 255 * p.haze * HAZE_GAIN * peak;
+    const h2 = l.height ** 2;
+    let at = 0;
+    for (let j = 0; j < h; j++) {
+      const dy = part.y + ((j + 0.5) * part.h) / h - pointer.y;
+      for (let i = 0; i < w; i++, at += 4) {
+        const dx = part.x + ((i + 0.5) * part.w) / w - pointer.x;
+        const d2 = dx * dx + dy * dy;
+        data[at] = red;
+        data[at + 1] = green;
+        data[at + 2] = blue;
+        data[at + 3] =
+          ((full * falloff(Math.sqrt(d2), l.radius) * h2) / (h2 + d2)) * (made?.clear[at / 4] ?? 1);
+      }
+    }
+    pen.putImageData(image, 0, 0);
+    canvas.setAttribute(MARK, "");
+    canvas.style.cssText = `position:absolute;pointer-events:none;left:${n2(part.x - left())}px;top:${n2(part.y)}px;width:${n2(part.w)}px;height:${n2(part.h)}px;z-index:${zIndex};`;
+    if (!canvas.isConnected) box.append(canvas);
+    return true;
+  };
   let shafts: { key: string; place: string; images: string[] } = { key: "", place: "", images: [] };
   let resting: ReturnType<typeof setTimeout> | undefined;
   /** What it will be of once nothing moves, and what is to be done then. */
@@ -222,7 +289,13 @@ export function createCssGlare(box: HTMLElement, left: () => number) {
     later: (() => void) | undefined,
   ) => {
     const middle = { cx: area.x + area.w / 2, cy: area.y + area.h / 2 };
-    const feet = lamps.map((l) => (l.type === "beam" ? null : footOf(l, middle)));
+    const feet = lamps.map((l) => {
+      if (l.type !== "directional") return footOf(l, middle);
+      // (A sun's light comes the same way everywhere: from as far off as air counts.)
+      const [dx, dy] = shadowStep(l);
+      const far = -FROM_AFAR / Math.max(Math.hypot(dx, dy), 1e-3);
+      return { lx: dx * far, ly: dy * far };
+    });
     const all = feet.some(Boolean) ? boxes() : [];
     const place = JSON.stringify(area);
     const key = JSON.stringify([
@@ -249,9 +322,13 @@ export function createCssGlare(box: HTMLElement, left: () => number) {
     next = "";
     const images = lamps.map((l, i) => {
       const f = feet[i];
-      const long = l.type === "tube" || l.type === "area";
-      const made =
-        f && shaftsOf(f.lx, f.ly, all, area, long ? (cx, cy) => footOf(l, { cx, cy }) : undefined);
+      const from =
+        l.type === "directional"
+          ? (x: number, y: number) => ({ lx: x + (f?.lx ?? 0), ly: y + (f?.ly ?? 0) })
+          : /tube|area|beam/.test(l.type)
+            ? (cx: number, cy: number) => footOf(l, { cx, cy })
+            : undefined;
+      const made = f && shaftsOf(f.lx, f.ly, all, area, from);
       return made ? shaftImage(made) : "";
     });
     shafts = { key, place, images };
@@ -283,14 +360,16 @@ export function createCssGlare(box: HTMLElement, left: () => number) {
       // (Worked out at once at first, and then when nothing has moved for a while: some ms.)
       const again = () => this.air(page, fixed, suns, place, frame, zIndex, standing, true);
       const images = shaftsBy(
-        page.map((p) => p.light),
+        [...page.map((p) => p.light), ...suns],
         standing,
         settled ? undefined : again,
       );
       // (Each layer over the next is close to their sum, as faint as they are.)
-      const airs = hazeOf(page);
-      const own = [...airs.filter((_, i) => !images[i]), ...even].join(", ");
-      const stays = hazeOf(fixed).join(", ");
+      const airs = [...hazeOf(page), ...even];
+      const own = airs.filter((_, i) => !images[i]).join(", ");
+      const cursor = fixed.find((p) => p.light.type === "cursor" && !p.live);
+      const inTorch = drawTorch(cursor, standing, zIndex);
+      const stays = hazeOf(fixed.filter((p) => !(inTorch && p === cursor))).join(", ");
       const parts = [
         stays && `position:fixed;inset:${-(frame.view.margin ?? 0)}px;${CLEAR}background:${stays};`,
         // What has shafts has a part to itself, with those as its mask.
@@ -300,6 +379,7 @@ export function createCssGlare(box: HTMLElement, left: () => number) {
             `position:absolute;inset:0;${CLEAR}background:${air};mask:url("${images[i]}") 0 0 / 100% 100%;`,
         ),
       ].filter((part) => part !== undefined && part !== "");
+      if ((own || parts.length || inTorch) && !style.isConnected) document.head.append(style);
       const css =
         own || parts.length ? `${place}z-index:${zIndex};${CLEAR}background:${own || "none"};` : "";
       if (css + parts === airCss) return;
@@ -309,7 +389,6 @@ export function createCssGlare(box: HTMLElement, left: () => number) {
         air = null;
         return;
       }
-      if (!style.isConnected) document.head.append(style);
       if (!air) {
         air = document.createElement("div");
         air.setAttribute(MARK, "");
@@ -355,6 +434,7 @@ export function createCssGlare(box: HTMLElement, left: () => number) {
       clearTimeout(resting);
       for (const { el } of drawn) el.remove();
       air?.remove();
+      torch?.remove();
       style.remove();
     },
   };

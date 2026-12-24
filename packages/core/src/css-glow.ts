@@ -33,6 +33,8 @@ type Face = { el: Element; x: number; y: number; w: number; h: number; radius: n
 export type Behind = Face & {
   colors: readonly string[];
   amount: number;
+  /** Its halo by day as the element has it: a list of shadows, by how far it is on (LIT). */
+  halo?: string;
   /** Emissive itself, not lit from behind: its light goes further, and fainter. */
   emits?: boolean;
 };
@@ -289,6 +291,7 @@ export function createCssGlow(root: Element, onChange: () => void = () => {}): C
               ...place,
               amount,
               colors: parseColor(colors[0]) ? colors : [own ?? "#fff"],
+              halo: el.style.getPropertyValue(HALO),
             });
           continue;
         }

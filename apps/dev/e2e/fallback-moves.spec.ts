@@ -390,10 +390,9 @@ test("a card that a script animates on a key takes its light along", async ({ pa
       .querySelector("#go")
       ?.dispatchEvent(new KeyboardEvent("keydown", { key: "x", bubbles: true })),
   );
-  await page.waitForTimeout(500);
-  const [layersNow, lampNow] = await written();
-  expect(layersNow).not.toBe(layers);
-  expect(lampNow).not.toBe(lamp); // turned back: it falls away from the lamp still
+  // (On a busy machine it is a while until its next frame.)
+  await expect.poll(async () => (await written())[0]).not.toBe(layers);
+  await expect.poll(async () => (await written())[1]).not.toBe(lamp); // turned back: it falls away from the lamp still
   const [middle, left, right] = await face(page, 300, 150);
   test.info().annotations.push({ type: "animated", description: `${middle}, ${left}, ${right}` });
   expect(Math.abs(left - middle)).toBeLessThan(4);

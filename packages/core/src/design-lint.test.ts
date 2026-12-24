@@ -48,7 +48,7 @@ describe("lint_depth rules", () => {
   it("flags stacks past 64 and children written as absolute heights", () => {
     const f = lintHtml(`<div data-depth="40"><div data-depth="40"></div></div>`);
     expect(f.map((x) => x.rule).sort()).toEqual(["nested-absolute", "stack-too-high"]);
-    expect(f.find((x) => x.rule === "nested-absolute")?.message).toMatch(/write 0/);
+    expect(f.find((x) => x.rule === "nested-absolute")?.message).toMatch(/leave data-depth out/);
     // A card on a low sidebar is a normal pattern.
     expect(ids(`<aside data-depth="2"><div data-depth="8"></div></aside>`)).toEqual([]);
     // A button at 12 in a card at 8: probably meant 12 above the page.

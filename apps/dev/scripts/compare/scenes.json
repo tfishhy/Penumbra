@@ -253,6 +253,44 @@
         "intensity": 1.4,
         "color": "#70b0ff"
       }
+    ],
+    "haze-sun": [
+      {
+        "type": "directional",
+        "angle": 60,
+        "elevation": 35,
+        "softness": 0.3,
+        "intensity": 0.9,
+        "strength": 0.4,
+        "color": "#ffc890",
+        "haze": 1
+      }
+    ],
+    "haze-beam": [
+      {
+        "type": "beam",
+        "x": 900,
+        "y": 40,
+        "angle": 235,
+        "spread": 30,
+        "opening": 120,
+        "radius": 900,
+        "strength": 0.5,
+        "intensity": 1.3,
+        "color": "#ffd9a0",
+        "haze": 0.6
+      }
+    ],
+    "haze-cursor": [
+      {
+        "type": "cursor",
+        "height": 160,
+        "radius": 400,
+        "strength": 0.5,
+        "intensity": 1.4,
+        "haze": 0.7,
+        "color": "#ffcf90"
+      }
     ]
   },
   "scenes": [
@@ -678,6 +716,156 @@
       "lights": "neon-night",
       "dark": true,
       "before": "scrollTo(0, 150)"
+    },
+    {
+      "page": "settings",
+      "lights": "haze-sun",
+      "dark": true
+    },
+    {
+      "page": "settings",
+      "lights": "haze-beam",
+      "dark": true
+    },
+    {
+      "page": "settings",
+      "lights": "haze-cursor",
+      "dark": true
+    },
+    {
+      "page": "settings",
+      "lights": "haze-cursor",
+      "night": 0.8,
+      "dark": true
+    },
+    {
+      "page": "settings",
+      "lights": "haze-beam",
+      "night": 0.8,
+      "dark": true
+    },
+    {
+      "page": "edges",
+      "lights": "white"
+    },
+    {
+      "page": "edges",
+      "lights": "lamp"
+    },
+    {
+      "page": "edges",
+      "lights": "white",
+      "dark": true
+    },
+    {
+      "page": "edges",
+      "lights": "spot"
+    },
+    {
+      "page": "edges",
+      "lights": "cursor"
+    },
+    {
+      "page": "edges",
+      "lights": "studio"
+    },
+    {
+      "page": "edges",
+      "lights": "moon"
+    },
+    {
+      "page": "edges",
+      "lights": "white",
+      "night": 0.8
+    },
+    {
+      "page": "edges",
+      "lights": "spot",
+      "night": 0.8,
+      "dark": true
+    },
+    {
+      "page": "dashboard",
+      "lights": "white"
+    },
+    {
+      "page": "dashboard",
+      "lights": "spot"
+    },
+    {
+      "page": "dashboard",
+      "lights": "cursor",
+      "dark": true
+    },
+    {
+      "page": "dashboard",
+      "lights": "lamp",
+      "night": 0.85
+    },
+    {
+      "page": "dashboard",
+      "lights": "lamp",
+      "night": 0.85,
+      "dark": true
+    },
+    {
+      "page": "dashboard",
+      "lights": "moon",
+      "before": "scrollTo(0,120)"
+    },
+    {
+      "page": "dashboard",
+      "lights": "lamp",
+      "before": "scrollTo(0,120)"
+    },
+    {
+      "page": "dashboard",
+      "lights": "gallery"
+    },
+    {
+      "page": "dashboard",
+      "lights": "desk-lamp",
+      "dark": true
+    },
+    {
+      "page": "dashboard",
+      "lights": "neon-night",
+      "dark": true
+    },
+    {
+      "page": "dashboard",
+      "lights": "beam",
+      "before": "document.body.insertAdjacentHTML('beforeend','<dialog data-depth=40 style=\"border:0;border-radius:14px;width:320px;height:170px;background:var(--card);color:var(--ink)\">A dialog<p><button class=b data-depth=46 data-backlight=\"#ff4fa0\">Send</button></dialog>');document.querySelector('dialog').showModal()"
+    },
+    {
+      "page": "dashboard",
+      "lights": "tube",
+      "dark": true,
+      "night": 0.7
+    },
+    {
+      "page": "pricing",
+      "lights": "white"
+    },
+    {
+      "page": "pricing",
+      "lights": "spot"
+    },
+    {
+      "page": "pricing",
+      "lights": "lamp",
+      "night": 0.85,
+      "dark": true
+    },
+    {
+      "page": "pricing",
+      "lights": "low"
+    },
+    {
+      "page": "pricing",
+      "lights": "spot",
+      "night": 0.9,
+      "before": "scrollTo(0,90)"
     }
   ]
 }

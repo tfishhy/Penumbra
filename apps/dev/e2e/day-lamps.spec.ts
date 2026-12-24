@@ -397,3 +397,253 @@ test("a lamp under its own pattern still casts shadows", async ({ page }) => {
   ).map(grey);
   expect((off ?? 0) - (shadow ?? 0)).toBeGreaterThan(50);
 });
+
+// Roadmap 111.1: light is added after the shade, and fills it.
+const COLOURS = `<style>body { margin: 0; background: #f2efe9 }
+    div { position: absolute; width: 200px; height: 110px; border-radius: 14px; background: #fff }</style>
+  <div data-depth="10" data-backlight="#40e0a0" style="left:80px;top:300px"></div>
+  <div data-depth="10" data-material="emissive" style="left:80px;top:500px;background:#ff7a3d"></div>`;
+for (const css of [false, true])
+  test(`what shines beside a spotlight keeps its colour in the shade${css ? " without WebGPU" : ""}`, async ({
+    page,
+  }) => {
+    await open(
+      page,
+      css,
+      {
+        ...{ type: "spot", x: 700, y: -40, height: 260, target: { x: 700, y: 330 } },
+        ...{ cone: 22, strength: 0.5, intensity: 1.4 },
+      },
+      COLOURS,
+    );
+    const [halo, glow, shade] = await samplePixels(page, [
+      [60, 355], // 20 px beside the backlight
+      [60, 555], // and beside what glows
+      [420, 680], // the shade itself
+    ]);
+    test.info().annotations.push({
+      type: "backlit, glowing, shade",
+      description: [halo, glow, shade].join(" | "),
+    });
+    // (Without WebGPU they were 97 118 118 and 120 100 96: no brighter than the shade.)
+    expect(halo?.[1] ?? 0).toBeGreaterThan((shade?.[1] ?? 255) + 25);
+    expect((halo?.[1] ?? 0) - (halo?.[0] ?? 0)).toBeGreaterThan(20);
+    expect(glow?.[0] ?? 0).toBeGreaterThan((shade?.[0] ?? 255) + 45);
+  });
+
+// Roadmap 111.3: a header that stays has its shadow where the light is, on whatever comes under it.
+const HEADER = `<style>body { margin: 0; height: 1800px; background: #f2efe9 }
+    header { position: sticky; top: 0; height: 60px; background: #fff; z-index: 5 }
+    div { position: absolute; width: 200px; height: 160px; background: #fff }</style>
+  <header data-depth="24"></header>
+  <div data-depth="6" style="left:290px;top:90px"></div>`;
+for (const css of [false, true])
+  test(`a header that stays has its shadow in a spotlight only${css ? " without WebGPU" : ""}`, async ({
+    page,
+  }) => {
+    await open(
+      page,
+      css,
+      {
+        ...{ type: "spot", x: 460, y: -80, height: 260, target: { x: 460, y: 240 } },
+        ...{ cone: 34, strength: 0.5, intensity: 1.4 },
+      },
+      HEADER,
+    );
+    const at = async () =>
+      (
+        await samplePixels(page, [
+          [520, 64], // under the header, in the light
+          [520, 130], // the page there
+          [60, 64], // under it, beside the light
+          [60, 130],
+        ])
+      ).map(grey);
+    const [inside = 0, lit = 0, beside = 0, shade = 0] = await at();
+    test.info().annotations.push({
+      type: "under the header, the page there; the same beside the light",
+      description: [inside, lit, beside, shade].join(" | "),
+    });
+    expect(lit - inside).toBeGreaterThan(40);
+    expect(Math.abs(shade - beside)).toBeLessThan(8);
+    // Scrolled, the shadow stays with the header, and falls on the card too.
+    await page.evaluate(() => scrollTo(0, 60));
+    if (css) await page.waitForTimeout(600);
+    else await quiet(page);
+    const [card = 0, below = 0, page0 = 0] = (
+      await samplePixels(page, [
+        [420, 62],
+        [420, 130],
+        [520, 64],
+      ])
+    ).map(grey);
+    test.info().annotations.push({
+      type: "scrolled: on the card, lower on it, on the page",
+      description: [card, below, page0].join(" | "),
+    });
+    expect(below - card).toBeGreaterThan(30);
+    expect(below - page0).toBeGreaterThan(40);
+  });
+
+// Roadmap 111.5: so do the cursor's light, a sun's and a beam's.
+const AIR = `<style>body { margin: 0; background: #000 }
+    div { position: absolute; width: 100px; height: 100px; background: #000 }</style>
+  <div data-depth="40" style="left:250px;top:280px"></div>`;
+for (const [name, light] of Object.entries({
+  cursor: { type: "cursor", height: 260, radius: 0, strength: 0.5 },
+  sun: { type: "directional", angle: 90, elevation: 60, intensity: 1, strength: 0.4 },
+  beam: { type: "beam", x: 760, y: 330, angle: 270, spread: 60, radius: 1400, strength: 0.5 },
+}))
+  for (const css of [false, true])
+    test(`a ${name}'s hazy light has a shaft in it${css ? " without WebGPU" : ""}`, async ({
+      page,
+    }) => {
+      await open(page, css, { ...light, haze: 1, color: "#ffffff" }, AIR);
+      const row = (
+        await samplePixels(page, [
+          [190, 330], // in line with the card, on either side of it
+          [410, 330],
+          [190, 500], // and the same two beside that line
+          [410, 500],
+        ])
+      ).map(grey);
+      const [a = 0, b = 0, c = 0, d = 0] = row;
+      // Behind it, whichever side that is, the air is darker than its share.
+      const left = Math.min((a * d) / (b * c || 1), (b * c) / (a * d || 1));
+      test.info().annotations.push({ type: "air", description: `${row.join(" | ")}: ${left}` });
+      expect(c).toBeGreaterThan(5);
+      expect(left).toBeLessThan(0.8);
+    });
+
+// Roadmap 111.2: a lamp is only missing once, and what stands on a card casts on the page too.
+const ON_CARD = `<style>body { margin: 0; background: #f2efe9 }
+    div { position: absolute; background: #fff }</style>
+  <div data-depth="10" style="left:300px;top:260px;width:300px;height:140px">
+    <div data-depth="22" style="left:100px;bottom:0;width:100px;height:36px"></div></div>`;
+for (const css of [false, true])
+  test(`a button at its card's edge leaves one shadow with it${css ? " without WebGPU" : ""}`, async ({
+    page,
+  }) => {
+    const lamp = { type: "point", x: 450, y: -40, height: 260, size: 10, radius: 0, strength: 0.5 };
+    await open(page, css, lamp, ON_CARD);
+    const [both = 0, card = 0, further = 0, lit = 0] = (
+      await samplePixels(page, [
+        [450, 407], // under the button: its shadow and the card's
+        [350, 407], // the card's alone
+        [450, 424], // the button's alone, on the page
+        [350, 424],
+      ])
+    ).map(grey);
+    test.info().annotations.push({
+      type: "both, the card's, the button's, the page",
+      description: [both, card, further, lit].join(" | "),
+    });
+    expect(card - both).toBeLessThan(12);
+    expect(lit - further).toBeGreaterThan(50);
+  });
+
+// What is faded casts as much less, and what can't be seen nothing.
+for (const css of [false, true])
+  test(`what is faded or hidden casts as little in a spotlight${css ? " without WebGPU" : ""}`, async ({
+    page,
+  }) => {
+    const card = (left: number, more: string) =>
+      `<div data-depth="14" style="position:absolute;left:${left}px;top:300px;width:100px;height:80px;background:#fff;${more}"></div>`;
+    const body = `<style>body { margin: 0; background: #f2efe9 }</style>
+      ${card(260, "")}${card(400, "opacity:.5")}<section style="opacity:0">${card(540, "")}</section>
+      <section style="visibility:hidden">${card(120, "")}</section>`;
+    const spot = { type: "spot", x: 450, y: -100, height: 260, target: { x: 400, y: 340 } };
+    await open(page, css, { ...spot, cone: 70, strength: 0.5, intensity: 1.4 }, body);
+    const [full = 0, half = 0, none = 0, lit = 0, closed = 0, beside = 0] = (
+      await samplePixels(page, [
+        [310, 388],
+        [450, 388],
+        [590, 388],
+        [450, 470],
+        [170, 388], // under one that is `visibility: hidden`, and lower
+        [170, 430],
+      ])
+    ).map(grey);
+    test.info().annotations.push({
+      type: "under a card, a faded one, a hidden one, the page; under a closed one, the page",
+      description: [full, half, none, lit, closed, beside].join(" | "),
+    });
+    expect(lit - full).toBeGreaterThan(50);
+    expect(half - full).toBeGreaterThan(25);
+    expect(lit - none).toBeLessThan(15);
+    expect(beside).toBeGreaterThan(200);
+    expect(beside - closed).toBeLessThan(15);
+  });
+
+// Two buttons side by side are as high: neither has the other's shadow on it. And what
+// stands over a card without being in it casts on that.
+const BESIDE = `<style>body { margin: 0; background: #f2efe9 }
+    div { position: absolute; background: #fff }</style>
+  <div data-depth="8" style="left:300px;top:260px;width:320px;height:160px">
+    <div data-depth="20" style="left:60px;top:40px;width:70px;height:36px"></div>
+    <div data-depth="20" style="left:136px;top:40px;width:70px;height:36px"></div></div>
+  <div data-depth="26" style="left:480px;top:350px;width:70px;height:26px"></div>`;
+for (const css of [false, true])
+  for (const [name, light, night] of [
+    ["lamp", { type: "point", x: 800, y: 100, height: 200, radius: 0 }, 0],
+    ["lamp by night", { type: "point", x: 800, y: 100, height: 200, radius: 0 }, 0.9],
+    [
+      "spotlight",
+      { type: "spot", x: 700, y: 60, height: 200, target: { x: 460, y: 340 }, cone: 60 },
+      0,
+    ],
+  ] as const)
+    test(`a ${name} casts what is beside on what is lower only${css ? " without WebGPU" : ""}`, async ({
+      page,
+    }) => {
+      await open(page, css, { ...light, size: 10, strength: 0.5, intensity: 1.4 }, BESIDE);
+      if (night) {
+        await page.evaluate(
+          (n) =>
+            (window as unknown as { penumbra: { setNight(n: number): void } }).penumbra.setNight(n),
+          night,
+        );
+        if (css) await page.waitForTimeout(900);
+        else await quiet(page);
+      }
+      const [edge = 0, middle = 0, under = 0, card = 0] = (
+        await samplePixels(page, [
+          [426, 325], // the left button by the right one's side
+          [380, 318], // and its middle
+          [470, 388], // the card where the tooltip's shadow is
+          [600, 400], // the card
+        ])
+      ).map(grey);
+      test.info().annotations.push({
+        type: "the button's edge, its middle; the tooltip's shadow, the card",
+        description: [edge, middle, under, card].join(" | "),
+      });
+      expect(Math.abs(edge - middle)).toBeLessThan(night ? 14 : 10);
+      expect(card - under).toBeGreaterThan(night ? 25 : 50);
+    });
+
+for (const css of [false, true])
+  test(`a dialog beside a spotlight is in the shade as the page is${css ? " without WebGPU" : ""}`, async ({
+    page,
+  }) => {
+    const body = `<style>body { margin: 0; background: #f2efe9 }
+        dialog { box-sizing: border-box; width: 300px; height: 160px; border: 0; padding: 0; background: #fff }
+        dialog::backdrop { background: none }</style>
+      <div data-depth="8" style="position:absolute;left:40px;top:40px;width:200px;height:120px;background:#fff"></div>
+      <dialog data-depth="30"><button>Close</button></dialog>`;
+    const spot = { type: "spot", x: 200, y: -60, height: 260, target: { x: 200, y: 200 } };
+    await open(page, css, { ...spot, cone: 24, strength: 0.5, intensity: 1.4 }, body);
+    await page.evaluate(() => document.querySelector("dialog")?.showModal());
+    if (css) await page.waitForTimeout(900);
+    else await quiet(page);
+    const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+    const face = async () =>
+      grey((await samplePixels(page, [[width / 2 + 100, height / 2 + 50]]))[0]);
+    const shaded = await face();
+    test.info().annotations.push({ type: "its face", description: `${shaded}` });
+    expect(shaded).toBeLessThan(150);
+    expect(shaded).toBeGreaterThan(100);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+    await expect(page.locator("[data-penumbra-top]")).toHaveCount(0);
+  });

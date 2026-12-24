@@ -43,6 +43,8 @@ export function createCursor({ night, still, changed }: CursorHost): Cursor {
   // when the pointer leaves, and re-aim on scroll (the point under a still
   // pointer moves).
   let aim: Point | null = null;
+  /** There are follow-spots. */
+  let scrolling = false;
   // The cursor fades in when the pointer arrives and out when it leaves
   // (CURSOR_FADE_MS): by day it dims the page outside its pool (16.1-16.2),
   // and the whole page shouldn't jump each time the pointer crosses its
@@ -78,8 +80,9 @@ export function createCursor({ night, still, changed }: CursorHost): Cursor {
       : { x: window.innerWidth / 2, y: window.innerHeight / 2 };
   };
   const onPage = (p: Point) => ({ x: p.x + window.scrollX, y: p.y + window.scrollY });
+  // (Only for follow-spots: asking where the page is scrolled to may lay it out.)
   const reAim = () => {
-    if (pointer) aim = onPage(pointer);
+    if (pointer && scrolling) aim = onPage(pointer);
   };
   // The pointer (or a finger, below) is here: the cursor follows it.
   const follow = ({ clientX: x, clientY: y }: { clientX: number; clientY: number }) => {
@@ -123,7 +126,6 @@ export function createCursor({ night, still, changed }: CursorHost): Cursor {
     if (resting()) changed();
   };
   let tracking = false;
-  let scrolling = false;
   const listen = (on: boolean, target: EventTarget | null, type: string, run: unknown) =>
     target?.[on ? "addEventListener" : "removeEventListener"](
       type,
@@ -145,6 +147,7 @@ export function createCursor({ night, still, changed }: CursorHost): Cursor {
       if (spots !== scrolling) {
         scrolling = spots;
         listen(spots, window, "scroll", onScroll);
+        reAim();
       }
     },
     follow,

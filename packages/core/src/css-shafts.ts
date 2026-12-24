@@ -76,8 +76,9 @@ export function shaftsOf(
   area: { x: number; y: number; w: number; h: number },
   /** For a lamp that is long: what of it lights a point. */
   nearest?: (x: number, y: number) => { lx: number; ly: number } | null,
+  least = CELL,
 ): Shafts | null {
-  const cell = Math.max(CELL, Math.sqrt((area.w * area.h) / MOST));
+  const cell = Math.max(least, Math.sqrt((area.w * area.h) / MOST));
   const [cols, rows] = [Math.ceil(area.w / cell), Math.ceil(area.h / cell)];
   const [stepX, stepY] = [area.w / cols, area.h / rows];
   const inside = (b: LampBox) =>

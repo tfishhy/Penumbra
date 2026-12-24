@@ -13,7 +13,14 @@ import type { LampBox } from "./css-renderer.ts";
 import { parseColor } from "./material.ts";
 
 export { createCssBars } from "./css-bars.ts";
-export { castersOf, createInnerPatches, forgetStays, innerCuts, stays } from "./css-inner.ts";
+export {
+  castersOf,
+  createInnerPatches,
+  filledIn,
+  forgetStays,
+  innerCuts,
+  stays,
+} from "./css-inner.ts";
 export { holesIn, partsBy } from "./css-parts.ts";
 export { gateIn, roomLayer } from "./css-room.ts";
 export { tintLayer } from "./css-tint.ts";

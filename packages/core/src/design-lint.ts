@@ -234,7 +234,9 @@ export const RULES: readonly LintRule[] = [
           at(
             el,
             `data-depth="${z}" inside ${describe(parent)} at ${pz} puts it ${absolute(el)} px above the page. ` +
-              `If ${z} was meant as its height above the page, write ${Math.max(z - pz, 0)}; an element inside a card usually takes 2–4.`,
+              (z > pz
+                ? `If ${z} was meant as its height above the page, write ${z - pz}; an element inside a card usually takes 2–4.`
+                : `If it was meant to be as high as that, leave data-depth out; an element that stands on a card usually takes 2–4.`),
           ),
         ];
       }),

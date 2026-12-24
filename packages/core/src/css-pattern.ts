@@ -294,7 +294,7 @@ export function levelsOf(
   over: readonly ViewRect[],
   area: Area,
   path: (bar: { x: number; y: number; w: number; h: number; radii: readonly number[] }) => string,
-): { page: readonly LampBox[]; levels: Level[] } {
+): { page: readonly LampBox[]; levels: Level[]; bars?: readonly LampBox[] } {
   const outline = (
     x: number,
     y: number,
@@ -310,15 +310,16 @@ export function levelsOf(
     const whole = x1 - x0 > w - 0.5 && y1 - y0 > h - 0.5;
     return path({ x: x0, y: y0, w: x1 - x0, h: y1 - y0, radii: whole ? radii : [0, 0, 0, 0] });
   };
-  const seen = boxes.flatMap((b): { z: number; path: string; cut?: string; box?: LampBox }[] => {
-    if (b.z - b.receiverZ < LEAST_RISE) return [];
+  const seen = boxes.flatMap((b): { z: number; path: string; cut?: string; box: LampBox }[] => {
+    // (The shadows are kept off a header by the sheet that stays with it: BARS.)
+    if (b.z - b.receiverZ < LEAST_RISE || b.bar !== undefined || (b.shows ?? 1) < 0.5) return [];
     if (b.cut) return b.clip ? [] : [{ z: b.z, path: "", cut: b.cut, box: b }];
     // (One that is turned, and cut by its list: neither its box nor its outline is what shows.)
     if (b.turn) {
       const far = Math.hypot(b.halfW, b.halfH);
       const [l = -Infinity, t = -Infinity, right = Infinity, low = Infinity] = b.clip ?? [];
       const whole = b.cx - far >= l && b.cy - far >= t && b.cx + far <= right && b.cy + far <= low;
-      return whole ? [{ z: b.z, path: turnedPath(b, area) }] : [];
+      return whole ? [{ z: b.z, path: turnedPath(b, area), box: b }] : [];
     }
     const r = b.radius ?? 0;
     const d = outline(
@@ -329,7 +330,7 @@ export function levelsOf(
       b.radii ?? [r, r, r, r],
       b.clip?.map((v, i) => v - (i % 2 ? area.y : area.x)),
     );
-    return d ? [{ z: b.z, path: d }] : [];
+    return d ? [{ z: b.z, path: d, box: b }] : [];
   });
   // (On a page of many heights, some alike are one.)
   const top = Math.max(...seen.map((s) => s.z), 0);
@@ -337,10 +338,11 @@ export function levelsOf(
   const step = many ? top / MOST_LEVELS : 1;
   const levels = new Map<number, string>();
   const cutAt = new Map<number, { css: string; x: number; y: number }[]>();
+  const levelOf = (z: number) => Math.max(Math.round(z / step), 1);
   for (const { z, path: d, cut, box: b } of seen) {
-    const at = Math.max(Math.round(z / step), 1);
+    const at = levelOf(z);
     levels.set(at, (levels.get(at) ?? "") + d);
-    if (!cut || !b) continue;
+    if (!cut) continue;
     const [x, y] = [b.cx - b.halfW - area.x, b.cy - b.halfH - area.y].map(
       (v) => Math.round(v * 10) / 10,
     ) as [number, number];
@@ -351,13 +353,33 @@ export function levelsOf(
   const heights = [0, ...levels.keys()].sort((a, b) => a - b);
   const on = (b: LampBox) =>
     Math.max(...heights.filter((h) => h * step <= Math.max(b.receiverZ, 0) + step / 2));
-  const casts = boxes.filter((b) => b.z !== b.receiverZ && b.opacity > 0);
+  const all = boxes.filter((b) => b.z !== b.receiverZ && b.opacity > 0);
+  const casts = all.filter((b) => b.bar === undefined);
+  // What stands on a card casts on what is under that, too: a shadow that leaves the card
+  // goes on there, further off (`shadowsOf` drops those that don't).
+  const down: OnCard[] = casts.flatMap((b) => {
+    const on = b.receiverZ > 0 && b.z > b.receiverZ && !b.turn && groundOf(b, boxes);
+    return on ? [{ ...b, on }] : [];
+  });
+  const below = (at: number) =>
+    down.filter((b) => on(b) > at).map((b) => ({ ...b, receiverZ: at * step }));
+  // And what stands over a card without being in it (a tooltip) casts on that.
+  const above = (at: number): OnCard[] => {
+    const those = boxes.length > MOST_PAIRS ? [] : seen.filter((s) => levelOf(s.z) === at);
+    return those.length
+      ? casts.flatMap((b) =>
+          on(b) < at && b.z > at * step + LEAST_RISE && those.some((s) => near(b, s.box, OVER_BY))
+            ? [{ ...b, receiverZ: at * step }]
+            : [],
+        )
+      : [];
+  };
   const out: Level[] = [...levels]
     .sort(([a], [b]) => a - b)
     .map(([at, path]) => ({
       z: at * step,
       path,
-      casts: casts.filter((b) => on(b) === at),
+      casts: [...below(at), ...above(at), ...casts.filter((b) => on(b) === at)],
       cuts: cutAt.get(at) ?? [],
     }));
   const cover = over
@@ -367,7 +389,93 @@ export function levelsOf(
     })
     .join("");
   if (out.length && cover) out.push({ z: 0, path: cover, casts: [] });
-  return { page: casts.filter((b) => on(b) === 0), levels: out };
+  return {
+    page: [...below(0), ...casts.filter((b) => on(b) === 0)],
+    levels: out,
+    // (Over all of the sheets, once: in one that is cut to the cards it was painted anew
+    // at each step of a scroll, and that took half as long again.)
+    bars: all.filter((b) => b.bar !== undefined),
+  };
+}
+
+/** With more boxes than this a page's aren't looked at in pairs, for the sake of time. */
+const MOST_PAIRS = 200;
+/** How far over the edge of a higher thing its shadow may fall on a lower one beside it, px. */
+const OVER_BY = 40;
+/** Whether two boxes lie over each other, or are no further apart than that. */
+const near = (a: Pick<LampBox, "cx" | "cy" | "halfW" | "halfH">, b: LampBox, by = 0) =>
+  Math.abs(a.cx - b.cx) < a.halfW + b.halfW + by && Math.abs(a.cy - b.cy) < a.halfH + b.halfH + by;
+/** Whether a box is in another. */
+const isIn = (a: LampBox, b: LampBox) =>
+  Math.abs(a.cx - b.cx) <= b.halfW - a.halfW + 0.5 &&
+  Math.abs(a.cy - b.cy) <= b.halfH - a.halfH + 0.5;
+
+/** Something that stands on a card, `on`. */
+type OnCard = LampBox & { on?: LampBox };
+
+/** The card that a box stands on: the smallest one there that is as high as what it rests on. */
+function groundOf(b: LampBox, boxes: readonly LampBox[]): LampBox | undefined {
+  let best: LampBox | undefined;
+  for (const o of boxes)
+    if (
+      o !== b &&
+      Math.abs(o.z - b.receiverZ) < 0.5 &&
+      Math.abs(b.cx - o.cx) < o.halfW &&
+      Math.abs(b.cy - o.cy) < o.halfH &&
+      !(best && best.halfW * best.halfH <= o.halfW * o.halfH)
+    )
+      best = o;
+  return best;
+}
+/** Whether a shadow reaches past a card, by more than its faint edge. */
+const leaves = (
+  s: { cx: number; cy: number; halfW: number; halfH: number; sigma: number },
+  on: LampBox,
+) =>
+  Math.abs(s.cx - on.cx) + s.halfW + s.sigma > on.halfW + 0.5 ||
+  Math.abs(s.cy - on.cy) + s.halfH + s.sigma > on.halfH + 0.5;
+
+/**
+ * Marks what casts a shadow past the edge of the card it stands on, by one of these lamps,
+ * and that card with it (LampBox.leaves). As a `box-shadow` each lay over the other: a
+ * lamp is only missing once. And what would cast on something beside it that is as high: a
+ * `box-shadow` falls on all that comes before it in the page.
+ */
+export function markLeaving(
+  boxes: readonly LampBox[],
+  lamps: readonly Light[],
+  footOf: Casting["footOf"],
+): void {
+  for (const b of boxes) b.leaves = false;
+  const pairs = boxes.length <= MOST_PAIRS;
+  for (const b of lamps.length ? boxes : []) {
+    if (!(b.receiverZ >= 0 && b.z > b.receiverZ && b.opacity > 0) || b.turn) continue;
+    const card = b.receiverZ > 0 ? groundOf(b, boxes) : undefined;
+    if (!pairs && !card) continue;
+    const past = lamps.some((l) => {
+      const foot = footOf(l, b);
+      const cast = foot && pointShadow(foot, { ...b, radius: 0 }, b.z, b.receiverZ);
+      if (!cast) return false;
+      if (card && !card.turn && leaves(cast, card)) return true;
+      return (
+        pairs &&
+        boxes.some(
+          (o) =>
+            o !== b &&
+            o.z > b.receiverZ + LEAST_RISE &&
+            near(cast, o) &&
+            !(o.z > b.z && isIn(o, b)),
+        )
+      );
+    });
+    if (!past) continue;
+    b.leaves = true;
+    let on = card;
+    for (let i = 0; on && i < 8; i++) {
+      on.leaves = true;
+      on = on.receiverZ > 0 ? groundOf(on, boxes) : undefined;
+    }
+  }
 }
 
 /** A box in a layer, and what is in it. */
@@ -424,10 +532,12 @@ type Drawn = HTMLElement & { was?: string };
  */
 function shadowsOf(
   light: Light,
-  casts: readonly LampBox[],
+  casts: readonly OnCard[],
   area: Area,
   footOf: Casting["footOf"],
   ink?: readonly number[],
+  /** How dark each is, of what all of them are. */
+  share: (b: LampBox) => number = () => 1,
 ) {
   const px = (v: number) => `${Math.round(v * 10) / 10}px`;
   return casts.flatMap((b): Part[] => {
@@ -443,7 +553,7 @@ function shadowsOf(
             sigma: Math.max((high - low) * light.softness, 0.5),
           }
         : foot && pointShadow(foot, { ...b, radius: 0 }, high, low);
-    if (!cast) return [];
+    if (!cast || (b.on && !leaves(cast, b.on))) return [];
     const spread = Math.max(Math.min(cast.halfW - b.halfW, cast.halfH - b.halfH), 0);
     // (The browser turns the shadow of a turned box with it, and light doesn't turn.)
     const [cos, sin] = [Math.cos(b.turn ?? 0), Math.sin(b.turn ?? 0)];
@@ -457,9 +567,9 @@ function shadowsOf(
         ? ""
         : `clip-path:inset(${px(t - y)} ${px(x + 2 * b.halfW - r)} ${px(y + 2 * b.halfH - d)} ${px(l - x)});`;
     const css =
-      `position:absolute;left:${px(x - area.x)};top:${px(y - area.y)};width:${px(2 * b.halfW)};height:${px(2 * b.halfH)};border-radius:${radii};${cut}` +
+      `${b.bar === undefined ? `position:absolute;left:${px(x - area.x)};top:${px(y - area.y)}` : `position:fixed;left:0;top:0;translate:var(${BARS}-${b.bar},-9999px)`};width:${px(2 * b.halfW)};height:${px(2 * b.halfH)};border-radius:${radii};${cut}` +
       `${b.turn ? `transform:rotate(${Math.round(b.turn * 1e4) / 1e4}rad);` : ""}` +
-      `box-shadow:${hole ? "inset " : ""}${px(dx * cos + dy * sin)} ${px(dy * cos - dx * sin)} ${px(2 * cast.sigma)} ${px(hole ? -spread : spread)} rgb(${ink ? ink.map((v, i) => Math.round(mix(255, v, (!hole && b.tint?.weight[i]) || 1))).join(" ") : "0 0 0"} / ${hole ? 1 : Math.round(b.opacity * 100) / 100})`;
+      `box-shadow:${hole ? "inset " : ""}${px(dx * cos + dy * sin)} ${px(dy * cos - dx * sin)} ${px(2 * cast.sigma)} ${px(hole ? -spread : spread)} rgb(${ink ? ink.map((v, i) => Math.round(mix(255, v, (!hole && b.tint?.weight[i]) || 1))).join(" ") : "0 0 0"} / ${hole ? 1 : Math.round(b.opacity * (b.shows ?? 1) * share(b) * 100) / 100})`;
     return [{ css }];
   });
 }
@@ -534,11 +644,14 @@ export interface Casting {
   /**
    * 1: all of them, by day and by night; 2: only what they have of the day, and only
    * of `box`es so wide that the light isn't about the same all round them; 3: a low sun,
-   * whose shadows would reach the next card, on top of that.
+   * whose shadows would reach the next card, on top of that; 4: only a lamp's
+   * of `box`es whose shadows would lie over each other (markLeaving).
    */
   casts(light: Light, box?: LampBox): number;
   /** How dark its full shadow is among the others that shine everywhere. */
   shade(light: Light): number;
+  /** The same of one box's by now, if by day it is `day`. */
+  dark(light: Light, box: LampBox, day: number): number;
   /** How bright the room is by now in its light: 1 by day. */
   room(light: Light): number;
   /** Whether something stays while the page scrolls (css-bars.ts): it has none of the shadows on it. */
@@ -561,6 +674,7 @@ export function createCssPatterns(box: HTMLElement) {
   return {
     /** Whether a light's pattern falls on the page. */
     levelsOf,
+    markLeaving,
     throws: (light: Light, view: Parameters<typeof sheetOf>[1]) => !!sheetOf(light, view),
     /**
      * Lays every light's pattern over `area`, whose CSS is `place`. `poolOf`:
@@ -590,7 +704,7 @@ export function createCssPatterns(box: HTMLElement) {
         : [];
       const next = lights.flatMap((light) => {
         const kind = casting?.casts(light);
-        if (kind === 3 && casting) return fromLow(light, casting, page);
+        if ((kind === 3 || kind === 4) && casting) return fromLow(light, casting, page);
         if (kind === 2 && casting) return withinReach(light, casting, night, page);
         const sheet = sheetOf(light, view);
         const casts = !!kind;
@@ -598,7 +712,7 @@ export function createCssPatterns(box: HTMLElement) {
         if (light.type === "ambient" || !(sheet || casts)) return [];
         read ??= heights();
         // (A header that stays catches the pattern as the page does.)
-        const { page: onPage, levels } = casting?.bars && sheet ? NO_HEIGHTS : read;
+        const { page: onPage, levels, bars = [] } = casting?.bars && sheet ? NO_HEIGHTS : read;
         const shape = light.pattern?.shape ?? "blinds";
         const cell = Math.max(light.pattern?.size ?? PATTERN_SIZE[shape], 2);
         const side = cell * REPEAT[shape];
@@ -642,6 +756,9 @@ export function createCssPatterns(box: HTMLElement) {
           return [
             ...at(0, onPage),
             ...levels.flatMap((l) => sheetsOf(l, at(l.z, l.casts))),
+            ...(casting && bars.length
+              ? shadowsOf(light, bars, area, casting.footOf, bright === undefined ? ink : undefined)
+              : []),
             ...window,
           ];
         };
@@ -652,7 +769,7 @@ export function createCssPatterns(box: HTMLElement) {
           const mask = cone ? undefined : pool;
           out.push({
             host: box,
-            outer: `${crop ? inPage(crop, area.x - (casting?.left ?? 0), area.y) : place}z-index:${zIndex};opacity:${Math.round(dark * 100) / 100};${mask ? `mask${mask.startsWith("url(") ? "" : "-image"}:${mask};` : ""}${levels.length || cone ? "mix-blend-mode:multiply;" : ""}`,
+            outer: `${crop ? inPage(crop, area.x - (casting?.left ?? 0), area.y) : place}z-index:${zIndex};opacity:${Math.round(dark * 100) / 100};${mask ? `mask${mask.startsWith("url(") ? "" : "-image"}:${mask};` : ""}${levels.length || cone ? "mix-blend-mode:multiply;" : ""}${casting?.bars && cone ? CUT : ""}`,
             parts: [
               ...whole(crop, "", sheets(`rgb(${ink.join(" ")})`)),
               ...(crop ? [{ css: `position:absolute;inset:0;background:${crop.image}` }] : []),
@@ -707,7 +824,7 @@ export function createCssPatterns(box: HTMLElement) {
           return [];
         const r = light.radius;
         read ??= heights();
-        const { page: onPage, levels } = read;
+        const { page: onPage, levels, bars = [] } = read;
         const near = (b: LampBox) =>
           casting.casts(light, b) === 2 &&
           Math.hypot(
@@ -717,20 +834,21 @@ export function createCssPatterns(box: HTMLElement) {
         const ink = (parseColor(light.shadowColor) ?? [0, 0, 0]).map((v) => Math.round(v * 255));
         const on = (casts: readonly LampBox[]) =>
           shadowsOf(light, casts.filter(near), area, casting.footOf, ink);
-        if (![onPage, ...levels.map((l) => l.casts)].some((all) => all.some(near))) return [];
+        if (![onPage, bars, ...levels.map((l) => l.casts)].some((all) => all.some(near))) return [];
         const [x, y] = [Math.round(foot.lx - r), Math.round(foot.ly - r)];
         return [
           {
             host: box,
             outer:
               `position:absolute;left:${x - Math.round(casting.left)}px;top:${y}px;width:${2 * r}px;height:${2 * r}px;z-index:${zIndex};` +
-              `opacity:${Math.round(dark * 100) / 100};mix-blend-mode:multiply;`,
+              `opacity:${Math.round(dark * 100) / 100};mix-blend-mode:multiply;${casting.bars ? CUT : ""}`,
             parts: [
               {
                 css: `position:absolute;left:${area.x - x}px;top:${area.y - y}px;width:${area.w}px;height:${area.h}px`,
                 inside: [
                   ...on(onPage),
                   ...levels.flatMap((l) => sheetsOf(l, on(l.casts))),
+                  ...on(bars),
                   ...window,
                 ],
               },
@@ -742,10 +860,30 @@ export function createCssPatterns(box: HTMLElement) {
       /** A low sun's shadows: as dark as a `box-shadow` would be, and each on its own height. */
       function fromLow(light: Light, casting: Casting, page: number) {
         read ??= heights();
-        const dark = Math.min(casting.shade(light), mix(1, 1 - DARK_KEEPS, page));
+        const lamp = light.type !== "directional";
+        const day = Math.min(casting.shade(light), mix(1, 1 - DARK_KEEPS, page));
+        // (By night each has a darkness of its own: the layer's is the darkest one's.)
+        const darks = new Map<LampBox, number>();
+        const darkOf = (b: LampBox) => {
+          const d = darks.get(b) ?? casting.dark(light, b, day);
+          darks.set(b, d);
+          return d;
+        };
+        const all = [read.page, ...read.levels.map((l) => l.casts)]
+          .flat()
+          .filter((b) => lamp && casting.casts(light, b) === 4);
+        const dark = lamp && night > 0 ? Math.max(...all.map(darkOf), 0) : day;
+        if (dark < 0.005) return [];
         const ink = (parseColor(light.shadowColor) ?? [0, 0, 0]).map((v) => Math.round(v * 255));
         const on = (casts: readonly LampBox[]) =>
-          shadowsOf(light, casts, area, casting.footOf, ink);
+          shadowsOf(
+            light,
+            casts.filter((b) => !lamp || casting.casts(light, b) === 4),
+            area,
+            casting.footOf,
+            ink,
+            lamp && night > 0 ? (b) => darkOf(b) / dark : undefined,
+          );
         return [
           {
             host: box,

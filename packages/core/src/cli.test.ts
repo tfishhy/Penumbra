@@ -56,6 +56,17 @@ describe("penumbra-light check, directions and move", () => {
     expect(JSON.parse(exec(["check", "src", "--json"]).stdout)).toHaveLength(1);
   });
 
+  it("says once what it has to say of the rows of a list, with their lines", () => {
+    dir = mkdtempSync(join(tmpdir(), "penumbra-cli-"));
+    const row = '<li data-depth="6">x</li>';
+    writeFileSync(join(dir, "a.html"), `<ul data-depth="6">\n${row}\n${row}\n${row}\n</ul>`);
+    const r = exec(["check", "."]);
+    expect(r.stdout.match(/nested-absolute/g)).toHaveLength(1);
+    expect(r.stdout).toContain("(And 2 more like it, line 3, 4.)");
+    expect(r.stdout).toContain("3 finding(s)");
+    expect(JSON.parse(exec(["check", ".", "--json"]).stdout)).toHaveLength(3);
+  });
+
   it("reads the lighting in stylesheets, and in a component's styles", () => {
     dir = mkdtempSync(join(tmpdir(), "penumbra-cli-"));
     writeFileSync(join(dir, "a.css"), ".card {\n  --lit-depth: 8;\n  --lit-materal: gloss;\n}");

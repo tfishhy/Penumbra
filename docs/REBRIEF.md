@@ -134,6 +134,7 @@ Hand this file to any AI or person to explain what the product is and where it s
 - **Lamps by night** (Phase 108): backlights show by night as wide as by day, a face in its light's colour isn't dimmed, in both renderers.
 - **Light that is cut, by night** (Phase 109, ADR 0058): without WebGPU, patterns, spotlights and beams have a layer each in the night, so their gaps and shadows are the room without that light; cards catch a pattern at their own height; every light's haze is drawn; an open dialog has the night on it. With WebGPU, a coloured lamp lights a dark page in full.
 - **A day's shadows without WebGPU** (Phase 110, ADR 0059): shadows end where their light does (cones, the cursor, lamps with a radius), several lights fill each other's, cut-outs have the shadows of every light, what stands in hazy light leaves a shaft, dusk is as dark as with WebGPU, and all of it holds under a header that stays.
+- **Light over the shade without WebGPU** (Phase 111, ADR 0060): beside a spotlight halos keep their colour and fill the shade, a lamp's shadows no longer add up where they meet, a header that stays has its shadow only in the light, every hazy light has shafts, and dark pages are as dark by night as with WebGPU.
 
 ## How to run it locally
 

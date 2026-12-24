@@ -5,7 +5,8 @@
 // An element gets there by being shown as a popover, over what is there already. So the
 // night's layer once more, and the light that night adds, each in one: as large as the
 // screen, and cut to the outlines of what is open. A manual popover closes nothing,
-// takes no focus and doesn't answer to Escape. Loaded with css-covers.ts.
+// takes no focus and doesn't answer to Escape. The shade beside a spotlight or a beam goes
+// there the same way: a dialog was as bright as in the light. Loaded with css-covers.ts.
 
 import type { Bar } from "./css-bars.ts";
 
@@ -24,6 +25,7 @@ const opened = (): HTMLElement[] => {
   }
 };
 
+const NAMES = ["tint", "night", "pool", "shade"];
 /** The selector of a sheet's own box, for its rule. */
 const topSheet = (name: string) => `[${MARK}="${name}"] > :first-child`;
 
@@ -107,12 +109,12 @@ export function createTopNight(
     },
     /**
      * The rules of the sheets for what is open now. `layers`: those of the page's added
-     * light and of its night, for what of `bright` is in there; `area`: the layers' box in
+     * light, of its night and of the shade beside a cone by day, for what of `bright` is in there; `area`: the layers' box in
      * the document.
      */
     rules<T extends { el: Element }>(
       bright: readonly T[],
-      layers: (own: T[]) => readonly [added: string, night: string],
+      layers: (own: T[]) => readonly string[],
       multiplied: boolean,
       area: { x: number; y: number; w: number; h: number },
     ): string[] {
@@ -124,8 +126,8 @@ export function createTopNight(
       const all = layers(bright.filter((r) => open.some((o) => o.contains(r.el))));
       return all.flatMap((rule, i) => {
         if (!rule) return [];
-        const name = i ? "night" : "tint";
-        names.push([name, i && multiplied ? "mix-blend-mode:multiply;" : ""]);
+        const name = NAMES[i] ?? "";
+        names.push([name, i === 1 && multiplied ? "mix-blend-mode:multiply;" : ""]);
         return anchorRule(rule, place).replace(
           /\[data-penumbra-(layer="\w+"|tint)\]/g,
           topSheet(name),

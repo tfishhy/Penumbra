@@ -401,6 +401,12 @@ export interface LampBox {
   cut?: string;
   /** Held on the screen while the page scrolls (fixed, sticky), or in something that is. */
   stays?: boolean;
+  /** How much of it CSS `opacity` leaves to see, if not all: a layer's shadows don't fade with it. */
+  shows?: number;
+  /** Its shadow, or that of something on it, goes on past its card (css-pattern.ts). */
+  leaves?: boolean;
+  /** Which of the bars it is (css-bars.ts), if it is one: the layers know where those are. */
+  bar?: number;
   /** What the lists it is in show, document px: left, top, right, bottom. */
   clip?: readonly [number, number, number, number] | undefined;
 }
@@ -624,7 +630,7 @@ export function nightShadow(
   const night = Math.min(view?.night ?? 0, 1);
   const apart = view?.casts?.(of, box);
   if (apart) day = 0;
-  if (apart === 1 || !(night > 0)) return day;
+  if (apart === 1 || apart === 4 || !(night > 0)) return day;
   let { cx, cy } = box;
   const foot = footOf(of, box, pointer, view);
   if (foot) {
@@ -651,7 +657,7 @@ export function nightShadow(
     all += e;
     if (l === of) own = e;
   }
-  const room = (e: number) => 1 - CSS_NIGHT_DARK * Math.exp(-NIGHT_GAIN * e);
+  const room = (e: number) => 1 - deepest * Math.exp(-NIGHT_GAIN * e);
   // Towards the evening a room is lit by both, room = 1 − n(1 − R), and misses both parts:
   //   (n · (R(E) − R(E − e)) + (1 − n) · day) / room
   const missing = night * (room(all) - room(all - own)) * box.opacity + day * (1 - night);
@@ -1014,6 +1020,18 @@ export function fallbackStylesheet(
 export const CSS_DAY_ADD = 0.08;
 /** How dark a night room gets without WebGPU, at night 1 with no fill. */
 export const CSS_NIGHT_DARK = 0.88;
+/**
+ * The same on the page there is now. The walls of a light one throw the lamps' light back
+ * (litBounce in night.wgsl); those of a dark one don't, and with 0.12 of it left it was
+ * twice as bright by night as with WebGPU.
+ */
+let deepest = CSS_NIGHT_DARK;
+/** The colour of that night, as bright as it is on a light page. */
+let nightInk = "3 4 8";
+const nightOn = (dark: number) => {
+  deepest = CSS_NIGHT_DARK + 0.07 * dark;
+  nightInk = dark > 0.5 ? "1 1 3" : "3 4 8";
+};
 /** NIGHT_GAIN in shadows.wgsl, NIGHT_SKY and NIGHT_ADD in night.wgsl. */
 const NIGHT_GAIN = 2;
 const NIGHT_SKY = 1.2;
@@ -1031,7 +1049,7 @@ function darkOf(lights: readonly Light[], night: number): number {
     if (l.type === "ambient") fill += l.strength * NIGHT_SKY;
     else if (l.type === "directional") fill += l.intensity;
   }
-  return round(night * CSS_NIGHT_DARK * Math.exp(-NIGHT_GAIN * fill) * 100) / 100;
+  return round(night * deepest * Math.exp(-NIGHT_GAIN * fill) * 100) / 100;
 }
 
 /**
@@ -1066,7 +1084,7 @@ export function nightLayer(
   const shapes = splitShapes(lights, view, pointer, frame, n);
   const pools = cut(shapes.page);
   const fixed = cut(shapes.fixed);
-  const paint = ` background: rgb(3 4 8 / ${dark});`;
+  const paint = ` background: rgb(${nightInk} / ${dark});`;
   const split = frame && fixed.length > 0;
   const rule = `:where(html)::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2147483647;${split ? "" : paint}${cutPools([...pools, ...glowing.map(hole)])} }`;
   return split
@@ -1771,6 +1789,10 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   const nightLayerEl = layerEl("night");
   let anchored = false;
   let poolsLoading = false;
+  /** Whether it has been asked, since then or since other lights, whose shadows leave their card. */
+  let marked = false;
+  /** What is on the page by height, as it was last measured: a move of the cursor changes none of it. */
+  let heights: ReturnType<typeof import("./css-pattern.ts").levelsOf> | null = null;
   let layerAt: { x: number; y: number; w: number; h: number } | null = null;
   // The viewport, read before any write: reading layout after the layers'
   // stylesheet changed would force the browser to recompute style and
@@ -1895,11 +1917,13 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
         : // (A pattern that hangs over its lamp shades nothing, and has no layer.)
           CONE.test(l.type) || (l.type === "point" && patterns?.throws(l, NO_SCREEN))
           ? 1
-          : ends(l, box)
+          : ends(l, box) || (l.type === "point" && l.radius > 0 && box?.leaves)
             ? 2
             : low(l)
               ? 3
-              : 0;
+              : l.type === "point" && (box ? box.leaves : lit.some((e) => e.box?.leaves))
+                ? 4
+                : 0;
   };
   const writeNight = (page: LampView = viewNow(), scrolled = false) => {
     // The layers' own frame (document px): where they are. They stay put
@@ -1921,7 +1945,10 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       page.scrollY - slack >= layerAt.y &&
       page.scrollX + page.width + slack <= layerAt.x + w &&
       page.scrollY + page.height + slack <= layerAt.y + h;
-    if (!inside) layerAt = { x: page.scrollX - m, y: page.scrollY - m, w, h };
+    if (!inside) {
+      layerAt = { x: page.scrollX - m, y: page.scrollY - m, w, h };
+      heights = null;
+    }
     // Scrolled inside of them, with nothing that follows the screen: all of it
     // is where it was.
     if (scrolled && inside && !lights.some((l) => hasPattern(l) && fixedToView(l))) {
@@ -1940,6 +1967,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     anchor.fit(page.scrollX, page.scrollX + page.width, page.scrollY + page.height);
     // On a dark page the pool layer adds the lamps' light instead, around
     // the raised elements on the page (their boxes, in viewport px).
+    nightOn(Math.min(pageDark, 1));
     const holes = pageDark
       ? lit
           // (Not letters and icons: around those it was dark in a rectangle.)
@@ -2083,13 +2111,33 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     const coloured =
       gated ||
       (night > 0 && pageDark < 0.5 && all.some(tints) && !all.some((l) => (l as LiveLight).live));
-    const behind = night > 0 ? (lamps?.behind ?? []) : [];
-    const emits = night > 0 && glow > 0 ? readBright() : [];
-    innerPatches?.halos(behind, emits, glow, night, Math.min(pageDark, 1), {
-      left: anchor.left,
-      z: Math.round(options.zIndex ?? 2147483647),
-    });
-    if (coloured || behind.length || emits.length) loadCovers();
+    // (By day over the shade beside a cone: under it a green halo was navy.)
+    const shaded = night < 1 && lights.some((l) => CONE.test(l.type));
+    const behind = night > 0 || shaded ? (lamps?.behind ?? []) : [];
+    const emits = (night > 0 || shaded) && glow > 0 ? readBright() : [];
+    innerPatches?.halos(
+      behind,
+      emits,
+      glow,
+      night,
+      shaded,
+      Math.min(pageDark, 1),
+      {
+        left: anchor.left,
+        z: Math.round(options.zIndex ?? 2147483647),
+      },
+      lights,
+    );
+    const own = shaded ? (lamps?.own ?? []) : [];
+    if (coloured || behind.length || emits.length || own.length) loadCovers();
+    // (What shines itself, and how far that fills the shade.)
+    const filled =
+      inner?.filledIn(
+        own.map((o) => o.light),
+        lights,
+        area,
+      ) ?? [];
+    const unshaded = [...bright, ...filled];
     const inRoom = coloured && !!inner;
     const nightRule = (cuts: readonly ViewRect[], through = gated) =>
       inRoom && inner
@@ -2150,10 +2198,10 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       // (What glows on a bar itself stays bright.)
       const others = bright.filter((r) => !inBar(r.el));
       const adds = pageDark > 0;
-      add("shade", shadeRule([]), false, others);
+      add("shade", shadeRule(filled), false, others);
       add(
         "pool",
-        poolLayer(lights, night, view, null, pageDark, [], frame),
+        poolLayer(lights, night, view, null, pageDark, [], frame, filled),
         adds,
         adds ? holes : others,
         adds ? over : [],
@@ -2165,12 +2213,12 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     };
     // A dialog that is open, and what in it shines by itself.
     const top =
-      night > 0 &&
+      (night > 0 || shaded) &&
       topNight?.rules(
         bright,
         // (The light that is added, and the night on it.)
         (own) => [
-          pageDark > 0
+          night * pageDark > 0
             ? (inner?.tintLayer(
                 INNER,
                 tinted.map((l) => ({ ...l, gated: false })),
@@ -2183,6 +2231,12 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
               ) ?? "")
             : "",
           nightRule(own, false),
+          ...(shaded
+            ? [
+                pageDark > 0 ? "" : poolLayer(lights, night, view, null, 0, [], frame, own),
+                shadeRule(own),
+              ]
+            : []),
         ],
         inRoom,
         area,
@@ -2190,9 +2244,9 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     const text = [
       nightRule(bright),
       inParts(poolLayerEl, holes.length > 0, (of, view) =>
-        poolLayer(lights, night, view, null, pageDark, of(holes), frame, of(bright), of(over)),
+        poolLayer(lights, night, view, null, pageDark, of(holes), frame, of(unshaded), of(over)),
       ),
-      shadeRule(bright),
+      shadeRule(unshaded),
       tint,
       barTint,
     ]
@@ -2221,7 +2275,11 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     if (live && topNight?.added) live.playLive(topNight.added, tint);
     const patterned = lights.some(
       (l) =>
-        hasPattern(l) || CONE.test(l.type) || low(l) || lit.some((e) => e.box && ends(l, e.box)),
+        hasPattern(l) ||
+        CONE.test(l.type) ||
+        low(l) ||
+        // (What stands on a card may have its shadow past that: markLeaving.)
+        lit.some((e) => e.box && (ends(l, e.box) || (l.type === "point" && e.box.receiverZ > 0))),
     );
     const gateOf = (of: NonNullable<typeof inner>) =>
       of.gateIn(ROOM, {
@@ -2254,28 +2312,35 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
         Math.min(pageDark, 1),
         gated && inner ? gateOf(inner) : undefined,
         () =>
-          levelsOf(
+          (heights ??= levelsOf(
             lit.flatMap((e) =>
               // (What has its shadow elsewhere is still over those of others.)
-              !e.box || e.el.dataset.depthShape || e.box.stays
+              !e.box || e.el.dataset.depthShape || (e.box.stays && e.box.bar === undefined)
                 ? []
-                : !standsIn(e)
+                : !standsIn(e) && !e.box.stays
                   ? [{ ...e.box, opacity: 0 }]
                   : [e.albedo ? { ...e.box, ...shadeOf(e) } : e.box],
             ),
-            lying,
+            // (What shines is in no shadow.)
+            [...lying, ...bright.filter((r) => !inBar(r.el))],
             area,
             boxPath,
-          ),
+          )),
         {
           casts,
           bars: bars.length > 0,
           shade: (l) => filledBy(l, lights),
+          dark: (l, box, day) =>
+            nightShadow(day, l, { ...box, opacity: 1 }, lights, null, {
+              ...view,
+              night,
+              more: page.more,
+            }),
           // (How bright the room is by now half way out in its light.)
           room: (l) =>
             1 -
             Math.min(night, 1) *
-              CSS_NIGHT_DARK *
+              deepest *
               Math.exp(-NIGHT_GAIN * 0.5 * ("intensity" in l ? l.intensity : 0)),
           left: anchor.left,
           footOf: (l, box) =>
@@ -2298,6 +2363,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
           area,
           boxes: () => lit.flatMap((e) => (e.box && standsIn(e) ? [e.box] : [])),
           footOf: (l, at) => footOf(l, at, null, view),
+          pointer: pointer && { x: pointer.x + page.scrollX, y: pointer.y + page.scrollY },
         },
       );
       glares.paint(
@@ -2527,7 +2593,9 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     tracking =
       lampsOn ||
       !!halos ||
-      lights.some((l) => hasPattern(l) || low(l) || (l.type === "directional" && tints(l)));
+      lights.some(
+        (l) => hasPattern(l) || hasHaze(l) || low(l) || (l.type === "directional" && tints(l)),
+      );
     if (tracking && !was) {
       measure();
       findMoving();
@@ -2574,6 +2642,14 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       }
       return w;
     };
+    const shown = new Map<Element, number>();
+    const showsOf = (el: Element | null): number => {
+      if (!el) return 1;
+      const known =
+        shown.get(el) ?? Number(getComputedStyle(el).opacity || 1) * showsOf(el.parentElement);
+      shown.set(el, known);
+      return known;
+    };
     lit.forEach((e, i) => {
       const r = rects[i];
       const k = (r && !e.turn && scaleOf(e.shown, r)[0]) || 1;
@@ -2593,8 +2669,11 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
           r.bottom + y < top - FAR ||
           r.top + y > bottom + FAR,
       );
+      // (Nor does what can't be seen: faded out, it had a shadow in the light still.)
+      const { visibility } = getComputedStyle(e.shown);
+      const shows = visibility === "hidden" ? 0 : showsOf(e.shown);
       e.box =
-        r && !out
+        r && !out && shows > 0
           ? {
               radius: Math.min(radii[0] ?? 0, r.width / 2, r.height / 2),
               ...(new Set(radii).size > 1 && { radii }),
@@ -2605,6 +2684,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
               halfH: ((e.turn && e.shown.offsetHeight) || r.height) / 2,
               ...(e.turn && { turn: e.turn }),
               ...(inner?.stays(e.el) && { stays: true }),
+              ...(shows < 1 && { shows }),
               ...(cutOut.includes(e) && { cut: cutBy(getComputedStyle(e.shown)) }),
               ...(all.length && {
                 clip: [side(0, "max"), side(1, "max"), side(2, "min"), side(3, "min")] as const,
@@ -2617,7 +2697,13 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
             }
           : null;
     });
+    marked = false;
     bars = covers?.bars(lit) ?? [];
+    for (const e of lit) {
+      const bar = bars.indexOf(e.el);
+      if (e.box && bar >= 0 && !e.turn && !e.el.dataset.depthShape && !cutOut.includes(e))
+        e.box.bar = bar;
+    }
     patches?.set(bars);
     riding = !!covers?.rides(lit);
     lyingOver = (covers?.boxes(lit) ?? []).map((r) => ({
@@ -2638,7 +2724,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     patches?.place();
     // Not for a scroll alone, unless a light goes with the screen.
     const again = moved || !!shining?.changing || lights.some(fixedToView);
-    if (nearMoved) shining = null;
+    // (What shines by itself is over the shadows: `heights` knows of it.)
+    if (nearMoved) shining = heights = null;
     const nearer = nearMoved || !!shining?.changing;
     nearMoved = false;
     // By where each element is from the lamp: not again for a scroll, which
@@ -2652,6 +2739,15 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       // (A bar goes with the screen.)
       if (cuts) paintCuts();
       if (cutOut.length) paintOutlines();
+    }
+    if (!marked && patterns) {
+      marked = true;
+      heights = null;
+      patterns.markLeaving(
+        lit.flatMap((e) => (e.box && standsIn(e) ? [e.box] : [])),
+        lights.filter((l) => l.type === "point"),
+        (l, box) => footOf(l, box, null, view),
+      );
     }
     view.more = shining?.lights;
     const casts = casting();
@@ -2673,7 +2769,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
         const near = nears.nearShadow(TOOLS, e.el, box, own, faces, glow, lights, at, view);
         e.near = edge && near ? `${near}, ${edge}` : near || edge || "";
       }
-      view.casts = standsIn(e) ? casts : undefined;
+      view.casts = standsIn(e) || e.box?.bar !== undefined ? casts : undefined;
       // (Whether its sun's shadow is in the layer: known since its box is.)
       if (lights.some(low)) {
         if (writeOwn(e, casts)) stained.add(e.el);
@@ -2785,6 +2881,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
           ) &&
           Math.abs((a.turn ?? 0) - (b.turn ?? 0)) < 0.01 &&
           a.stays === b.stays &&
+          Math.abs((a.shows ?? 1) - (b.shows ?? 1)) < 0.03 &&
           `${a.clip}` === `${b.clip}`);
       if (
         lit.some((e) => !same(painted.get(e.el), e.box)) ||
@@ -3300,7 +3397,10 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       const hadLamps = lampsOn;
       given = next;
       const now = JSON.stringify(next);
-      if (now !== sent) nearMoved = true;
+      if (now !== sent) {
+        nearMoved = true;
+        marked = false;
+      }
       sent = now;
       lights = next.map(oneColor);
       moved = true;
@@ -3398,6 +3498,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       if (frame) cancelAnimationFrame(frame);
       style.remove();
       nightStyle.remove();
+      innerPatches?.halos([], [], 0, 0, false, 0, { left: 0, z: 0 });
       anchor.destroy();
       for (const el of glowing) el.style.removeProperty("--penumbra-glow");
       glowing.clear();

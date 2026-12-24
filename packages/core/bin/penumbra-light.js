@@ -256,10 +256,19 @@ async function check(paths) {
   });
   if (flags.json) console.log(JSON.stringify(found, null, 2));
   else {
-    for (const f of found)
+    // (Ten rows of a list with the same to say of each: said once, with their lines.)
+    const alike = new Map();
+    for (const f of found) {
+      const key = [f.file, f.rule, f.element, f.message].join("\n");
+      alike.set(key, [...(alike.get(key) ?? []), f]);
+    }
+    for (const [f, ...more] of alike.values()) {
+      const lines = [...new Set(more.map((m) => m.line))].filter((l) => l && l !== f.line);
+      const at = lines.length ? `, line ${lines.slice(0, 5).join(", ")}${lines[5] ? "…" : ""}` : "";
       console.log(
-        `${f.file}${f.line ? `:${f.line}` : ""}  ${f.severity}  ${f.rule}\n    ${f.element}: ${f.message}`,
+        `${f.file}${f.line ? `:${f.line}` : ""}  ${f.severity}  ${f.rule}\n    ${f.element}: ${f.message}${more.length ? ` (And ${more.length} more like it${at}.)` : ""}`,
       );
+    }
     console.log(
       `${files.length} file(s) checked${brief ? ` against ${file}` : ""}, ${found.length ? `${found.length} finding(s).` : "nothing to fix."}`,
     );

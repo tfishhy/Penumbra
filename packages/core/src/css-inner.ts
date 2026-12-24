@@ -29,6 +29,9 @@ interface Tools {
   most: number;
 }
 
+/** An element whose own halo is over the shade: it has none itself. */
+const OVER = "data-penumbra-over";
+
 /** Whether it is held on the screen, or something it is in. (Asked once between two readings of the page: the answer takes styles.) */
 let held = new WeakMap<Element, boolean>();
 export const forgetStays = () => {
@@ -45,6 +48,52 @@ export const stays = (el: Element | null): boolean => {
 
 /** How far a backlight's halo reaches, px. */
 const FAR = 170;
+
+/** How much light a light of this strength is, by the page's own (shadowWeight in shadows.wgsl). */
+const weigh = (strength: number) => 1 / (1 - Math.min(Math.max(strength, 0), 0.95)) - 1;
+
+/**
+ * How much of the shade beside a spotlight an element's own light of strength `s` fills,
+ * at its edge. The shade is w / W of the light there, W = 1 + Σ w, and with one light more
+ * w / (W + v): that is the same as 1 − v / (W + v) of the shade before.
+ */
+export const fills = (s: number, lights: readonly Light[]): number => {
+  const all = lights.reduce((sum, l) => sum + (l.type === "ambient" ? 0 : weigh(l.strength)), 1);
+  return weigh(s) / (all + weigh(s));
+};
+/**
+ * How that falls off for a light that reaches R px, (1 − d²/R²)² of its strength at a
+ * distance of d: as an edge blurred by σ = 0.23 R that lies 0.43 R further out.
+ */
+export const FILL_OUT = 0.43;
+export const FILL_SOFT = 0.23;
+
+/** The same as holes in the shade, for lights over the page and its cards (`data-light`). */
+export const filledIn = (
+  own: readonly Light[],
+  lights: readonly Light[],
+  at: { x: number; y: number },
+): ViewRect[] =>
+  own.flatMap((l) => {
+    if (l.type !== "area" || !(l.radius > 0)) return [];
+    const [w, h] = [l.width + 2 * FILL_OUT * l.radius, l.depth + 2 * FILL_OUT * l.radius];
+    const share = Math.round(fills(l.strength, lights) * 50) / 50;
+    return share > 0
+      ? [
+          {
+            ...{ x: l.x - w / 2 - at.x, y: l.y - h / 2 - at.y, w, h, share },
+            ...{ blur: FILL_SOFT * l.radius, radius: FILL_OUT * l.radius },
+          },
+        ]
+      : [];
+  });
+
+/** The colour that an element lies on: of the nearest one around it that has any. */
+const groundOf = (el: Element | null): string => {
+  if (!el) return "#fff";
+  const color = getComputedStyle(el).backgroundColor;
+  return /^(transparent|rgba\(.*, 0\))$/.test(color) ? groundOf(el.parentElement) : color;
+};
 
 /** Something that casts one: on the face `on`, document px; `face`: it has one that nothing stands on. */
 interface Caster {
@@ -199,7 +248,11 @@ export function createInnerPatches(
   const px = (v: number) => Math.round(v * 10) / 10;
   const all = document.createElement("div");
   const glows = document.createElement("div");
+  // (In there with the halos, so that it goes with them.)
+  const none = document.createElement("style");
+  none.textContent = `[${OVER}] { --penumbra-light: 0 0 #0000 !important; --penumbra-glow: #0000 !important; }`;
   let glowing = "";
+  let lifted = new Set<Element>();
   let left = 0;
   // All of this is over the page, so what lies over its elements is cut out: a menu,
   // and a header, which moves over them as the page scrolls. Document px.
@@ -285,6 +338,9 @@ export function createInnerPatches(
      * BEHIND_LOW px up (night.wgsl), to nothing at BACKLIGHT_REACH and a little.
      * And round what is emissive: that lights the page around it (bounce.wgsl), which
      * shows the most by night.
+     * `shaded`: there is shade beside a spotlight or a beam by day. Light is added after
+     * that, so what the elements' own halos have by day is here as well then, and they
+     * have none (OVER).
      * `dark`: how dark the page is. A light one is as bright as the room there, which
      * is 1 − e^(−G·E·c) in each channel: near a strong pink light it is nearly white.
      */
@@ -294,8 +350,10 @@ export function createInnerPatches(
       /** How strong the light of those is (SceneOptions.bounce). */
       glow: number,
       night: number,
+      shaded: boolean,
       dark: number,
       at: { left: number; z: number },
+      lights: readonly Light[] = [],
     ): void {
       const { lit: elements, bars } = page();
       // (One in a header stays with it: its own halo has to do.)
@@ -314,36 +372,75 @@ export function createInnerPatches(
       const behind: Behind[] = [...backlit, ...emits].filter(
         ({ el }) => !bars.some((bar) => bar.contains(el)),
       );
-      const strength = Math.min(night, 1) * (1 - 0.68 * dark);
+      const strength = Math.min(night, 1) * (1 - 0.72 * dark);
+      // (None in a component's shadow root, where that rule doesn't reach.)
+      const lifts = (el: Element) => shaded && el.getRootNode() === document;
       const lit = (color: string, e: number) => {
         const c = dark < 0.5 && parseColor(color);
         return c
           ? `rgb(${c.map((v) => Math.round(255 * (1 - Math.exp(-2 * e * v)))).join(" ")})`
           : color;
       };
-      const boxes = behind.map(({ el, x, y, w, h, radius, colors, amount, emits }) => {
-        // Only where the list it is in shows it.
+      const boxes = behind.map(({ el, radius, colors, amount, halo, emits, ...all }) => {
+        // What its list shows of it. (The light goes on beyond the list's edge, as with WebGPU.)
         const clip = elements.find((e) => e.el === el)?.box?.clip;
-        const seen = clip
-          ? ` clip-path: inset(${px(clip[1] - y)}px ${px(x + w - clip[2])}px ${px(y + h - clip[3])}px ${px(clip[0] - x)}px);`
-          : "";
+        const [x, y] = [Math.max(all.x, clip?.[0] ?? -1e6), Math.max(all.y, clip?.[1] ?? -1e6)];
+        const w = Math.min(all.x + all.w, clip?.[2] ?? 1e6) - x;
+        const h = Math.min(all.y + all.h, clip?.[3] ?? 1e6) - y;
+        if (w < 1 || h < 1) return "";
+        const day = lifts(el) ? 1 - Math.min(night, 1) : 0;
         const [first = "", second = first] = colors;
         const two = first !== second;
-        const light = (dx: number, blur: number, grow: number, color: string, share: number) =>
-          `${dx}px 0 ${blur}px ${grow}px color-mix(in srgb, ${color} ${Math.round(Math.min(share * amount * strength, 1) * 100)}%, transparent)`;
+        const light = (
+          dx: number,
+          blur: number,
+          grow: number,
+          color: string,
+          share: number,
+          of = strength,
+        ) => {
+          const much = Math.round(Math.min(share * amount * of, 1) * 100);
+          return much > 0
+            ? [`${dx}px 0 ${blur}px ${grow}px color-mix(in srgb, ${color} ${much}%, transparent)`]
+            : [];
+        };
         // (Two colours keep to a side each: moved there, and less wide by about as much.)
         const list = [[-1, first] as const, ...(two ? [[1, second] as const] : [])].flatMap(
-          ([side, color]) =>
-            emits
-              ? [light(0, 140, 25, lit(color, 1.3), 0.8)]
+          ([side, color]) => [
+            ...(emits
+              ? light(0, 140, 25, lit(color, 1.3), 0.8)
               : two
                 ? [
-                    light(12 * side, 22, 0, lit(color, 1.3), 0.95),
-                    light(30 * side, 64, -4, lit(color, 1), 0.8),
+                    ...light(10 * side, 26, 9, lit(color, 1.3), 0.9),
+                    ...light(26 * side, 84, 10, lit(color, 1), 0.8),
                   ]
-                : [light(0, 22, 5, lit(color, 1.3), 0.95), light(0, 64, 22, lit(color, 1), 0.8)],
+                : [
+                    ...light(0, 26, 16, lit(color, 1.3), 0.9),
+                    ...light(0, 84, 26, lit(color, 1), 0.85),
+                  ]),
+            ...(emits
+              ? [...light(0, 28, 5, color, 1, day), ...light(0, 100, 50, color, 0.4, day)]
+              : []),
+          ],
         );
-        return `position: absolute; left: ${px(x - at.left)}px; top: ${px(y)}px; width: ${px(w)}px; height: ${px(h)}px; border-radius: ${px(radius)}px; box-shadow: ${list.join(", ")};${seen}`;
+        if (day && halo) {
+          list.push(halo);
+          // It fills the shade there, too: a veil of the ground's own colour, which changes
+          // nothing where there is none. (Dark pages are never in so much of it.)
+          const reach = 60 + (w + h) / 4 + radius; // (BACKLIGHT_REACH in element-light.ts)
+          const share = fills(0.5 * amount, lights) * (1 - dark);
+          list.push(
+            ...light(
+              0,
+              2 * FILL_SOFT * reach,
+              FILL_OUT * reach - radius,
+              groundOf(el.parentElement),
+              share,
+              day,
+            ),
+          );
+        }
+        return `position: absolute; left: ${px(x - at.left)}px; top: ${px(y)}px; width: ${px(w)}px; height: ${px(h)}px; border-radius: ${px(radius)}px; box-shadow: ${list.join(", ")}; --penumbra-lit: ${px(amount * day * 10) / 10};`;
       });
       const fill = (el: HTMLElement, all: readonly string[]) => {
         while (el.children.length > all.length) el.lastChild?.remove();
@@ -354,17 +451,21 @@ export function createInnerPatches(
       };
       left = at.left;
       const cards = behind.length ? facesNear(behind) : "";
-      const next = night > 0 && boxes.length ? `${at.z}|${boxes.join("|")}|${cards}` : "";
+      const next = boxes.length ? `${at.z}|${boxes.join("|")}|${cards}` : "";
       if (next && next === glowing) cutHalos();
       if (next === glowing) return;
       glowing = next;
       showHalos(!!next);
+      const over = new Set(behind.map((b) => b.el).filter(lifts));
+      for (const el of lifted) if (!over.has(el)) el.removeAttribute(OVER);
+      for (const el of over) el.setAttribute(OVER, "");
+      lifted = over;
       if (!next) return;
       cut = "";
       glows.style.cssText = `position: absolute; left: 0; top: 0; z-index: ${at.z}; pointer-events: none;`;
       fill(under, boxes);
       under.style.clipPath = cards;
-      glows.append(under);
+      glows.append(under, none);
       cutHalos();
     },
     paint(

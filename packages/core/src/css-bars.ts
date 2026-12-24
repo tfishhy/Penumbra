@@ -137,7 +137,7 @@ export function createCssBars(
 ) {
   /** Of each layer, one for each band. */
   const patches = new Map<HTMLElement, HTMLElement[]>();
-  let bars: { el: HTMLElement; radii: readonly number[]; lists: Element[] }[] = [];
+  let bars: { el: HTMLElement; radii: readonly number[]; lists: Element[]; place?: string }[] = [];
   /** The boxes that cut a bar: a column that stays in a table is as long as that. */
   const listsOf = (el: Element) => {
     const out: Element[] = [];
@@ -158,6 +158,13 @@ export function createCssBars(
   /** Where the windows have to be. (No style is read: this is done at each step of a scroll.) */
   const read = () => {
     const { clientWidth, clientHeight } = document.documentElement;
+    bars.forEach((bar, i) => {
+      // (Where its own shadow is in the layers: css-pattern.ts.)
+      const { left, top } = bar.el.getBoundingClientRect();
+      const place = isSeen(bar.el) ? `${left}px ${top}px` : "-9999px";
+      if (bar.place !== place) layers?.style.setProperty(`${BARS}-${i}`, place);
+      bar.place = place;
+    });
     const seen = bars.flatMap(({ el, radii, lists }) => {
       if (!isSeen(el)) return [];
       const { left: x, top: y, width: w, height: h } = el.getBoundingClientRect();
