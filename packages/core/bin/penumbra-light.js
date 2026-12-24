@@ -27,7 +27,7 @@ import {
 } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
-import { dirname, extname, join, relative, sep } from "node:path";
+import { basename, dirname, extname, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const NAME = "penumbra-depth";
@@ -155,6 +155,7 @@ async function check(paths) {
   if (/^https?:\/\//i.test(paths[0])) return checkPage(paths[0]);
   const {
     checkBrief,
+    importedStyles,
     linkedStyles,
     lintCss,
     lintHtml,
@@ -203,10 +204,39 @@ async function check(paths) {
     }
     return sheets.get(path);
   };
-  const linked = (file, text) =>
-    linkedStyles(text)
-      .map((href) => readSheet(join(dirname(file), href)))
-      .join("\n");
+  // Where a stylesheet may be that is written so in `file`: beside it, as Sass finds
+  // its own (`_x.scss` for "x"), or by a short name from the project's folder on.
+  const placesOf = (file, href) => {
+    const [, name, rest] = /^([@~]|\$lib)\/(.*)$/.exec(href) ?? [];
+    if (!name) {
+      const path = join(dirname(file), href);
+      return [path, `${path}.scss`, join(dirname(path), `_${basename(path)}.scss`)];
+    }
+    const places = [];
+    for (let dir = realpathSync(dirname(file)); roots.some((r) => `${dir}${sep}`.startsWith(r)); ) {
+      places.push(
+        ...(name === "$lib" ? ["src/lib"] : [".", "src", "app"]).map((d) => join(dir, d, rest)),
+      );
+      if (dir === dirname(dir)) break;
+      dir = dirname(dir);
+    }
+    return places;
+  };
+  const sheetAt = (file, href) => placesOf(file, href).find((path) => readSheet(path));
+  /** What `file` takes in, and what those do in turn. */
+  const linked = (file, text) => {
+    const seen = new Set();
+    const take = (from, hrefs) => {
+      for (const href of hrefs) {
+        const path = sheetAt(from, href);
+        if (!path || seen.has(path)) continue;
+        seen.add(path);
+        take(path, importedStyles(readSheet(path)));
+      }
+    };
+    take(file, [...linkedStyles(text), ...importedStyles(stylesIn(text))]);
+    return [...seen].map(readSheet).join("\n");
+  };
   // Lighting said in one of them is checked too, under its own name.
   for (const file of files.filter((f) => MARKUP.has(extname(f))))
     linked(file, readFileSync(file, "utf8"));

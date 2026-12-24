@@ -1010,7 +1010,7 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   let emits = index >= 0 && m.b.w > 0.0;
   if (u.night > 0.0) {
     // (Asked for an emitter too: it sets the sums of the lights back.)
-    let n = nightShade(kDay, rest, dark);
+    let n = nightShade(kDay, rest, dark, index, look.rgb);
     k = n.k;
     fresnel *= n.mirrored;
     glow += select(n.glow, vec3f(0.0), emits);

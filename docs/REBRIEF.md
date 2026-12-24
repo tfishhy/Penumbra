@@ -130,6 +130,8 @@ Hand this file to any AI or person to explain what the product is and where it s
 - **Pages as they are** (Phase 102, ADR 0054): a header, a sidebar or a badge that isn't lit is kept clear of the light under it, and lit elements that overlap are lit in the order they are painted in; half circles, and what a list cuts, are lit in their own shape; a focus ring keeps its colour; a page's styles for `canvas` and `svg` don't reach the engine's own.
 - **In a list, and only there** (Phase 103, ADR 0055): what a scroll box clips is lit and casts its shadow in that box alone, with no edge where it is cut; the same picture in both renderers.
 - **What stays, without WebGPU** (Phases 105–106, ADR 0056): a header, a sidebar or a toast is lit alike over the cut-outs that scroll under it, through a window in a fixed sheet, with nothing painted anew; what a script moves with `element.animate()` is followed; lists under a `scale()` and a table's sticky head are right in both renderers; the checker reads linked stylesheets and Vue's bound attributes.
+- **Nights without WebGPU** (Phase 107, ADR 0057): a light page by night has the colour of its lamps, by the shader's own formula; tubes and panels light the page in their own shape; the shadows of every light on cards and in fields are as dark as the room without it. With WebGPU, what a mask fades takes its shadow along.
+- **Lamps by night** (Phase 108): backlights show by night as wide as by day, a face in its light's colour isn't dimmed, in both renderers.
 
 ## How to run it locally
 

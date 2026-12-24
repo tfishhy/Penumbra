@@ -49,7 +49,7 @@ for (const light of ["tube", "area"]) {
 // overlapping box-shadows sharing its darkness, which showed as bands and
 // faded toward the far end where the GPU's shadow is even. Along the red
 // glass card's shadow (lab tube, light theme), the largest departure of the
-// luma profile from a straight line: GPU 1.2, CSS 7.4 before 24.2, 1.9 after
+// luma profile from a smooth curve: GPU 1.2, CSS 7.4 before 24.2, 1.9 after
 // (the copies now tile the sweep end to end, each at the full darkness).
 test("a tube's long shadow is smooth in the fallback, as on the GPU", async ({ page }) => {
   const bands = async (q: string) => {
@@ -71,14 +71,22 @@ test("a tube's long shadow is smooth in the fallback, as on the GPU", async ({ p
       (_, i) =>
         ys.reduce((sum, _y, j) => sum + luma(px[j * xs.length + i] ?? [0, 0, 0]), 0) / ys.length,
     );
-    // Least-squares line through the profile; the largest distance from it.
+    // Least-squares parabola through the profile, and the largest distance from it:
+    // the light falls off in a curve along the shadow (107.8), and a band is a step.
+    // (In t from -1 to 1: 1, t and t² less its mean, which are independent of each other.)
     const n = l.length;
-    const mx = (n - 1) / 2;
-    const my = l.reduce((a, b) => a + b, 0) / n;
-    const slope =
-      l.reduce((a, y, i) => a + (i - mx) * (y - my), 0) /
-      l.reduce((a, _y, i) => a + (i - mx) ** 2, 0);
-    return { dev: Math.max(...l.map((y, i) => Math.abs(y - (my + slope * (i - mx))))), mean: my };
+    const at = (i: number) => (2 * i) / (n - 1) - 1;
+    const mean = l.reduce((sum, _y, i) => sum + at(i) ** 2, 0) / n;
+    const shapes = [() => 1, (t: number) => t, (t: number) => t * t - mean];
+    const fit = shapes.map(
+      (f) =>
+        l.reduce((sum, y, i) => sum + y * f(at(i)), 0) /
+        l.reduce((sum, _y, i) => sum + f(at(i)) ** 2, 0),
+    );
+    const off = l.map((y, i) =>
+      Math.abs(y - shapes.reduce((sum, f, k) => sum + (fit[k] ?? 0) * f(at(i)), 0)),
+    );
+    return { dev: Math.max(...off), mean: l.reduce((sum, y) => sum + y, 0) / n };
   };
   const gpu = await bands("");
   const css = await bands("&renderer=css");

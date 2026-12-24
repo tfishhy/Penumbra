@@ -116,7 +116,8 @@ const isBeside = (path: string) => /^(?!\/|[a-z][\w+.-]*:)[^{}<>\n]+\.(css|scss|
  * The stylesheets a page or a component takes from files beside it, as it
  * writes them: `<link rel="stylesheet" href="./x.css">`, Vue's
  * `<style src="./x.css">`, and `import "./x.css"` or `import s from
- * "./x.module.css"`. Give their text to `lintHtml` as `css`.
+ * "./x.module.css"`, or by one of the usual short names for a project's own folder
+ * (`@/x.css`, `~/x.css`, `$lib/x.css`). Give their text to `lintHtml` as `css`.
  */
 export function linkedStyles(markup: string): string[] {
   const out = parseHtml(readableMarkup(markup)).elements.flatMap(({ tag, attrs }) => {
@@ -133,9 +134,22 @@ export function linkedStyles(markup: string): string[] {
   });
   // (With a ?raw or ?url after it, an import is a text, not a style.)
   const imports =
-    /(?:^|[;>])\s*import\s*(?:[\w$*{},\s]{1,300}?\sfrom\s*)?(["'])(\.\.?\/[^"'\n]+)\1/gm;
+    /(?:^|[;>])\s*import\s*(?:[\w$*{},\s]{1,300}?\sfrom\s*)?(["'])((?:\.\.?|[@~]|\$lib)\/[^"'\n]+)\1/gm;
   for (const m of markup.replace(/<!--[\s\S]*?-->/g, "").matchAll(imports)) out.push(m[2] ?? "");
   return [...new Set(out.filter(isBeside))];
+}
+
+/**
+ * The stylesheets that one takes in, as it writes them: `@import "./x.css"` and
+ * `@import url(x.css)`, and Sass's `@use "x"`. Not those for paper only.
+ */
+export function importedStyles(css: string): string[] {
+  const said = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[\s;{}])\/\/[^\n]*/g, "$1");
+  const imports = /@(?:import|use|forward)\s+(?:url\(\s*)?(["']?)([^"')\s;]+)\1\s*\)?([^;]*)/g;
+  const out: string[] = [];
+  for (const [, , path = "", rest = ""] of said.matchAll(imports))
+    if (!/^(\/|[a-z][\w+.-]*:)/i.test(path) && !/^\s*print\s*$/i.test(rest)) out.push(path);
+  return [...new Set(out)];
 }
 
 /** What is wrong or weak in the `--lit-` properties of a stylesheet, in its order. */

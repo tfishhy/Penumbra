@@ -2738,18 +2738,83 @@ Plan: a page of moving parts as libraries build them (a carousel moved by a `tra
   - Left: by tubes, panels and the cursor light those shadows are darker, but not cut out.
   - ![A form by night without WebGPU, before and after: fields and switches are cut in, and buttons stand on their card](images/roadmap/107.2-night-css.png)
 
-- [ ] **107.3 The cursor light, tubes and panels by night,** without WebGPU: cut their shadows on cards out of the light that is added, as 107.2 does for lamps and spotlights. The cursor's move with it, so they can't be in the layers' rules.
+- [x] **107.3 The cursor light, tubes and panels by night,** without WebGPU: their shadows on cards and in fields lay under the light that is added, as those of lamps did before 107.2.
+  - Done: tubes, panels and beams are cut out as lamps are, from the point of the light that is nearest (`footOf`). What goes with the cursor or the screen has a box-shadow over the layers, in a window of its own (`createInnerPatches` in `css-inner.ts`): cut out of the layers' masks, a move of the pointer took 70 ms instead of 5, and this way 6.
+  - Numbers: the wall of a hole by a tube 39 → 8, by a panel 47 → 10, by the cursor 44 → 17; a button's shadow by the cursor 18 → 11 on a card of 23.
+  - Test: `fallback-moves.spec.ts` ("by night a button's shadow by a tube…", "…a panel…", "…the cursor light…").
 - [x] **107.4 Masks on what doesn't clip,** and round gradients (107.1), with WebGPU.
   - Done: what is masked by a gradient counts as a box that clips, as it leaves nothing outside of itself. Round gradients about the middle are read as well.
   - Test: `lists.spec.ts` ("what the mask of a wrapper…"), `mask-fade.test.ts`.
-- [ ] **107.5 How dark a night gets.** 0.88 of the way without WebGPU and 0.97 with it: look at both on a real page, and at the contrast of its text, before one of them moves.
+- [x] **107.5 How dark a night gets,** in both on a real page: 9, 11, 19 far from the lamp without WebGPU, and 5, 5, 5 with it. Most of that was the colour of the night's sheet itself, a blue fog over a dark page.
+  - Done: the sheet is half as bright. How dark it is stays at 0.88: darker, it would only take more of the text's contrast.
 - [x] **107.6 A popover of the page's own markup,** with WebGPU: opened with `popover` and `data-depth`, it had no shadow, and what is on it had one far too long. It has no box until then, and only a `toggle` tells of it.
   - Done: that is listened for (`follow.ts`, and the fallback measures again).
   - Test: `top-layer.spec.ts` ("a popover that was there, closed…").
+- [x] **107.7 The colour of a lamp by night on a light page,** without WebGPU: it was missing. A white page by a warm lamp was grey, and with WebGPU it is golden.
+  - Done: the room's light as a layer that is multiplied with the page, one gradient for each lamp screened over what a night leaves (`css-room.ts`, ADR 0057). That is the shader's formula, not something like it.
+  - Numbers: half way out 101, 102, 104 → 98, 87, 72 (WebGPU: 93, 82, 68). A scrolled frame costs the same (64 ms of processor time with the graphics in software, 12 without them, before and after).
+  - Test: `fallback-moves.spec.ts` ("a warm lamp by night…"), `css-room.test.ts`.
+  - ![A page by night: without WebGPU before, without WebGPU now, with WebGPU](images/roadmap/107.7-night-colour-css.png)
+- [x] **107.8 The light of tubes and panels in their own shape,** without WebGPU, by day and by night: it was an ellipse, bright in the middle and faint at the ends.
+  - Done: a picture of how far each point is from the light (`longGrid` in `beam-image.ts`), as beams have.
+  - Test: `fallback-moves.spec.ts` ("a tube lights the page along all of its length"), `beam-image.test.ts`. The test of bands in a tube's shadow measures from a curve now, as the light falls off in one.
+- [x] **107.9 A tube's shadow by night,** without WebGPU, was nearly black: it is made of several layers, and each was made as dark as the night asks of all of them.
+  - Test: `css-renderer.test.ts` ("a tube's shadow by night").
+- [x] **107.10 `preview_depth` with `software: true`** gave back a page without its light on some machines, and said "webgpu". Which switch shows a WebGPU canvas depends on the build of Chromium; it is tried once now (`softwareAngle` in `packages/mcp/src/render.ts`). For the browser tests and the bench there, `PW_ANGLE=swiftshader`.
+  - Test: `render.test.ts` (four of its tests failed on such a machine).
+- [ ] **107.11 Shadows where a cone ends,** without WebGPU: a card half in a spotlight or a beam has its shadow all round, darker than the night in the half that isn't lit.
 
 decision: by night a shadow takes the lamp's share of the light in both renderers, not its `strength`.
 
-Handoff (2026-12-23, evening): Phases 29 to 106 are done, and 107.1, 107.2, 107.4 and 107.6. Next: 107.3. Left open for want of hardware: compile times on a real graphics card (98.5, Owner checks), and a bar over cards on an iPhone without WebGPU (ADR 0056). Notes:
+decision: a blended layer for the night on light pages with coloured lamps only (ADR 0057). Dark pages keep the plain sheet: there the colour is in the light that is added.
+
+## Phase 108 — Lamps by night
+
+Plan: every material, a word, a cut-out, a glowing element, a `data-light` and a backlight on one page, by day and by a night of 0.9, light and dark, in both renderers next to each other. What differs is wrong in one of them.
+
+- [x] **108.1 A backlight's halo by night,** in both renderers. With WebGPU it was gone 10 px from the card, as a light 6 px up falls off by its height; without it, it lay under the night's layer.
+  - Done: by night a light under its element counts as 30 px up (`BEHIND_LOW` in `night.wgsl`), as its light goes back and forth under the card before it is out. Without WebGPU a halo lies over the night (`halos` in `css-inner.ts`).
+- [x] **108.2 A spot in the middle of a backlit card,** with WebGPU: the light that a lamp's pool throws back into the room was as bright for a pool of 15 px as for one of 500.
+  - Done: a low lamp's counts for less, `h² / (h² + 30²)` (`BOUNCE_LOW`). For a lamp 200 px up that is 0.98.
+- [x] **108.3 What shines in its own colour by night,** with WebGPU: a `data-light` was dimmed as any card (`#4fd0ff` was 75, 151, 176). Now it is spared as emissive ones are (`shinesItself`).
+- [x] **108.4 What is emissive by a coloured lamp,** without WebGPU: it had that lamp's veil on it, `#ff7a3d` was 235, 146, 103.
+- [x] **108.5 A box round a cut-out card,** without WebGPU on a dark page: the lamps' layers were cut out by its box.
+  - Test, for all five: `night-lamps.spec.ts`. Each fails without its change.
+- [x] **108.6 A review of the finished code,** eleven faults that no test had: a tube in two colours lost its first one when its shape was loaded, the night's colour waited for something to move, with nine panels each paint drew all of their pictures anew (300 ms), a listener outlived its scene, halos lay over menus and headers and past their lists, and went when a card was lifted by a `transform`.
+  - Test: `night-lamps.spec.ts` ("a backlight's halo stays under a header…"), `beam-image.test.ts` ("one tube's light from the two halves…").
+  - Left: by a lamp and a bar at the edge of the screen together, without WebGPU, the lamp's shadows on cards lose the bar's light too.
+- [x] **108.7 What 105.4 left open in the checker:** `@import` and Sass's `@use` and `@forward`, one sheet from the next; the short names of a project's own folder, looked for from the file upwards, with no configuration read; Svelte's `class:` and `style:`.
+  - Test: `cli.test.ts` ("follows @import…"), `design-css.test.ts`, `design-lint.test.ts`.
+- [x] **108.8 A backlight's halo by day,** without WebGPU: half as strong as with it at the card, and nothing where that still has half of its light.
+  - Done: one wide shadow, σ 40 px and 48 px further out, in place of two (`haloOf`). Of the light's colour 4, 25 and 55 px off: 14, 8 and 2 % → 27, 21 and 12 % (WebGPU: 28, 25 and 15 %).
+  - Test: `night-lamps.spec.ts` ("a backlight's halo by day…").
+- [x] **108.9 A lamp's shadow beside what glows, by night,** without WebGPU: as dark as if the glowing element lit nothing. A `data-light` card had a black shadow in its own light. What shines counts in the room's light there now.
+  - Test: `css-renderer.test.ts` ("a lamp's shadow by night, near what glows").
+
+decision: a lamp's face is spared by the night only where it has its light's colour. A dark card with a `data-light` is lit from above, as any other.
+
+### Checkpoint: Phases 107 and 108
+
+- ADR 0057. HOW_IT_WORKS ("A night in colour", "Lamps by night"), api.md, REBRIEF and the agent skill updated.
+- Unit: core 948, MCP 64; lint and types clean. The whole browser suite (678) on the finished code: all passed but one, which measures a swing of 4 s, on a loaded machine; it passed alone. GPU time p50 (software, n=100, medium) 360 and 367 ms, against 414 and 336 of the code before, in turns on the same machine. Core and renderer 30.98 KB gzip with WebGPU, 30.32 KB without (30.77 before).
+
+## Phase 109 — Both renderers, side by side, for what is left
+
+Plan: the comparison that found most of Phases 107 and 108, as a tool in the repository, and the kinds of page it hasn't seen yet.
+
+- [x] **109.1 The comparison as a script,** `apps/dev/scripts/compare.ts`: a page and its lights in both renderers next to each other in one picture, with the mean difference and the share of px that are more than 25 off. Its pages (a settings page, every material, an app with a header, a list and a dialog) and twenty-three scenes are in `apps/dev/scripts/compare/`.
+- [ ] **109.2 Patterns, haze and dust by night** (blinds, leaves, panes; on white and on dark), and a page whose night falls while one looks.
+  - Seen so far (scenes "blinds", "leaves", "haze", "glare" of the comparison, at a night of 0.8): without WebGPU what a pattern holds back is navy and too dark on a light page (its shade has the day's colour, and lies under the night as well), 36 and 44 levels off on average (haze and glare: 6 to 17). Some of that is meant: cards catch the pattern at their own height with WebGPU only. On a dark page a tube's glare is whiter with WebGPU.
+- [ ] **109.3 Lights at the edge of the screen,** without WebGPU: with a lamp beside them, its shadows on cards lose the bar's light too (108.6), as what follows the screen can't be in the masks. And 107.11.
+- [ ] **109.4 A dialog by night,** without WebGPU: it is in the browser's top layer, over the night, and as bright as by day. With WebGPU it has a canvas of its own there (`top-layer.ts`).
+- [ ] **109.5 A night with eight elements that are lamps,** with WebGPU: what the check for a lamp's own face (108.3) and eight pools cost at medium quality, before and after.
+
+Handoff (2026-12-24, morning): Phases 29 to 108 are done, but for 107.11, which goes with 109.3. Next: 109.2. Left open for want of hardware: compile times on a real graphics card (98.5, Owner checks), and a bar over cards on an iPhone without WebGPU (ADR 0056). Notes:
+- On a machine where every WebGPU test finds an unlit page, the canvas isn't in the screenshots: set `PW_ANGLE=swiftshader` (107.10). It holds for the browser tests, the bench, `smoke.ts` and `apps/next/check.mjs`.
+- What found the most: one page in both renderers next to each other (`node apps/dev/scripts/compare.ts`). Pages that found faults: a settings page by each kind of light, by day and by night, on white and on dark; every material with a word, a cut-out, a `data-light` and a backlight; an app with a sticky header, a list and a dialog, scrolled.
+- A part of the fallback that is loaded late has to paint when it arrives: `writeNight()` or `relayout()`, not `schedule()`, which takes a page that hasn't moved for scrolled.
+- Without WebGPU, what is on a layer's mask is painted anew when it changes, 70 ms in software. What moves with the pointer gets a small element of its own (`createInnerPatches`).
+- The fallback has 0.7 KB of its budget again: the shadows of long lights are loaded with their pools (`stretched.ts`). The WebGPU chunk has 0.02 KB.
 - What found the most this time: a page as an app has it, in both renderers next to each other (six pictures in one, half a minute). Each new page of that kind showed one to three faults that no test had. Then a second pair of eyes on the diff, after each large change: 26 faults in all.
 - A test of a movement has to look before it takes a picture: `page.screenshot()` writes a style into the page, and the engine takes that for a change and looks (105.1).
 - The lab styles `.card` itself (padding, so 120 px are 160) and has a toolbar that stays: with `box-sizing: border-box`, or without `#toolbar`, a test measures what it means to.
@@ -3317,3 +3382,6 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-23 · 107.1, 107.4 · what a mask fades takes its shadow along, with WebGPU.
 - 2026-12-23 · 107.2 · shadows on cards and in fields are as dark by night without WebGPU as with it.
 - 2026-12-23 · 107.6 · a closed popover is lit when it opens.
+- 2026-12-24 · 109.1 · the comparison of the two renderers as a script.
+- 2026-12-24 · 108.1–108.9 · lamps by night: backlights, faces that shine, cut-outs on dark pages; a review with eleven faults; imports in the checker.
+- 2026-12-24 · 107.3, 107.5, 107.7–107.10 · nights without WebGPU: every light's shadows, the lamps' colour on a light page, tubes and panels in their own shape; the preview tool on machines where it showed no light.

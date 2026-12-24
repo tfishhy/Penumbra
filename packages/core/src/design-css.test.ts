@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkBrief, parseBrief } from "./design-brief.ts";
-import { linkedStyles, lintCss, stylesAsMarkup, stylesIn } from "./design-css.ts";
+import { importedStyles, linkedStyles, lintCss, stylesAsMarkup, stylesIn } from "./design-css.ts";
 import { cssRules } from "./design-rules.ts";
 
 const rules = (css: string) => lintCss(css).map((f) => `${f.line} ${f.rule}`);
@@ -26,7 +26,23 @@ describe("cssRules", () => {
   });
 });
 
+describe("importedStyles", () => {
+  it("finds what a stylesheet takes in, but not for paper or from elsewhere", () => {
+    expect(
+      importedStyles(`@import "./a.css"; @import url(b.css) screen; @import url("c.css") print;
+        @use "tokens"; @forward './d'; /* @import "no.css"; */ // @use "nor"
+        @import "https://x.y/z.css"; @import '/root.css'; .a { color: red }`),
+    ).toEqual(["./a.css", "b.css", "tokens", "./d"]);
+  });
+});
+
 describe("linkedStyles", () => {
+  it("knows a project's short names", () => {
+    expect(
+      linkedStyles(`import "@/a.css";\nimport s from "~/b.module.css";\nimport "$lib/c.css";
+import "@scope/pkg/d.css";`),
+    ).toEqual(["@/a.css", "~/b.module.css", "$lib/c.css"]);
+  });
   it("lists the stylesheets beside a page, as it writes them", () => {
     expect(
       linkedStyles(`<link rel="stylesheet" href="./a.css?v=2"><link href=b.css rel="preload stylesheet">

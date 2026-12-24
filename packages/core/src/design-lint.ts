@@ -1013,6 +1013,10 @@ export function readableMarkup(source: string): string {
   return out + source.slice(i);
 }
 
+/** What Svelte's `class:own` or `style:own` says, as an attribute. */
+const svelteSays = (kind: string, own = "", value: string) =>
+  kind === "class" ? `class="${own}"` : `style="${own}: ${value.replace(/"/g, "'")}"`;
+
 /** The start tag at `at` as HTML has it, or null if it isn't one (`a <b`, `Map<K, V>`). */
 function readTag(source: string, at: number) {
   const name = /^<([a-zA-Z][\w.:-]*)(?=[\s/>])/.exec(source.slice(at, at + 100))?.[1];
@@ -1051,7 +1055,13 @@ function readTag(source: string, at: number) {
     if (!said) return null;
     const attribute = attributeOf(name, word);
     i += said.length;
+    // Svelte's `class:card={open}` and `style:box-shadow="…"`: one class, one declaration.
+    const [, kind, own] = /^(class|style):([\w-]+)$/.exec(word) ?? [];
     if (!equals) {
+      if (kind === "class") {
+        add(`class="${own}"`);
+        continue;
+      }
       // (Vue's `:data-depth` alone is the variable of that name.)
       add(BOUND.test(word) ? `${attribute}="{}"` : attribute);
       continue;
@@ -1061,8 +1071,9 @@ function readTag(source: string, at: number) {
       const end = braceEnd(source, i);
       if (end < 0) return null;
       const code = source.slice(i + 1, end - 1);
+      if (kind) add(`${svelteSays(kind, own, saidBy("", code))}${code.replace(/[^\n]/g, "")}`);
       // (An element, not a type: ChangeEvent<HTMLInputElement>.)
-      if (/(^|[^\w.])<[a-zA-Z][\w.:-]*[\s/>]/.test(code)) {
+      else if (/(^|[^\w.])<[a-zA-Z][\w.:-]*[\s/>]/.test(code)) {
         add(`${attribute}="{}"`);
         inner = (inner ?? "") + readableMarkup(code);
       } else add(`${attribute}="${saidBy(attribute, code)}"`);
@@ -1073,7 +1084,8 @@ function readTag(source: string, at: number) {
       if (end <= 0) return null;
       const value = source.slice(i, end);
       const code = quoted ? value.slice(1, -1) : value;
-      add(`${attribute}=${BOUND.test(word) ? `"${saidBy(attribute, code)}"` : value}`);
+      if (kind) add(svelteSays(kind, own, code));
+      else add(`${attribute}=${BOUND.test(word) ? `"${saidBy(attribute, code)}"` : value}`);
       i = end;
     }
   }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import {
   anchorRule,
   CSS_DAY_ADD,
@@ -16,13 +16,12 @@ import {
   inkShadow,
   type LampBox,
   lampShadow,
+  loadBeams,
   nightLayer,
   partsBy,
   poolLayer,
-  shadeLayer,
   sharesOf,
   skyLift,
-  stretchedShadow,
   tintCuts,
   tintLayer,
   turnBack,
@@ -32,6 +31,7 @@ import { type Light, resolveLight, shadowStep } from "./light.ts";
 import { tubeShape } from "./long-lights.ts";
 import { MATERIALS } from "./material.ts";
 import { lampPool, POOL_SHARE, pointShadow } from "./shadow.ts";
+import { stretchedShadow } from "./stretched.ts";
 
 /** The material's share of the edge in a rule. */
 const RIM = "var(--penumbra-rim, 0.58)";
@@ -43,6 +43,9 @@ const sun = resolveLight({
   strength: 0.4,
 });
 const sky = resolveLight({ type: "ambient", spread: 1, strength: 0.2 });
+
+// (The shadows of tubes, panels and bars come with it.)
+beforeAll(loadBeams);
 
 describe("cssShadow", () => {
   it("offsets and blurs like the engine's directional shadow", () => {
@@ -399,7 +402,7 @@ describe("nightLayer (roadmap 12.5)", () => {
     expect(css).toContain(":where(html)::after");
     expect(css).toContain("position: fixed");
     expect(css).toContain("pointer-events: none");
-    expect(css).toContain(`background: rgb(6 8 16 / ${CSS_NIGHT_DARK})`);
+    expect(css).toContain(`background: rgb(3 4 8 / ${CSS_NIGHT_DARK})`);
     // The lamp at document (300, 400) is at (300, 300) in the viewport.
     expect(css).toContain("circle 800px at 300px 300px");
     // Right under it hardly any dark is left; a height away, about half of it.
@@ -413,7 +416,7 @@ describe("nightLayer (roadmap 12.5)", () => {
 
   it("is thinner under a sky or moonlight that fills the room", () => {
     const sky = resolveLight({ type: "ambient", strength: 0.5 });
-    const dark = (css: string) => Number(/rgb\(6 8 16 \/ ([\d.]+)\)/.exec(css)?.[1]);
+    const dark = (css: string) => Number(/rgb\(3 4 8 \/ ([\d.]+)\)/.exec(css)?.[1]);
     expect(dark(nightLayer([lamp, sky], 1, view, null))).toBeLessThan(CSS_NIGHT_DARK);
     expect(dark(nightLayer([lamp], 0.5, view, null))).toBeCloseTo(CSS_NIGHT_DARK / 2);
   });
@@ -608,8 +611,10 @@ describe("poolLayer (roadmap 17.1)", () => {
     const cursor = resolveLight({ type: "cursor" });
     expect(poolLayer([cursor], 0, view, { x: 50, y: 60 })).toContain("at 50px 60px");
     const tube = resolveLight({ type: "tube", x1: 100, y1: 300, x2: 500, y2: 300, height: 100 });
-    // Its reach (default radius 600) past its 200 px half-length, and across.
-    expect(poolLayer([tube], 0, view, null)).toContain(
+    // Its reach (default radius 600) past its 200 px half-length, and across. (With a
+    // colour that moves: any other is a picture, longImage.)
+    const live = { name: "--x", saturation: 1, shade: () => "red" };
+    expect(poolLayer([{ ...tube, live } as unknown as Light], 0, view, null)).toContain(
       "radial-gradient(800px 600px at 300px 200px",
     );
     const overhead = resolveLight({ type: "overhead" });
@@ -1024,14 +1029,40 @@ describe("layers with a fixed part (roadmap 26.1)", () => {
   });
 });
 
-describe("shadeLayer (roadmap 93.4)", () => {
-  const view = { scrollX: 0, scrollY: 0, width: 1000, height: 800 };
-  it("is only there beside a spotlight or a beam, by day, on a dark page", () => {
-    const lamp = resolveLight({ type: "point", x: 1, y: 1 });
-    expect(shadeLayer([lamp], 0, view, 1)).toBe("");
-    const spot = resolveLight({ type: "spot", x: 1, y: 1 });
-    expect(shadeLayer([spot], 0, view, 0)).toBe("");
-    expect(shadeLayer([spot], 1, view, 1)).toBe("");
+describe("a lamp's shadow by night, near what glows (roadmap 108.9)", () => {
+  it("is filled by the light of an element that is a lamp", () => {
+    const lamp = resolveLight({ type: "point", x: 0, y: 0, height: 200, strength: 0.5 });
+    const own = resolveLight({ type: "area", x: 300, y: 300, width: 100, depth: 60, height: 50 });
+    const box = { cx: 300, cy: 300, halfW: 50, halfH: 30, z: 10, receiverZ: 0, opacity: 1 };
+    const view = { scrollX: 0, scrollY: 0, width: 900, height: 640, night: 1 };
+    const dark = (more: Light[]) =>
+      Number(/ \/ ([\d.]+)\)/.exec(lampShadow(box, [lamp], null, { ...view, more }))?.[1] ?? 0);
+    expect(dark([])).toBeGreaterThan(0.2);
+    expect(dark([own])).toBeLessThan(0.25 * dark([]));
+  });
+});
+
+describe("a tube's shadow by night (roadmap 107.9)", () => {
+  it("is as dark as the room without the tube, however many layers it is made of", () => {
+    const tube = resolveLight({
+      type: "tube",
+      ...{ x1: 100, y1: 560, x2: 800, y2: 560 },
+      ...{ height: 90, size: 8, intensity: 1, strength: 0.4 },
+    });
+    const box = { cx: 440, cy: 425, halfW: 400, halfH: 105, z: 10, receiverZ: 0, opacity: 1 };
+    const view = { scrollX: 0, scrollY: 0, width: 900, height: 640, night: 1 };
+    const css = lampShadow(box, [tube], null, view);
+    const alphas = [...css.matchAll(/(inset )?[^,]*?rgb\(0 0 0 \/ ([\d.]+)\)/g)]
+      .filter((m) => !m[1])
+      .map((m) => Number(m[2]));
+    expect(alphas.length).toBeGreaterThan(1);
+    // Each says how dark that part is where only it falls; all of them over each
+    // other, it was black (0.98) for a lamp that gives a quarter of the light here.
+    const all = 1 - alphas.reduce((left, a) => left * (1 - a), 1);
+    const e = 1 / (1 + (135 / 90) ** 2) ** 1.5;
+    const without = 1 - 0.12 / (1 - 0.88 * Math.exp(-2 * e));
+    expect(all).toBeLessThan(without + 0.08);
+    expect(all).toBeGreaterThan(0.3);
   });
 });
 

@@ -28,7 +28,9 @@ const at = (color: string, share: number) =>
   `color-mix(in srgb, ${color} calc(var(${LIT}) * ${Math.round(share * 100)}%), transparent)`;
 
 /** An element that is as bright as its light: a rounded box in the page's px. */
-type Face = { x: number; y: number; w: number; h: number; radius: number };
+type Face = { el: Element; x: number; y: number; w: number; h: number; radius: number };
+/** A backlight as it is by night: the box it is under, and its colours. */
+export type Behind = Face & { colors: readonly string[]; amount: number };
 
 /**
  * The halo as a list of shadows. `glare` is data-glare's: how strong, how far
@@ -75,6 +77,18 @@ export function haloOf(
   }
   const halo = (x: number, color: string) =>
     `${Math.round(0.3 * x * size)}px 0 ${size}px ${Math.round(size / 8)}px ${at(color, 0.8 * k * share)}`;
+  if (kind === "behind") {
+    // The page round it, as WebGPU lights it: 0.28 of the colour at the edge, 0.24 at
+    // 25 px and 0.14 at 55. (An edge blurred by σ = 40 px that lies 48 px further out.)
+    const round = (x: number, color: string) =>
+      `${24 * x}px 0 80px 48px ${at(color, 0.33 * share)}`;
+    const wide = [round(-lean, first), ...(two ? [round(lean, second)] : [])];
+    return [
+      ...(glare.length ? [halo(-lean, first)] : []),
+      ...(two && glare.length ? [halo(lean, second)] : []),
+      ...wide,
+    ].join(", ");
+  }
   return [
     ...(kind === "box" ? [`0 0 12px 1px ${at(between, k)}`] : []),
     halo(-lean, first),
@@ -91,11 +105,21 @@ export interface CssGlow {
    * and whether that is changing by itself (one is coming on, or going out).
    * `own`: the same as their neighbours see them (css-near.ts).
    */
-  lamps(): { lights: Light[]; own: OwnLight[]; changing: boolean; faces: Face[] };
+  lamps(): {
+    lights: Light[];
+    own: OwnLight[];
+    changing: boolean;
+    faces: (Face & { share: number })[];
+    behind: Behind[];
+  };
   /** Looks in the shadow roots of the page's web components too. */
   look(parts: Components): void;
   destroy(): void;
 }
+
+/** Whether an element is held on the screen, or something it is in. */
+const stays = (el: Element | null): boolean =>
+  !!el && (/fixed|sticky/.test(getComputedStyle(el).position) || stays(el.parentElement));
 
 /** As wantsMask in mask.ts, and the stylesheet's `:is(img, svg)`. */
 const isShape = (el: Lamp) => el.dataset.depthShape === "alpha" && /^(img|svg)$/i.test(el.tagName);
@@ -222,12 +246,13 @@ export function createCssGlow(root: Element, onChange: () => void = () => {}): C
     lamps() {
       const lights: Light[] = [];
       const own: OwnLight[] = [];
-      const faces: Face[] = [];
+      const faces: (Face & { share: number })[] = [];
+      const behind: Behind[] = [];
       let changing = false;
       for (const el of starts.keys()) {
         // (One under its element lights only what is around it: its halo.)
         const { light, backlight, lightHover, emission, depth, depthShape } = el.dataset;
-        if (light === undefined && backlight !== undefined) continue;
+        const under = light === undefined && backlight !== undefined;
         const box = parts?.boxOf(el as HTMLElement) ?? el;
         const r = box.getBoundingClientRect();
         if (!r.width || !r.height) continue;
@@ -237,6 +262,29 @@ export function createCssGlow(root: Element, onChange: () => void = () => {}): C
           .some((a) => a.playState === "running" && !(a as CSSAnimation).animationName);
         const amount = Number(getComputedStyle(el).getPropertyValue(LIT));
         if (!(amount > 0)) continue;
+        const place = {
+          el,
+          x: r.left + window.scrollX,
+          y: r.top + window.scrollY,
+          w: r.width,
+          h: r.height,
+          radius: Number.parseFloat(style.borderTopLeftRadius) || 0,
+        };
+        if (under) {
+          const colors = colorsIn(inStyle(backlight, style));
+          const own = [emission ?? "", style.backgroundColor].find((c) => parseColor(c));
+          // (Not one that is turned, or that stays while the page scrolls: that would leave
+          // its halo behind. Nor one whose colours move: its own halo has those.)
+          const straight = /^(none|matrix\([^,]+, 0, 0,.*)$/.test(style.transform);
+          const plain = depthShape === undefined && !el.dataset.lightColors;
+          if (plain && straight && style.rotate === "none" && !stays(el))
+            behind.push({
+              ...place,
+              amount,
+              colors: parseColor(colors[0]) ? colors : [own ?? "#fff"],
+            });
+          continue;
+        }
         const [first, second] = colorsIn(inStyle(light ?? lightHover ?? "", style));
         const said = parseColor(first) ?? parseColor(emission) ?? parseColor(style.backgroundColor);
         const end = parseColor(second);
@@ -245,13 +293,7 @@ export function createCssGlow(root: Element, onChange: () => void = () => {}): C
         // (A tenth: a face said in other words than its light, or mixed a little.)
         if (said && face && !shaped && !style.transform.includes("matrix"))
           if (said.every((v, i) => Math.abs(v - (face[i] ?? 0)) < 0.1))
-            faces.push({
-              x: r.left + window.scrollX,
-              y: r.top + window.scrollY,
-              w: r.width,
-              h: r.height,
-              radius: Number.parseFloat(style.borderTopLeftRadius) || 0,
-            });
+            faces.push({ ...place, share: Math.min(amount, 1) });
         // The light the engine makes of it, in the page's px.
         const { lightColors } = el.dataset;
         const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -271,11 +313,11 @@ export function createCssGlow(root: Element, onChange: () => void = () => {}): C
           ...(lightColors && !still && live?.saidIn(lightColors)),
         });
         own.push({ el, light: lightOver(0) });
-        // (Its pool is an ellipse here: one that takes in most of the box.
+        // (With colours that move its pool is an ellipse: one that takes in most of the box.
         // A shape shines from its middle, as with WebGPU.)
-        lights.push(lightOver(shaped ? 0 : 0.17));
+        lights.push(lightOver(shaped || !lightColors ? 0 : 0.17));
       }
-      return { lights, own, changing, faces };
+      return { lights, own, changing, faces, behind };
     },
     look(components) {
       parts = components;

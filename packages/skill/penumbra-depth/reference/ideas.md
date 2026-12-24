@@ -10,6 +10,7 @@ A `box-shadow` can make a card look raised. These need a light. Use **one** per 
 - A switch that is a switch: `<penumbra-light switch="#lamp">` with a checkbox on the page. The room answers, with no code.
 - A lamp over everything that is free, open or online, in a list: each item brings its own `<penumbra-light>` and the button that works it (`switch="button"` in a web component). Dark says taken without a word.
 - A sold-out card whose light goes out while the rest of the row stays lit.
+- By night, only what matters is lit: a backlight behind the open step of a form, a `data-light` on the one button in its light's own colour (its face stays as bright as by day), and the rest of the page goes dark round them.
 - Progress as sunrise: `setNight(1 - done)` while something long finishes.
 
 **Light as attention**

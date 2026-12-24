@@ -99,12 +99,65 @@ export function asDocument(html: string): string {
     : `<!doctype html><html><head><meta charset="utf-8"></head><body>${html}</body></html>`;
 }
 
+/** What draws the page itself, next to the software WebGPU (Chromium's --use-angle). */
+export type Angle = "vulkan" | "swiftshader";
+
+/** A canvas that WebGPU clears to white, and nothing else: is it in a screenshot? */
+async function drawsCanvas(angle: Angle): Promise<boolean> {
+  const browser = await chromium.launch(launchOptions(true, undefined, angle)).catch(() => null);
+  if (!browser) return false;
+  try {
+    const page = await browser.newPage({ viewport: { width: 16, height: 16 } });
+    await page.route("**", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: '<body style="margin:0;background:#000"><canvas width="16" height="16">',
+      }),
+    );
+    await page.goto(HTML_ORIGIN);
+    // (As text: this package has no types for WebGPU.)
+    const empty = await page.screenshot();
+    await page.evaluate(`(async () => {
+      const device = await (await navigator.gpu.requestAdapter()).requestDevice();
+      const context = document.querySelector("canvas").getContext("webgpu");
+      context.configure({ device, format: navigator.gpu.getPreferredCanvasFormat() });
+      const encoder = device.createCommandEncoder();
+      const view = context.getCurrentTexture().createView();
+      encoder.beginRenderPass({ colorAttachments: [
+        { view, loadOp: "clear", storeOp: "store", clearValue: [1, 1, 1, 1] }] }).end();
+      device.queue.submit([encoder.finish()]);
+      await device.queue.onSubmittedWorkDone();
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    })()`);
+    return !(await page.screenshot()).equals(empty);
+  } catch {
+    return false;
+  } finally {
+    await browser.close();
+  }
+}
+
+let angle: Promise<Angle> | undefined;
+/**
+ * Which of the two shows a WebGPU canvas here: that depends on the build of Chromium
+ * and on the machine. With the wrong one the scene runs, says "webgpu", and the
+ * picture is of the page without its light. Tried once, the first time it is needed.
+ */
+export const softwareAngle = (): Promise<Angle> => {
+  angle ??= drawsCanvas("vulkan").then((shows) => (shows ? "vulkan" : "swiftshader"));
+  return angle;
+};
+
 /**
  * Chromium switches for WebGPU: SwiftShader's software adapter if asked,
  * and an http page's origin treated as secure (WebGPU is https-only, and
  * a dev server on a LAN address is plain http).
  */
-export function launchOptions(software: boolean, url?: string): LaunchOptions {
+export function launchOptions(
+  software: boolean,
+  url?: string,
+  angle: Angle = "vulkan",
+): LaunchOptions {
   const args = ["--enable-unsafe-webgpu"];
   if (url?.startsWith("http:")) {
     args.push(`--unsafely-treat-insecure-origin-as-secure=${new URL(url).origin}`);
@@ -112,7 +165,7 @@ export function launchOptions(software: boolean, url?: string): LaunchOptions {
   if (software) {
     args.push(
       "--enable-features=Vulkan",
-      "--use-angle=vulkan",
+      `--use-angle=${angle}`,
       "--use-vulkan=swiftshader",
       "--use-webgpu-adapter=swiftshader",
     );
@@ -214,7 +267,10 @@ export async function renderPreview(input: PreviewInput): Promise<PreviewResult>
     throw new Error("url must be http(s); pass a local page's HTML as html instead.");
   }
   const dist = distDir();
-  const browser = await chromium.launch(launchOptions(input.software ?? false, input.url));
+  const software = input.software ?? false;
+  const browser = await chromium.launch(
+    launchOptions(software, input.url, software ? await softwareAngle() : undefined),
+  );
   try {
     const context = await browser.newContext({
       viewport: { width: input.width ?? 1280, height: input.height ?? 800 },

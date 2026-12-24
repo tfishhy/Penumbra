@@ -126,7 +126,7 @@ In a project with design tokens, or more than a page or two, keep them in the st
 | Overlays over content: modal, popover, toolbar | `frosted`; `glass` for a clear pane. A tinted background gives coloured shadows. |
 | Live indicators, a glowing call to action | `emissive` (glows in its background colour, or `data-emission="#7c5cff"`, and tints its neighbours) |
 | An element that *is* a lamp (a status light, a screen) | `data-light` (lights its neighbours and casts their shadows away from it; bare on a `<video>`, `<img>` or `<canvas>`, it shines in what it shows) |
-| A floating element with a glow under it (an underglow, an eclipse halo) | `data-backlight` (a colour; best on dark pages) |
+| A floating element with a glow under it (an underglow, an eclipse halo) | `data-backlight` (a colour; strongest by night, on light pages too) |
 | Fabric; holographic badges; wax, jade | `velvet`; `iridescent`; `translucent` |
 
 Glass and frosted panels with a tint: the engine keeps text contrast as the CSS gives it, so make sure the label passes AA on the tinted background itself.
@@ -151,7 +151,7 @@ Start with **no `lights`**: the theme's sun (upper left) and sky fit almost ever
 - Live colour, for one thing on a page: `data-light data-light-colors="rainbow 16"` on a card, a button or a word (with a `data-glare`), `colors: "#ff4fa8, #7a5cff"` and `colorsPeriod: 24` on a light, or the preset `aurora` for a gradient behind everything. Two or three neighbouring hues look like light; the whole rainbow like a toy. Ten seconds a round at least, 20 to 30 behind text.
 - An entrance: `startUp: "bulb"` for a lamp, `"neon"` for a sign, `"fade"` for the rest, with `delay` to stagger two or three. Further down the page add `when: "view"`, so it happens when someone gets there. Once per light; not on a screen people open all day.
 - A stage or spotlight moment: `spot` with `target: "cursor"`.
-- A dim, moody screen: `night: 0.7` with lamps placed where the light should be.
+- A dim, moody screen: `night: 0.7` with lamps placed where the light should be. A lamp's `color` colours all it reaches, words too. What must be read away from the lamps needs some sky (`{ type: "ambient", strength: 0.2 }`), or a light of its own.
 - A lamp or sign that should look switched on: `glare: 0.6` (white at its core, its colour around it); on an element, `data-light data-glare="0.6 80 3"`. Keep text out of the core.
 - Two brand colours in one light: `color` and `colorEnd` on a `tube` or `beam`. One such light on a page; keep the second a neighbour of the first on the colour wheel, or it passes through grey.
 - Warmth: `temperature: 2700` on a lamp; a time of day: `sunAt("18:30")`.

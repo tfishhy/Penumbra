@@ -106,6 +106,31 @@ describe("penumbra-light check, directions and move", () => {
     expect(check("out.html")).toEqual([]);
   });
 
+  it("follows @import, @use and short names from the project's folder", () => {
+    dir = mkdtempSync(join(tmpdir(), "penumbra-cli-"));
+    mkdirSync(join(dir, "src", "styles"), { recursive: true });
+    mkdirSync(join(dir, "src", "ui"));
+    const shadow = ".card { box-shadow: 0 4px 12px #0003 }";
+    writeFileSync(join(dir, "src", "styles", "all.scss"), '@use "cards";\n@import "./all.scss";');
+    writeFileSync(join(dir, "src", "styles", "_cards.scss"), shadow);
+    const card = '<div class="card" data-depth="8"></div>';
+    writeFileSync(
+      join(dir, "src", "ui", "A.vue"),
+      `<script>\nimport "@/styles/all.scss";\n</script>\n<template>${card}</template>`,
+    );
+    writeFileSync(join(dir, "b.html"), `<style>@import "src/styles/all.scss";</style>\n${card}`);
+    writeFileSync(join(dir, "c.html"), `<style>@import "src/styles/none.css";</style>\n${card}`);
+    const r = spawnSync(process.execPath, [bin, "check", ".", "--json"], {
+      cwd: dir,
+      encoding: "utf8",
+    });
+    expect(r.stderr).toBe("");
+    const found = JSON.parse(r.stdout).map((f: { file: string; line: number; rule: string }) =>
+      [f.file, f.line, f.rule].join(" "),
+    );
+    expect(found.sort()).toEqual(["b.html 2 class-shadow", "src/ui/A.vue 4 class-shadow"]);
+  });
+
   it("lists the controls, and prints one", () => {
     dir = mkdtempSync(join(tmpdir(), "penumbra-cli-"));
     expect(exec(["control"]).stdout).toContain("switch");

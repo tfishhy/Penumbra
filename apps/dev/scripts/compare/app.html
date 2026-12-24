@@ -1,0 +1,10 @@
+<style>*{box-sizing:border-box}body{margin:0;height:1800px;background:var(--page);color:var(--ink);font:14px system-ui}header{position:sticky;top:0;height:64px;background:var(--card);z-index:5;padding:20px}
+.d{position:absolute;width:200px;height:110px;border-radius:14px;background:var(--card);padding:14px}ul{position:absolute;left:560px;top:420px;width:300px;height:260px;overflow:auto;margin:0;padding:0;background:var(--field)}li{list-style:none;height:80px;margin:14px;background:var(--card);border-radius:10px;padding:10px}dialog{color:var(--ink);background:var(--card);border:0;border-radius:16px;width:320px;height:170px}</style>
+<header data-depth=16>Sticky header</header>
+<div class=d data-depth=10 data-backlight="#ff4fa0" style="left:60px;top:200px">backlit under header</div>
+<div class=d data-depth=10 data-material=emissive style="left:330px;top:210px;background:#ff7a3d">emissive</div>
+<div class=d data-depth=10 data-light="#4fd0ff" style="left:620px;top:190px;background:#4fd0ff">light</div>
+<div class=d data-depth=10 data-backlight="#40e0a0 #7a5cff" style="left:80px;top:460px">two colours</div>
+<div class=d data-depth=10 style="left:320px;top:470px">plain</div>
+<ul data-depth=6><li data-depth=6>one</li><li data-depth=6 data-backlight="#ff4fa0">two</li><li data-depth=6>three</li><li data-depth=6 data-backlight="#7a5cff">four</li><li data-depth=6>five</li></ul>
+<dialog data-depth=40>A dialog over it</dialog>

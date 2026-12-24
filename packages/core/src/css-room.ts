@@ -1,0 +1,124 @@
+// A night room in the colour of its lamps, without WebGPU: loaded (with css-covers.ts) with the first
+// coloured light by night over a page that isn't dark.
+//
+// The plain night (nightLayer in css-renderer.ts) is a dark sheet with holes: it can
+// say how much light there is, and not in which colour. Under a warm lamp a white page
+// was grey, and with WebGPU it is golden. There the page is multiplied by the room's
+// light, in each channel c
+//
+//   room = (1 − n) + n · (1 − (1 − f) · e^(−G·Σ Eᵢcᵢ)) = 1 − n(1 − f) · Π e^(−G·Eᵢcᵢ),
+//
+// n the night, f its floor, Eᵢ what a lamp gives there (nightRoom in night.wgsl). And
+// 1 − room, a product, is what `screen` makes of layers:
+//
+//   screen(a, b) = 1 − (1 − a)(1 − b).
+//
+// So the room is a colour, 1 − n(1 − f), with one gradient for each lamp screened over
+// it, of 1 − e^(−G·Eᵢcᵢ), and all of it is multiplied with the page: what the shader
+// does, exactly. A dark page keeps the plain night: there the lamps' colour is light
+// that is added, and two blended layers are more work than one.
+
+import type { FixedFrame, PoolShape } from "./css-renderer.ts";
+import type { Light } from "./light.ts";
+import { parseColor } from "./material.ts";
+
+/** What this needs of css-renderer.ts, handed over: importing it back would cut that chunk in two. */
+interface Tools {
+  /** NIGHT_GAIN and NIGHT_SKY of the shaders, and how dark it gets. */
+  gain: number;
+  sky: number;
+  dark: number;
+  paintLayers(layers: readonly string[]): string;
+  fixedPart(selector: string, frame: FixedFrame, declarations: string): string;
+}
+
+/** Of the light that a night leaves everywhere, how much has no colour (NIGHT_FLOOR in night.wgsl). */
+const FLOOR = 0.03;
+/** WARM_FADE in shadows.wgsl: a warm lamp's light goes red as it gets less. */
+const WARM = [1, 0.6, 0.25];
+
+/** The eye by night (nightVision in night.wgsl): what is dark goes grey, and a little blue. */
+const VISION = 0.45;
+const BLUE = [0.87, 1, 1.33];
+const LUMA = [0.2126, 0.7152, 0.0722];
+
+const byte = (v: number) => Math.round(v * 2550) / 10;
+
+/** Of three channels at once: a colour at an alpha, which screened comes to `light`. */
+export function lightOf(light: readonly number[]): string {
+  const most = Math.max(...light, 0);
+  if (most < 0.0005) return "rgb(0 0 0 / 0)";
+  return `rgb(${light.map((v) => byte(v / most)).join(" ")} / ${Math.round(most * 1000) / 1000})`;
+}
+
+/** The light that no lamp's place decides: the sky's and a moon's, and what the lamps give the room. */
+export function roomFloor(
+  { gain, sky, dark }: Pick<Tools, "gain" | "sky" | "dark">,
+  lights: readonly Light[],
+  night: number,
+): number[] {
+  const fill = [0, 0, 0];
+  const lamps = [0, 0, 0];
+  let all = 0;
+  for (const l of lights) {
+    const c = parseColor(l.color) ?? [1, 1, 1];
+    const even = l.type === "ambient" ? l.strength * sky : l.type === "directional" && l.intensity;
+    if (even === false) {
+      all += l.intensity;
+      c.forEach((v, i) => {
+        lamps[i] = (lamps[i] ?? 0) + v * l.intensity;
+      });
+    } else
+      c.forEach((v, i) => {
+        fill[i] = (fill[i] ?? 0) + v * even;
+      });
+  }
+  // The rest of what a night leaves is the lamps' light off the walls (litBounce there).
+  const room = fill.map((f, i) => {
+    const left = FLOOR + (1 - dark - FLOOR) * (all > 0 ? (lamps[i] ?? 0) / all : 1);
+    return 1 - night * (1 - left) * Math.exp(-gain * f);
+  });
+  // (Less where the sky or a moon fills it: a quarter of the day's light has its colour.)
+  const seen = room.reduce((sum, v, i) => sum + v * (LUMA[i] ?? 0), 0);
+  const t = Math.min(Math.max((seen - 0.05) / 0.2, 0), 1);
+  // (The floor of a night without a moon is above that 0.05, as it has the walls' light in it.)
+  const dim = seen <= 1 - dark + 0.01 ? 1 : 1 - t * t * (3 - 2 * t);
+  const s = night * VISION * dim;
+  return room.map((v, i) => v * (1 - s) + seen * (BLUE[i] ?? 1) * s);
+}
+
+/** The night's rule, as nightLayer's. */
+export function roomLayer(
+  tools: Tools,
+  lights: readonly Light[],
+  night: number,
+  shapes: { page: readonly PoolShape[]; fixed: readonly PoolShape[] },
+  frame: FixedFrame,
+  /** The mask with what shines cut out. */
+  mask: string,
+): string {
+  const n = Math.min(night, 1);
+  const pools = (all: readonly PoolShape[]) =>
+    all.map(({ make, color, intensity, warmth }) =>
+      make((e) =>
+        lightOf(
+          color.map((c, i) => {
+            const warm = (WARM[i] ?? 1) ** (warmth * (1 - Math.min(e, 1)));
+            return 1 - Math.exp(-tools.gain * intensity * e * c * warm);
+          }),
+        ),
+      ),
+    );
+  const screened = " background-blend-mode: screen;";
+  const fixed = pools(shapes.fixed);
+  const base = roomFloor(tools, lights, n).map(byte).join(" ");
+  return `:where(html)::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2147483647; mix-blend-mode: multiply;${tools.paintLayers(pools(shapes.page))} background-color: rgb(${base});${screened}${mask} }${
+    fixed.length
+      ? tools.fixedPart(
+          '[data-penumbra-layer="night"]',
+          frame,
+          `${tools.paintLayers(fixed)}${screened} mix-blend-mode: screen;`,
+        )
+      : ""
+  }`;
+}

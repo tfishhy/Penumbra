@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { glowEdges, materialEdge, nearShadow, type OwnLight } from "./css-near.ts";
-import { edgeLight, type LampBox, lampShadow, landing } from "./css-renderer.ts";
+import { edgeLight, type LampBox, lampShadow, landing, loadBeams } from "./css-renderer.ts";
 import { DEFAULT_AREA_LIGHT, type Light } from "./light.ts";
 
+beforeAll(loadBeams);
 const TOOLS = { lampShadow, landing };
 const card = (cx: number, cy = 100): LampBox => ({
   cx,

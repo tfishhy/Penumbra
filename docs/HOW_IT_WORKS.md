@@ -650,6 +650,22 @@ On a dark page a layer adds light, and "nothing" is black: `1 − (1 − p)(1 �
 
 **A list under a scale.** `getBoundingClientRect()` is in px of the screen, `clientWidth` in the element's own. Their ratio, `width / offsetWidth`, is how much `zoom` and all the `scale()`s around it enlarge it. As `offsetWidth` is a whole number, the ratio is only used where it differs from the zoom by more than that rounding.
 
+## A night in colour, without WebGPU (Phase 107)
+
+**Adding light with `screen`.** By night the page is multiplied by the light in the room. In each channel that is `1 − (1 − f) · e^(−2 ΣE·c)`: `f` is what a night leaves, `E` a lamp's light at that point, `c` its colour in that channel. The exponential of a sum is a product of exponentials, and `screen(a, b) = 1 − (1 − a)(1 − b)` is a product as well. So each lamp is one gradient of `1 − e^(−2 E·c)`, all of them are screened over the colour `f`, and the result is multiplied with the page. That isn't close to the shader, it is the same formula.
+
+**A tube is not a point.** Each point of the page is lit by the part of a tube that is nearest to it, so points at the same distance form a capsule. CSS has circles and ellipses only, and an ellipse as long as the tube is bright just in its middle. The light is worked out on a grid of some 256 cells instead, `falloff(distance to the segment)`, and drawn once as a small picture that the browser stretches.
+
+**A shadow over a layer that adds light.** The shadow `s` is on the card `c`, and the night's light `a` lies over both: `c(1 − s) + a`. What it should be is `(c + a)(1 − s)`. Cutting `a` out of the layer is exact, but paints the layer anew. For the cursor's light, which moves all the time, a second shadow lies on top instead. With `a ≈ c` it has to take `s / (2 − s)`.
+
+## Lamps by night (Phase 108)
+
+**How much a pool throws back.** The bright patch under a lamp is a dim light itself, and lights the rest of the room. How much depends on how large it is: light that spreads from a height `h` lands on an area that grows with `h²`. So its share is `h² / (h² + 30²)`: 0.98 for a lamp 200 px up, 0.04 for a backlight 6 px over the page, which had a spot of its own in the middle of the card above it.
+
+**A light under a card** is a few px over the page. By the inverse square law it is gone after a few px, and that holds for a bare lamp. Here the light bounces between the card and the page until it is out at the edge, so it comes from all of the gap. It is reckoned from 30 px up, within the same reach as by day.
+
+**What shines isn't lit.** A surface shows the light that falls on it times its colour. A lamp's own face shows its own light, whatever the room does. By night an element with `data-light` in the colour of its face is left as it is.
+
 ## Light at once (Phase 98)
 
 **A shadow in proportion.** A sun at elevation `ε` moves the shadow of a card `z` px up by `z · cot ε`, and blurs it by `σ = z · softness`. Both are `z` times a constant, and the constant is known before there is a page. So one CSS rule serves every card, `box-shadow: calc(z · 0.84px) calc(z · 0.84px) calc(z · 1.2px)`, with `z` from the markup: `attr(data-depth type(<number>))`. (1.2 for a softness of 0.6: a CSS blur is two sigmas.) That is all of `firstLight()`: no script, so it is there with the first paint.

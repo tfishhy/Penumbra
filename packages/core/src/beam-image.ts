@@ -8,8 +8,18 @@ import { BEAM_KIND, BEAM_SOFT, beamField, beamShape } from "./beam.ts";
 
 export { beamPoint, beamReach } from "./beam.ts";
 
-import { aimOf, type BeamLight, falloff, type SpotLight, spotReach } from "./light.ts";
-import { lampPool } from "./shadow.ts";
+import type { LampView, PoolShape } from "./css-renderer.ts";
+import {
+  aimOf,
+  type BeamLight,
+  falloff,
+  type Light,
+  type LightShape,
+  type SpotLight,
+  spotReach,
+} from "./light.ts";
+import { tubeShape } from "./long-lights.ts";
+import { lampPool, lightPoint } from "./shadow.ts";
 
 /** At most this many cells along the longer side, and no finer than MIN_CELL px. */
 const CELLS = 256;
@@ -67,14 +77,18 @@ export function beamGrid(light: BeamLight): BeamGrid {
 }
 
 const NOTHING = "linear-gradient(transparent, transparent)";
+/** Eight lights, each in the night, the tint and the pool, and as it was a moment ago. */
+const KEPT = 64;
 /** Remembers the last few results by key. */
 function remember<T>(cache: Map<string, T>, key: string, make: () => T): T {
   let value = cache.get(key);
   if (value === undefined) {
-    if (cache.size >= 24) cache.clear();
     value = make();
-    cache.set(key, value);
-  }
+  } else cache.delete(key);
+  // (The oldest goes, not all of them: with more lights than fit, each paint would
+  // draw every one anew. What is used again counts as new.)
+  cache.set(key, value);
+  if (cache.size > KEPT) cache.delete(cache.keys().next().value as string);
   return value;
 }
 const grids = new Map<string, BeamGrid>();
@@ -83,7 +97,7 @@ const images = new Map<string, string>();
 /**
  * The beam as a layer for the `background` or `mask` shorthand, its light at
  * (x, y) of the element: `paint` gives the colour, as "rgb(r g b / a)", for
- * each share of the light. One colour; only its alpha may change.
+ * each share of the light.
  */
 export function beamImage(
   light: BeamLight,
@@ -195,6 +209,81 @@ export function spotImage(
   );
 }
 
+/**
+ * The light of a tube or a panel on a grid around it: each point has it from the
+ * point of the shape that is nearest (lightPoint), as in the shader. A gradient can
+ * only be an ellipse, brightest in its middle: a long tube lit the page there, and
+ * hardly at its ends. `night` as for any lamp's pool (poolShapes in css-renderer.ts).
+ */
+export function longGrid(
+  { along: [ax, ay], halfWidth }: LightShape,
+  { height, radius }: { height: number; radius: number },
+  night: number,
+  /** Of a tube in two colours: the share of its first (−1) or its second (1). */
+  half = 0,
+): BeamGrid {
+  const shape = { c: [0, 0], along: [ax, ay], halfWidth } as const;
+  const len = Math.hypot(ax, ay) || 1;
+  const reach = radius > 0 ? radius : 4 * Math.max(height, 1);
+  const w = Math.abs(ax) + (halfWidth * Math.abs(ay)) / len + reach;
+  const h = Math.abs(ay) + (halfWidth * Math.abs(ax)) / len + reach;
+  const cell = Math.max((2 * Math.max(w, h)) / CELLS, MIN_CELL);
+  const cols = Math.max(Math.ceil((2 * w) / cell), 1);
+  const rows = Math.max(Math.ceil((2 * h) / cell), 1);
+  const values = new Float32Array(cols * rows);
+  for (let i = 0; i < cols * rows; i++) {
+    const x = (((i % cols) + 0.5) / cols) * 2 * w - w;
+    const y = ((Math.floor(i / cols) + 0.5) / rows) * 2 * h - h;
+    const [qx, qy] = lightPoint(shape, [x, y]);
+    const d = Math.hypot(x - qx, y - qy);
+    const pool = lampPool(d, height);
+    // From one end to the other, as the colours run into each other.
+    const along = Math.min(Math.max((x * ax + y * ay) / (len * len), -1), 1);
+    const t = (1 + half * along) / 2;
+    const share = half ? t * t * (3 - 2 * t) : 1;
+    values[i] =
+      share *
+      (radius > 0
+        ? falloff(d, radius) * (1 - night * (1 - pool))
+        : // (It has no end: from three quarters of the way on it fades out.)
+          pool * Math.min(Math.max(4 - (4 * d) / reach, 0), 1));
+  }
+  return { x: -w, y: -h, width: 2 * w, height: 2 * h, cols, rows, values };
+}
+
+/**
+ * A tube's or a panel's light, as beamImage, in a layer whose corner is at `view`.
+ * `of`: the tube in two colours that it is a half of. Each half is the light of all of
+ * the tube, less and less towards the other end: added, they are one tube's.
+ */
+export function longImage(
+  light: { height: number; radius: number },
+  own: LightShape,
+  of: Light | undefined,
+  night: number,
+  view: { scrollX: number; scrollY: number },
+  paint: (e: number) => string,
+): string {
+  const whole = of?.type === "tube" ? tubeShape(of) : null;
+  const shape = whole ?? own;
+  const [dx, dy] = [own.c[0] - shape.c[0], own.c[1] - shape.c[1]];
+  const half = whole ? Math.sign(dx * shape.along[0] + dy * shape.along[1]) : 0;
+  // (In steps: a night that falls, or a light that comes on, would draw it anew at each
+  // frame. A step is two of 255 at most.)
+  const n = Math.round(night * 16) / 16;
+  const key = `long ${[...shape.along, shape.halfWidth].map(Math.round)} ${light.height} ${light.radius} ${n} ${half}`;
+  const step = (e: number) =>
+    (paint(e).match(/[\d.]+/g) ?? []).map((v, i) => Math.round(Number(v) * (i < 3 ? 0.25 : 64)));
+  return imageOf(
+    key,
+    () => longGrid(shape, light, n, half),
+    shape.c[0] - view.scrollX,
+    shape.c[1] - view.scrollY,
+    paint,
+    `${step(0.5)} ${step(1)}`,
+  );
+}
+
 /** A grid as a layer, remembered by what it is of. */
 function imageOf(
   key: string,
@@ -202,9 +291,10 @@ function imageOf(
   x: number,
   y: number,
   paint: (e: number) => string,
+  colours = `${paint(0.5)}${paint(1)}`,
 ): string {
   const grid = remember(grids, key, make);
-  const url = remember(images, `${key}${paint(0.5)}${paint(1)}`, () => draw(grid, paint));
+  const url = remember(images, `${key}|${colours}`, () => draw(grid, paint));
   if (!url) return NOTHING;
   const px = (v: number) => `${Math.round(v * 100) / 100}px`;
   return `url("${url}") ${px(x + grid.x)} ${px(y + grid.y)} / ${px(grid.width)} ${px(grid.height)} no-repeat`;
@@ -217,9 +307,10 @@ function draw({ cols, rows, values }: BeamGrid, paint: (e: number) => string): s
   canvas.height = rows;
   const ctx = canvas.getContext?.("2d");
   if (!ctx) return "";
-  const parse = (e: number) => (paint(e).match(/[\d.]+/g) ?? []).map(Number);
-  const [r = 0, g = 0, b = 0] = parse(1);
-  const alpha = Array.from({ length: 65 }, (_, i) => (parse(i / 64)[3] ?? 1) * 255);
+  const paints = Array.from({ length: 65 }, (_, i) =>
+    (paint(i / 64).match(/[\d.]+/g) ?? []).map(Number),
+  );
+  const alpha = paints.map((p) => (p[3] ?? 1) * 255);
   const image = ctx.createImageData(cols, rows);
   values.forEach((v, i) => {
     const at = v * 64;
@@ -229,8 +320,44 @@ function draw({ cols, rows, values }: BeamGrid, paint: (e: number) => string): s
     // rounding is spread over neighbouring cells instead (as dither() does).
     const [cx, cy] = [i % cols, Math.floor(i / cols)];
     const noise = (52.9829189 * ((cx * 0.06711056 + cy * 0.00583715) % 1)) % 1;
+    const [r = 0, g = 0, b = 0] = paints[Math.min(low + 1, 64)] ?? [];
     image.data.set([r, g, b, v >= 1 ? (alpha[64] ?? 0) : Math.floor(a + noise)], 4 * i);
   });
   ctx.putImageData(image, 0, 0);
   return canvas.toDataURL();
+}
+
+/** What shadeLayer needs of css-renderer.ts, handed over: importing it back would cut that chunk in two. */
+interface ShadeTools {
+  poolShapes(lights: readonly Light[], view: LampView, pointer: null): PoolShape[];
+  cutPools(pools: readonly string[]): string;
+}
+const thousandths = (v: number) => Math.round(v * 1000) / 1000;
+
+/** What a shadow leaves of a black page at least (SHADOW_FLOOR in shadow-pass.ts). */
+const DARK_KEEPS = 0.7;
+
+/**
+ * The shade beside a spotlight or a beam on a dark page, where poolLayer only
+ * adds light: as on a light one, but no darker than any shadow gets there, for
+ * the sake of light text. Night has a dark of its own. Empty without one.
+ */
+export function shadeLayer(
+  { poolShapes, cutPools }: ShadeTools,
+  lights: readonly Light[],
+  night: number,
+  view: LampView,
+  dark: number,
+): string {
+  const day = 1 - Math.min(Math.max(night, 0), 1);
+  if (!(dark > 0) || !(day > 0)) return "";
+  const cuts = poolShapes(lights, view, null).flatMap((p) => p.cut ?? []);
+  if (!cuts.length) return "";
+  const weigh = (l: Light) =>
+    l.type === "ambient" ? 0 : 1 / (1 - Math.min(Math.max(l.strength, 0), 0.95)) - 1;
+  const all = 1 + lights.reduce((sum, l) => sum + weigh(l), 0);
+  const share = cuts.reduce((sum, c) => sum + weigh(c.light), 0) / all;
+  const a = thousandths(Math.min(share, 1 - DARK_KEEPS) * day * Math.min(dark, 1));
+  const lit = cuts.map((c) => c.make((e) => `rgb(0 0 0 / ${thousandths(e)})`));
+  return `[data-penumbra-layer="shade"] { position: fixed; inset: 0; pointer-events: none; z-index: 2147483646; background: rgb(0 0 0 / ${a});${cutPools(lit)} }`;
 }

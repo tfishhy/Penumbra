@@ -1,5 +1,5 @@
 import { createDocumentAnchor } from "./anchor.ts";
-import type { EdgeGlow, Glowing, OwnLight } from "./css-near.ts";
+import type { EdgeGlow, Glowing } from "./css-near.ts";
 import type { Shine } from "./css-texture.ts";
 import { hasComponents } from "./has-components.ts";
 import {
@@ -12,7 +12,6 @@ import {
   falloff,
   type Light,
   type LightShape,
-  MAX_SHADOW_SCALE,
   type OverheadLight,
   type PointLight,
   type SpotLight,
@@ -211,7 +210,12 @@ export function cssShadow(
 // and until then a beam isn't drawn.
 let beams: typeof import("./beam-image.ts") | null = null;
 export const loadBeams = async (): Promise<void> => {
-  beams = await import("./beam-image.ts");
+  [beams] = await Promise.all([import("./beam-image.ts"), loadLong()]);
+};
+/** The shadows of what is long, or as wide as an element that glows. */
+let long: typeof import("./stretched.ts") | null = null;
+const loadLong = async () => {
+  long = await import("./stretched.ts");
 };
 
 /** Colours that move by themselves (css-live.ts), loaded with the first light that has them. */
@@ -272,6 +276,8 @@ export interface LampView {
   margin?: number;
   /** How far it is night, 0..1 (lampShadow). */
   night?: number;
+  /** The elements that are lights: what else lights the room by night. */
+  more?: readonly Light[] | undefined;
 }
 
 /**
@@ -434,16 +440,15 @@ export function lampShadow(
   const shows = (box.rim ?? MATERIALS.gloss.rim) / MATERIALS.gloss.rim;
   for (const l of lights) {
     if (!isLamp(l)) continue;
-    const extended = stretchedLayers(l, box, view);
+    const extended = stretchedLayers(l, box, view, (day) =>
+      nightShadow(day, l, box, lights, pointer, view),
+    );
     if (extended) {
       const rgb = shadowRgb(l.shadowColor, box.tint);
-      // (Its layers lie over each other: as much darker as the first of them.)
-      const most = extended.layers[0]?.alpha ?? 0;
-      const dark = most > 0 ? nightShadow(most, l, box, lights, pointer, view) / most : 1;
       let mx = 0;
       let my = 0;
       for (const layer of extended.layers) {
-        const a = round(Math.min(layer.alpha * dark, 0.999) * 100) / 100;
+        const a = round(layer.alpha * 100) / 100;
         mx += layer.dx / extended.layers.length;
         my += layer.dy / extended.layers.length;
         if (a <= 0 || cutIn) continue;
@@ -453,9 +458,9 @@ export function lampShadow(
       }
       // (A hole: one for them all. Each inset would darken what the others light.)
       const [first] = extended.layers;
-      if (cutIn && first && first.alpha >= 0.005)
+      if (cutIn && first && extended.alpha >= 0.005)
         layers.push(
-          `inset ${round(mx)}px ${round(my)}px ${round(first.sigma * BLUR_PER_SIGMA)}px ${round(-first.spread)}px rgb(${rgb} / ${round(Math.min(first.alpha * dark, 0.999) * 100) / 100})`,
+          `inset ${round(mx)}px ${round(my)}px ${round(first.sigma * BLUR_PER_SIGMA)}px ${round(-first.spread)}px rgb(${rgb} / ${round(Math.min(extended.alpha, 0.999) * 100) / 100})`,
         );
       const side = cutIn ? -1 : 1;
       const edge = edgeLight(side * mx, side * my, shows * l.strength * extended.reach, l.color);
@@ -519,7 +524,7 @@ export function lampShadow(
  *   1 − room(E − e) / room(E),   room(E) = floor + (1 − floor)(1 − e^(−2E)),
  * E all the light at the element, e this lamp's, and the floor what our night leaves.
  */
-function nightShadow(
+export function nightShadow(
   day: number,
   of: Light,
   { cx, cy, opacity }: LampBox,
@@ -530,7 +535,7 @@ function nightShadow(
   const night = Math.min(view?.night ?? 0, 1);
   if (!(night > 0)) return day;
   let [all, own] = [0, 0];
-  for (const l of lights) {
+  for (const l of [...lights, ...(view?.more ?? [])]) {
     let e = l.type === "ambient" ? l.strength * NIGHT_SKY : l.intensity;
     if (isLamp(l)) {
       e *= landing(l, cx, cy, pointer, view);
@@ -585,174 +590,6 @@ export function turnOf(style: Pick<CSSStyleDeclaration, "transform" | "rotate">)
   return Math.abs(turn) < 0.002 ? 0 : turn;
 }
 
-/** One box-shadow layer, relative to the element: offset, blur σ, spread, opacity share. */
-export interface ShadowLayer {
-  dx: number;
-  dy: number;
-  sigma: number;
-  spread: number;
-  alpha: number;
-}
-
-/** Layers in a stretched shadow, at most (each is one more box-shadow). */
-const STRETCH_LAYERS = 6;
-/** Layers in a stretched shadow off a corner (roadmap 25.3), at most. */
-const STRETCH_CORNER_LAYERS = 10;
-
-/**
- * The shadow of an element under a light with extent (a tube, a panel, an
- * overhead or edge bar) as the GPU draws it (roadmap 16.4). There each
- * receiver point p is lit from the point of the shape nearest to it
- * (lightPoint), which clamps p to the shape *per axis* of the shape's frame
- * (u along it, v across). Whether p is shadowed (the ray to that point
- * crosses the element's top) is then a separate test per axis, so the
- * shadow is the element's extent mapped axis by axis by
- *   f(x) = x                       over the shape (|x| ≤ H: lit from straight above),
- *   f(x) = ±(H + (|x| − H)·s)      beyond its edge (scaled by s about it),
- * s = (h − z_r)/(h − z), H the shape's half extent on that axis (0 across a
- * tube). Beside a tube that stretches a shadow away from it and not along
- * it; off a panel's corner it is a point light at the corner; an element
- * straddling a panel's edge stretches only past the edge.
- * Since f(x) − x never decreases, the mapped interval [f(a), f(b)] is the
- * box's [a, b] shifted by every t in [f(a) − a, f(b) − b]: the shadow is
- * the box translated over a rectangle of offsets. CSS spread is the same on
- * all sides, so it covers that rectangle's shorter side (half its length
- * all round, then the box centred on the rectangle), and the rest is a few
- * copies of the box tiled along the longer side, end to end, each at the
- * full darkness (see "Tiling" below). For a shape turned off the screen's axes the offsets are
- * taken along its own axes, an approximation. Null when the light can't
- * cast one here.
- */
-export function stretchedShadow(
-  shape: LightShape,
-  height: number,
-  size: number,
-  box: { cx: number; cy: number; halfW: number; halfH: number },
-  z: number,
-  receiverZ: number,
-  alpha: number,
-  tile = true,
-): ShadowLayer[] | null {
-  if (height <= z || z <= receiverZ) return null;
-  const [ax, ay] = shape.along;
-  const len = Math.hypot(ax, ay);
-  const ux = len > 0 ? ax / len : 1;
-  const uy = len > 0 ? ay / len : 0;
-  const [vx, vy] = [-uy, ux];
-  const denom = Math.max(height - z, height / MAX_SHADOW_SCALE);
-  const s = (height - receiverZ) / denom;
-  const sigma = Math.max((size * (z - receiverZ)) / denom, 0.5);
-  const map = (x: number, half: number) =>
-    Math.abs(x) <= half ? x : Math.sign(x) * (half + (Math.abs(x) - half) * s);
-  // The offsets on one axis: [f(a) − a, f(b) − b] for the box's extent there.
-  const offsets = (c: number, e: number, half: number) =>
-    [map(c - e, half) - (c - e), map(c + e, half) - (c + e)] as const;
-  const rx = box.cx - shape.c[0];
-  const ry = box.cy - shape.c[1];
-  const [u0, u1] = offsets(
-    rx * ux + ry * uy,
-    Math.abs(box.halfW * ux) + Math.abs(box.halfH * uy),
-    len,
-  );
-  const [v0, v1] = offsets(
-    rx * vx + ry * vy,
-    Math.abs(box.halfW * vx) + Math.abs(box.halfH * vy),
-    shape.halfWidth,
-  );
-  // The offsets' rectangle: centre, and its two sides along a and b.
-  const mu = (u0 + u1) / 2;
-  const mv = (v0 + v1) / 2;
-  const [dx, dy] = [ux * mu + vx * mv, uy * mu + vy * mv];
-  let a1 = [ux, uy] as const;
-  let a2 = [vx, vy] as const;
-  let l1 = u1 - u0;
-  let l2 = v1 - v0;
-  if (Math.abs(ux) > 0.999 || Math.abs(uy) > 0.999) {
-    // On the screen's axes: x and y (a unit along ±x or ±y keeps its length).
-    a1 = [1, 0];
-    a2 = [0, 1];
-    [l1, l2] = Math.abs(ux) > 0.999 ? [u1 - u0, v1 - v0] : [v1 - v0, u1 - u0];
-  }
-  const spread = Math.min(l1, l2) / 2;
-  const [n, rest, width] =
-    l1 >= l2
-      ? [a1, l1 - l2, 2 * (Math.abs(box.halfW * a1[0]) + Math.abs(box.halfH * a1[1])) + l2]
-      : [a2, l2 - l1, 2 * (Math.abs(box.halfW * a2[0]) + Math.abs(box.halfH * a2[1])) + l1];
-  // The offsets' two ends; the far one is farther from the element.
-  const ends = [-rest / 2, rest / 2].map((t) => [dx + n[0] * t, dy + n[1] * t] as const);
-  const [near, far] =
-    Math.hypot(...(ends[0] ?? [0, 0])) > Math.hypot(...(ends[1] ?? [0, 0]))
-      ? [ends[1], ends[0]]
-      : [ends[0], ends[1]];
-  const [fx, fy] = far ?? [0, 0];
-  const [nx0, ny0] = near ?? [0, 0];
-  const sweep = Math.hypot(nx0 - fx, ny0 - fy);
-  const [tx, ty] = sweep > 0 ? [(nx0 - fx) / sweep, (ny0 - fy) / sweep] : [0, 0];
-  const a = Math.min(alpha, 0.999);
-  const layers: ShadowLayer[] = [];
-  // Tiling (roadmap 24.2), for the common case: an element beside a tube or
-  // past a panel's edge, whose shadow runs straight away from it with no
-  // spread. The union of the box swept over `rest` must be one even
-  // darkness α, as on the GPU. Overlapping layers that share α can't give
-  // that: a point near the shadow's far end is under fewer of them than
-  // one near its middle, so the shadow fades and bands. Abutting copies
-  // can: tile the sweep with copies of the shadow box one box length
-  // apart, from the far end back toward the element, each at the full α.
-  // The last copy keeps that step past the near end, as far as the element
-  // itself (offset 0): that part lies under the element, where CSS never
-  // paints a box-shadow, so it overlaps its neighbour as little as it can
-  // (an overlap shows as a band twice as dark). Neighbours overlap by α·σ
-  // so their blurred edges sum to about α at the seam (each gives α·Φ(α/2)
-  // there, and 1 − (1 − α·Φ(α/2))² ≈ α). If a long sweep needs more copies
-  // than STRETCH_LAYERS, they spread out and blur more to close the gaps.
-  // `tile` false (25.3): the light's reach changes along the sweep, and
-  // each tile, at one darkness, would step where the GPU's shadow fades.
-  // Only for a sweep shorter than half the box: the overlapping layers
-  // (below) are under fewer of them near the shadow's ends, which over a
-  // long sweep thins the shadow beside the element ("Tall", out from a
-  // tube, keeps the tiles: 21 lighter there than the GPU without them).
-  const short = rest <= width / 2;
-  const inline = (tile || !short) && spread < 0.5 && Math.abs(ny0 * tx - nx0 * ty) < 0.5;
-  if (inline) {
-    const tile = Math.max(width - a * sigma, 1);
-    const k = Math.min(Math.ceil(rest / tile - 1e-6) + 1, STRETCH_LAYERS);
-    // Uncapped, rest / (k − 1) ≤ tile and copies sit a tile apart.
-    const spacing = k > 1 ? Math.max(tile, rest / (k - 1)) : 0;
-    const blurred = sigma + (spacing - tile) / BLUR_PER_SIGMA;
-    const hidden = Math.max(-(nx0 * tx + ny0 * ty), 0);
-    const last = Math.max(Math.min((k - 1) * spacing, sweep + hidden), sweep);
-    for (let i = 0; i < k; i++) {
-      const t = i === k - 1 ? last : spacing * i;
-      layers.push({ dx: fx + tx * t, dy: fy + ty * t, sigma: blurred, spread, alpha: a });
-    }
-    return layers;
-  }
-  // Otherwise (off a panel's corner, past a tube's end: a spread, or a
-  // sweep that passes beside the element) a copy moved under the element
-  // would show beside it, so tiling would leave a dark overlap band in
-  // view. There the layers overlap, spaced at most one blur apart (25.3:
-  // two blurs apart showed as bands off the lab's "Low" card's corner),
-  // and each takes 1 − (1 − α)^(1/m) of the darkness, m the layers over a
-  // point of the shadow's width, so where they overlap the total is α
-  // (the far end fades a little, as a long soft shadow does). This case
-  // may use up to STRETCH_CORNER_LAYERS: it is the rarer one.
-  const step = Math.max(sigma * BLUR_PER_SIGMA, 4);
-  const k = Math.min(Math.max(Math.ceil(rest / step) + 1, 1), STRETCH_CORNER_LAYERS);
-  const gap = k > 1 ? rest / (k - 1) : 0;
-  const m = gap > 0 ? Math.min(k, Math.floor(width / gap) + 1) : 1;
-  const share = 1 - (1 - a) ** (1 / m);
-  for (let i = 0; i < k; i++) {
-    layers.push({
-      dx: fx + tx * gap * i,
-      dy: fy + ty * gap * i,
-      sigma,
-      spread,
-      alpha: k > 1 ? share : alpha,
-    });
-  }
-  return layers;
-}
-
 /**
  * The shape of a light with extent, in document px less (ox, oy): undefined for
  * one without, null for a bar whose place isn't known (it needs `view`).
@@ -776,6 +613,33 @@ function longShape(l: Light, view: LampView | null) {
 }
 
 /**
+ * Where a lamp lights an element from, as a point light: itself, or the point of
+ * a tube, a panel, a bar or a beam that is nearest to it. Document px.
+ */
+export function footOf(
+  l: Light,
+  { cx, cy }: LampBox,
+  pointer: readonly [number, number] | null,
+  view: LampView | null,
+): { lx: number; ly: number; height: number; size: number } | null {
+  const long = longShape(l, view);
+  if (long === null || !isLamp(l)) return null;
+  if (long) {
+    const [x, y] = lightPoint(long.shape, [cx - long.ox, cy - long.oy]);
+    return { lx: x + long.ox, ly: y + long.oy, height: long.height, size: long.size };
+  }
+  const at =
+    l.type === "cursor"
+      ? pointer
+      : l.type === "beam"
+        ? beams?.beamPoint(l, cx, cy)
+        : "x" in l
+          ? ([l.x, l.y] as const)
+          : null;
+  return at ? { lx: at[0], ly: at[1], height: l.height, size: l.size } : null;
+}
+
+/**
  * A light with extent's shadow layers for `lampShadow` (stretchedShadow),
  * with the light's reach at the element; null for lights without extent
  * (lamps, spots, the cursor), which keep the point model. Overhead and edge
@@ -785,16 +649,18 @@ function stretchedLayers(
   l: Light,
   box: LampBox,
   view: LampView | null,
-): { layers: ShadowLayer[]; reach: number } | null {
-  const long = longShape(l, view);
-  if (long === null) return { layers: [], reach: 0 };
-  if (!long) return null;
-  const { shape, size, height, ox, oy, radius } = long;
+  /** How dark the whole shadow is where by day it is `alpha`. (Not each layer: they lie over each other.) */
+  dark = (alpha: number) => alpha,
+): { layers: import("./stretched.ts").ShadowLayer[]; reach: number; alpha: number } | null {
+  const shaped = longShape(l, view);
+  if (shaped === null || (shaped && !long)) return { layers: [], reach: 0, alpha: 0 };
+  if (!shaped) return null;
+  const { shape, size, height, ox, oy, radius } = shaped;
   const local = { cx: box.cx - ox, cy: box.cy - oy, halfW: box.halfW, halfH: box.halfH };
   const [qx, qy] = lightPoint(shape, [local.cx, local.cy]);
   const reach = falloff(Math.hypot(local.cx - qx, local.cy - qy), radius);
-  const alpha = Math.min(l.strength * box.opacity * reach, 1);
-  if (alpha <= 0) return { layers: [], reach };
+  const alpha = Math.min(dark(Math.min(l.strength * box.opacity * reach, 1)), 1);
+  if (alpha <= 0) return { layers: [], reach, alpha };
   // Where the light's reach falls off along the shadow (25.3: "Clear" past
   // a tube's end), tiles at one darkness each would show as steps: the
   // overlapping layers, a blur apart, fade in small steps instead. Probed
@@ -808,7 +674,7 @@ function stretchedLayers(
     const [rx, ry] = lightPoint(shape, [fx, fy]);
     tile = falloff(Math.hypot(fx - rx, fy - ry), radius) > 0.5 * reach;
   }
-  const layers = stretchedShadow(
+  const layers = long?.stretchedShadow(
     shape,
     Math.max(height, 1),
     Math.max(size, 0),
@@ -839,7 +705,7 @@ function stretchedLayers(
       const at = falloff(Math.hypot(px - qx2, py - qy2), radius);
       layer.alpha = Math.min(layer.alpha * (at / reach), 0.999);
     }
-  return { layers: layers ?? [], reach };
+  return { layers: layers ?? [], reach, alpha };
 }
 
 /** A depth value as written in the attribute, if it is a plain number. */
@@ -1059,7 +925,8 @@ function darkOf(lights: readonly Light[], night: number): number {
 
 /**
  * Night without WebGPU (roadmap 12.5): one rule for a fixed layer over the
- * page (`html::after`, no pointer events) in a deep blue-black, as opaque as
+ * page (`html::after`, no pointer events) in a deep blue-black (twice as bright,
+ * it was a blue fog over a dark page, 9 11 19 where WebGPU leaves 5 5 5), as opaque as
  * the room is dark, with each lamp's pool cut out of it. The pools are
  * radial gradients in a mask: the full layer minus the union of the pools
  * (mask-composite: subtract over add). Sky (ambient) and moonlight
@@ -1088,7 +955,7 @@ export function nightLayer(
   const shapes = splitShapes(lights, view, pointer, frame, n);
   const pools = cut(shapes.page);
   const fixed = cut(shapes.fixed);
-  const paint = ` background: rgb(6 8 16 / ${dark});`;
+  const paint = ` background: rgb(3 4 8 / ${dark});`;
   const split = frame && fixed.length > 0;
   const rule = `:where(html)::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2147483647;${split ? "" : paint}${cutPools([...pools, ...glowing.map(hole)])} }`;
   return split
@@ -1110,13 +977,15 @@ const halvesOf = (l: Light): Light[] => {
   ];
   return l.colors && live ? halves.map((half, i) => moving(half, i ? 0.8 : 0.2)) : halves;
 };
+/** Lights that need beam-image.ts: their pools are pictures, or their shadows long. */
+const DRAWN = /beam|spot|tube|area|overhead|edge/;
 const hasGlare = (l: Light) =>
   l.type !== "ambient" && l.type !== "directional" && (l.glare ?? 0) > 0;
 const hasPattern = (l: Light) => l.type !== "ambient" && !!l.pattern;
 /** Each stop's paint for a pool E there (an alpha in some colour). */
 type Paint = (e: number) => string;
 /** A positioned light's pool as CSS gradients (see poolShapes). */
-interface PoolShape {
+export interface PoolShape {
   /** min(intensity, 1) */
   i: number;
   /** Its intensity, uncapped (the GPU's l.color.w). */
@@ -1125,6 +994,8 @@ interface PoolShape {
   rgb: string;
   /** Its colour, 0..1. */
   color: readonly [number, number, number];
+  /** How much redder it gets as it fades (`warmth`). */
+  warmth: number;
   /** The gradient, each stop painted for its E. */
   make: (paint: Paint) => string;
   /** Its middle, in the layer's px, how far it reaches from there, and the light it is a part of. */
@@ -1216,7 +1087,12 @@ function poolShapes(
       const across = profile(l, near, r, law(l), near + r);
       const at = `${round(shape.c[0] - view.scrollX)}px ${round(shape.c[1] - view.scrollY)}px`;
       const size = `${round(hx + r)}px ${round(hy + r)}px`;
-      make = (paint) => `radial-gradient(${size} at ${at}, ${paint(1)} 0, ${across(paint)})`;
+      const draw = beams;
+      // (Its own shape is loaded: setLights. A colour that moves can't be in a picture.)
+      make = (paint) =>
+        draw && !(l as LiveLight).live
+          ? draw.longImage(l, shape, (l as Half).of, night, view, paint)
+          : `radial-gradient(${size} at ${at}, ${paint(1)} 0, ${across(paint)})`;
     } else {
       // Overhead (from the top) and edge bars (from their side), in viewport
       // px: E falls with the distance from the bar, offset px outside.
@@ -1235,6 +1111,7 @@ function poolShapes(
       intensity: l.intensity,
       rgb: `${round(r * 255)} ${round(g * 255)} ${round(b * 255)}`,
       color: [r, g, b],
+      warmth: l.warmth ?? 0,
       make,
       spread,
       ...((l as LiveLight).live && { live: (l as LiveLight).live }),
@@ -1364,33 +1241,6 @@ export function poolLayer(
   const split = frame && fixed.length > 0;
   const rule = `:where(html)::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 2147483646;${split ? "" : paint}${cut(page, glowing)} }`;
   return split ? rule + fixedPart(child, frame, paint + cut(fixed)) : rule;
-}
-
-/** What a shadow leaves of a black page at least (SHADOW_FLOOR in shadow-pass.ts). */
-const DARK_KEEPS = 0.7;
-
-/**
- * The shade beside a spotlight or a beam on a dark page, where poolLayer only
- * adds light: as on a light one, but no darker than any shadow gets there, for
- * the sake of light text. Night has a dark of its own. Empty without one.
- */
-export function shadeLayer(
-  lights: readonly Light[],
-  night: number,
-  view: LampView,
-  dark: number,
-): string {
-  const day = 1 - Math.min(Math.max(night, 0), 1);
-  if (!(dark > 0) || !(day > 0)) return "";
-  const cuts = poolShapes(lights, view, null).flatMap((p) => p.cut ?? []);
-  if (!cuts.length) return "";
-  const weigh = (l: Light) =>
-    l.type === "ambient" ? 0 : 1 / (1 - Math.min(Math.max(l.strength, 0), 0.95)) - 1;
-  const all = 1 + lights.reduce((sum, l) => sum + weigh(l), 0);
-  const share = cuts.reduce((sum, c) => sum + weigh(c.light), 0) / all;
-  const a = a3(Math.min(share, 1 - DARK_KEEPS) * day * Math.min(dark, 1));
-  const lit = cuts.map((c) => c.make((e) => `rgb(0 0 0 / ${a3(e)})`));
-  return `[data-penumbra-layer="shade"] { position: fixed; inset: 0; pointer-events: none; z-index: 2147483646; background: rgb(0 0 0 / ${a});${cutPools(lit)} }`;
 }
 
 /** TINT_GAIN and TINT_MAX in shadows.wgsl. */
@@ -1865,6 +1715,8 @@ export function tintLayer(
   holes: Holes = { cuts: [], keeps: [] },
   frame?: FixedFrame,
   dark = 0,
+  /** The night has the lamps' colour in it (css-room.ts). */
+  room = false,
 ): string {
   const n = Math.min(Math.max(night, 0), 1);
   const darkness = darkOf(lights, n);
@@ -1890,7 +1742,7 @@ export function tintLayer(
       const chroma = [r, g, b].map((c) => round((c / peak) * 255)).join(" ");
       // (On a dark page what the night adds is in the light's colour already, and
       // the day's veil goes, as in hue.wgsl. A light one has its colour from here.)
-      const k = CSS_TINT_GAIN * p.intensity * saturation * (1 - n * Math.min(dark, 1));
+      const k = CSS_TINT_GAIN * p.intensity * saturation * (1 - n * (room ? 1 : Math.min(dark, 1)));
       out.unshift(
         p.make((e) => {
           const r = 1 - Math.exp(-NIGHT_GAIN * p.intensity * e);
@@ -2073,10 +1925,17 @@ const INPUTS = ["pointerover", "pointerout", "pointerdown", "pointerup", "click"
 );
 const INPUT = { passive: true, capture: true };
 
+/** Says that a part didn't load, and what the page goes without. */
+const failed = (what: string) => (error: unknown) => console.warn(`penumbra: ${what}`, error);
+
+/** For beam-image.ts. */
+const SHADE = { poolShapes, cutPools };
 /** For css-near.ts. */
 const TOOLS = { lampShadow, landing };
+/** For css-room.ts. */
+const ROOM = { gain: NIGHT_GAIN, sky: NIGHT_SKY, dark: CSS_NIGHT_DARK, paintLayers, fixedPart };
 /** For css-inner.ts. */
-const INNER = { landing, isLamp, sigmas: BLUR_PER_SIGMA, most: TINT_CUTS_MAX };
+const INNER = { landing, footOf, nightShadow, isLamp, sigmas: BLUR_PER_SIGMA, most: TINT_CUTS_MAX };
 
 /** Elements that are lights. */
 const LAMPS = "[data-light], [data-backlight], [data-light-hover]";
@@ -2163,8 +2022,9 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   const poolLayerEl = layerEl("pool");
   const tintLayerEl = layerEl("tint");
   tintLayerEl.dataset.penumbraTint = "";
-  layerEl("night");
+  const nightLayerEl = layerEl("night");
   let anchored = false;
+  let poolsLoading = false;
   let layerAt: { x: number; y: number; w: number; h: number } | null = null;
   // The viewport, read before any write: reading layout after the layers'
   // stylesheet changed would force the browser to recompute style and
@@ -2182,30 +2042,24 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   const loadPatterns = () => {
     if (patternsLoading) return;
     patternsLoading = true;
-    import("./css-pattern.ts").then(
-      (m) => {
-        if (!alive) return;
-        patterns = m.createCssPatterns(anchor.box);
-        writeNight();
-      },
-      (error: unknown) => console.warn("penumbra: patterns failed to load", error),
-    );
+    import("./css-pattern.ts").then((m) => {
+      if (!alive) return;
+      patterns = m.createCssPatterns(anchor.box);
+      writeNight();
+    }, failed("patterns failed to load"));
   };
   // Colours that move (css-live.ts), the same.
   let liveLoading = false;
   const loadLive = () => {
     if (liveLoading) return;
     liveLoading = true;
-    import("./css-live.ts").then(
-      (m) => {
-        live = m;
-        if (!alive) return;
-        lights = given.map(oneColor);
-        moved = true; // what shines on the elements, too
-        schedule();
-      },
-      (error: unknown) => console.warn("penumbra: live colours failed to load", error),
-    );
+    import("./css-live.ts").then((m) => {
+      live = m;
+      if (!alive) return;
+      lights = given.map(oneColor);
+      moved = true; // what shines on the elements, too
+      schedule();
+    }, failed("live colours failed to load"));
   };
   // Lights that glow where they hang (css-glare.ts), the same.
   let glares: ReturnType<typeof import("./css-glare.ts").createCssGlare> | null = null;
@@ -2213,14 +2067,11 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   const loadGlares = () => {
     if (glaresLoading) return;
     glaresLoading = true;
-    import("./css-glare.ts").then(
-      (m) => {
-        if (!alive) return;
-        glares = m.createCssGlare(anchor.box, () => anchor.left);
-        writeNight();
-      },
-      (error: unknown) => console.warn("penumbra: the lights' glare failed to load", error),
-    );
+    import("./css-glare.ts").then((m) => {
+      if (!alive) return;
+      glares = m.createCssGlare(anchor.box, () => anchor.left);
+      writeNight();
+    }, failed("the lights' glare failed to load"));
   };
   // What lies over lit elements (css-covers.ts), loaded with the first cut-out.
   let covers: ReturnType<typeof import("./css-covers.ts").createCssCovers> | null = null;
@@ -2232,22 +2083,28 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   let patches: ReturnType<typeof import("./css-bars.ts").createCssBars> | null = null;
   /** Something lit is in a dialog: when the page scrolls under it, it is elsewhere on it. */
   let riding = false;
-  let innerCuts: typeof import("./css-inner.ts").innerCuts | null = null;
+  let inner: typeof import("./css-inner.ts") | null = null;
+  let innerPatches: ReturnType<typeof import("./css-inner.ts").createInnerPatches> | null = null;
+  /** Whether a layer's holes can be its box: it isn't cut to another outline, nor stays. */
+  const isBox = (e: Lit) =>
+    e.box && !e.el.dataset.depthShape && !cutOut.includes(e) && !inBar(e.el);
   const inBar = (el: Element) => bars.some((bar) => bar.contains(el));
   const loadCovers = () => {
     if (coversLoading) return;
     coversLoading = true;
-    import("./css-covers.ts").then(
-      (m) => {
-        if (!alive) return;
-        covers = m.createCssCovers(root, anchor.box);
-        innerCuts = m.innerCuts;
-        patches = m.createCssBars(boxPath, (el, w, h) => cornersIn(getComputedStyle(el), w, h));
-        lookAgain();
-      },
-      (error: unknown) => console.warn("penumbra: what covers lit elements is lit too", error),
-    );
+    import("./css-covers.ts").then((m) => {
+      if (!alive) return;
+      covers = m.createCssCovers(root, anchor.box);
+      inner = m;
+      room = m.roomLayer;
+      innerPatches = m.createInnerPatches(INNER, nightLayerEl, () => ({ lit, bars, lyingOver }));
+      patches = m.createCssBars(boxPath, (el, w, h) => cornersIn(getComputedStyle(el), w, h));
+      relayout(); // (what it draws is new, though nothing has moved)
+      lookAgain();
+    }, failed("what covers lit elements is lit too"));
   };
+  // The night in the lamps' colour (css-room.ts).
+  let room: typeof import("./css-room.ts").roomLayer | null = null;
   /** Where what covers lit elements is, by now. */
   const lookAgain = () => {
     shifted();
@@ -2313,7 +2170,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       ? lit
           // (Not letters and icons: around those it was dark in a rectangle.)
           // (Nor what stays with the screen: it leaves its hole behind.)
-          .filter((e) => e.receiverZ === 0 && e.box && !e.el.dataset.depthShape && !inBar(e.el))
+          .filter((e) => e.receiverZ === 0 && isBox(e))
           .map(({ box }) => ({
             x: (box?.cx ?? 0) - (box?.halfW ?? 0) - view.scrollX,
             y: (box?.cy ?? 0) - (box?.halfH ?? 0) - view.scrollY,
@@ -2329,6 +2186,11 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     // page in their colour.
     const lamps = readShining();
     if (lamps?.changing) schedule();
+    // (Their pools are those of panels.)
+    if (lamps?.lights.length && !beams && !poolsLoading) {
+      poolsLoading = true;
+      loadBeams().then(() => alive && writeNight(), failed("beams failed to load"));
+    }
     const all = lamps?.lights.length ? [...lights, ...lamps.lights.map(oneColor)] : lights;
     // (A tube of two colours tints each half of its way in its own.)
     const tinted = [...given, ...(lamps?.lights ?? [])].flatMap(halvesOf);
@@ -2338,7 +2200,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       ? tintCuts(
           // (Not letters, icons and frames: their shadow is none of a box, and
           // the light was gone from a rectangle behind a word.)
-          lit.flatMap((e) => (e.box && !e.el.dataset.depthShape && !inBar(e.el) ? [e.box] : [])),
+          lit.flatMap((e) => (e.box && isBox(e) ? [e.box] : [])),
           lamps?.own.length ? [...lights, ...lamps.own.map((o) => o.light)] : lights,
           pointer ? [pointer.x + page.scrollX, pointer.y + page.scrollY] : null,
           page,
@@ -2346,56 +2208,42 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
           (l, box) => !!owners.get(l)?.contains(standing.get(box) ?? null),
         )
       : { cuts: [], keeps: [] };
-    // What shines in its own colour is lit by nothing else as far as one sees:
-    // no veil on its face, or its label paled (3.0:1, and 3.7 with WebGPU).
-    for (const { x, y, ...face } of lamps?.faces ?? [])
-      cuts.cuts.push({ ...face, x: x - area.x, y: y - area.y });
     // What lies over them without being lit is lit as the page is.
     // What glows stays bright (with WebGPU neither the night nor the shade
     // dims it).
-    const bright = readBright().map((r) => ({
+    // So does what shines in its own colour: it is lit by nothing else as far as one sees.
+    // (A veil on its face paled its label, 3.0:1, and 3.7 with WebGPU.)
+    const bright = [...readBright(), ...(lamps?.faces ?? [])].map((r) => ({
       ...r,
       x: r.x - view.scrollX,
       y: r.y - view.scrollY,
     }));
-    if (cuts.cuts.length || holes.length || bright.length) loadCovers();
+    // (Nor has it the veil of another's light: orange by a blue lamp was pale.)
+    cuts.cuts.push(...bright);
+    if (cuts.cuts.length || holes.length) loadCovers();
     const lying = lyingOver.map((r) => ({ ...r, x: r.x - area.x, y: r.y - area.y }));
     // The shadows on a card, and the walls of a field: the light that night adds lies over them.
-    const faces = new Map(lit.map((e) => [e.el, e.box]));
-    const parents = new Set(lit.map((e) => e.el.parentElement?.closest("[data-depth]")));
     const deep = night * pageDark > 0.2 && lampsOn;
     if (deep) loadCovers();
-    const deeper =
-      deep && innerCuts
-        ? innerCuts(
-            INNER,
-            lit.flatMap(({ el, box }) => {
-              if (!box || el.dataset.depthShape || inBar(el)) return [];
-              const up = box.receiverZ
-                ? el.parentElement?.closest<HTMLElement>("[data-depth]")
-                : null;
-              const f = up && faces.get(up);
-              if (up && (!f || f.turn)) return [];
-              const on: Window4 | undefined = f
-                ? [f.cx - f.halfW, f.cy - f.halfH, f.cx + f.halfW, f.cy + f.halfH]
-                : undefined;
-              const { material, light } = el.dataset;
-              const face = !parents.has(el) && material !== "emissive" && light === undefined;
-              return [{ box, on, face }];
-            }),
-            lights,
-            page,
-            area,
-          )
-        : { cuts: [], faces: [] };
-    const inner = deeper.cuts;
+    const casters = (deep && inner?.castersOf(lit.filter((e) => !inBar(e.el)))) || [];
+    const still = lights.filter((l) => !fixedToView(l));
+    const deeper = inner?.innerCuts(INNER, casters, still, page, area) ?? { cuts: [], faces: [] };
+    innerPatches?.paint(
+      casters,
+      lights,
+      fixedToView,
+      pointer && [pointer.x + page.scrollX, pointer.y + page.scrollY],
+      { ...page, night: Math.min(night, 1) * pageDark },
+      { left: anchor.left, z: Math.round(options.zIndex ?? 2147483647) - 1 },
+    );
+    const walls = deeper.cuts;
     const over = [...lying, ...deeper.faces];
     // In parts, where a list that scrolls has the most of them. (Not with a light
     // that goes with the screen: its fixed part has the mask of the whole layer.
     // Nor pictures of beams, or colours that move, which are the layer's.)
-    const parts = tinted.some((l) => fixedToView(l) || l.colors || /beam|spot/.test(l.type))
+    const parts = tinted.some((l) => fixedToView(l) || l.colors || DRAWN.test(l.type))
       ? []
-      : partsBy([...holes, ...cuts.cuts, ...inner], w, h, devicePixelRatio);
+      : partsBy([...holes, ...cuts.cuts, ...walls], w, h, devicePixelRatio);
     /** A layer's rule, or one for its element and one for each part. */
     const inParts = (
       el: HTMLElement,
@@ -2425,15 +2273,37 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
         ),
       ].join("\n");
     };
-    const tint = inParts(tintLayerEl, cuts.cuts.length + inner.length > 0, (of, view) =>
+    // On a page that isn't dark, coloured lamps by night.
+    const coloured =
+      night > 0 && pageDark < 0.5 && all.some(tints) && !all.some((l) => (l as LiveLight).live);
+    const behind = night > 0 && lamps?.behind.length ? lamps.behind : [];
+    innerPatches?.halos(behind, night * (1 - 0.5 * pageDark), {
+      left: anchor.left,
+      z: Math.round(options.zIndex ?? 2147483647),
+    });
+    if (coloured || behind.length) loadCovers();
+    const inRoom = coloured && !!room;
+    const nightRule = (cuts: readonly ViewRect[]) =>
+      inRoom && room
+        ? room(
+            ROOM,
+            all,
+            night,
+            splitShapes(tinted, view, null, frame, 1),
+            frame,
+            cutPools(cuts.map(hole)),
+          )
+        : nightLayer(all, night, view, null, frame, cuts);
+    const tint = inParts(tintLayerEl, cuts.cuts.length + walls.length > 0, (of, view) =>
       tintLayer(
         tinted,
         night,
         view,
         null,
-        { cuts: of(cuts.cuts), keeps: of(cuts.keeps), inner: of(inner), over: of(over) },
+        { cuts: of(cuts.cuts), keeps: of(cuts.keeps), inner: of(walls), over: of(over) },
         frame,
         pageDark,
+        inRoom,
       ),
     );
     const place = `position: absolute; left: ${round(area.x - anchor.left)}px; top: ${round(area.y)}px; width: ${round(w)}px; height: ${round(h)}px;`;
@@ -2468,22 +2338,22 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       );
       add(
         "tint",
-        tintLayer(tinted, night, view, null, undefined, frame, pageDark),
+        tintLayer(tinted, night, view, null, undefined, frame, pageDark, inRoom),
         pageDark > 0.5,
         cuts.cuts,
         cuts.keeps,
-        inner,
+        walls,
         over,
       );
-      add("night", nightLayer(all, night, view, null, frame), false, others);
+      add("night", nightRule([]), false, others);
       return patches?.rules(cut, place, Math.round(options.zIndex ?? 2147483647), area) ?? "";
     };
     const text = [
-      nightLayer(all, night, view, null, frame, bright),
+      nightRule(bright),
       inParts(poolLayerEl, holes.length > 0, (of, view) =>
         poolLayer(lights, night, view, null, pageDark, of(holes), frame, of(bright), of(over)),
       ),
-      shadeLayer(lights, night, view, pageDark),
+      beams?.shadeLayer(SHADE, lights, night, view, pageDark) ?? "",
       tint,
     ]
       .filter(Boolean)
@@ -2665,14 +2535,11 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       root.querySelector("[data-depth-shape]:is([data-depth^='-'], [data-bevel])")
     ) {
       cutsLoading = true;
-      import("./css-cut.ts").then(
-        (m) => {
-          if (!alive) return;
-          cuts = m.createCssCut(root);
-          paintCuts();
-        },
-        (error: unknown) => console.warn("penumbra: cut letters failed to load", error),
-      );
+      import("./css-cut.ts").then((m) => {
+        if (!alive) return;
+        cuts = m.createCssCut(root);
+        paintCuts();
+      }, failed("cut letters failed to load"));
     }
   };
   // Elements CSS cuts, their own shadow too (css-outline.ts), the same.
@@ -2684,14 +2551,11 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     if (outlines) outlines.paint(cutOut, lights, covers?.over);
     else if (!outlinesLoading && cutOut.length) {
       outlinesLoading = true;
-      import("./css-outline.ts").then(
-        (m) => {
-          if (!alive) return;
-          outlines = m.createCssOutlines(options.zIndex);
-          paintOutlines();
-        },
-        (error: unknown) => console.warn("penumbra: cut-out shadows failed to load", error),
-      );
+      import("./css-outline.ts").then((m) => {
+        if (!alive) return;
+        outlines = m.createCssOutlines(options.zIndex);
+        paintOutlines();
+      }, failed("cut-out shadows failed to load"));
     }
   };
   const paintTextures = () => {
@@ -2703,14 +2567,11 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       (floorTexture || lit.some((e) => e.texture || (e.shine && lampsOn)))
     ) {
       texturesLoading = true;
-      import("./css-texture.ts").then(
-        (m) => {
-          if (!alive) return;
-          textures = m.createCssTextures();
-          paintTextures();
-        },
-        (error: unknown) => console.warn("penumbra: textures failed to load", error),
-      );
+      import("./css-texture.ts").then((m) => {
+        if (!alive) return;
+        textures = m.createCssTextures();
+        paintTextures();
+      }, failed("textures failed to load"));
     }
   };
   // Lamps or a coloured sun: the elements' boxes are measured and the
@@ -2732,15 +2593,13 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   const findNear = () => {
     if (nearsLoading || !(halos || (glowing.size && glow > 0) || lit.some((e) => e.edge))) return;
     nearsLoading = true;
-    import("./css-near.ts").then(
-      (m) => {
-        if (!alive) return;
-        nears = m;
-        write();
-        relayout();
-      },
-      (error: unknown) => console.warn("penumbra: what glows lights no neighbours", error),
-    );
+    // (What is as wide as an element has the shadows of a panel.)
+    Promise.all([import("./css-near.ts"), loadLong()]).then(([m]) => {
+      if (!alive) return;
+      nears = m;
+      write();
+      relayout();
+    }, failed("what glows lights no neighbours"));
   };
   let frame = 0;
   let moved = true; // an element or a lamp, since the last paint
@@ -2840,6 +2699,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       readBright();
       paintTextures();
     }
+    view.more = shining?.lights;
     if (night > 0 || tracking || patterns || nightStyle.textContent) writeNight(view, !again);
     moved = false;
     if (again) {
@@ -3134,24 +2994,21 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   const findComponents = () => {
     if (partsLoading || !hasComponents(root)) return;
     partsLoading = true;
-    import("./components.ts").then(
-      (m) => {
-        if (!alive) return;
-        const styles = m.createComponentStyles();
-        componentStyles = styles;
-        parts = m.createComponents(
-          root,
-          (inner) => {
-            observer.observe(inner, WATCHED);
-            styles.adopt(inner);
-          },
-          scan,
-        );
-        scan();
-        write();
-      },
-      (error: unknown) => console.warn("penumbra: web components are not lit", error),
-    );
+    import("./components.ts").then((m) => {
+      if (!alive) return;
+      const styles = m.createComponentStyles();
+      componentStyles = styles;
+      parts = m.createComponents(
+        root,
+        (inner) => {
+          observer.observe(inner, WATCHED);
+          styles.adopt(inner);
+        },
+        scan,
+      );
+      scan();
+      write();
+    }, failed("web components are not lit"));
   };
 
   // Which depth/material pairs exist, and the glow colour of each emissive
@@ -3361,21 +3218,18 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     )
       return;
     halosLoading = true;
-    import("./css-glow.ts").then(
-      (m) => {
-        if (!alive) return;
-        halos = m.createCssGlow(root, () => {
-          moved = nearMoved = true;
-          schedule();
-        });
-        if (parts) halos.look(parts);
-        findNear();
-        track();
-        write();
+    import("./css-glow.ts").then((m) => {
+      if (!alive) return;
+      halos = m.createCssGlow(root, () => {
+        moved = nearMoved = true;
         schedule();
-      },
-      (error: unknown) => console.warn("penumbra: the lights' glow failed to load", error),
-    );
+      });
+      if (parts) halos.look(parts);
+      findNear();
+      track();
+      write();
+      schedule();
+    }, failed("the lights' glow failed to load"));
   };
   const observer = new MutationObserver(() => {
     scan();
@@ -3458,11 +3312,11 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
 
   return {
     setLights(next, nextPointer) {
-      if (!beams && next.some((l) => l.type === "beam" || l.type === "spot")) {
+      if (!beams && next.some((l) => DRAWN.test(l.type))) {
         void loadBeams().then(
           // Drawn as the lights are by then, if the scene is still there.
-          () => alive && this.setLights(lights, pointer),
-          (error: unknown) => console.warn("penumbra: beams failed to load", error),
+          () => alive && this.setLights(given, pointer),
+          failed("beams failed to load"),
         );
       }
       if (next.some((l) => l.type === "spot")) beams?.whenStill(() => alive && schedule());

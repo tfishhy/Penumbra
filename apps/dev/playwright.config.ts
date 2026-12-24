@@ -39,7 +39,9 @@ export default defineConfig({
           args: [
             "--enable-unsafe-webgpu",
             "--enable-features=Vulkan",
-            "--use-angle=vulkan",
+            // (Some builds of Chromium show a WebGPU canvas only with the page on
+            // SwiftShader by name: PW_ANGLE=swiftshader there.)
+            `--use-angle=${process.env.PW_ANGLE || "vulkan"}`,
             "--use-vulkan=swiftshader",
             "--use-webgpu-adapter=swiftshader",
             // Coloured edges on letters, which some machines' fonts have and

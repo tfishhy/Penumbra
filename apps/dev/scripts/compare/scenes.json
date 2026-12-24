@@ -1,0 +1,204 @@
+{
+  "lights": {
+    "lamp": [
+      {
+        "type": "point",
+        "x": 640,
+        "y": 120,
+        "height": 220,
+        "size": 40,
+        "radius": 0,
+        "intensity": 1.4,
+        "strength": 0.5,
+        "color": "#ffd9a8"
+      }
+    ],
+    "tube": [
+      {
+        "type": "tube",
+        "x1": 120,
+        "y1": 300,
+        "x2": 780,
+        "y2": 300,
+        "height": 110,
+        "size": 8,
+        "strength": 0.4,
+        "color": "#ff4fa0"
+      }
+    ],
+    "two": [
+      {
+        "type": "tube",
+        "x1": 100,
+        "y1": 300,
+        "x2": 800,
+        "y2": 300,
+        "height": 110,
+        "size": 8,
+        "strength": 0.4,
+        "color": "#ff2050",
+        "colorEnd": "#2060ff"
+      }
+    ],
+    "panel": [
+      {
+        "type": "area",
+        "x": 640,
+        "y": 120,
+        "width": 320,
+        "depth": 120,
+        "angle": 20,
+        "height": 200,
+        "strength": 0.5,
+        "intensity": 1.2,
+        "color": "#fff1dd"
+      }
+    ],
+    "spot": [
+      {
+        "type": "spot",
+        "x": 640,
+        "y": -40,
+        "height": 260,
+        "target": { "x": 560, "y": 260 },
+        "cone": 28,
+        "strength": 0.5,
+        "intensity": 1.6,
+        "color": "#ffe2b0"
+      }
+    ],
+    "beam": [
+      {
+        "type": "beam",
+        "x": 900,
+        "y": 40,
+        "angle": 235,
+        "spread": 30,
+        "opening": 120,
+        "radius": 900,
+        "strength": 0.5,
+        "intensity": 1.3,
+        "color": "#ffd9a0"
+      }
+    ],
+    "cursor": [
+      { "type": "cursor", "height": 160, "radius": 400, "strength": 0.5, "intensity": 1.4 }
+    ],
+    "moon": [
+      {
+        "type": "directional",
+        "angle": 135,
+        "elevation": 40,
+        "softness": 0.6,
+        "intensity": 0.35,
+        "strength": 0.5,
+        "color": "#a9c4ff"
+      },
+      { "type": "ambient", "strength": 0.2, "color": "#8fa8ff" }
+    ],
+    "white": [
+      {
+        "type": "point",
+        "x": 450,
+        "y": -20,
+        "height": 260,
+        "size": 40,
+        "radius": 0,
+        "intensity": 1.2,
+        "strength": 0.5
+      }
+    ],
+    "blinds": [
+      {
+        "type": "directional",
+        "angle": 120,
+        "elevation": 45,
+        "softness": 0.4,
+        "intensity": 0.9,
+        "strength": 0.45,
+        "color": "#ffe0b0",
+        "pattern": { "shape": "blinds" }
+      },
+      { "type": "ambient", "strength": 0.15 }
+    ],
+    "leaves": [
+      {
+        "type": "spot",
+        "x": 450,
+        "y": -60,
+        "height": 420,
+        "target": { "x": 450, "y": 300 },
+        "cone": 44,
+        "strength": 0.5,
+        "intensity": 1.6,
+        "color": "#fff0c8",
+        "pattern": { "shape": "leaves" }
+      }
+    ],
+    "haze": [
+      {
+        "type": "point",
+        "x": 450,
+        "y": 60,
+        "height": 180,
+        "size": 20,
+        "radius": 0,
+        "intensity": 1.2,
+        "strength": 0.5,
+        "color": "#ffcf90",
+        "haze": 0.7
+      }
+    ],
+    "glare": [
+      {
+        "type": "tube",
+        "x1": 250,
+        "y1": 300,
+        "x2": 650,
+        "y2": 300,
+        "height": 90,
+        "size": 6,
+        "strength": 0.4,
+        "intensity": 1,
+        "color": "#58d0ff",
+        "glare": 1
+      }
+    ]
+  },
+  "scenes": [
+    { "page": "settings", "lights": "lamp", "night": 1 },
+    { "page": "settings", "lights": "lamp", "night": 1, "dark": true },
+    { "page": "settings", "lights": "tube" },
+    { "page": "settings", "lights": "two", "night": 1 },
+    { "page": "settings", "lights": "panel", "night": 1 },
+    { "page": "settings", "lights": "spot", "night": 1 },
+    { "page": "settings", "lights": "beam", "night": 1 },
+    { "page": "settings", "lights": "cursor", "night": 1, "dark": true },
+    { "page": "settings", "lights": "moon", "night": 0.8 },
+    { "page": "materials", "lights": "white" },
+    { "page": "materials", "lights": "white", "dark": true },
+    { "page": "materials", "lights": "white", "night": 0.9 },
+    { "page": "materials", "lights": "white", "night": 0.9, "dark": true },
+    {
+      "page": "app",
+      "lights": "lamp",
+      "night": 0.85,
+      "before": "scrollTo(0, 150); document.querySelector('ul').scrollTop = 60"
+    },
+    {
+      "page": "app",
+      "lights": "lamp",
+      "night": 0.85,
+      "dark": true,
+      "before": "document.querySelector('dialog').showModal()"
+    },
+    { "page": "settings", "lights": "blinds", "night": 0.8 },
+    { "page": "settings", "lights": "blinds", "night": 0.8, "dark": true },
+    { "page": "settings", "lights": "leaves", "night": 0.8 },
+    { "page": "settings", "lights": "leaves", "night": 0.8, "dark": true },
+    { "page": "settings", "lights": "haze", "night": 0.8 },
+    { "page": "settings", "lights": "haze", "night": 0.8, "dark": true },
+    { "page": "settings", "lights": "glare", "night": 0.8 },
+    { "page": "settings", "lights": "glare", "night": 0.8, "dark": true }
+  ]
+}

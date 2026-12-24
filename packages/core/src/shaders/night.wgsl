@@ -7,8 +7,14 @@ const NIGHT_ADD = 0.25;
 
 // A lamp's pool on the page: the inverse-square, cosine-weighted light of a
 // point h above it, 1 straight below and falling as (1 + d²/h²)^(-3/2).
-fn nightPool(l: Light, p: vec2f, z: f32, lp: vec2f) -> f32 {
-  let h = max(l.geom.z - z, 1.0);
+// `low`: the least that h counts as. An element's own light under it (a backlight)
+// is a few px over the page: by that law it was gone 10 px from the edge, and the halo
+// that is 60 px wide by day was hardly there by night, when it should show the most.
+// Under a card the light goes back and forth between the two before it is out, and
+// comes from all of the gap, so it reaches further than a bare lamp as low.
+const BEHIND_LOW = 30.0;
+fn nightPool(l: Light, p: vec2f, z: f32, lp: vec2f, low: f32) -> f32 {
+  let h = max(l.geom.z - z, low);
   let d = p - lp;
   let q = 1.0 + dot(d, d) / (h * h);
   return 1.0 / (q * sqrt(q));
@@ -27,6 +33,11 @@ fn nightPool(l: Light, p: vec2f, z: f32, lp: vec2f) -> f32 {
 // times the lamp's. Added to the lamps' light before the room's exposure,
 // so it lifts only the dark: in the pool itself it is lost under the
 // direct light.
+// The patch throws back as much as there is of it: a lamp close over the page
+// (or a backlight, a few px under its card) lights a small one, and the room gets
+// little of that, h² / (h² + BOUNCE_LOW²) of it. Without this the bounce of a
+// backlight 6 px up was a bright spot 15 px wide, in the middle of its card's face.
+const BOUNCE_LOW = 30.0;
 const BOUNCE_LIT = 0.07;
 const BOUNCE_SPREAD = 2.5;
 fn litBounce(l: Light, index: u32, p: vec2f) {
@@ -49,7 +60,7 @@ fn litBounce(l: Light, index: u32, p: vec2f) {
   }
   let d = p - centre;
   let r = BOUNCE_SPREAD * r0;
-  lamps += u.pageColor * (BOUNCE_LIT / (1.0 + dot(d, d) / (r * r))) * l.color.rgb * l.color.w;
+  lamps += u.pageColor * (h * h / (h * h + BOUNCE_LOW * BOUNCE_LOW)) * (BOUNCE_LIT / (1.0 + dot(d, d) / (r * r))) * l.color.rgb * l.color.w;
 }
 
 // The room's brightness at night from the lamplight that reaches a point.
@@ -88,8 +99,25 @@ fn nightVision(k: vec3f, room: vec3f) -> vec3f {
   return mix(k, min(seen / page, vec3f(1.0)), s);
 }
 
+// How much slab `index`, whose colour is `own`, shines in that colour itself
+// (data-light on an element of its light's colour: a lit sign, a lamp's shade), 0..1.
+// What one sees of it is its own light, so the night doesn't dim it, as it doesn't
+// what is emissive. A face in another colour is lit from above as any other.
+const OWN_FULL = 1.2; // an element's light at full (elementLight in element-light.ts)
+fn shinesItself(index: i32, own: vec3f) -> f32 {
+  if (SHAPED && index >= 0) {
+    for (var i = 0u; i < u.lightCount; i++) {
+      let c = lights[i].color;
+      if (lightOwner(i) == index && all(abs(c.rgb - own) < vec3f(0.1)) && lights[i].geom.z > slab(u32(index)).params.y) {
+        return saturate(c.w / OWN_FULL);
+      }
+    }
+  }
+  return 0.0;
+}
+
 // The light and shade of a point at night, from the lamps' light there.
-fn nightShade(kDay: vec3f, rest: vec3f, dark: f32) -> NightShade {
+fn nightShade(kDay: vec3f, rest: vec3f, dark: f32, index: i32, own: vec3f) -> NightShade {
   // One shadow, not two. At night a light's shadow is already in `lamps`:
   // each light adds colour × E × vc there, so where it is blocked (vc = 0)
   // it adds nothing, and the spot keeps only what else reaches it (the
@@ -120,14 +148,15 @@ fn nightShade(kDay: vec3f, rest: vec3f, dark: f32) -> NightShade {
   let mirrored = 1.0 - exp(-(lamps - fill) * NIGHT_GAIN);
   let rim = 1.0 - u.night + u.night * max(mirrored.r, max(mirrored.g, mirrored.b));
   let lit = room - (1.0 - u.night) * (1.0 - kDay);
-  let k = nightVision(max(rest, vec3f(u.shadowFloor)) * lit, room);
+  let shines = u.night * shinesItself(index, own);
+  let k = mix(nightVision(max(rest, vec3f(u.shadowFloor)) * lit, room), vec3f(1.0), shines);
   var glow = vec3f(0.0);
   if (dark > 0.0) {
     // The sky's fill isn't added: it keeps the dark readable (via k), it
     // isn't a light falling on the page. Nor is the default sun as it sets:
     // added, it was a grey veil, and a dark page grew lighter as its night
     // fell (#17120f: 23 by day, 44 at 0.55, 13 at 1).
-    glow = (1.0 - exp(-(lamps - fill) * NIGHT_GAIN)) * (NIGHT_ADD * u.night * dark);
+    glow = (1.0 - exp(-(lamps - fill) * NIGHT_GAIN)) * (NIGHT_ADD * u.night * dark * (1.0 - shines));
   }
   lamps = vec3f(0.0);
   fill = vec3f(0.0);
@@ -144,7 +173,7 @@ const NIGHT_SKY = 1.2; // how bright the sky's fill is
 
 fn nightLight(l: Light, index: u32, p: vec2f, z: f32, lp: vec2f, reach: f32, thrown: f32, vc: vec3f) {
   if (lightKind(l) == KIND_POSITIONED) {
-    var e = reach * nightPool(l, p, z, lp);
+    var e = reach * nightPool(l, p, z, lp, select(1.0, BEHIND_LOW, lightOwner(index) >= 0));
     var warm = e;
     if (isBeam(index)) {
       e = 1.0; // vc has the beam's own fading

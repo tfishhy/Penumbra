@@ -232,6 +232,14 @@ describe("lint_depth rules", () => {
     expect(ids(`<div data-depth="8" style="box-shadow: none">a</div>`)).toEqual([]);
   });
 
+  it("reads Svelte's class: and style:", () => {
+    expect(
+      readableMarkup(`<div class="a" class:card={open} class:wide style:box-shadow="0 4px 9px #000"
+  style:padding={size} data-depth={8}>`),
+    ).toBe(`<div class="a" class="card" class="wide" style="box-shadow: 0 4px 9px #000"
+  style="padding: {size}" data-depth="8">`);
+  });
+
   it("reads React as assistants write it: arrow functions, toggles, cn()", () => {
     const jsx = (code: string) => lintHtml(readableMarkup(code));
     const rules = (code: string) => jsx(code).map((f) => f.rule);

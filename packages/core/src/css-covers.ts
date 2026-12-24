@@ -13,7 +13,8 @@ import type { LampBox } from "./css-renderer.ts";
 import { parseColor } from "./material.ts";
 
 export { createCssBars } from "./css-bars.ts";
-export { innerCuts } from "./css-inner.ts";
+export { castersOf, createInnerPatches, innerCuts } from "./css-inner.ts";
+export { roomLayer } from "./css-room.ts";
 
 /** Elements looked at in all, and of those the ones that may lie over something. */
 const MAX_KNOWN = 2000;

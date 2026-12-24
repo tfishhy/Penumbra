@@ -75,7 +75,7 @@ const headless = software || args.has("headless");
 const SOFTWARE_FLAGS = [
   "--enable-unsafe-webgpu",
   "--enable-features=Vulkan",
-  "--use-angle=vulkan",
+  `--use-angle=${process.env.PW_ANGLE || "vulkan"}`,
   "--use-vulkan=swiftshader",
   "--use-webgpu-adapter=swiftshader",
 ];

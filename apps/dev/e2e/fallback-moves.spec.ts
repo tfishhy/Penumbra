@@ -672,3 +672,76 @@ test("by night a button's shadow on its card is as dark as the room there", asyn
   expect(shadow).toBeLessThan(0.4 * card);
   expect(wall).toBeLessThan(0.4 * floor);
 });
+
+// Roadmap 107.3: that was for lamps and spotlights only.
+for (const [name, light] of [
+  ["a tube", { type: "tube", x1: 460, y1: 60, x2: 460, y2: 360, height: 160, size: 10 }],
+  ["a panel", { type: "area", x: 590, y: 210, width: 60, depth: 200, height: 160 }],
+  ["the cursor light", { type: "cursor", height: 160, size: 10, radius: 0 }],
+] as const)
+  test(`by night a button's shadow by ${name} is as dark as the room there`, async ({ page }) => {
+    await waitForScene(page, "/lab.html?light=lamp&theme=dark&haze=0&night=1&renderer=css");
+    await build(
+      page,
+      `<div class="card" data-depth="8" style="box-sizing:border-box;left:100px;top:100px;width:300px;height:200px;padding:0">
+         <b data-depth="10" style="position:absolute;left:60px;top:40px;width:80px;height:40px;background:#456"></b></div>`,
+    );
+    await setLights(page, [{ ...light, intensity: 2, strength: 0.5, color: "#fff" }]);
+    await page.mouse.move(550, 200);
+    await page.mouse.move(560, 210);
+    await page.waitForTimeout(900);
+    const [shadow, card] = red(
+      await samplePixels(page, [
+        [100 + 55, 160], // left of the button, away from the light
+        [100 + 30, 160],
+      ]),
+    );
+    test.info().annotations.push({ type: "shadow, card", description: `${shadow}, ${card}` });
+    expect(shadow).toBeLessThan(0.7 * card);
+  });
+
+// Roadmap 107.7: by night a light page had the lamp's light and not its colour. A sheet
+// with holes can't say it: 101, 102, 104 where WebGPU has 93, 82, 68.
+test("a warm lamp by night lights a light page in its colour", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=lamp&theme=light&haze=0&night=1&renderer=css");
+  await build(
+    page,
+    `<style>body { background: #f2efe9 !important }</style>
+     <div class="card" data-depth="8" style="left:40px;top:300px;background:#fff"></div>`,
+  );
+  const lamp = { type: "point", y: 120, height: 220, size: 40, radius: 0, strength: 0.5 };
+  await setLights(page, [{ ...lamp, x: 500, intensity: 1.4, color: "#ffd9a8" }]);
+  await page.waitForTimeout(900);
+  const [near, far] = await samplePixels(page, [
+    [500, 120],
+    [500, 520],
+  ]);
+  test.info().annotations.push({ type: "near, far", description: `${near}; ${far}` });
+  // What is left of the blue, of the red: less the fainter the light, as in the shader.
+  expect((near?.[2] ?? 0) / (near?.[0] ?? 1)).toBeLessThan(0.92);
+  expect((far?.[2] ?? 0) / (far?.[0] ?? 1)).toBeLessThan(0.8);
+  expect(near?.[0]).toBeGreaterThan(200);
+});
+
+// Roadmap 107.8: as a gradient its light was an ellipse, bright in the middle only.
+test("a tube lights the page along all of its length", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=lamp&theme=light&haze=0&night=1&renderer=css");
+  await build(page, "<style>body { background: #eee !important }</style>");
+  const tube = { type: "tube", x1: 200, y1: 300, x2: 900, y2: 300, height: 90, size: 8 };
+  await setLights(page, [{ ...tube, intensity: 1, strength: 0.4, color: "#fff" }]);
+  await page.waitForTimeout(900);
+  const [middle, end, past] = red(
+    await samplePixels(page, [
+      [550, 300],
+      [210, 300],
+      [40, 300],
+    ]),
+  );
+  test.info().annotations.push({
+    type: "middle, end, past it",
+    description: `${middle}, ${end}, ${past}`,
+  });
+  expect(middle).toBeGreaterThan(150);
+  expect(middle - end).toBeLessThan(8);
+  expect(past).toBeLessThan(0.6 * middle);
+});
