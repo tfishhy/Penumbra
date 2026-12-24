@@ -245,7 +245,7 @@ A preset is a function from a name and the viewport size to a light list, plus a
 
 **Sky-coloured shade.** Under a coloured sky light, every light without its own `shadowColor` takes the sky's chroma (above its weakest channel, × 0.8) as its shadow colour: warm light, cool shade.
 
-**Patterns.** A light's `pattern` is a sheet `distance` px above the page. Each pixel looks along its ray to the light (a sun: q = p − step·(D − z); a lamp: q = p + (L − p)·(D − z)/(H − z)) and reads a procedural pattern there (bands for window bars and blinds, value noise for leaves, crossed sine fields for water), blurred by the penumbra the sheet would cast. The pattern's transmission scales the light's visibility, so every existing rule (shadow colour, other lights filling it, night pools) applies.
+**Patterns.** A light's `pattern` is a sheet `distance` px above the page. Each pixel looks along its ray to the light (a sun: q = p − step·(D − z); a lamp: q = p + (L − p)·(D − z)/(H − z)) and reads a procedural pattern there (bands for window bars and blinds, value noise for leaves, crossed sine fields for water, the distance to an outline for holes of your own), blurred by the penumbra the sheet would cast. The pattern's transmission scales the light's visibility, so every existing rule (shadow colour, other lights filling it, night pools) applies.
 
 **Temperature.** `temperature` in kelvin is turned into a colour on the CPU by Tanner Helland's black-body fit; nothing downstream knows.
 
@@ -705,6 +705,28 @@ On a dark page a layer adds light, and "nothing" is black: `1 − (1 − p)(1 �
 **A lamp is only missing once.** Where the shadows of a card and of a button on it fall on the same spot, that spot misses one lamp. Two `box-shadow`s give `0.5 · 0.5`. In one layer all shadows are painted in full, black on black is black, and the layer's opacity says once how dark they are. Each thing casts on every height below it, by `(z − z₀) / (h − z)` of its way from the lamp's foot, and white sheets with the outlines of the cards, one for each height, keep the lower shadows off the higher faces.
 
 **The night of a dark page.** Between white walls a lamp's light comes back from everywhere, so a night leaves 12 % of a light page. Dark walls throw nothing back, and it leaves 5 %. With one number for both, a dark page was twice as bright by night as it should be.
+
+## Light on words, and through your own shape (Phase 112)
+
+**Holding light back without knowing the px.** The shader knows the light `L` at each point and takes `min(L, cap)`, `cap` the most that the words there bear. CSS can't ask for a minimum, but it can multiply: a mask that lets `cap / L` through where `L > cap`, and all of it elsewhere, gives the same. Round a lamp `L` only depends on the distance, so that mask is a radial gradient about the lamp, cut to the card.
+
+**On top of a card that is held.** A button on it may bear more. Under a hole that lets `a` through it wants `b > a`, so `(b − a) / (1 − a)` is put back over it: `a + (1 − a) · (b − a) / (1 − a) = b`.
+
+**The same leaves everywhere.** Where a gap in the leaves is comes from a hash, a function that turns a cell's number into one that looks random. The usual one in shaders, `fract(sin(x) · 43758)`, takes the last digits of a sine, and those are rounding errors: other ones on each GPU. Multiplying and shifting whole numbers has no rounding, so the leaves are at the same place in WGSL and in JavaScript.
+
+**A hole of any shape.** A pattern with an `outline` is a screen with one hole in each cell. The distance from a point to the hole's edges, less than 0 inside, blurred over `±f`, is how open it is there: `0.5 − d / 2f`. That needs no texture and is sharp at any size. The points lie among those of the beams' outlines, which fill the same list from the other end. Blurred past half a cell the holes run together, and what is left is their area.
+
+**The edge of a cone.** Beside a spotlight the page is dimmed by `1 − s (1 − E)`, `E` how much of the cone lands. Behind a slat inside the cone the same light is missing, so all of it has to come to `1 − s (1 − E·o)`, `o` how open the pattern is. With `E` alone as the strength of the pattern's layer, both were half there at the edge, `(1 − s/2)²` and not `1 − s`: a pale ring. The layer has to take `s E / (1 − s + s E)`.
+
+**What the walls throw back.** In a room by night the light of a lamp on the page comes back from it, a little everywhere: `I · 0.07 / (1 + d² / r²)`, `r` 2.5 times as wide as the pool. Without WebGPU that is one number for the whole room, taken where nothing else shines: far out by a lamp, right beside the cone of a spotlight.
+
+## Light on a face that the night has dimmed (Phase 113)
+
+**Brighter by a factor.** By night the shader multiplies the page by `k`, how bright the room is there. Light from under a raised card makes `k₀` into `k₁` on the face of a lower one beside it, words and all: dark ink stays dark. A glow laid over it would grey the ink. CSS has a blend mode that divides: `color-dodge` makes `B / (1 − C)` of what is there, and with `C = 1 − k₀ / k₁` that is `B · k₁ / k₀`. At an opacity `α` it is the mix of both, so the halo's own fading works as it did.
+
+**Light under the night.** A rim that shows as a `box-shadow` is dimmed with the face, to `(1 − t)` of its light `L`, `t` what the night takes. To have `L` again, `x · L` is laid over it: `1 − (1 − (1 − t) L)(1 − x L) = L` gives `x = t / (1 − (1 − t) L)`.
+
+**Two layers of light.** Light adds up before the eye levels it off: `1 − e^(−G (E₁ + E₂))`. Two layers each level off their own and then add: near a lamp and under a bar at once a dark page was a quarter too bright. Half of `1 + e^(−G E)`, `E` what the other one gives there on average, is what is left of each.
 
 ## Light at once (Phase 98)
 

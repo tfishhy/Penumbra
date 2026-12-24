@@ -195,7 +195,7 @@ export function critiqueScene(options: DesignOptions): SceneFinding[] {
       out.push({
         rule: "lost-pattern",
         priority: 2,
-        message: `The ${l.pattern?.shape} pattern blurs by ${Math.round(patternBlur(l) * 100)}% of its own cells: it lands as a stain, not a ${l.pattern?.shape}.`,
+        message: `The ${l.pattern?.shape ?? "outline"} pattern blurs by ${Math.round(patternBlur(l) * 100)}% of its own cells: it lands as a stain, not a ${l.pattern?.shape ?? "shape"}.`,
         fix:
           l.type === "directional"
             ? "Give the sun a softness of 0.01 to 0.03, or hang the pattern closer (distance)."

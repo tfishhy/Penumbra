@@ -70,6 +70,9 @@ describe("lint_depth rules", () => {
     expect(light('type="beam" from="bottom" start-up="neon" delay="300" when="view"')).toEqual([]);
     expect(light('type="laser"')[0]?.message).toMatch(/isn't one of/);
     expect(light('start-up="flash"')[0]?.rule).toBe("light-attributes");
+    expect(light('pattern-size="60"')[0]?.message).toContain("without a pattern");
+    expect(light('pattern-size="60" pattern="blinds"')).toEqual([]);
+    expect(light('pattern-size="60" pattern-outline="M0 0H10V10Z"')).toEqual([]);
     expect(light('startUp="neon"')[0]?.message).toMatch(/write start-up/);
     expect(light('type="cursor" when="view"')[0]?.severity).toBe("warning");
     expect(light('delay="300"')[0]?.message).toMatch(/without a start-up/);

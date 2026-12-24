@@ -604,6 +604,63 @@ describe("patterns (gobos)", () => {
     expect(phase).toBe(0);
     expect(packPattern({ shape: "window", angle: -90 })[0] - 1).toBeCloseTo(0.75);
   });
+  it("packs holes of an outline from the end of the points, and leaves out one without an area", () => {
+    const shapes = new Float32Array((MAX_LIGHTS + OUTLINE_SLOTS) * LIGHT_SHAPE_FLOATS);
+    const lit = (outline: string) =>
+      resolveLight({ type: "directional", pattern: { outline, open: 0.5, size: 40 } });
+    const square = lit("M0 0H10V10H0Z");
+    packExtras(square, 0, false, shapes, 0);
+    packExtras(square, 0, false, shapes, LIGHT_SHAPE_FLOATS);
+    packExtras(lit("M0 0H10"), 0, false, shapes, 2 * LIGHT_SHAPE_FLOATS);
+    const all = OUTLINE_SLOTS * 8;
+    const [shape = 0, size, , where = 0] = shapes.slice(8, 12);
+    expect(Math.floor(shape)).toBe(5);
+    expect(size).toBe(40);
+    // Its first point × 1024 + how many, and its area: half as wide as its cell, a quarter.
+    expect(Math.floor(where / 1024)).toBe(all - 4);
+    expect(where % 1024).toBeCloseTo(4.25);
+    expect(Math.floor((shapes[LIGHT_SHAPE_FLOATS + 11] ?? 0) / 1024)).toBe(all - 8);
+    expect(shapes[2 * LIGHT_SHAPE_FLOATS + 8]).toBe(0);
+    const last = shapes.slice(-8);
+    expect(Math.max(...last)).toBe(0.25);
+    expect(Math.min(...last)).toBe(-0.25);
+  });
+  it("keeps the points of beams and of patterns apart, whichever comes first", () => {
+    const round = Array.from({ length: 60 }, (_, i): [number, number] => {
+      const a = (i * Math.PI) / 30;
+      return [100 * Math.cos(a), 100 * Math.sin(a)];
+    });
+    const beam = resolveLight({ type: "beam", outline: round, x: 0, y: 0, opening: 400 });
+    const sun = resolveLight({ type: "directional", pattern: { outline: round } });
+    for (const order of [
+      [sun, beam, beam],
+      [beam, beam, sun],
+    ]) {
+      const shapes = new Float32Array((MAX_LIGHTS + OUTLINE_SLOTS) * LIGHT_SHAPE_FLOATS);
+      const taken = new Set<number>();
+      const { count } = packLights(
+        order,
+        null,
+        undefined,
+        shapes,
+        null,
+        null,
+        packBeam,
+        packExtras,
+      );
+      for (let i = 0; i < count; i++) {
+        const [, , detail = 0, , , , kind] = shapes.slice(i * LIGHT_SHAPE_FLOATS);
+        const code = Math.floor(shapes[i * LIGHT_SHAPE_FLOATS + 11] ?? 0);
+        const [first, points] =
+          kind === 5 ? [detail % 1024, Math.floor(detail / 1024)] : [code >> 10, code % 1024];
+        for (let k = first; k < first + points; k++) {
+          expect(taken.has(k)).toBe(false);
+          taken.add(k);
+        }
+      }
+      expect(taken.size).toBeGreaterThan(60);
+    }
+  });
   it("hang near enough to be seen, unless it is said how far", () => {
     const far = (light: object, pattern: object = { shape: "blinds" }) =>
       patternDistance(

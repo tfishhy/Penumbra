@@ -12,7 +12,7 @@
 import type { DesignOptions } from "./design-directions.ts";
 import { type Light, type LightInput, resolveLight } from "./light.ts";
 import { hexColor, parseColor } from "./material.ts";
-import { PATTERN_SIZE, patternDistance } from "./pack-extras.ts";
+import { cellOf, patternDistance } from "./pack-extras.ts";
 
 export interface Move {
   id: string;
@@ -99,7 +99,7 @@ const tint = (l: Light, kelvin: number, toward: string, amount: number) =>
 export function patternBlur(l: Light): number {
   if (!l.pattern || l.type === "ambient") return 0;
   const distance = patternDistance(l);
-  const cell = l.pattern.size ?? PATTERN_SIZE[l.pattern.shape];
+  const cell = cellOf(l.pattern);
   const sigma =
     l.type === "directional"
       ? l.softness * distance

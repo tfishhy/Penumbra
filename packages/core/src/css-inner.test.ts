@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filledIn, fills, innerCuts } from "./css-inner.ts";
+import { filledIn, fills, holdBack, innerCuts } from "./css-inner.ts";
 import { footOf, landing, nightShadow } from "./css-renderer.ts";
 import { resolveLight } from "./light.ts";
 
@@ -7,6 +7,7 @@ describe("innerCuts (roadmap 107.2)", () => {
   const view = { scrollX: 0, scrollY: 0, width: 1000, height: 800 };
   const tools = {
     landing,
+    gain: 2,
     footOf,
     nightShadow,
     isLamp: () => true,
@@ -53,6 +54,34 @@ describe("innerCuts (roadmap 107.2)", () => {
       ).faces.map((f) => f.x);
     expect(beside(3)).toEqual([177]);
     expect(beside(60)).toEqual([]);
+  });
+  it("lets as much light on a face as its words bear (roadmap 112.2)", () => {
+    const card = { box: { ...button, cx: 490, z: 8, receiverZ: 0 }, cap: 0.1 };
+    const of = (casters: Parameters<typeof holdBack>[1], added: number, haze = 0) =>
+      holdBack(
+        tools,
+        casters,
+        [{ ...lamp, haze } as typeof lamp],
+        view,
+        { x: 0, y: 0, w: 1000, h: 800 },
+        added,
+      );
+    // It is by the lamp: the light there is all that a night adds, but for a little.
+    const [cut] = of([card], 0.25).cuts;
+    expect(0.25 * (1 - (cut?.share ?? 0))).toBeGreaterThan(0.09);
+    expect(0.25 * (1 - (cut?.share ?? 0))).toBeLessThan(0.13);
+    // Less light than they bear, or words that bear any.
+    expect(of([card], 0.08).cuts).toEqual([]);
+    expect(of([{ ...card, cap: 1 }], 0.25).cuts).toEqual([]);
+    // The air that is lit counts as well, by day on its own: 0.6 · haze by the lamp.
+    expect(1 - (of([card], 0, 0.5).cuts[0]?.share ?? 0)).toBeCloseTo(0.1 / 0.3, 1);
+    // What stands on it and bears more has more again.
+    const top = { box: { ...button, cx: 490, z: 14, receiverZ: 14 }, cap: 0.2, up: card };
+    const both = of([card, top], 0.25);
+    expect(both.cuts).toHaveLength(1);
+    const kept = 1 - (both.cuts[0]?.share ?? 0);
+    const back = [...both.backs.values()][0]?.share ?? 0;
+    expect(back + (1 - back) * kept).toBeCloseTo(2 * kept, 1);
   });
 });
 

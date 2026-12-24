@@ -44,7 +44,7 @@ fn hueAdd(l: Light, pool: f32, vc: vec3f) {
 // takes from the text's share (`cap`, see glowCap) as the other glows do: it is
 // held to it, eased as the veil of bounce light is (rim.wgsl), and leaves that
 // what 1 − (1 − hue)(1 − β) ≤ cap allows.
-fn hueVeil(c: vec4f, dark: f32, emits: bool, cap: ptr<function, f32>) -> vec4f {
+fn hueVeil(c: vec4f, dark: f32, emits: f32, cap: ptr<function, f32>) -> vec4f {
   let sum = hueSum;
   let clear = hueClear;
   let lit = hueLit;
@@ -54,7 +54,7 @@ fn hueVeil(c: vec4f, dark: f32, emits: bool, cap: ptr<function, f32>) -> vec4f {
   hueLit = vec4f(0.0);
   hueEnergy = 0.0;
   let top = max(sum.r, max(sum.g, sum.b));
-  if (top <= 0.0 || emits) {
+  if (top <= 0.0 || emits >= 1.0) {
     return c;
   }
   let mixed = sum / top;
@@ -65,8 +65,8 @@ fn hueVeil(c: vec4f, dark: f32, emits: bool, cap: ptr<function, f32>) -> vec4f {
     dark,
   );
   // At night the lamps' pools carry their colour already (nightRoom): the tint
-  // fades out, or it would light the dark room evenly.
-  veil *= 1.0 - u.night;
+  // fades out, or it would light the dark room evenly. What shines keeps its colour.
+  veil *= (1.0 - u.night) * (1.0 - emits);
   veil *= min(1.0, TINT_MAX / max(veil.a, 1e-4));
   let half = 0.5 * *cap;
   if (veil.a > half) {

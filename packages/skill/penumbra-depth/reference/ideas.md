@@ -35,6 +35,7 @@ A `box-shadow` can make a card look raised. These need a light. Use **one** per 
 
 **Light as story**
 - The brand's mark as the only light on the page: a `beam` with the logo's path as its `outline`.
+- Light through the brand's own screen: a low sun with `pattern: { outline: "M10 0L20 10L10 20L0 10Z", size: 70 }`, holes in the shape of its mark, its tile or its lattice. On an empty wall beside the words, not under them.
 - Scroll moves the sun (`time="6:30 21:30"` on the scene), so a long article runs from morning to night.
 - The eclipse: one round hero, a light behind it, nothing else on the page.
 - Two people, two lamps: a chat where each side is lit in its own warmth.
@@ -42,6 +43,6 @@ A `box-shadow` can make a card look raised. These need a light. Use **one** per 
 ## Before you ship one
 
 - With reduced motion it holds still and still makes sense. The engine stops its own animation; stop yours.
-- Without WebGPU the CSS fallback draws shadows, pools of light, tints and night, but no patterns or shafts of haze. Open the page with `renderer: "css"`: the idea may shrink, the content may not.
+- Without WebGPU the CSS fallback draws shadows, pools of light, patterns, haze and night, but the patterns hold still. Open the page with `renderer: "css"`: the idea may shrink, the content may not.
 - Update lights on events, not every frame, unless something is really moving. A still scene costs nothing.
 - If you'd be sad to delete it but nobody would miss it, delete it.

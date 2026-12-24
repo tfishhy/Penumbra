@@ -758,12 +758,17 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   var look = Look(1.0, 1.0, 1.0, 0.0);
   var m: Material;
   var surf = Surface(vec3f(0.0, 0.0, 1.0), 0.0);
+  // How much of this point is its own light, 0..1: neither a dark room nor the
+  // shade dims a light source. (By day a page is darker away from its lamps, and
+  // what glowed there was a brown disc in its own bright halo.)
+  var emits = 0.0;
   if (index >= 0) {
     look = lookOf(u32(index));
     m = materialOf(look);
     if (KNOBS && look.w >= 16.0) {
       m = withKnobs(m, u32(look.w) / 16u);
     }
+    emits = f32(m.b.w > 0.0);
     let s = slab(u32(index));
     var at = p;
     if (TILT) {
@@ -841,6 +846,14 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       }
       continue;
     }
+    let own = lights[li].color;
+    if (index >= 0 && lightOwner(li) == index && distance(own.rgb, look.rgb) < 0.15) {
+      // data-light on an element of its light's colour: a lit sign, a lamp's
+      // shade. 1.2 is such a light at full (elementLight in element-light.ts).
+      // A face in another colour is lit from above as any other. (As the light is in
+      // full: `l` has the second colour, or a running light's tail, at this point.)
+      emits = max(emits, saturate(own.w / 1.2));
+    }
     var vc = visibility(p, z, tile, l, lp, lightOwner(li));
     if (BLOOM && lightKind(l) == KIND_POSITIONED) {
       // Bloom: a halo around a sharp highlight under this lamp.
@@ -871,11 +884,14 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       // spotlight's cone still drew its bright ring on a dark page.
       glint += l.color.rgb * (l.color.w * reach * beam) * causticAt(p, z, tile, l, lp, select(u.pageColor, look.rgb, index >= 0));
     }
+    // Highlights use the brightest channel: a rim lit through red glass is
+    // still lit.
+    let v = max(vc.r, max(vc.g, vc.b));
     if (lamp) {
       // Outside its pool, or in its shadow, the lamp's share is missing.
       let i = min(l.color.w, 1.0);
       poolSum += i;
-      poolMiss += i * (1.0 - pool * max(vc.r, max(vc.g, vc.b)));
+      poolMiss += i * (1.0 - pool * v);
       poolPeak = max(poolPeak, i);
       dayLit += l.color.rgb * (i * pool) * vc;
     }
@@ -886,6 +902,7 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     // v)·(1 − C), a mix from 1 toward C; for black C the plain 1 − s·(1 − v)).
     if (lightKind(l) == KIND_AMBIENT) {
       occlusion *= 1.0 - l.params.y * reach * (1.0 - vc) * (1.0 - l.extra.yzw);
+      lift += l.geom.w * reach;
       if (SKY && index >= 0) {
         // A sky brighter above: a bevel facing down the screen (normal.y > 0,
         // CSS y runs down) sees its darker part, and is shaded.
@@ -896,34 +913,28 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
       let w = shadowWeight(l.params.y * reach);
       lost += w * (1.0 - vc) * (1.0 - l.extra.yzw);
       weights += w;
+      if (HUE) {
+        hueAdd(l, pool, vc);
+      }
     }
-    if (lightKind(l) == KIND_AMBIENT) {
-      lift += l.geom.w * reach;
-    } else if (HUE) {
-      hueAdd(l, pool, vc);
-    }
-    // Highlights use the brightest channel: a rim lit through red glass is
-    // still lit.
-    let v = max(vc.r, max(vc.g, vc.b));
+    // The direct light reaching this point (summed for the extended materials):
+    // highlights fade with the light's reach and vanish in its shadow.
+    let c = l.color.rgb * (l.color.w * reach * v);
     if (MATX && lightKind(l) != KIND_AMBIENT) {
-      // The direct light reaching this point, for the extended materials.
-      direct += l.color.rgb * (l.color.w * reach * v);
+      direct += c;
     }
 
-    if (!highlights || lightKind(l) == KIND_AMBIENT || l.color.w <= 0.0) {
-      continue; // highlights: only on slabs, only from lights with a direction
-    }
-    if (lightKind(l) == KIND_POSITIONED && l.geom.z <= z) {
-      continue; // a lamp below this surface can't light its top
+    // Highlights: only on slabs, only from lights with a direction. And a lamp
+    // below this surface can't light its top.
+    if (!highlights || lightKind(l) == KIND_AMBIENT || l.color.w <= 0.0 || (lightKind(l) == KIND_POSITIONED && l.geom.z <= z)) {
+      continue;
     }
     let ldir = toLight(l, p, z, lp);
     if (GLASS && glass.falloff > 0.0) {
       // Refraction hint: the edge facing away from the light glows.
       let away = max(-dot(glass.dir, normalize(ldir.xy + vec2f(1e-5, 0.0))), 0.0);
-      glow += l.color.rgb * (l.color.w * reach * v * REFRACT * m.b.y * away * glass.falloff);
+      glow += c * (REFRACT * m.b.y * away * glass.falloff);
     }
-    // Highlights fade with the light's reach and vanish in its shadow.
-    let c = l.color.rgb * (l.color.w * reach * v);
     let tint = mix(vec3f(1.0), look.rgb, m.b.x); // metal reflects in its colour
     if (MATX && m.c.z > 0.0) {
       through += throughGlow(c, look, m, ldir); // translucent (matx.wgsl)
@@ -970,10 +981,8 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     }
   }
   // Fresnel rim: added after the night room is known (below).
-  var fresnel = 0.0;
-  if (highlights) {
-    fresnel = m.b.z * surf.steepness * surf.steepness;
-  }
+  // (0 on the page, whose material is all zeros and whose steepness is 0.)
+  var fresnel = m.b.z * surf.steepness * surf.steepness;
   // Edges facing a glowing element catch its light (emitters don't; an
   // alpha shape has no outline to light).
   if (u.bounceGain > 0.0 && index >= 0 && m.b.w <= 0.0 && sd > -GLOW_RIM_BAND) {
@@ -992,49 +1001,39 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
   // but light text in it loses most of its contrast. So there shadows keep
   // at least u.shadowFloor of the colour beneath: depth on dark pages comes
   // from the sky lift instead (liftAt).
-  var inner = 1.0; // glass's soft inner shadow
-  if (GLASS) {
-    inner -= INNER_SHADE * m.b.y * glass.falloff;
-  }
   if (HAZE) {
     glow += hazeAt(p, z); // every hazy light's air light, from fs_haze
   }
   // The direct lights' shadows (day), and the lamps' pools.
   let dim = 1.0 - POOL_SHARE * poolPeak * poolMiss / max(poolSum, 1e-4);
   let kDay = (1.0 - lost / (1.0 + weights)) * dim;
-  let rest = occlusion * rimK * inner;
+  // (Last, glass's soft inner shadow: its falloff is 0 without GLASS.)
+  let rest = occlusion * rimK * (1.0 - INNER_SHADE * m.b.y * glass.falloff);
   var k = max(kDay * rest, vec3f(u.shadowFloor));
-  // Emitters are light sources: neither a dark room nor the shade dims them.
-  // (By day a page is darker away from its lamps, and what glowed there was a
-  // brown disc in its own bright halo.)
-  let emits = index >= 0 && m.b.w > 0.0;
   if (u.night > 0.0) {
     // (Asked for an emitter too: it sets the sums of the lights back.)
-    let n = nightShade(kDay, rest, dark, index, look.rgb);
+    let n = nightShade(kDay, rest, dark);
     k = n.k;
     fresnel *= n.mirrored;
-    glow += select(n.glow, vec3f(0.0), emits);
+    glow += n.glow * (1.0 - emits);
   }
-  if (emits) {
-    k = vec3f(1.0);
-  }
-  if (dark > 0.0 && u.night < 1.0 && index < 0) {
+  k = mix(k, vec3f(1.0), emits);
+  if (dark > 0.0 && index < 0) {
     // By day on a dark page, the lamps' light where it lands (DAY_ADD), on
     // the page only: raised tops carry labels, and light added over them
     // took muted text below AA contrast (they get the sky's lift instead).
     glow += (1.0 - exp(-dayLit * NIGHT_GAIN)) * (DAY_ADD * (1.0 - u.night) * dark);
   }
-  glow += vec3f(fresnel);
+  glow += fresnel;
   // Raised tops only (the page is the reference), not emitters (they are
   // their own light; their opacity is 0 anyway). Shadows on the top take its
   // lift away with them: a card in a taller card's shadow is darker *and*
   // unlifted, so the shadow stays visible where the page's colour alone
   // would hide it. Glass reflects only its opaque share (its colour comes
   // from what's behind it, and a white lift would wash it out).
-  if (lift > 0.0 && index >= 0 && z > 0.0 && m.b.w <= 0.0) {
+  if (index >= 0 && z > 0.0 && m.b.w <= 0.0) {
     let blocks = slab(u32(index)).params.w;
-    let opacity = select(blocks, 1.0, blocks < 0.0);
-    glow += vec3f(min(lift, 1.0) * liftAt(z) * opacity * max(k.r, max(k.g, k.b)));
+    glow += min(lift, 1.0) * liftAt(z) * select(blocks, 1.0, blocks < 0.0) * max(k.r, max(k.g, k.b));
   }
   // Text on this top keeps its contrast (roadmap 9.1): away from the rim
   // (where labels sit; rims, glints and edge glows stay as they are), the
@@ -1070,12 +1069,9 @@ fn shade(p: vec2f, tile: u32, z: f32, index: i32, sd: f32) -> vec4f {
     c = hueVeil(c, dark, emits, &veilCap);
   }
   // Emitters are the source of the glow: they aren't veiled by it.
-  if (u.bounceGain <= 0.0 || emits) {
-    return c;
-  }
   // Metals mirror nearby glowing elements: more of their light, in the
   // glow's own hue (m.c.y = reflect).
-  return veil(c, p, 1.0 + m.c.y, veilCap);
+  return veil(c, p, (1.0 + m.c.y) * (1.0 - emits), veilCap);
 }
 
 // The coloured veil of bounce light (veil) and the rims that catch it (glowRim)

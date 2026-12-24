@@ -10,7 +10,7 @@ const screen = (under: number[], layer: string) => {
 const tools = {
   gain: 2,
   sky: 1.2,
-  dark: 0.88,
+  page: [0.95, 0.93, 0.91],
   paintLayers: (l: readonly string[]) => (l.length ? ` background-image: ${l.join(", ")};` : ""),
   fixedPart: (_: string, __: unknown, of: string) => `FIXED${of}`,
 };
@@ -32,12 +32,21 @@ describe("a night in the lamps' colour (roadmap 107.7)", () => {
       expect(v).toBeCloseTo(1 - 0.88 * Math.exp(-2 * sum), 2);
     });
   });
-  it("leaves what the plain night leaves, in the colour of the light in the room", () => {
+  it("is lit by what the lamps' light leaves on the walls, in its colour (roadmap 112.5)", () => {
     const [r = 0, g = 0, b = 0] = roomFloor(tools, [lamp("#ff8000")], 1);
-    // 0.12, 0.075, 0.03, and that nearly half way to grey, and to blue (nightVision).
-    expect(r).toBeCloseTo(0.099, 2);
-    expect(g).toBeCloseTo(0.078, 2);
-    expect(b).toBeCloseTo(0.065, 2);
+    expect(r).toBeGreaterThan(g);
+    expect(r).toBeGreaterThan(b);
+    expect(g).toBeLessThan(0.12);
+    // As in the shader (litBounce): a brighter lamp gives more, and one that hangs high.
+    const lit = (l: object) =>
+      roomFloor(tools, [resolveLight({ type: "point", x: 0, y: 0, color: "#fff", ...l })], 1)[1];
+    const [one = 0, bright = 0, high = 0] = [
+      lit({ height: 200, intensity: 1 }),
+      lit({ height: 200, intensity: 2 }),
+      lit({ height: 500, intensity: 1 }),
+    ];
+    expect(bright).toBeGreaterThan(one + 0.02);
+    expect(high).toBeGreaterThan(one + 0.01);
     expect(roomFloor(tools, [lamp("#ff8000")], 0)).toEqual([1, 1, 1]);
     // A sky fills it, in its own colour.
     const sky = resolveLight({ type: "ambient", strength: 0.5, color: "#8080ff" });

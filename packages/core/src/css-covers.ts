@@ -14,11 +14,10 @@ import { parseColor } from "./material.ts";
 
 export { createCssBars } from "./css-bars.ts";
 export {
-  castersOf,
   createInnerPatches,
   filledIn,
   forgetStays,
-  innerCuts,
+  onFaces,
   stays,
 } from "./css-inner.ts";
 export { holesIn, partsBy } from "./css-parts.ts";

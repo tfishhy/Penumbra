@@ -110,10 +110,14 @@ export function materialEdge(
     for (let i = 0; i < 3; i++) lit[i] = (lit[i] ?? 0) + (c[i] ?? 1) * e * (own[i] ?? 1);
   }
   const most = Math.max(...lit);
-  const a = Math.round(100 * (1 - Math.exp(-2.2 * (sheet || cloth) * most))) / 100;
+  // (Cloth: 0.74 of its light 1 px in, 0.39 at 3 and 0.04 at 6 under a lamp of 1.2, as
+  // the shader's steepness² over its bevel: an edge of σ = 2.2 px that lies 2.4 px in.)
+  const a = Math.round(100 * (1 - Math.exp(-(sheet > 0 ? 2.2 * sheet : 12 * cloth) * most))) / 100;
   if (a < FAINTEST) return null;
-  const rgb = lit.map((v) => Math.round((255 * v) / most)).join(" ");
-  return `inset 0 0 ${sheet > 0 ? 6 : 8}px 2px rgb(${rgb} / ${a})`;
+  // (As bright as that the weaker channels come up: rollOff there.)
+  const pale = sheet > 0 ? 1 : 0.65;
+  const rgb = lit.map((v) => Math.round(255 * (v / most) ** pale)).join(" ");
+  return `inset 0 0 ${sheet > 0 ? "6px 2px" : "4.4px 2.4px"} rgb(${rgb} / ${a})`;
 }
 
 /** The shadows and lit edges that what glows gives the element `el`, or "". */

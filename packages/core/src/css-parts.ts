@@ -24,7 +24,8 @@ export function holesIn(rects: readonly ViewRect[], part: Window4): ViewRect[] {
       return [];
     const whole = x0 <= l && y0 <= t && x1 >= r && y1 >= b;
     const clip = whole ? undefined : ([x0 - l, y0 - t, x1 - l, y1 - t] as const);
-    return [{ ...h, x: h.x - l, y: h.y - t, clip }];
+    // (The same one where nothing is: its picture is kept, maskRect.)
+    return [l || t || clip || h.clip ? { ...h, x: h.x - l, y: h.y - t, clip } : h];
   });
 }
 

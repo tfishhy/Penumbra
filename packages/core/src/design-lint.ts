@@ -312,6 +312,15 @@ export const RULES: readonly LintRule[] = [
               ...at(el, "delay does nothing without a start-up."),
               severity: "warning",
             });
+          const part = [...el.attrs.keys()].find((name) => name.startsWith("pattern-"));
+          if (part && !el.attrs.has("pattern") && !el.attrs.has("pattern-outline"))
+            out.push({
+              ...at(
+                el,
+                `${part} does nothing without a pattern (${VALUES.pattern?.join(", ")}) or a pattern-outline.`,
+              ),
+              severity: "warning",
+            });
           return out;
         }),
   },

@@ -42,6 +42,10 @@ describe("<penumbra-light>'s attributes", () => {
       pattern: { shape: "window", size: 210, angle: -8 },
     });
     expect(read({ "pattern-size": "210" })).toEqual({ type: "point" }); // of nothing
+    expect(read({ "pattern-outline": "M0 0H9V9Z", "pattern-open": "0.5" })).toEqual({
+      type: "point",
+      pattern: { outline: "M0 0H9V9Z", open: 0.5 },
+    });
     expect(read({ type: "spot", target: "520 330.5" })).toMatchObject({
       target: { x: 520, y: 330.5 },
     });

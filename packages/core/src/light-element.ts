@@ -45,6 +45,8 @@ export type PenumbraLightAttributes = {
   /** Its pattern's name. */
   pattern?: "window" | "blinds" | "leaves" | "water" | undefined;
   /** The rest of its pattern's fields (LightPattern). */
+  "pattern-outline"?: string | undefined;
+  "pattern-open"?: number | `${number}` | undefined;
   "pattern-size"?: number | `${number}` | undefined;
   "pattern-distance"?: number | `${number}` | undefined;
   "pattern-angle"?: number | `${number}` | undefined;
@@ -75,10 +77,11 @@ export function lightFrom(
     const said = NUMBER.test(value) ? Number(value) : value;
     const [, part] = /^pattern(.*)$/.exec(field) ?? [];
     // pattern="blinds", and pattern-size and the rest of its fields.
-    if (part !== undefined) pattern[part.toLowerCase() || "shape"] = said;
+    if (part !== undefined)
+      pattern[part.toLowerCase() || "shape"] = part === "Outline" ? value : said;
     else light[field] = said;
   }
-  if (pattern.shape) light.pattern = pattern;
+  if (pattern.shape || pattern.outline) light.pattern = pattern;
   // A spotlight's target may be a place on the page: "520 330".
   const [, x, y] = POINT.exec(String(light.target)) ?? [];
   if (x) light.target = { x: Number(x), y: Number(y) };

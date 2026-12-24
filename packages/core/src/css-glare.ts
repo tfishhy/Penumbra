@@ -205,6 +205,8 @@ export interface Standing {
   footOf(light: Light, at: { cx: number; cy: number }): { lx: number; ly: number } | null;
   /** Where the cursor is, document px. */
   pointer?: { x: number; y: number } | null;
+  /** What is held back of it over words (onFaces in css-inner.ts), as declarations. */
+  mask?: string | undefined;
 }
 /** As far as a cursor without a radius lights the air that one sees, by its height. */
 const TORCH = 8;
@@ -381,7 +383,9 @@ export function createCssGlare(box: HTMLElement, left: () => number) {
       ].filter((part) => part !== undefined && part !== "");
       if ((own || parts.length || inTorch) && !style.isConnected) document.head.append(style);
       const css =
-        own || parts.length ? `${place}z-index:${zIndex};${CLEAR}background:${own || "none"};` : "";
+        own || parts.length
+          ? `${place}z-index:${zIndex};${CLEAR}background:${own || "none"};${standing.mask ?? ""}`
+          : "";
       if (css + parts === airCss) return;
       airCss = css + parts;
       if (!css) {

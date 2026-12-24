@@ -99,25 +99,8 @@ fn nightVision(k: vec3f, room: vec3f) -> vec3f {
   return mix(k, min(seen / page, vec3f(1.0)), s);
 }
 
-// How much slab `index`, whose colour is `own`, shines in that colour itself
-// (data-light on an element of its light's colour: a lit sign, a lamp's shade), 0..1.
-// What one sees of it is its own light, so the night doesn't dim it, as it doesn't
-// what is emissive. A face in another colour is lit from above as any other.
-const OWN_FULL = 1.2; // an element's light at full (elementLight in element-light.ts)
-fn shinesItself(index: i32, own: vec3f) -> f32 {
-  if (SHAPED && index >= 0) {
-    for (var i = 0u; i < u.lightCount; i++) {
-      let c = lights[i].color;
-      if (lightOwner(i) == index && all(abs(c.rgb - own) < vec3f(0.1)) && lights[i].geom.z > slab(u32(index)).params.y) {
-        return saturate(c.w / OWN_FULL);
-      }
-    }
-  }
-  return 0.0;
-}
-
 // The light and shade of a point at night, from the lamps' light there.
-fn nightShade(kDay: vec3f, rest: vec3f, dark: f32, index: i32, own: vec3f) -> NightShade {
+fn nightShade(kDay: vec3f, rest: vec3f, dark: f32) -> NightShade {
   // One shadow, not two. At night a light's shadow is already in `lamps`:
   // each light adds colour × E × vc there, so where it is blocked (vc = 0)
   // it adds nothing, and the spot keeps only what else reaches it (the
@@ -148,15 +131,14 @@ fn nightShade(kDay: vec3f, rest: vec3f, dark: f32, index: i32, own: vec3f) -> Ni
   let mirrored = 1.0 - exp(-(lamps - fill) * NIGHT_GAIN);
   let rim = 1.0 - u.night + u.night * max(mirrored.r, max(mirrored.g, mirrored.b));
   let lit = room - (1.0 - u.night) * (1.0 - kDay);
-  let shines = u.night * shinesItself(index, own);
-  let k = mix(nightVision(max(rest, vec3f(u.shadowFloor)) * lit, room), vec3f(1.0), shines);
+  let k = nightVision(max(rest, vec3f(u.shadowFloor)) * lit, room);
   var glow = vec3f(0.0);
   if (dark > 0.0) {
     // The sky's fill isn't added: it keeps the dark readable (via k), it
     // isn't a light falling on the page. Nor is the default sun as it sets:
     // added, it was a grey veil, and a dark page grew lighter as its night
     // fell (#17120f: 23 by day, 44 at 0.55, 13 at 1).
-    glow = (1.0 - exp(-(lamps - fill) * NIGHT_GAIN)) * (NIGHT_ADD * u.night * dark * (1.0 - shines));
+    glow = (1.0 - exp(-(lamps - fill) * NIGHT_GAIN)) * (NIGHT_ADD * u.night * dark);
   }
   lamps = vec3f(0.0);
   fill = vec3f(0.0);

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   besideCone,
@@ -12,6 +13,7 @@ import {
 } from "./css-pattern.ts";
 import type { LampBox } from "./css-renderer.ts";
 import { type LightInput, resolveLight, shadowStep } from "./light.ts";
+import { holeOf } from "./pack-extras.ts";
 
 const SHAPES = ["window", "blinds", "leaves", "water"] as const;
 const view = { left: 0, top: 0, width: 1000, height: 800 };
@@ -225,4 +227,55 @@ it("cuts a sheet to a box that is turned, round corners and all", () => {
   const path = turnedPath({ ...box, radius: 5, turn: Math.PI / 2 }, { x: 0, y: 0 });
   // Its top left corner is at the top right now: 20 to the right, 55 up.
   expect(path).toMatch(/^M220 45L220 155A5 5 0 0 1 215 160L/);
+});
+
+describe("leaves (roadmap 112.4)", () => {
+  // The shader's own source: both have to say the same, or its leaves are elsewhere.
+  const gobo = readFileSync(new URL("./shaders/gobo.wgsl", import.meta.url), "utf8");
+  const code = readFileSync(new URL("./css-pattern.ts", import.meta.url), "utf8");
+  it("have the shader's hash: the same seed, tile and factors, and no sine in it", () => {
+    const of = (text: string, what: RegExp) => Number(text.match(what)?.[1]);
+    expect(of(gobo, /GOBO_SEED = (\d+)u/)).toBe(of(code, /\bSEED = (\d+)/));
+    expect(of(gobo, /GOBO_TILE = (\d+)/)).toBe(REPEAT.leaves);
+    expect(of(gobo, /GOBO_BOUGHS = (\d+)/)).toBe(of(code, /\bBOUGHS = (\d+)/));
+    const factors = /0x[0-9a-f]{8}/g;
+    expect(gobo.match(factors)).toEqual(code.match(factors));
+    expect(gobo.match(/fn goboHash[^}]*}/)?.[0]).not.toContain("sin(");
+  });
+  it("let as much light through on average as the shader takes for them", () => {
+    let sum = 0;
+    const n = 64;
+    for (let i = 0; i < n * n; i++)
+      sum += openAt("leaves", (i % n) / 4, Math.floor(i / n) / 4, 0.1);
+    expect(sum / (n * n)).toBeCloseTo(Number(gobo.match(/LEAF_MEAN = ([\d.]+)/)?.[1]), 1);
+  });
+});
+
+describe("holes of an outline, and how much is open (roadmap 112.6)", () => {
+  const hole = holeOf({ outline: "M0 0H10V10H0Z", open: 0.5 });
+  const open = (x: number, y: number, f = 0.01) => openAt("outline", x, y, f, 0, hole);
+  it("let light through in the middle of each cell", () => {
+    expect([open(0.5, 0.5), open(3.5, -1.5), open(0.7, 0.3)]).toEqual([1, 1, 1]);
+    expect([open(0.1, 0.5), open(0.5, 0.9), open(0, 0)]).toEqual([0, 0, 0]);
+    expect(open(0.25, 0.5)).toBeCloseTo(0.5);
+    // Blurred past seeing, as much as is open: a quarter.
+    expect(open(0, 0, 0.6)).toBeCloseTo(0.25);
+  });
+  it("opens blinds and windows by as much as is said", () => {
+    const mean = (shape: "blinds" | "window", share: number) => {
+      let sum = 0;
+      for (let i = 0; i < 1600; i++)
+        sum += openAt(shape, (i % 40) / 40, Math.floor(i / 40) / 40, 0.01, share);
+      return sum / 1600;
+    };
+    expect(mean("blinds", 0.2)).toBeCloseTo(0.2, 1);
+    expect(mean("window", 0.4)).toBeCloseTo(0.4, 1);
+    // All open is no pattern: no line where two cells meet. And a slit is never all there in a blur.
+    for (let i = 0; i <= 20; i++)
+      for (const shape of ["blinds", "window"] as const)
+        expect(openAt(shape, i / 20, i / 20, 0.1, 1)).toBeCloseTo(1);
+    const all = holeOf({ outline: "M0 0H10V10H0Z", open: 1 });
+    expect(openAt("outline", 0, 0.5, 0.05, 0, all)).toBeCloseTo(1);
+    expect(openAt("blinds", 0, 0.5, 0.1, 0.02)).toBeCloseTo(0.1);
+  });
 });

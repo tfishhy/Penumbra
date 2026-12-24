@@ -74,7 +74,10 @@ export function beamShape(l: BeamLight, max = OUTLINE_POINTS) {
  */
 export function packBeam(l: BeamLight, index: number, shapes: Float32Array, used: number): number {
   const start = MAX_LIGHTS * LIGHT_SHAPE_FLOATS;
-  const room = Math.min(OUTLINE_POINTS, Math.max((shapes.length - start) / 2 - used, 0));
+  // (Up to the points of a pattern's holes, which fill the same records from their end.)
+  const next = shapes.subarray(start + 2 * used).findIndex(Boolean);
+  const free = next < 0 ? (shapes.length - start) / 2 - used : Math.floor(next / 2);
+  const room = Math.min(OUTLINE_POINTS, Math.max(free, 0));
   if (l.outline && room < 3) return -1;
   const s = beamShape(l, room || OUTLINE_POINTS);
   if (l.outline && !s.outline) return -1;

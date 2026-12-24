@@ -2939,16 +2939,76 @@ Plan: the comparison has 80 scenes now, the presets among them (0.2 to 3.2 level
 
 Plan: the comparison has pages of an app now (`dashboard`, `pricing`, `edges`). Its largest differences first, then what WebGPU itself does wrong.
 
-- [ ] **112.1 The face of a `data-light` beside a spotlight by day,** with WebGPU: the shade dims it, though it shines itself. By night it doesn't (108.3). Its place is `shade()`, where there is room for some 30 bytes; `shinesItself` is in the night's shader, which isn't loaded by day.
-- [ ] **112.2 Light on a card's face, without WebGPU:** by night and in haze a dark card's face gets all of it. With WebGPU it is held back for the sake of the text (`glowCap`).
-- [ ] **112.3 A sun's shadows over each other** (left of 111.2), if they can glide.
+- [x] **112.1 The face of a `data-light` beside a spotlight by day,** with WebGPU: the shade dimmed it, though it shines itself. By night it didn't (108.3).
+  - Done: how much a point shines itself is a number now (`emits` in `shade()`), for emissive elements and lit signs, by day and by night. The night's shader has nothing of its own for it any more. Room for it came from folding what stood there twice.
+  - Numbers: the sign's face 148 → 208 in green, its own colour. An app by a spotlight 6.9 → 6.2 levels off.
+  - Test: `day-lamps.spec.ts` ("what shines beside a spotlight keeps its colour…").
+- [x] **112.2 Light on a card's face, without WebGPU:** by night and in haze a face got all of it. With WebGPU it is held back for the sake of the text (`glowCap`).
+  - Done: `holdBack` in `css-inner.ts` (ADR 0061), for the light of a night and for haze, by day too.
+  - Numbers: a muted card by a lamp 79 → 48, 50 with WebGPU. In haze by day 112 → 63 (55). Haze by night 4.4 → 3.8 levels off.
+  - Left: the light that goes with the cursor.
+  - Test: `night-lamps.spec.ts` ("a dark card by a lamp keeps its words readable…"), `css-inner.test.ts`.
+- [x] **112.4 Leaves** were somewhere else on every GPU, and without WebGPU: their hash was made of the digits that a sine gets wrong. It is of whole numbers now, the same in both (ADR 0061).
+  - Numbers: 39.5 → 3.0 levels off by night and 32.1 → 4 by day on a light page, 15.4 → 1.4 by night on a dark one.
+  - Test: `pattern-holes.spec.ts` ("leaves are in the same places…"), `css-pattern.test.ts`.
+  - ![Leaves by night, and a card with muted words by a lamp: without WebGPU before, without WebGPU now, with WebGPU](images/roadmap/112-held-and-leaves-css.png)
+- [x] **112.5 The room by night,** without WebGPU: as bright as the lamps make it, by their intensity, their height, their cone and the page's colour. It was one number for all.
+  - Numbers: spotlights by night 7.0 → 3.8 levels off, an app by one 9.8 → 7.6.
+  - Test: `css-room.test.ts`.
+- [x] **112.6 Light through a screen of your own:** `pattern: { outline, open }`, holes of any shape, one in each cell; `open` also says how thin the slits of a blind and how thick the bars of a window are. In both renderers and in the markup (`pattern-outline`).
+  - Costs nothing without it: the code is in the pattern's own shader. With it, by its points (software, GPU of a page with one sun): blinds 398 ms, leaves 411, a star of 10 points 443, a round hole of 32 568.
+  - Test: `pattern-holes.spec.ts` ("light shines through holes of an outline…"), `light.test.ts`, `css-pattern.test.ts`.
+  - ![Stars of sunlight, and a lamp through leaf-shaped holes](images/roadmap/112-pattern-outline.png)
+- [x] **112.7 A patterned light,** without WebGPU: a spotlight had a pale ring along its cone (134 where it is 107 beside it), and under a patterned sun a card's shadow was dark twice in the closed parts (62, 120 with WebGPU).
+  - Test: `pattern-holes.spec.ts` ("…no pale ring…", "light shines through holes…without WebGPU").
+- [x] **112.8 Rows of a list by day,** without WebGPU: a row was tinted by the backlight of the next one, as a `box-shadow` lies over all that comes before it. Such halos are drawn over the page and cut out of the cards, as they are by night.
+  - Numbers: an app by the desk lamp 8.7 → 7.3 levels off.
+  - Test: `pattern-holes.spec.ts` ("a backlight in a list…").
+- [x] **112.3 A sun's shadows over each other** (left of 111.2): stay as they are.
+  - decision: they are short, and what one would lose for it shows more: in a layer a card's shadow doesn't glide as it is hovered. Under a patterned or a low sun, which have a layer anyway, they don't add up.
+- [x] **112.9 Two reviews** of all of this: seventeen faults found and fixed. The most serious: a spotlight's light wasn't held back by night, holes of cards that overlap were counted twice, a class that changed on many cards measured the page once for each, and the points of a beam's outline and of a pattern's were written over each other.
 
 decision: the halo of something in a list goes on past the list's edge, as with WebGPU. What of it is scrolled out of the list has none.
 
-Handoff (2026-12-24, afternoon): Phases 29 to 111 are done. Next: 112.1. Left open for want of hardware: compile times on a real graphics card (98.5, Owner checks), and a bar over cards on an iPhone without WebGPU (ADR 0056). Notes:
+### Checkpoint: Phase 112
+
+- ADR 0061. HOW_IT_WORKS ("Light on words, and through your own shape"), api.md, `llms.txt`, the skill's ideas, REBRIEF and the changesets updated.
+- The checker says when a `pattern-size` or the like has no pattern.
+- The comparison has 117 scenes: 4.98 → 3.72 levels off on average, with what is done of Phase 113. 35 came closer by 0.3 or more, by up to 36. Three went further off by as much, by 0.6 at most.
+- Unit: core 991, MCP 64; lint and types clean. The browser tests that touch the fallback, patterns and materials (406 in 44 files) on the finished code: all passed but one, which waited for a fixed time and waits for what it needs now. The rest of the suite is left to CI.
+- Core and renderer 30.99 KB gzip with WebGPU, 31.00 KB without.
+- Bench (software, n=100, medium), old and new in turn, three runs each: GPU p50 390 → 393 ms, which is less than two runs of the same differ by.
+
+## Phase 113 — Several lights on dark pages, and what shines at its edge
+
+Plan: what the comparison still shows, the largest differences first. Dark pages by night with more than one light were 11 to 13 levels too bright without WebGPU, and velvet was a plain cloth.
+
+- [x] **113.1 Dusk and two lights on a dark page,** without WebGPU: at a night of 0.8 a light with a reach fell off partly as by day, and lit far corners half as much again as it should. And a lamp and a bar each added all of their light where they meet.
+  - Done: the law of the night is taken in full, and a lamp and what goes with the screen each give what is left beside the other.
+  - Numbers: far from a tube 18 → 12 (12 with WebGPU). Under a bar with a lamp 82 → 72 (65).
+  - Test: `night-lamps.spec.ts` ("without WebGPU a dark page at dusk…").
+- [x] **113.2 Velvet's edge** without WebGPU: a bright, narrow rim, as the pile catches the light where the cloth turns away, and not a wide, faint one.
+  - Numbers: 1 px in 147 → 200, 218 with WebGPU. By night: 113.4.
+  - Test: `materials-range.spec.ts` ("velvet's sheen is a bright rim…"), `css-near.test.ts`.
+- [x] **113.3 A backlight on the lower cards beside it,** by night and without WebGPU: with it the halo of a raised card falls on the faces of its neighbours. Without it, it was cut out of all of them, for the sake of their words.
+  - Done: over faces no higher than that light there is a layer with `mix-blend-mode: color-dodge`, which brightens by a factor, words and all, as the shader does: `C = 1 − k₀ / k₁`, the room there without and with the halo.
+  - Numbers: 16 px from the light 81 76 66 → 195 185 118, 210 184 101 with WebGPU. Pricing by a spotlight 11.0 → 5.1 levels off.
+  - Test: `night-lamps.spec.ts` ("a backlight lights the lower card beside it…").
+- [x] **113.4 Edges by night,** without WebGPU: velvet's, acrylic's and those that catch the light of what glows beside them lay under the night's layer. What the night takes of them is over it once more (`rims` in `css-inner.ts`).
+  - Numbers: velvet's rim by night 61 → 160, 207 with WebGPU.
+  - Test: `materials-range.spec.ts` ("velvet's sheen is a bright rim…").
+- [ ] **113.5 The light that goes with the cursor** on faces with words, without WebGPU (left of 112.2). In the cursor's own small canvas or patches, as cutting its layer would paint it at each move.
+- [ ] **113.7 The backlight's own colour** by night, without WebGPU: `#ffb020` is a purer yellow there than the orange it is with it (pricing by a spotlight).
+- [x] **113.6 What a pointer's move costs without WebGPU:** half of it was for the page's own colour, read at each move with all rules written anew, though no light had changed. Neither is done for the pointer alone now, and what holds light back is kept from move to move (`onFaces`), as are the masks' pictures (`maskRect`).
+  - Numbers: 150 cards with muted words, a lamp and a cursor light by night, beside four other browsers: 58 ms of script a move with the first version of 112.2, 37 now, about 31 before this phase. Scrolling costs what it did.
+
+Handoff (2026-12-24, evening): Phases 29 to 112 are done. Next: 113.5. Left open for want of hardware: compile times on a real graphics card (98.5, Owner checks), and a bar over cards on an iPhone without WebGPU (ADR 0056). Notes:
 - On a machine where every WebGPU test finds an unlit page, the canvas isn't in the screenshots: set `PW_ANGLE=swiftshader` (107.10). It holds for the browser tests, the bench, `smoke.ts` and `apps/next/check.mjs`.
 - `pnpm bench` may not finish on a machine where its page, opened by itself, does (`?n=100&quality=medium&duration=4&auto`, then `window.__bench.scroll`): 12 s here, on `main` as well.
-- The fallback has 0.07 KB of its budget left: what is new goes in a file that is loaded late (`css-pattern.ts`, `css-shafts.ts`, `beam-image.ts` and `css-inner.ts` have room), and `css-renderer.ts` only hands things over.
+- Neither renderer has more than 0.01 KB of its budget left: what is new goes in a file that is loaded late (`css-pattern.ts`, `css-shafts.ts`, `beam-image.ts` and `css-inner.ts` have room), and `css-renderer.ts` only hands things over.
+- A hash for a shader has to be of whole numbers (`goboHash`). `fract(sin(x) · 43758)` is another one on every GPU; `brushLines` in `matx.wgsl` has one still, where nobody sees which groove is which.
+- `ViewRect.share` and `.fill` make a hole in a layer that lets some of it through. What to put back over one that lets `a` through, to have `b`: `(b − a) / (1 − a)`.
+- An environment variable set in one shell call is gone in the next: `PW_ANGLE=swiftshader` belongs before each command, or a run looks at unlit pages (107.10).
 - A masked layer that changes costs the browser half as long again as the same without. In a layer that is multiplied, white of `1 − E` over it does what a mask of `E` does (ADR 0059).
 - Masks and layers multiply. What is a sum in the shader (several cones, 111.4; the way through haze, 110.3) is worked out on a coarse grid and drawn as one picture.
 - White that is multiplied with nothing stays white: such a layer needs an opaque black under it, and a fixed sheet in it a `clip-path` round it, as `overflow` doesn't cut what is fixed.
@@ -3024,6 +3084,8 @@ Handoff (2026-12-24, afternoon): Phases 29 to 111 are done. Next: 112.1. Left op
 
 ## Owner checks (needs real hardware or eyes)
 
+- After Phase 112: `/scenarios.html?s=leaves` with WebGPU. The gaps in the leaves are elsewhere than they were, the same on every machine now. Do they look as natural? And a pattern of your own on a real display: a sun with `pattern: { outline: "M10 0L20 10L10 20L0 10Z", size: 70 }`.
+- After Phase 113: a page without WebGPU (`?renderer=css`) on the iPhone, by night, with a cursor light over many cards: does it follow the finger as smoothly as before?
 - After Phase 110: a page without WebGPU (`?renderer=css`) with a sun and a lamp. Its shadows are lighter than they were, by a third at a strength of 0.4 each, as with WebGPU. And the cursor's light over a wide card, with a header over it that stays: does it follow smoothly on the iPhone?
 - After 109.6: a dark page with coloured lamps by night, with WebGPU (`/lab.html?light=tube&theme=dark&night=1`, the neon preset). The lamps' light is as bright as their colour now, up to twice what it was. Too much anywhere?
 - After Phase 106: an iPhone without WebGPU, or `?renderer=css`, on a page by a lamp with a header over cards: does the header stay lit alike while a finger scrolls?
@@ -3544,3 +3606,9 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-24 · 111.9 · without WebGPU hidden cards cast nothing, buttons nothing on each other, and dialogs are in a spotlight's shade.
 - 2026-12-24 · 111.10 · the checker says once what holds for several elements that are alike.
 - 2026-12-24 · checkpoint: phase 111. A scroll and a cursor move cost what they did (software: 16.7 and 25 ms a frame).
+- 2026-12-24 · 112.1 · the face of a lit sign isn't dimmed by day either, with WebGPU.
+- 2026-12-24 · 112.2, 112.5, 112.7, 112.8 · without WebGPU light is held back on words, the room is as bright by night as its lamps make it, and patterned lights and lists of backlit cards look as with it.
+- 2026-12-24 · 112.4 · leaves are in the same places on every GPU and without one. decision: pages with leaves have them elsewhere than before.
+- 2026-12-24 · 112.6 · a pattern of your own shape (`outline`), and how much of it is open (`open`). decision: one hole in each cell, repeated; a single one is what a `beam` with an `outline` is for.
+- 2026-12-24 · 112.3 · decision: a sun's shadows still add up where they meet, so that they can glide.
+- 2026-12-24 · 113.1–113.4, 113.6 · without WebGPU: dusk and two lights on a dark page, velvet's rim, edges by night, a halo on the lower cards beside it, and a pointer's move without asking for the page's colour.

@@ -206,7 +206,7 @@ export function cssShadow(
   tint: GlassTint | null = null,
   edges = true,
   bevel = 0,
-  /** Those with 3 have their shadows in a layer (css-pattern.ts); the edge they light is here. */
+  /** These suns have their shadows in a layer (css-pattern.ts); the edge they light is here. */
   casts?: (l: Light) => number,
 ): string {
   // Cut in (a depth below 0): what is lit in there is the shadow its opening
@@ -228,7 +228,7 @@ export function cssShadow(
   const edge = key && edgeLight(inset ? -ex : ex, inset ? -ey : ey, key.strength, key.color, RIM);
   for (const l of lights) {
     if (l.type !== "directional" && l.type !== "ambient") continue; // no CSS equivalent
-    if (casts?.(l) === 3) {
+    if (l.type !== "ambient" && casts?.(l)) {
       layers.push(NO_SHADOW);
       continue;
     }
@@ -670,7 +670,6 @@ const CONE = /spot|beam/;
 const low = (l: Light) => l.type === "directional" && Math.hypot(...shadowStep(l)) > 1.6;
 const cutBy = ({ clipPath, mask }: CSSStyleDeclaration) =>
   clipPath && clipPath !== "none" ? `clip-path:${clipPath}` : `mask:${mask}`;
-const NO_SCREEN = { left: 0, top: 0, width: 0, height: 0 };
 /** A lamp or the cursor whose light ends somewhere along such a wide element: the same, by day. */
 const ends = (l: Light, box?: LampBox) =>
   (l.type === "point" || l.type === "cursor") &&
@@ -1081,7 +1080,8 @@ export function nightLayer(
     shapes.map((p) =>
       p.make((e) => `rgb(0 0 0 / ${a3(1 - Math.exp(-NIGHT_GAIN * p.intensity * e))})`),
     );
-  const shapes = splitShapes(lights, view, pointer, frame, n);
+  // (By the law of the night at dusk too: what is less then is how much of it counts.)
+  const shapes = splitShapes(lights, view, pointer, frame, 1);
   const pools = cut(shapes.page);
   const fixed = cut(shapes.fixed);
   const paint = ` background: rgb(${nightInk} / ${dark});`;
@@ -1397,12 +1397,14 @@ export interface ViewRect {
   clip?: Window4 | undefined;
   /** Without this, px from its corner: a shadow without what casts it. */
   less?: { x: number; y: number; w: number; h: number; radius: number; blur: number };
+  /** Instead of `share`: an SVG gradient "g" that says how much of it counts where. */
+  fill?: string;
 }
 
 /** Left, top, right and bottom. */
 export type Window4 = readonly [number, number, number, number];
 
-interface MaskLayer {
+export interface MaskLayer {
   image: string;
   position: string;
   size: string;
@@ -1473,6 +1475,16 @@ const cornersIn = (s: CSSStyleDeclaration, w: number, h: number): number[] =>
  * where it belongs.
  */
 function maskRect(r: ViewRect): MaskLayer {
+  // (Most of them are the same ones at each move of the pointer: onFaces.)
+  const made = masks.get(r) ?? drawMask(r);
+  masks.set(r, made);
+  return made;
+}
+const masks = new WeakMap<ViewRect, MaskLayer>();
+/** An SVG blur, by its name. */
+const softly = (of: number, id: string) =>
+  `<filter id='${id}' x='-1' y='-1' width='3' height='3'><feGaussianBlur stdDeviation='${round(of)}'/></filter>`;
+function drawMask(r: ViewRect): MaskLayer {
   // What a list shows of a w × h picture at (x, y): where it goes, and which part of it.
   const seen = (x: number, y: number, w: number, h: number) => {
     const [l, t, right, bottom] = r.clip ?? [x, y, x + w, y + h];
@@ -1492,7 +1504,7 @@ function maskRect(r: ViewRect): MaskLayer {
   };
   const b = round(r.blur ?? 0);
   const rx = round(Math.min(Math.max(r.radius ?? 0, 0), r.w / 2, r.h / 2));
-  if (!(b > 0) && !(rx > 0) && !r.turn && !r.radii && !r.less) {
+  if (!(b > 0) && !(rx > 0) && !r.turn && !r.radii && !r.less && !r.fill) {
     return {
       image: r.share ? `linear-gradient(rgb(0 0 0 / ${r.share}) 0 0)` : "linear-gradient(#000 0 0)",
       ...seen(r.x, r.y, r.w, r.h).place,
@@ -1508,28 +1520,21 @@ function maskRect(r: ViewRect): MaskLayer {
   const turned = r.turn
     ? ` transform='rotate(${round((r.turn * 180) / Math.PI)} ${round(w / 2)} ${round(h / 2)})'`
     : "";
-  const filter =
-    b > 0
-      ? `<filter id='b' x='-1' y='-1' width='3' height='3'><feGaussianBlur stdDeviation='${b}'/></filter>`
-      : "";
+  const filter = r.fill ?? (b > 0 ? softly(b, "b") : "");
   const shape = r.radii
     ? `<path d='${boxPath({ x: padX, y: padY, w: r.w, h: r.h, radii: r.radii })}'`
     : `<rect x='${round(padX)}' y='${round(padY)}' width='${round(r.w)}' height='${round(r.h)}'${rx > 0 ? ` rx='${rx}'` : ""}`;
   const part = seen(r.x - padX, r.y - padY, w, h);
   const { less } = r;
   if (less) {
-    const soft = (of: number, id: string) =>
-      of > 0
-        ? `<filter id='${id}' x='-1' y='-1' width='3' height='3'><feGaussianBlur stdDeviation='${round(of)}'/></filter>`
-        : "";
     const box = (x: number, y: number, q: typeof less) =>
       `<rect x='${round(x)}' y='${round(y)}' width='${round(q.w)}' height='${round(q.h)}' rx='${round(Math.max(Math.min(q.radius, q.w / 2, q.h / 2), 0))}'`;
     const own = box(padX, padY, { ...less, w: r.w, h: r.h, radius: rx });
     const out = box(padX + less.x, padY + less.y, less);
-    const svg = `<svg xmlns='http://www.w3.org/2000/svg' ${part.svg}>${soft(b, "b")}${soft(less.blur, "c")}<mask id='m' maskUnits='userSpaceOnUse' x='0' y='0' width='${w}' height='${h}'><rect width='${w}' height='${h}' fill='white'/>${out}${less.blur > 0 ? " filter='url(%23c)'" : ""}/></mask><g mask='url(%23m)'${r.share ? ` opacity='${r.share}'` : ""}>${own}${b > 0 ? " filter='url(%23b)'" : ""}/></g></svg>`;
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' ${part.svg}>${filter}${less.blur > 0 ? softly(less.blur, "c") : ""}<mask id='m' maskUnits='userSpaceOnUse' x='0' y='0' width='${w}' height='${h}'><rect width='${w}' height='${h}' fill='white'/>${out}${less.blur > 0 ? " filter='url(%23c)'" : ""}/></mask><g mask='url(%23m)'${r.share ? ` opacity='${r.share}'` : ""}>${own}${b > 0 ? " filter='url(%23b)'" : ""}/></g></svg>`;
     return { image: `url("data:image/svg+xml,${svg}")`, ...part.place };
   }
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' ${part.svg}>${filter}${shape}${r.share ? ` opacity='${r.share}'` : ""}${turned}${b > 0 ? " filter='url(%23b)'" : ""}/></svg>`;
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' ${part.svg}>${filter}${shape}${r.fill ? " fill='url(%23g)'" : ""}${r.share ? ` opacity='${r.share}'` : ""}${turned}${b > 0 ? " filter='url(%23b)'" : ""}/></svg>`;
   return {
     image: `url("data:image/svg+xml,${svg}")`,
     ...part.place,
@@ -1669,14 +1674,15 @@ const INPUTS = ["pointerover", "pointerout", "pointerdown", "pointerup", "click"
 const INPUT = { passive: true, capture: true };
 
 /** Says that a part didn't load, and what the page goes without. */
-const failed = (what: string) => (error: unknown) => console.warn(`penumbra: ${what}`, error);
+const failed = (what: string) => (error: unknown) =>
+  console.warn(`penumbra: ${what} failed to load`, error);
 
 /** For beam-image.ts. */
 const SHADE = { poolShapes, cutPools };
 /** For css-near.ts. */
 const TOOLS = { lampShadow, landing };
 /** For css-room.ts. */
-const ROOM = { gain: NIGHT_GAIN, sky: NIGHT_SKY, dark: CSS_NIGHT_DARK, paintLayers, fixedPart };
+const ROOM = { gain: NIGHT_GAIN, sky: NIGHT_SKY, page: [1, 1, 1] as Rgb, paintLayers, fixedPart };
 /** For css-inner.ts. */
 export const INNER = {
   darkOf,
@@ -1816,7 +1822,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       loadCovers();
       relayout();
       writeNight();
-    }, failed("patterns failed to load"));
+    }, failed("patterns"));
   };
   // Colours that move (css-live.ts), the same.
   let liveLoading = false;
@@ -1829,7 +1835,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       lights = given.map(oneColor);
       moved = true; // what shines on the elements, too
       schedule();
-    }, failed("live colours failed to load"));
+    }, failed("live colours"));
   };
   // Lights that glow where they hang (css-glare.ts), the same.
   let glares: ReturnType<typeof import("./css-glare.ts").createCssGlare> | null = null;
@@ -1841,7 +1847,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       if (!alive) return;
       glares = m.createCssGlare(anchor.box, () => anchor.left);
       writeNight();
-    }, failed("the lights' glare failed to load"));
+    }, failed("the lights' glare"));
   };
   // What lies over lit elements (css-covers.ts), loaded with the first cut-out.
   let covers: ReturnType<typeof import("./css-covers.ts").createCssCovers> | null = null;
@@ -1872,11 +1878,21 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       inner = m;
       const corners = (el: Element, w: number, h: number) => cornersIn(getComputedStyle(el), w, h);
       topNight = m.createTopNight(anchor.box, boxPath, corners, anchorRule);
-      innerPatches = m.createInnerPatches(INNER, nightLayerEl, () => ({ lit, bars, lyingOver }));
+      innerPatches = m.createInnerPatches(
+        INNER,
+        nightLayerEl,
+        () => ({ lit, bars, lyingOver }),
+        () => {
+          moved = true;
+          schedule();
+        },
+      );
       patches = m.createCssBars(boxPath, corners, anchor.box);
-      relayout(); // (what it draws is new, though nothing has moved)
+      relayout();
       lookAgain();
-    }, failed("what covers lit elements is lit too"));
+      moved = true; // (nothing has, but what it draws is new)
+      schedule();
+    }, failed("covers"));
   };
   /** The night on what is in the browser's top layer (css-top.ts). */
   let topNight: ReturnType<typeof import("./css-top.ts").createTopNight> | null = null;
@@ -1915,7 +1931,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       !on || (bars.length && hasPattern(l))
         ? 0
         : // (A pattern that hangs over its lamp shades nothing, and has no layer.)
-          CONE.test(l.type) || (l.type === "point" && patterns?.throws(l, NO_SCREEN))
+          CONE.test(l.type) || (/^(point|dir)/.test(l.type) && patterns?.throws(l))
           ? 1
           : ends(l, box) || (l.type === "point" && l.radius > 0 && box?.leaves)
             ? 2
@@ -1991,7 +2007,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     // (Their pools are those of panels.)
     if (lamps?.lights.length && !beams && !poolsLoading) {
       poolsLoading = true;
-      loadBeams().then(() => alive && writeNight(), failed("beams failed to load"));
+      loadBeams().then(() => alive && writeNight(), failed("beams"));
     }
     const all = lamps?.lights.length ? [...lights, ...lamps.lights.map(oneColor)] : lights;
     // (A tube of two colours tints each half of its way in its own.)
@@ -2053,15 +2069,28 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     // (Nor has it the veil of another's light: orange by a blue lamp was pale.)
     cuts.cuts.push(...bright);
     barCuts.cuts.push(...bright);
-    if (cuts.cuts.length || holes.length || (tracking && all.some(tints)) || night * pageDark > 0)
+    const hazy = lights.filter(hasHaze);
+    if (hazy.length || cuts.cuts.length || holes.length || all.some(tints) || night * pageDark > 0)
       loadCovers();
     const lying = lyingOver.map((r) => ({ ...r, x: r.x - area.x, y: r.y - area.y }));
     // The shadows on a card, and the walls of a field: the light that night adds lies over them.
-    const deep = night * pageDark > 0.2 && lampsOn;
-    if (deep) loadCovers();
-    const casters = (deep && inner?.castersOf(lit.filter((e) => !inBar(e.el)))) || [];
-    const still = lights.filter((l) => !fixedToView(l) && !cones(l));
-    const deeper = inner?.innerCuts(INNER, casters, still, page, area) ?? { cuts: [], faces: [] };
+    const {
+      casters,
+      mask,
+      cuts: walls,
+      faces,
+      cone,
+    } = inner?.onFaces(
+      INNER,
+      lit.filter((e) => !inBar(e.el)),
+      lights.filter((l) => !fixedToView(l)),
+      all.slice(lights.length),
+      cones,
+      page,
+      area,
+      Math.min(night, 1) * pageDark,
+      [lit, pageRgb],
+    ) ?? { casters: [], cuts: [], faces: [] };
     innerPatches?.paint(
       casters,
       lights,
@@ -2070,8 +2099,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       { ...page, night: Math.min(night, 1) * pageDark },
       { left: anchor.left, z: Math.round(options.zIndex ?? 2147483647) - 1 },
     );
-    const walls = deeper.cuts;
-    const over = [...lying, ...deeper.faces];
+    const over = [...lying, ...faces];
     // In parts, where a list that scrolls has the most of them. (Not with a light
     // that goes with the screen: its fixed part has the mask of the whole layer.
     // Nor pictures of beams, or colours that move, which are the layer's.)
@@ -2113,7 +2141,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       (night > 0 && pageDark < 0.5 && all.some(tints) && !all.some((l) => (l as LiveLight).live));
     // (By day over the shade beside a cone: under it a green halo was navy.)
     const shaded = night < 1 && lights.some((l) => CONE.test(l.type));
-    const behind = night > 0 || shaded ? (lamps?.behind ?? []) : [];
+    const behind = lamps?.behind ?? [];
     const emits = (night > 0 || shaded) && glow > 0 ? readBright() : [];
     innerPatches?.halos(
       behind,
@@ -2152,7 +2180,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
         : nightLayer(all, night, view, null, frame, cuts);
     const [follow, stay] = [tinted.filter(fixedToView), tinted.filter((l) => !fixedToView(l))];
     const veil = (ls: readonly Light[], view: LampView, holes?: import("./css-tint.ts").Holes) =>
-      inner?.tintLayer(INNER, ls, night, view, null, holes, frame, pageDark, inRoom) ?? "";
+      inner?.tintLayer(INNER, ls, night, view, null, holes, frame, pageDark, inRoom, tinted) ?? "";
     const tint = inParts(tintLayerEl, cuts.cuts.length + walls.length > 0, (of, view) =>
       veil(stay, view, {
         cuts: of(cuts.cuts),
@@ -2204,7 +2232,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
         poolLayer(lights, night, view, null, pageDark, [], frame, filled),
         adds,
         adds ? holes : others,
-        adds ? over : [],
+        adds ? lying : [],
       );
       add("tint", veil(stay, view), pageDark > 0.5, cuts.cuts, cuts.keeps, walls, over);
       add("bar", asBar(veil(follow, view)), pageDark > 0.5, barCuts.cuts, barCuts.keeps, [], over);
@@ -2244,7 +2272,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     const text = [
       nightRule(bright),
       inParts(poolLayerEl, holes.length > 0, (of, view) =>
-        poolLayer(lights, night, view, null, pageDark, of(holes), frame, of(unshaded), of(over)),
+        poolLayer(lights, night, view, null, pageDark, of(holes), frame, of(unshaded), of(lying)),
       ),
       shadeRule(unshaded),
       tint,
@@ -2291,7 +2319,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
         // (One that casts its own shadows has them already.)
         mask: (l) =>
           cones(l)
-            ? maskInTurn(over.map(maskRect), bright)
+            ? (cone?.(bright, lying) ?? "")
             : maskInTurn(over.map(maskRect), walls, cuts.keeps, cuts.cuts),
       });
     const levelsOf = patterns?.levelsOf;
@@ -2306,7 +2334,9 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
         (light, white) => {
           const pool = poolShapes([light], view, null, Math.min(night, 1))[0];
           return (pool?.cut ?? pool)?.make((e) =>
-            white ? `rgb(255 255 255 / ${a3(1 - e)})` : `rgb(0 0 0 / ${a3(e)})`,
+            white === false
+              ? `rgb(0 0 0 / ${a3(e)})`
+              : `rgb(255 255 255 / ${a3(patterns?.coneWhite(e, white) ?? 0)})`,
           );
         },
         Math.min(pageDark, 1),
@@ -2348,9 +2378,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
         },
       );
     else if (patterned) loadPatterns();
-    const glows = lights.some((l) => hasGlare(l) || hasHaze(l));
+    const glows = hazy.length || lights.some(hasGlare);
     if (glares) {
-      const hazy = lights.filter(hasHaze);
       const air = splitShapes(hazy, view, null, frame, 1);
       glares.air(
         air.page,
@@ -2364,6 +2393,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
           boxes: () => lit.flatMap((e) => (e.box && standsIn(e) ? [e.box] : [])),
           footOf: (l, at) => footOf(l, at, null, view),
           pointer: pointer && { x: pointer.x + page.scrollX, y: pointer.y + page.scrollY },
+          mask,
         },
       );
       glares.paint(
@@ -2387,7 +2417,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   const readPage = () => {
     const css = (el: Element | null) => el && parseColor(getComputedStyle(el).backgroundColor);
     const [r, g, b] = css(document.body) ?? css(document.documentElement) ?? [1, 1, 1];
-    pageRgb = [r, g, b];
+    ROOM.page = pageRgb = [r, g, b];
     const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
     const t = Math.min(Math.max((y - 0.15) / 0.35, 0), 1);
     pageDark = 1 - t * t * (3 - 2 * t);
@@ -2400,7 +2430,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   const stained = new Set<HTMLElement>();
   /** The sun's shadow of an element that can't share its depth's rule, if it is one. */
   const writeOwn = (e: Lit, casts = casting()): boolean => {
-    const sunk = lights.some((l) => casts(l) === 3) && standsIn(e) ? casts : undefined;
+    const sunk =
+      lights.some((l) => l.type === "directional" && casts(l)) && standsIn(e) ? casts : undefined;
     // Its own transmission (25.2) can't share its depth's rule either.
     const shade = e.albedo ? shadeOf(e) : null;
     if (e.el.dataset.depthShape || (!shade?.tint && !e.own && !e.turn && !sunk)) return false;
@@ -2549,7 +2580,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
         if (!alive) return;
         cuts = m.createCssCut(root);
         paintCuts();
-      }, failed("cut letters failed to load"));
+      }, failed("cut letters"));
     }
   };
   // Elements CSS cuts, their own shadow too (css-outline.ts), the same.
@@ -2565,7 +2596,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
         if (!alive) return;
         outlines = m.createCssOutlines(options.zIndex);
         paintOutlines();
-      }, failed("cut-out shadows failed to load"));
+      }, failed("cut-out shadows"));
     }
   };
   const paintTextures = () => {
@@ -2581,7 +2612,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
         if (!alive) return;
         textures = m.createCssTextures();
         paintTextures();
-      }, failed("textures failed to load"));
+      }, failed("textures"));
     }
   };
   // Lamps or a coloured sun: the elements' boxes are measured and the
@@ -2614,7 +2645,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       nears = m;
       write();
       relayout();
-    }, failed("what glows lights no neighbours"));
+    }, failed("light on neighbours"));
   };
   let frame = 0;
   let moved = true; // an element or a lamp, since the last paint
@@ -2771,7 +2802,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       }
       view.casts = standsIn(e) || e.box?.bar !== undefined ? casts : undefined;
       // (Whether its sun's shadow is in the layer: known since its box is.)
-      if (lights.some(low)) {
+      if (lights.some((l) => low(l) || hasPattern(l))) {
         if (writeOwn(e, casts)) stained.add(e.el);
         else if (stained.delete(e.el)) e.el.style.removeProperty("--penumbra-shadow");
       }
@@ -2796,6 +2827,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       if (shadow) e.el.style.setProperty("--penumbra-lamp", shadow);
       else e.el.style.removeProperty("--penumbra-lamp");
     }
+    if (night > 0 && lit.some((e) => e.near)) loadCovers();
+    if (again) innerPatches?.rims(lights, night);
     restyled.takeRecords(); // (what was written here moves nothing)
     paints++;
     lastPaint = {
@@ -3078,7 +3111,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       );
       scan();
       write();
-    }, failed("web components are not lit"));
+    }, failed("light in web components"));
   };
 
   // Which depth/material pairs exist, and the glow colour of each emissive
@@ -3299,7 +3332,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       track();
       write();
       schedule();
-    }, failed("the lights' glow failed to load"));
+    }, failed("the lights' glow"));
   };
   const observer = new MutationObserver(() => {
     scan();
@@ -3386,7 +3419,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
         void loadBeams().then(
           // Drawn as the lights are by then, if the scene is still there.
           () => alive && this.setLights(given, pointer),
-          failed("beams failed to load"),
+          failed("beams"),
         );
       }
       if (next.some((l) => CONE.test(l.type)))
@@ -3397,17 +3430,20 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       const hadLamps = lampsOn;
       given = next;
       const now = JSON.stringify(next);
-      if (now !== sent) {
-        nearMoved = true;
-        marked = false;
-      }
+      // (Only the pointer has moved: neither the page's colour nor any rule is another.
+      // To ask for that colour took half of the time of a move.)
+      const same = now === sent && nextPointer;
       sent = now;
       lights = next.map(oneColor);
       moved = true;
       pointer = nextPointer;
       lampsOn = lights.some(isLamp);
-      readPage();
-      write();
+      if (!same) {
+        nearMoved = true;
+        marked = false;
+        readPage();
+        write();
+      }
       const wasTracking = track();
       if (tracking || hadLamps || wasTracking || night > 0) schedule();
       else {
@@ -3498,7 +3534,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       if (frame) cancelAnimationFrame(frame);
       style.remove();
       nightStyle.remove();
-      innerPatches?.halos([], [], 0, 0, false, 0, { left: 0, z: 0 });
+      innerPatches?.destroy();
       anchor.destroy();
       for (const el of glowing) el.style.removeProperty("--penumbra-glow");
       glowing.clear();

@@ -144,8 +144,8 @@ interface LightBase {
   delay?: number;
   /**
    * A pattern the light casts through (a gobo): window panes, blinds,
-   * leaves or water. Not for sky (ambient) lights. WebGPU only. See
-   * LightPattern.
+   * leaves, water, or holes of your own shape. Not for sky (ambient)
+   * lights. See LightPattern.
    */
   pattern?: LightPattern;
 }
@@ -163,8 +163,15 @@ export interface LightPattern {
    * leaves: dappled light through a canopy. water: the moving net of light
    * reflected off water.
    */
-  shape: "window" | "blinds" | "leaves" | "water";
-  /** One cell, in px on the pattern's sheet: a pane, a slat, a leaf gap, a ripple. Default: window 160, blinds 28, leaves 70, water 90. */
+  shape?: "window" | "blinds" | "leaves" | "water";
+  /**
+   * Holes of your own shape instead, one in the middle of each cell: an SVG path
+   * (its first closed shape) or a list of points, scaled to fit. Give it or a `shape`.
+   */
+  outline?: string | readonly (readonly [number, number])[];
+  /** How much is open, 0..1: of a window's or a blind's area (default 0.86, 0.44), or how wide the holes of an `outline` are in their cells (default 0.7). */
+  open?: number;
+  /** One cell, in px on the pattern's sheet: a pane, a slat, a leaf gap, a ripple, a hole and what is round it. Default: window 160, blinds 28, leaves 70, water 90, an outline 80. */
   size?: number;
   /** How far above the page the pattern hangs, px (default 300, or nearer where this light would blur it away). Farther: larger offset, softer edges. */
   distance?: number;

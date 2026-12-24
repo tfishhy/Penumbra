@@ -435,6 +435,8 @@ for (const [name, theme, night] of [
     await page.waitForTimeout(700);
     const rules = () =>
       page.evaluate(() => document.querySelector("style[data-penumbra-night]")?.textContent);
+    // (What keeps a header lit is loaded, and on a busy machine later than that.)
+    if (dark) await expect.poll(rules).toContain("data-penumbra-patch");
     const before = await rules();
     await page.evaluate(() => scrollTo(0, 200));
     await page.waitForTimeout(300);

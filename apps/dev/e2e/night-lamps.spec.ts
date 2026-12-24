@@ -30,6 +30,7 @@ async function open(page: Page, css: boolean, colours: string, night: number) {
   if (css) await page.waitForTimeout(900);
   else await quiet(page);
 }
+const grey = ([r = 0, g = 0, b = 0]: readonly number[] = []) => (r + g + b) / 3;
 const pinker = ([r = 0, g = 0]: readonly number[] = []) => r - g;
 
 for (const css of [false, true]) {
@@ -66,6 +67,47 @@ for (const css of [false, true]) {
     expect(emits?.[2]).toBeLessThan(75);
   });
 }
+
+// Roadmap 112.2: the light that a night adds is held to what a card's words bear.
+for (const css of [false, true])
+  test(`a dark card by a lamp keeps its words readable by night${css ? " without WebGPU" : ""}`, async ({
+    page,
+  }) => {
+    await waitForScene(
+      page,
+      `/lab.html?light=lamp&theme=dark&haze=0&night=1${css ? "&renderer=css" : ""}`,
+    );
+    await page.evaluate(() => {
+      document.documentElement.style.cssText = "";
+      document.body.innerHTML = `<style>body { margin: 0; background: #15171c; font: 14px sans-serif }
+          div { position: absolute; box-sizing: border-box; padding: 14px; border-radius: 12px; background: #2a2d35 }</style>
+        <div data-depth="8" style="left:60px;top:100px;width:360px;height:240px;color:#8b93a5">Muted words
+          <div data-depth="8" style="left:180px;top:120px;width:120px;height:60px;background:#3a3f4c;color:#fff">Button</div></div>
+        <div data-depth="8" style="left:480px;top:100px;width:360px;height:240px;color:#e6e8ee">Clear words</div>`;
+      const { penumbra } = window as unknown as { penumbra: { setLights(l: object[]): void } };
+      const at = { x: 450, y: 200, height: 200, size: 30, radius: 0 };
+      penumbra.setLights([{ type: "point", ...at, intensity: 1.4, strength: 0.5, color: "#fff" }]);
+    });
+    if (css) await page.waitForTimeout(1200);
+    else await quiet(page);
+    const [muted, clear, button] = (
+      await samplePixels(page, [
+        [400, 200],
+        [500, 200],
+        [350, 270],
+      ])
+    ).map(grey);
+    test.info().annotations.push({
+      type: "muted, clear, button on the muted one",
+      description: [muted, clear, button].join(" | "),
+    });
+    // (Without WebGPU it was as bright as the other: 79, where the card itself is 47.)
+    expect(muted ?? 255).toBeLessThan(62);
+    expect(muted ?? 0).toBeGreaterThan(35);
+    expect(clear ?? 0).toBeGreaterThan(68);
+    // What stands on it has the light that it bears itself.
+    expect(button ?? 0).toBeGreaterThan(72);
+  });
 
 test("without WebGPU a backlight's halo by day is as wide as with it", async ({ page }) => {
   await open(page, true, LIGHT, 0);
@@ -404,3 +446,82 @@ test("without WebGPU a lamp's shadow by night keeps a bar's light, and none of t
   expect((both.shadow[2] ?? 0) / (bar.page[2] ?? 1)).toBeGreaterThan(0.6);
   expect((lamp.shadow[1] ?? 0) / (lamp.page[1] ?? 1)).toBeLessThan(0.5);
 });
+
+// Roadmap 113.1: at dusk as much as by night a lamp's light falls off, and lights level off together.
+test("without WebGPU a dark page at dusk is as dark away from its lights as with it", async ({
+  page,
+}) => {
+  const lit = async (night: number, lights: object[]) => {
+    await waitForScene(page, `/lab.html?light=lamp&theme=dark&haze=0&night=${night}&renderer=css`);
+    await page.evaluate((lights) => {
+      document.documentElement.style.cssText = "";
+      document.body.innerHTML = "<style>body { margin: 0; background: #15171c }</style>";
+      const { penumbra } = window as unknown as { penumbra: { setLights(l: object[]): void } };
+      penumbra.setLights(lights);
+    }, lights);
+    await page.waitForTimeout(1000);
+    return (
+      await samplePixels(page, [
+        [450, 150],
+        [800, 560],
+        [450, 40],
+      ])
+    ).map(grey);
+  };
+  const tube = { type: "tube", x1: 250, y1: 300, x2: 650, y2: 300, height: 90, size: 6 };
+  const [beside, far] = await lit(0.8, [
+    { ...tube, strength: 0.4, intensity: 1, color: "#58d0ff" },
+  ]);
+  const lamp = { type: "point", x: 450, y: 300, height: 200, size: 20, radius: 0, strength: 0.4 };
+  const bar = { type: "overhead", height: 260, offset: 40, intensity: 0.9, color: "#7fa8ff" };
+  const [, , both] = await lit(1, [{ ...lamp, intensity: 1, color: "#ffd9a8" }, bar]);
+  test.info().annotations.push({
+    type: "150 px from a tube, far from it; under a bar with a lamp",
+    description: [beside, far, both].join(" | "),
+  });
+  // With WebGPU 24, 12 and 65; it was 29, 18 and 82.
+  expect(beside).toBeLessThan(26);
+  expect(far).toBeLessThan(15);
+  expect(both).toBeLessThan(77);
+  expect(both).toBeGreaterThan(55);
+});
+
+// Roadmap 113.3: the light under a raised card falls on lower ones beside it, and not over their words.
+for (const css of [false, true])
+  test(`a backlight lights the lower card beside it by night${css ? " without WebGPU" : ""}`, async ({
+    page,
+  }) => {
+    await waitForScene(
+      page,
+      `/lab.html?light=lamp&theme=light&haze=0&night=0.9${css ? "&renderer=css" : ""}`,
+    );
+    await page.evaluate(() => {
+      document.documentElement.style.cssText = "";
+      const card = (depth: number, x: number, more = "") =>
+        `<div data-depth="${depth}" ${more} style="position:absolute;left:${x}px;top:200px;width:200px;height:200px;border-radius:12px;background:#fff"></div>`;
+      document.body.innerHTML = `<style>body { margin: 0; background: #f2efe9 }</style>
+        ${card(8, 90)}${card(20, 300, `data-backlight="#ffb020"`)}${card(18, 510)}
+        <i style="position:absolute;left:270px;top:280px;width:12px;height:40px;background:#222"></i>`;
+      const { penumbra } = window as unknown as { penumbra: { setLights(l: object[]): void } };
+      const at = { x: 400, y: -200, height: 260, size: 30, radius: 0 };
+      penumbra.setLights([{ type: "point", ...at, intensity: 0.8, strength: 0.4, color: "#fff" }]);
+    });
+    if (css) await page.waitForTimeout(1200);
+    else await quiet(page);
+    const [low, far, ink, high] = await samplePixels(page, [
+      [284, 300], // 16 px from it, on the card that is no higher than its light
+      [110, 300],
+      [276, 300], // a dark mark there
+      [516, 300], // on the one that is higher
+    ]);
+    test.info().annotations.push({
+      type: "the lower card near it, far from it, a mark on it, the higher card",
+      description: [low, far, ink, high].join(" | "),
+    });
+    const warm = ([r = 0, , b = 0]: readonly number[] = []) => r - b;
+    // (Without WebGPU it was as dark as far from it, 34.)
+    expect(grey(low)).toBeGreaterThan(grey(far) + 40);
+    expect(warm(low)).toBeGreaterThan(30);
+    expect(grey(ink)).toBeLessThan(80);
+    expect(warm(high)).toBeLessThan(warm(low) / 2);
+  });

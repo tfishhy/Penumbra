@@ -78,7 +78,7 @@ describe("what glows and its neighbours, without WebGPU", () => {
       materialEdge(TOOLS, { of: more, color: [0.4, 0.1, 0.1] }, card(380), lights, null, null);
     const white = { ...light, color: "#fff" };
     expect(edge({ edgeGlow: 1.2 }, [white])).toMatch(/^inset 0 0 6px 2px rgb\(255 64 64/);
-    expect(edge({ velvet: 1.6 }, [white])).toMatch(/^inset 0 0 8px/);
+    expect(edge({ velvet: 1.6 }, [white])).toMatch(/^inset 0 0 4.4px/);
     expect(edge({}, [white])).toBeNull();
     expect(edge({ edgeGlow: 1.2 }, [])).toBeNull();
     // Out of the light's reach.

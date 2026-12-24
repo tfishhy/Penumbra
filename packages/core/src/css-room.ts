@@ -25,10 +25,11 @@ import { parseColor } from "./material.ts";
 
 /** What this needs of css-renderer.ts, handed over: importing it back would cut that chunk in two. */
 interface Tools {
-  /** NIGHT_GAIN and NIGHT_SKY of the shaders, and how dark it gets. */
+  /** NIGHT_GAIN and NIGHT_SKY of the shaders. */
   gain: number;
   sky: number;
-  dark: number;
+  /** The page's colour, which the walls have too. */
+  page: readonly number[];
   paintLayers(layers: readonly string[]): string;
   fixedPart(selector: string, frame: FixedFrame, declarations: string): string;
 }
@@ -37,6 +38,16 @@ interface Tools {
 const FLOOR = 0.03;
 /** BOUNCE_LOW in night.wgsl. */
 const LOW = 30;
+/** BOUNCE_LIT and BOUNCE_SPREAD there. */
+const LIT = 0.07;
+const SPREAD = 2.5;
+/**
+ * How far from its pool, px, the walls' light is taken for all of the room: where it is
+ * most of what there is. By a lamp that is far out. What ends (a cone) has only that right
+ * beside it.
+ */
+const FROM = 520;
+const BESIDE = 250;
 /** WARM_FADE in shadows.wgsl: a warm lamp's light goes red as it gets less. */
 const WARM = [1, 0.6, 0.25];
 
@@ -56,41 +67,44 @@ export function lightOf(light: readonly number[]): string {
 
 /** The light that no lamp's place decides: the sky's and a moon's, and what the lamps give the room. */
 export function roomFloor(
-  { gain, sky, dark }: Pick<Tools, "gain" | "sky" | "dark">,
+  { gain, sky, page }: Pick<Tools, "gain" | "sky" | "page">,
   lights: readonly Light[],
   night: number,
 ): number[] {
   const fill = [0, 0, 0];
-  const lamps = [0, 0, 0];
-  let all = 0;
+  const walls = [0, 0, 0];
   for (const l of lights) {
     const c = parseColor(l.color) ?? [1, 1, 1];
     const even = l.type === "ambient" ? l.strength * sky : l.type === "directional" && l.intensity;
     if (even === false) {
-      // (What hangs low lights a small spot, which gives the room little: BOUNCE_LOW.)
+      // The lamps' light off the walls (litBounce there), as much as it is FROM px away:
+      //   I · h² / (h² + LOW²) · LIT / (1 + FROM² / r²),
+      // r what the pool is wide. What hangs low lights a small spot, which gives little.
       const h = "height" in l ? l.height : 0;
-      const given = (l.intensity * h * h) / (h * h + LOW * LOW);
-      all += given;
+      const wide =
+        l.type === "spot"
+          ? h * Math.tan((Math.min(l.cone, 78) * Math.PI) / 180)
+          : l.type === "beam" && l.radius > 0
+            ? l.radius / 4
+            : h;
+      const near = 1 + ((l.type === "spot" ? BESIDE : FROM) / Math.max(SPREAD * wide, 1)) ** 2;
+      const given = (LIT * l.intensity * h * h) / (h * h + LOW * LOW) / near;
       c.forEach((v, i) => {
-        lamps[i] = (lamps[i] ?? 0) + v * given;
+        walls[i] = (walls[i] ?? 0) + v * given * (page[i] ?? 1);
       });
     } else
       c.forEach((v, i) => {
         fill[i] = (fill[i] ?? 0) + v * even;
       });
   }
-  // The rest of what a night leaves is the lamps' light off the walls (litBounce there):
-  // none by a moon alone.
-  const room = fill.map((f, i) => {
-    const left = FLOOR + (1 - dark - FLOOR) * (all > 0 ? (lamps[i] ?? 0) / all : 0);
-    return 1 - night * (1 - left) * Math.exp(-gain * f);
-  });
+  // (None of the walls by a moon alone.)
+  const room = fill.map(
+    (f, i) => 1 - night * (1 - FLOOR) * Math.exp(-gain * (f + (walls[i] ?? 0))),
+  );
   // (Less where the sky or a moon fills it: a quarter of the day's light has its colour.)
   const seen = room.reduce((sum, v, i) => sum + v * (LUMA[i] ?? 0), 0);
   const t = Math.min(Math.max((seen - 0.05) / 0.2, 0), 1);
-  // (The floor of a night without a moon is above that 0.05, as it has the walls' light in it.)
-  const dim = seen <= 1 - dark + 0.01 ? 1 : 1 - t * t * (3 - 2 * t);
-  const s = night * VISION * dim;
+  const s = night * VISION * (1 - t * t * (3 - 2 * t));
   return room.map((v, i) => v * (1 - s) + seen * (BLUE[i] ?? 1) * s);
 }
 

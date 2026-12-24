@@ -27,12 +27,19 @@
  * and what is in it has no second shadow. There the layer is the cone's shape as a mask.
  */
 import type { LampBox, ViewRect } from "./css-renderer.ts";
-import { type Light, shadowStep } from "./light.ts";
+import { type Light, type LightPattern, shadowStep } from "./light.ts";
 import { parseColor } from "./material.ts";
-import { PATTERN_SIZE, patternDistance } from "./pack-extras.ts";
+import {
+  cellOf,
+  type Hole,
+  holeOf,
+  type PatternShape,
+  patternDistance,
+  shapeOf,
+} from "./pack-extras.ts";
 import { pointShadow } from "./shadow.ts";
 
-type Shape = keyof typeof PATTERN_SIZE;
+type Shape = PatternShape;
 
 const fract = (v: number) => v - Math.floor(v);
 const clamp = (v: number, lo = 0, hi = 1) => Math.min(Math.max(v, lo), hi);
@@ -46,54 +53,93 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 export const REPEAT: Record<Shape, number> = {
   window: 1,
   blinds: 1,
-  leaves: 8,
+  leaves: 16,
   water: 2 * Math.PI,
+  outline: 1,
 };
 /** GOBO_BAR, GOBO_GAP and GOBO_LEAF_MEAN in gobo.wgsl. */
 const BAR = 0.035;
 const GAP = 0.22;
-const MEAN: Record<Shape, number> = {
-  window: (1 - 2 * BAR) ** 2,
-  blinds: 2 * GAP,
-  leaves: 0.28,
-  water: 0.66,
-};
+const LEAVES = 0.28;
+const WATER = 0.66;
 
-/** The hash of a leaf gap's cell; the cells repeat with the tile. */
-const hash = (x: number, y: number) => {
-  const n = REPEAT.leaves;
-  const [a, b] = [((x % n) + n) % n, ((y % n) + n) % n];
-  return fract(Math.sin(a * 127.1 + b * 311.7) * 43758.5453);
+/** goboHash: the same number in both, as it is made of whole ones. */
+const SEED = 181;
+const hash = (x: number, y: number, n: number): number => {
+  const on = (v: number) => ((v % n) + n) % n;
+  let h = on(x) + on(y) * n + SEED;
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  h ^= h >>> 16;
+  return (h >>> 8) / 2 ** 24;
 };
-/**
- * goboNoise, where the leaves are thick: it repeats with the tile, as its grid is 3
- * to 8 cells (0.375 of one to a cell, and 0.37 on the GPU). Which gap is where differs
- * all the same: the hash is of a sine in half as many digits there.
- */
-const BOUGH = 3;
+/** goboNoise, where the leaves are thick: so many points to a tile. */
+const BOUGHS = 6;
 const boughs = (x: number, y: number) => {
-  const [u, v] = [(x * BOUGH) / REPEAT.leaves, (y * BOUGH) / REPEAT.leaves];
+  const [u, v] = [(x * BOUGHS) / REPEAT.leaves, (y * BOUGHS) / REPEAT.leaves];
   const [i, j] = [Math.floor(u), Math.floor(v)];
-  const on = (n: number) => (((n % BOUGH) + BOUGH) % BOUGH) + 11;
-  const at = (a: number, b: number) =>
-    fract(Math.sin(on(i + a) * 127.1 + on(j + b) * 311.7) * 43758.5453);
+  const at = (a: number, b: number) => hash(i + a, j + b, BOUGHS);
   const [s, t] = [smoothstep(0, 1, u - i), smoothstep(0, 1, v - j)];
   return mix(mix(at(0, 0), at(1, 0), s), mix(at(0, 1), at(1, 1), s), t);
 };
-/** goboBand: open within h of 0, seen through a blur of f. */
-const band = (e: number, h: number, f: number) => clamp((h - e) / (2 * f) + 0.5);
+/** goboBand: how much of a blur ±f around e is within h of 0. */
+const band = (e: number, h: number, f: number) =>
+  (clamp(e + h, -f, f) - clamp(e - h, -f, f)) / (2 * f);
 
 /** What a shadow leaves of a black page at least (SHADOW_FLOOR in shadow-pass.ts). */
 const DARK_KEEPS = 0.7;
 
-/** How much light passes at (x, y), in cells, blurred by `f` cells: goboAt. */
-export function openAt(shape: Shape, x: number, y: number, f: number): number {
+/** goboHole: how far (x, y) is from a hole's outline, in cells, less than 0 inside. */
+function fromHole(points: Hole["points"], x: number, y: number): number {
+  let d = Number.POSITIVE_INFINITY;
+  let inside = false;
+  let [jx, jy] = points.at(-1) ?? [0, 0];
+  for (const [ix, iy] of points) {
+    const [ex, ey] = [jx - ix, jy - iy];
+    const [wx, wy] = [x - ix, y - iy];
+    const t = clamp((wx * ex + wy * ey) / Math.max(ex * ex + ey * ey, 1e-9));
+    d = Math.min(d, (wx - ex * t) ** 2 + (wy - ey * t) ** 2);
+    if (iy > y !== jy > y && wx < (ex * wy) / ey) inside = !inside;
+    [jx, jy] = [ix, iy];
+  }
+  return inside ? -Math.sqrt(d) : Math.sqrt(d);
+}
+
+/**
+ * How much light passes at (x, y), in cells, blurred by `f` cells: goboAt. `share`: how
+ * much of a window or a blind is open, if that is said; `hole`: a pattern's own.
+ */
+export function openAt(
+  shape: Shape,
+  x: number,
+  y: number,
+  f: number,
+  share = 0,
+  hole: Hole | null = null,
+): number {
   let open = 1;
+  let mean = 1;
+  if (shape === "outline") {
+    if (!hole) return 1;
+    const [ax, ay] = [fract(x) - 0.5, fract(y) - 0.5];
+    const lets = (dx: number, dy: number) =>
+      clamp(0.5 - fromHole(hole.points, ax - dx, ay - dy) / (2 * f));
+    open = lets(0, 0);
+    if (Math.abs(ax) > 0.5 - f) open += lets(Math.sign(ax), 0);
+    if (Math.abs(ay) > 0.5 - f) open += lets(0, Math.sign(ay));
+    open = Math.min(open, 1);
+    return mix(open, hole.area, smoothstep(0.12, 0.5, f));
+  }
   if (shape === "window") {
-    const bar = (v: number) => 1 - band(Math.abs(fract(v + 0.5) - 0.5), BAR, f);
+    const half = share > 0 ? 0.5 - 0.5 * Math.sqrt(share) : BAR;
+    const bar = (v: number) => 1 - band(Math.abs(fract(v + 0.5) - 0.5), half, f);
     open = bar(x) * bar(y);
+    mean = (1 - 2 * half) ** 2;
   } else if (shape === "blinds") {
-    open = band(Math.abs(fract(y) - 0.5), GAP, f);
+    const half = share > 0 ? share / 2 : GAP;
+    const e = Math.abs(fract(y) - 0.5);
+    open = band(e, half, f) + band(1 - e, half, f);
+    mean = 2 * half;
   } else if (shape === "leaves") {
     // (Where they hang when they don't sway: 0.2 of a cell up.)
     const down = y + 0.2;
@@ -103,7 +149,7 @@ export function openAt(shape: Shape, x: number, y: number, f: number): number {
     let shade = 1;
     for (let k = 0; k < 9; k++) {
       const [ox, oy] = [cx + (k % 3) - 1, cy + Math.floor(k / 3) - 1];
-      const h = hash(ox, oy);
+      const h = hash(ox, oy, REPEAT.leaves);
       const [jx, jy] = [fract(h * 17.3), fract(h * 61.7)];
       const r = Math.min((0.16 + 0.34 * jx * jx + 0.05 * Math.sin(h * 40)) * (0.65 + bough), 0.6);
       const d = Math.hypot(
@@ -113,13 +159,15 @@ export function openAt(shape: Shape, x: number, y: number, f: number): number {
       shade *= 1 - (0.55 + 0.45 * jy) * (1 - smoothstep(r - soft, r + soft, d));
     }
     open = 1 - shade;
+    mean = LEAVES;
   } else {
-    // (Whole numbers of waves to a tile: 3.1, 2.3, 2.9 and 1.9 on the GPU.)
+    // (Whole numbers of waves to a tile.)
     const a = Math.sin(3 * x + Math.sin(2 * y) * 1.4);
     const b = Math.sin(3 * y + Math.sin(2 * x) * 1.4);
     open = 0.6 + 0.4 * (1 - smoothstep(0, 0.16 + 3 * f, Math.abs(a * b)));
+    mean = WATER;
   }
-  return mix(open, MEAN[shape], smoothstep(0.25, 0.8, f));
+  return mix(open, mean, smoothstep(0.25, 0.8, f));
 }
 
 /** A matrix as CSS has it: x' = a x + c y + e, y' = b x + d y + f. */
@@ -145,6 +193,7 @@ export function sheetOf(
   z = 0,
 ): { at: Matrix; blur: number } | null {
   if (light.type === "ambient" || !light.pattern) return null;
+  if (light.pattern.outline && !holeOf(light.pattern)) return null; // (it has no area)
   const hangs = patternDistance(light);
   const d = Math.max(hangs - z, 0);
   const far = Math.max(d, 0.6 * hangs);
@@ -176,17 +225,19 @@ export function sheetOf(
 }
 
 /** px of a tile to draw for a cell: soft shapes need few. */
-const DOTS = { window: 48, blinds: 48, leaves: 24, water: 24 } as const;
+const DOTS = { window: 48, blinds: 48, leaves: 16, water: 24, outline: 72 } as const;
 
 const tiles = new Map<string, string>();
 /**
  * A tile of what is kept back, in black, as a picture. `bright`: by night, G·E of the
  * light: half open, a bright one gives the room more than half of what it can.
  */
-function tile(shape: Shape, blur: number, bright = 0): string {
+function tile(pattern: LightPattern, blur: number, bright = 0): string {
+  const shape = shapeOf(pattern);
+  const [share, hole] = [clamp(pattern.open ?? 0), holeOf(pattern)];
   const f = Math.round(blur * 50) / 50 + 0.01;
   const b = Math.round(bright * 4) / 4;
-  const key = `${shape} ${f} ${b}`;
+  const key = `${shape} ${f} ${b} ${share} ${pattern.outline ?? ""}`;
   let made = tiles.get(key);
   if (made !== undefined) return made;
   const cells = REPEAT[shape];
@@ -204,6 +255,8 @@ function tile(shape: Shape, blur: number, bright = 0): string {
         (((i % w) + 0.5) / w) * cells,
         ((Math.floor(i / w) + 0.5) / h) * cells,
         f,
+        share,
+        hole,
       );
       const lets = b > 0 ? (1 - Math.exp(-b * open)) / (1 - Math.exp(-b)) : open;
       image.data[4 * i + 3] = Math.round(255 * (1 - lets));
@@ -584,6 +637,17 @@ export function besideCone(light: Light, lights: readonly Light[]): number {
   return weight(light) / lights.reduce((all, l) => all + weight(l), 1);
 }
 
+/**
+ * How white a cone's layer is where E of its light lands, over what it lacks there. The
+ * page beside it is dimmed already, by 1 − s (1 − E), and all that is missing, of what
+ * lets `o` through, is s (1 − E·o). So this layer has to take the rest:
+ *
+ *   (1 − s (1 − E·o)) / (1 − s (1 − E)) = 1 − s · E / (1 − s + s E) · (1 − o),
+ *
+ * s · (1 − white) (1 − o) off. With E alone there the edge of the cone was a pale ring.
+ */
+export const coneWhite = (e: number, s: number) => 1 - e / (1 - s + s * e || 1);
+
 /** The part of the layers where a picture of a light is, and that picture from its corner. */
 interface Crop extends Area {
   image: string;
@@ -675,10 +739,13 @@ export function createCssPatterns(box: HTMLElement) {
     /** Whether a light's pattern falls on the page. */
     levelsOf,
     markLeaving,
-    throws: (light: Light, view: Parameters<typeof sheetOf>[1]) => !!sheetOf(light, view),
+    coneWhite,
+    throws: (light: Light, view = { left: 0, top: 0, width: 0, height: 0 }) =>
+      !!sheetOf(light, view),
     /**
      * Lays every light's pattern over `area`, whose CSS is `place`. `poolOf`:
-     * where a lamp's light lands in it, as a mask, or in `white` where it doesn't;
+     * where a lamp's light lands in it, as a mask, or with a `cone` that takes so much off
+     * the page beside it (`white`), in white where it doesn't (coneWhite);
      * none for a sun. `page`: how
      * dark the page is, 0..1: light text there stays light in the pattern's gaps.
      */
@@ -689,7 +756,7 @@ export function createCssPatterns(box: HTMLElement) {
       view: { left: number; top: number; width: number; height: number },
       night: number,
       zIndex: number,
-      poolOf: (light: Light, white: boolean) => string | undefined,
+      poolOf: (light: Light, white: number | false) => string | undefined,
       page = 0,
       gate?: Gate,
       /** What is on the page by height; asked for only if a light needs it. */
@@ -713,14 +780,10 @@ export function createCssPatterns(box: HTMLElement) {
         read ??= heights();
         // (A header that stays catches the pattern as the page does.)
         const { page: onPage, levels, bars = [] } = casting?.bars && sheet ? NO_HEIGHTS : read;
-        const shape = light.pattern?.shape ?? "blinds";
-        const cell = Math.max(light.pattern?.size ?? PATTERN_SIZE[shape], 2);
+        const pattern = light.pattern ?? { shape: "blinds" };
+        const shape = shapeOf(pattern);
+        const cell = cellOf(pattern);
         const side = cell * REPEAT[shape];
-        // By day a lamp without a radius reaches everywhere, and so does this.
-        const pool =
-          light.type === "directional" || (!cone && light.radius === 0 && night < 0.5)
-            ? undefined
-            : poolOf(light, cone);
         // A shadow, as dark as the light's others are; at night its closed
         // parts are as dark as the room.
         // (By day the other lights fill a weak one's shadow more than a strong
@@ -729,13 +792,18 @@ export function createCssPatterns(box: HTMLElement) {
         // (On a dark page no shadow takes more than 1 − DARK_KEEPS by day; by night
         // fitted to what the engine draws at night 0.7.)
         // (In a cone: as dark as the page beside it, which misses the same light.)
-        const full = cone ? besideCone(light, lights) : s * (0.75 + 0.25 * s);
+        const full = besideCone(light, lights);
         const day = Math.min(full, mix(1, 1 - DARK_KEEPS, page));
         // (As the night falls the room is k = room − (1 − n)(1 − k_day), nightShade: taken
         // off here by a share of the room, so by as much more as that is darker.)
         const dark = gate
           ? Math.min((mix(day, full, night) * (1 - night)) / gate.floor, 1)
           : mix(day, mix(0.85, 0.61, page), clamp(night));
+        // By day a lamp without a radius reaches everywhere, and so does this.
+        const pool =
+          light.type === "directional" || (!cone && light.radius === 0 && night < 0.5)
+            ? undefined
+            : poolOf(light, cone && Math.round(dark * 20) / 20);
         const ink = (parseColor(light.shadowColor) ?? [0, 0, 0]).map((v) => Math.round(v * 255));
         // The tile is the mask of the sheet, which is in `color`: the shadow's. Over it
         // what is higher, each on white: all of it is multiplied with what is under it, so
@@ -749,7 +817,7 @@ export function createCssPatterns(box: HTMLElement) {
             if (!sheet) return shadows;
             const own = sheetOf(light, view, z) ?? sheet;
             const css = sheetCss(own.at, side, shape === "blinds" ? 64 : side, area);
-            const image = tile(shape, own.blur / cell, bright);
+            const image = tile(pattern, own.blur / cell, bright);
             const tiled = `${css.replace("background-size", "mask-size")}mask-image:url("${image}");background:${color}`;
             return [{ css: tiled }, ...shadows];
           };

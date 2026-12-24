@@ -89,9 +89,20 @@ export function tintLayer(
   dark = 0,
   /** The night has the lamps' colour in it (css-room.ts). */
   room = false,
+  /** Those there are besides. */
+  all: readonly Light[] = [],
 ): string {
   const n = Math.min(Math.max(night, 0), 1);
   const darkness = tools.darkOf(lights, n);
+  // On a dark page a night adds 1 − e^(−G·ΣE) of the light, and layers add up in full. So
+  // lamps and what goes with the screen (a bar), a layer each, give what is left on average
+  // beside the other: half of 1 + e^(−G·E), E some 0.2 of a bar by a lamp and 0.35 the other way.
+  const others = all.filter(
+    (l) => l.type !== "ambient" && l.type !== "directional" && !lights.includes(l),
+  );
+  const near = lights.some((l) => /overhead|edge/.test(l.type)) ? 0.35 : 0.2;
+  const sum = others.reduce((sum, l) => sum + ("intensity" in l ? l.intensity : 0), 0);
+  const left = (1 + Math.exp(-tools.gain * near * sum)) / 2;
   const veils = (shapes: readonly PoolShape[]) => {
     const out: string[] = [];
     // At night a lamp's light is added to a dark page, white or not. The GPU
@@ -118,14 +129,18 @@ export function tintLayer(
       out.unshift(
         p.make((e) => {
           const r = 1 - Math.exp(-tools.gain * p.intensity * e);
-          const lit = p.gated ? 0 : (added * r) / kept(r);
+          const lit = p.gated ? 0 : (left * added * r) / kept(r);
           return shade(chroma, share * Math.min(k * e + lit, CSS_TINT_MAX), p.live);
         }),
       );
     }
     return out;
   };
-  const shapes = tools.splitShapes(lights, view, pointer, frame, n);
+  // By day a light with a reach is as bright all over it, by night it falls off within it.
+  // One gradient has both its veils: it goes by the one there is more of.
+  const [byNight, byDay] = [tools.adds * n * dark, CSS_TINT_GAIN * (1 - n * dark)];
+  const falls = room ? n : byNight / Math.max(byNight + byDay, 1e-3);
+  const shapes = tools.splitShapes(lights, view, pointer, frame, dark > 0 ? falls : n);
   const images = veils(shapes.page);
   const fixed = veils(shapes.fixed);
   // A coloured sun lights the whole page, so its veil is flat: the same β

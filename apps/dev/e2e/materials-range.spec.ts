@@ -520,3 +520,39 @@ test("parallax: with perspective, a card's shadow depends on where it is on scre
   expect(Math.abs(flat.high - flat.low)).toBeLessThan(4);
   expect(deep.high - deep.low).toBeGreaterThan(20);
 });
+
+test("velvet's sheen is a bright rim without WebGPU too", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=lamp&theme=light&haze=0&renderer=css");
+  await page.evaluate(() => {
+    document.documentElement.style.cssText = "";
+    document.body.innerHTML = `<style>body { margin: 0; background: #f2efe9 }</style>
+      <div data-depth="10" data-material="velvet" style="position:absolute;left:60px;top:200px;width:200px;height:130px;background:#7a1f2e"></div>`;
+    const { penumbra } = window as unknown as { penumbra: { setLights(l: object[]): void } };
+    const at = { x: 450, y: 100, height: 260, size: 30, radius: 0 };
+    penumbra.setLights([{ type: "point", ...at, strength: 0.4, intensity: 1.2, color: "#fff" }]);
+  });
+  await page.waitForTimeout(1200);
+  const [rim, in6, face] = (
+    await samplePixels(page, [
+      [61, 265],
+      [66, 265],
+      [160, 265],
+    ])
+  ).map((p) => p[0] ?? 0);
+  test.info().annotations.push({
+    type: "1 px in, 6 px in, its middle",
+    description: [rim, in6, face].join(" | "),
+  });
+  // With WebGPU 218, 121 and 115. (It was 147, 122 and 116: wide, and faint.)
+  expect(rim).toBeGreaterThan(175);
+  expect(in6).toBeLessThan((face ?? 0) + 15);
+  // By night light is added after the face is dimmed: 207 with WebGPU. (It was 61, under the night.)
+  await page.evaluate(() => {
+    document.body.style.background = "#15171c";
+    (window as unknown as { penumbra: { setNight(n: number): void } }).penumbra.setNight(1);
+  });
+  await page.waitForTimeout(900);
+  const [night] = (await samplePixels(page, [[61, 265]])).map((p) => p[0] ?? 0);
+  test.info().annotations.push({ type: "1 px in, by night", description: `${night}` });
+  expect(night).toBeGreaterThan(135);
+});

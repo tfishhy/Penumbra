@@ -50,7 +50,9 @@ describe("shader code loaded on demand", () => {
   it("takes lights from lightAt, wherever their colour is used", () => {
     for (const name of ["shadows", "haze", "reflect"]) {
       expect(shader(name).match(/ = lightAt\(li, p\);/g)).toHaveLength(1);
-      expect(code(shader(name))).not.toContain("lights[li]");
+      // (But for the colour an element has as a light, all of it: 112.1.)
+      const own = "let own = lights[li].color;";
+      expect(code(shader(name)).replace(own, "")).not.toContain("lights[li]");
     }
   });
 

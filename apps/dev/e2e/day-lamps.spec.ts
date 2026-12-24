@@ -402,7 +402,8 @@ test("a lamp under its own pattern still casts shadows", async ({ page }) => {
 const COLOURS = `<style>body { margin: 0; background: #f2efe9 }
     div { position: absolute; width: 200px; height: 110px; border-radius: 14px; background: #fff }</style>
   <div data-depth="10" data-backlight="#40e0a0" style="left:80px;top:300px"></div>
-  <div data-depth="10" data-material="emissive" style="left:80px;top:500px;background:#ff7a3d"></div>`;
+  <div data-depth="10" data-material="emissive" style="left:80px;top:500px;background:#ff7a3d"></div>
+  <div data-depth="10" data-light="#4fd0ff" style="left:80px;top:100px;background:#4fd0ff"></div>`;
 for (const css of [false, true])
   test(`what shines beside a spotlight keeps its colour in the shade${css ? " without WebGPU" : ""}`, async ({
     page,
@@ -416,15 +417,19 @@ for (const css of [false, true])
       },
       COLOURS,
     );
-    const [halo, glow, shade] = await samplePixels(page, [
+    const [halo, glow, shade, lit] = await samplePixels(page, [
       [60, 355], // 20 px beside the backlight
       [60, 555], // and beside what glows
       [420, 680], // the shade itself
+      [180, 155], // the face of a lit sign
     ]);
     test.info().annotations.push({
-      type: "backlit, glowing, shade",
-      description: [halo, glow, shade].join(" | "),
+      type: "backlit, glowing, shade, sign",
+      description: [halo, glow, shade, lit].join(" | "),
     });
+    // (Roadmap 112.1: the sign was dimmed as any card there, with WebGPU.)
+    expect(lit?.[1] ?? 0).toBeGreaterThan(200);
+    expect(lit?.[2] ?? 0).toBeGreaterThan(245);
     // (Without WebGPU they were 97 118 118 and 120 100 96: no brighter than the shade.)
     expect(halo?.[1] ?? 0).toBeGreaterThan((shade?.[1] ?? 255) + 25);
     expect((halo?.[1] ?? 0) - (halo?.[0] ?? 0)).toBeGreaterThan(20);
