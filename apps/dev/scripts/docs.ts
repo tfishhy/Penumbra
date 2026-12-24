@@ -25,6 +25,7 @@ const GROUPS: [string, [string, string, string][]][] = [
   [
     "Light a page",
     [
+      ["website-lighting", "website-lighting", "Lighting a website"],
       ["recipes", "recipes", "Recipes"],
       ["lamps", "lamps", "Lamps to copy"],
       ["controls", "controls", "Controls to copy"],
@@ -134,7 +135,19 @@ const sidebar = (current: string) =>
 /** Where the site is published; canonical links, the sitemap and share cards point here. */
 const SITE = "https://tfishhy.github.io/Penumbra/";
 
-function page(slug: string, title: string, body: string, description: string): string {
+/** What a page is found by, where the name in the menu says too little. */
+const SEARCH_TITLES: Record<string, string> = {
+  "website-lighting": "How to add lighting to a website",
+  install: "Install Penumbra: lighting for HTML pages",
+  tutorial: "Tutorial: light a web page step by step",
+  recipes: "Website lighting recipes: sun, lamps, neon, night",
+  lamps: "Glowing lamps and buttons in HTML to copy",
+  "dark-themes": "Lighting a dark theme website",
+  frameworks: "Lighting and shadows in React, Vue and Svelte",
+};
+
+function page(slug: string, name: string, body: string, description: string): string {
+  const title = SEARCH_TITLES[slug] ?? name;
   const i = PAGES.findIndex(([, s]) => s === slug);
   const prev = PAGES[i - 1];
   const next = PAGES[i + 1];
@@ -167,7 +180,7 @@ function page(slug: string, title: string, body: string, description: string): s
 <header class="nav">
 <a class="brand" href="../"><span class="mark" aria-hidden="true"></span>Penumbra</a>
 <nav aria-label="Site"><a href="../">Home</a><a href="../gallery.html">Gallery</a><a href="../directions.html">Directions</a><a href="install.html" aria-current="page">Docs</a></nav>
-<a class="nav-gh" href="https://github.com/tfishhy/Penumbra">GitHub ↗</a>
+<a class="nav-gh" href="https://github.com/tfishhy/Penumbra"><span>Star on </span>GitHub</a>
 </header>
 <div class="docs">
 <nav class="docs-nav" aria-label="Docs">

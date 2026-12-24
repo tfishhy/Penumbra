@@ -5,7 +5,7 @@ Hand this file to any AI or person to explain what the product is and where it s
 
 ## What it is
 
-**Penumbra** (npm name `penumbra-light`, 0.1.0 published on 2026-12-15; what came since is not released yet) is a WebGPU lighting engine for ordinary HTML.
+**Penumbra** (npm name `penumbra-light`, 0.2.0) is a WebGPU lighting engine for ordinary HTML.
 - **Usage:** add `data-depth="12"` (a height in CSS px) to an element and call `createScene()`.
 - **What it draws:** real cast shadows, contact shadows (ambient occlusion), rim highlights, sheen and glow.
 - **How it draws them:** onto one transparent canvas over the page, with `pointer-events: none`. The DOM, text selection, focus and accessibility stay untouched.

@@ -1,6 +1,8 @@
 # penumbra-light
 
-Lighting for web pages. Penumbra draws shadows, highlights and glow over your HTML, cast by lights you place: a desk lamp, the sun through a window, a spotlight, the cursor.
+Lighting for web pages. Penumbra draws shadows, highlights and glow over your HTML, cast by lights you place: a desk lamp, the evening sun, a spotlight.
+
+**[See it live](https://tfishhy.github.io/Penumbra/)** · [Gallery](https://tfishhy.github.io/Penumbra/gallery.html) · [Docs](https://tfishhy.github.io/Penumbra/docs/install.html)
 
 From your project root:
 
@@ -37,11 +39,11 @@ Same HTML, same CSS. The only difference is one `createScene` call with a lamp h
 
 ## On other pages
 
-| An essay in afternoon sun | A pricing page under a spotlight |
+| Papers in the sun | A lamp you slide along a roadmap |
 |---|---|
-| ![A blog article with a photo and a pull quote, the late sun casting a window's shape and long soft shadows across the page](https://raw.githubusercontent.com/tfishhy/Penumbra/main/docs/images/readme-article.webp) | ![Three pricing plans on a dark page, a spotlight from above lighting the middle plan while the others fall into shadow](https://raw.githubusercontent.com/tfishhy/Penumbra/main/docs/images/readme-pricing.webp) |
+| ![A spend management page: an order, a bill and a delivery slip as papers at different heights, the bill lifted off the pile with a longer shadow](https://raw.githubusercontent.com/tfishhy/Penumbra/main/docs/images/readme-tandem.webp) | ![A dark project planning page: a lamp hangs over one week of a roadmap, and only the work due then is in its light](https://raw.githubusercontent.com/tfishhy/Penumbra/main/docs/images/readme-keel.webp) |
 
-On the left, the sun comes in low through a window and you can see the frame on the page. On the right, one spotlight picks out the plan you want people to choose, and the other two fall back into the dark.
+On the left, the bill that doesn't match its order lifts off the pile, and its shadow says so. On the right, the lamp shows what is due this week, and the rest of the plan waits in the dark. Six pages like these are in the [gallery](https://tfishhy.github.io/Penumbra/gallery.html), with their code to copy.
 
 ## Light that changes with the page
 
@@ -49,9 +51,9 @@ On the left, the sun comes in low through a window and you can see the frame on 
 |---|---|
 | ![One page at four points of its scroll: pink morning light with long shadows, forenoon, low orange evening sun, and night with one lamp lit](https://raw.githubusercontent.com/tfishhy/Penumbra/main/docs/images/readme-day.webp) | ![A bar's page with its switches: lamp and sign lit in the dark, the room's light on, the lamp alone, the sign alone](https://raw.githubusercontent.com/tfishhy/Penumbra/main/docs/images/readme-switches.webp) |
 
-| Cards that turn catch the light by how they lean | A lamp in each component, lit while a table is free |
+| Fields, switches and trays cut into the surface | Leather, linen and paper, with no image on the page |
 |---|---|
-| ![Record sleeves under one lamp: those turned to it are bright, one turned away is dark, and each has the shadow of its tilt](https://raw.githubusercontent.com/tfishhy/Penumbra/main/docs/images/readme-records.webp) | ![Three restaurant tables as cards: two with a lit lamp over them, and one that is held and dark](https://raw.githubusercontent.com/tfishhy/Penumbra/main/docs/images/readme-tables.webp) |
+| ![A radio's front with its dial, keys, switches and grille sunk into it, by day and by the light of its dial](https://raw.githubusercontent.com/tfishhy/Penumbra/main/docs/images/readme-radio.webp) | ![A leather notebook on a linen cloth under a lamp, its title pressed into the cover, with paper cards and a brass pen beside it](https://raw.githubusercontent.com/tfishhy/Penumbra/main/docs/images/readme-notebook.webp) |
 
 ```html
 <penumbra-scene theme="page" time="6:30 21:30" night="0.6">…</penumbra-scene>
@@ -60,13 +62,13 @@ On the left, the sun comes in low through a window and you can see the frame on 
 <penumbra-light temperature="2600" start-up="bulb" switch="#lamp"></penumbra-light>
 ```
 
-The first two pages have no script of their own; in the others CSS turns the cards, and a button works the lamp beside it. Shadows also follow whatever you animate, and elements that fade in bring their shadow along. All four are in the [recipes](https://github.com/tfishhy/Penumbra/blob/main/docs/recipes.md).
+The first two pages have no script of their own. A `data-depth` below 0 cuts an element in, `data-bevel` rounds its edge and `data-texture` gives it a grain. Shadows also follow whatever you animate, and elements that fade in bring their shadow along. They are in the [recipes](https://github.com/tfishhy/Penumbra/blob/main/docs/recipes.md).
 
 ## Why
 
 Most depth on the web is a `box-shadow`. The same grey blur sits under every card, offset down and to the right, whatever else is on the page. Nothing casts it, so nothing about it ever changes.
 
-- **Lights you place.** A lamp at a point, the sun at a time of day, a spotlight, a neon tube, the cursor, light through blinds or leaves. Shadows fall away from the light, soften as an element rises, and don't pile up to black where they overlap.
+- **Lights you place.** A lamp at a point, the sun at a time of day, a spotlight, a beam cut to any shape, a neon tube, the cursor, light through blinds or leaves. Shadows fall away from the light, soften as an element rises, and don't pile up to black where they overlap.
 - **Materials.** `data-material` says what a surface is made of: `gloss`, `metal`, `chrome`, `glass`, `frosted`, `paper`, `velvet`, `emissive` and a few more. Coloured glass tints the light that passes through it. Emissive elements light what's around them.
 - **Nothing else changes.** The lighting is one canvas over the page with `pointer-events: none`. Layout, clicks, focus order and screen readers work exactly as before.
 - **Small and cheap.** About 30 KB gzipped. 1.6 ms of GPU time a frame with 500 lit elements on a desktop, and no frames at all while the page is still.
@@ -98,11 +100,17 @@ import { lightFromCss } from "penumbra-light/css";
 lightFromCss(scene);
 ```
 
+The lighting starts a moment after the page is there. To have the shadows with the first paint, put half a kilobyte of CSS in the page's head: `npx penumbra-light first` prints it, or [`firstLight()`](https://github.com/tfishhy/Penumbra/blob/main/docs/api.md#shadows-with-the-first-paint-penumbra-lightfirst) makes it on your server. It steps aside when the lighting is ready.
+
 For the lights, you can also start from a preset: `studio`, `desk-lamp`, `sunset`, `neon-night`, `overcast`, `gallery` or `aurora`.
 
 React, Vue and Svelte each have bindings ([frameworks](https://github.com/tfishhy/Penumbra/blob/main/docs/frameworks.md)). In plain HTML, wrap the page in `<penumbra-scene>`.
 
-To go further, start with the [tutorial](https://github.com/tfishhy/Penumbra/blob/main/docs/tutorial.md), then the [recipes](https://github.com/tfishhy/Penumbra/blob/main/docs/recipes.md) for moods like the ones above. The [API reference](https://github.com/tfishhy/Penumbra/blob/main/docs/api.md) has a picture of every light, material and effect. [How it works](https://github.com/tfishhy/Penumbra/blob/main/docs/HOW_IT_WORKS.md) walks through the rendering. If something looks wrong or runs slow, see [troubleshooting](https://github.com/tfishhy/Penumbra/blob/main/docs/troubleshooting.md) and [performance](https://github.com/tfishhy/Penumbra/blob/main/docs/performance.md).
+New to this? [How to add lighting to a website](https://github.com/tfishhy/Penumbra/blob/main/docs/website-lighting.md) compares the ways to do it. To go further, start with the [tutorial](https://github.com/tfishhy/Penumbra/blob/main/docs/tutorial.md), then the [recipes](https://github.com/tfishhy/Penumbra/blob/main/docs/recipes.md) for moods like the ones above. [Controls to copy](https://github.com/tfishhy/Penumbra/blob/main/docs/controls.md) are the parts of a form cut into the page. [Lamps to copy](https://github.com/tfishhy/Penumbra/blob/main/docs/lamps.md) are small pieces of markup with a light in them, ready to paste. The [API reference](https://github.com/tfishhy/Penumbra/blob/main/docs/api.md) has a picture of every light, material and effect. [How it works](https://github.com/tfishhy/Penumbra/blob/main/docs/HOW_IT_WORKS.md) walks through the rendering. If something looks wrong or runs slow, see [troubleshooting](https://github.com/tfishhy/Penumbra/blob/main/docs/troubleshooting.md) and [performance](https://github.com/tfishhy/Penumbra/blob/main/docs/performance.md).
+
+## Star it
+
+If Penumbra is useful to you, a star on [GitHub](https://github.com/tfishhy/Penumbra) helps other people find it.
 
 ## License
 

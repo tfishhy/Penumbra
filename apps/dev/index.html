@@ -3,14 +3,14 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Penumbra | Real-time WebGPU lighting and soft shadows for HTML</title>
-    <meta name="description" content="Add soft shadows, glass and glow to HTML with Penumbra. Try live WebGPU lighting with a CSS fallback for React, Vue, Svelte and plain JavaScript." />
+    <title>Penumbra: real lighting and shadows for websites</title>
+    <meta name="description" content="Add realistic lighting to any website: soft shadows, lamps, sunlight and glow over your own HTML. Free and open source, for plain JavaScript, React, Vue and Svelte." />
     <link rel="icon" type="image/svg+xml" href="./penumbra.svg" />
     <link rel="canonical" href="https://tfishhy.github.io/Penumbra/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Penumbra" />
-    <meta property="og:title" content="Penumbra · real light and soft shadows for the web" />
-    <meta property="og:description" content="Add soft shadows, glass and glow to HTML with Penumbra. Try live WebGPU lighting with a CSS fallback for React, Vue, Svelte and plain JavaScript." />
+    <meta property="og:title" content="Penumbra: real lighting and shadows for websites" />
+    <meta property="og:description" content="Add realistic lighting to any website: soft shadows, lamps, sunlight and glow over your own HTML. Free and open source, for plain JavaScript, React, Vue and Svelte." />
     <meta property="og:url" content="https://tfishhy.github.io/Penumbra/" />
     <meta property="og:image" content="https://tfishhy.github.io/Penumbra/og.png" />
     <meta property="og:image:width" content="1200" />
@@ -19,7 +19,7 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image:alt" content="A dashboard lit by a warm lamp with Penumbra" />
     <meta name="theme-color" content="#1c1a19" />
-    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "Penumbra", "alternateName": "penumbra-light", "description": "Add soft shadows, glass and glow to HTML with Penumbra. Try live WebGPU lighting with a CSS fallback for React, Vue, Svelte and plain JavaScript.", "url": "https://tfishhy.github.io/Penumbra/", "version": "0.1.0", "installUrl": "https://www.npmjs.com/package/penumbra-light", "codeRepository": "https://github.com/tfishhy/Penumbra", "programmingLanguage": ["TypeScript", "JavaScript", "WGSL"], "runtimePlatform": "Web browser (WebGPU, with a CSS fallback)", "license": "https://opensource.org/licenses/MIT", "keywords": "WebGPU, lighting, soft shadows, CSS shadows, glassmorphism, glow, UI depth, React, Vue, Svelte"}</script>
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "Penumbra", "alternateName": "penumbra-light", "description": "Add realistic lighting to any website: soft shadows, lamps, sunlight and glow over your own HTML. Free and open source, for plain JavaScript, React, Vue and Svelte.", "url": "https://tfishhy.github.io/Penumbra/", "version": "0.2.0", "installUrl": "https://www.npmjs.com/package/penumbra-light", "codeRepository": "https://github.com/tfishhy/Penumbra", "programmingLanguage": ["TypeScript", "JavaScript", "WGSL"], "runtimePlatform": "Web browser (WebGPU, with a CSS fallback)", "license": "https://opensource.org/licenses/MIT", "keywords": "website lighting, lighting effects for websites, web page lighting, WebGPU lighting, realistic shadows, soft shadows, CSS shadows, glassmorphism, glow, UI depth, React, Vue, Svelte"}</script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300;6..72,400;6..72,500&family=Hanken+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" media="print" onload="this.media='all'" />
@@ -44,14 +44,14 @@
         <a href="directions.html">Directions</a>
         <a href="docs/install.html">Docs</a>
       </nav>
-      <a class="nav-gh" href="https://github.com/tfishhy/Penumbra">GitHub ↗</a>
+      <a class="nav-gh" href="https://github.com/tfishhy/Penumbra"><span>Star on </span>GitHub</a>
     </header>
 
     <main id="top">
       <!-- Hero: the pitch, and a small UI lit by a light you drag. -->
       <section class="hero">
         <div class="pitch">
-          <h1>Real light for the web.</h1>
+          <h1>Real lighting for websites.</h1>
           <p class="lead">
             Give an element a height and it casts a soft shadow. Add lamps, glass, metal and
             glow. Penumbra draws it with WebGPU over the HTML you already have, without touching
@@ -253,12 +253,13 @@ createScene({ theme: "auto" });</pre>
           <p class="sub">This installs a skill for Claude Code, Codex, Cursor, Copilot, Gemini CLI and other agents. Then ask yours to "add depth to this page".</p>
           <pre class="code"><button type="button" class="copy" data-copy="npx penumbra-light skill">Copy</button>npx penumbra-light skill</pre>
         </div>
+        <p class="sub star">Penumbra is free and open source. If you like it, <a href="https://github.com/tfishhy/Penumbra">star it on GitHub</a>: that is how other people find it.</p>
       </section>
     </main>
 
     <footer class="footer">
       <div class="f-brand"><span class="mark" aria-hidden="true"></span>Penumbra<p>Open source, MIT licensed. The lighting on this page is Penumbra.</p></div>
-      <div><p class="faint">Docs</p><a href="docs/install.html">Install</a><a href="docs/tutorial.html">Tutorial</a><a href="docs/agents.html">Use with an AI agent</a><a href="docs/api.html">API</a><a href="docs/compatibility.html">Browser support</a></div>
+      <div><p class="faint">Docs</p><a href="docs/install.html">Install</a><a href="docs/tutorial.html">Tutorial</a><a href="docs/website-lighting.html">Lighting a website</a><a href="docs/agents.html">Use with an AI agent</a><a href="docs/api.html">API</a><a href="docs/compatibility.html">Browser support</a></div>
       <div><p class="faint">See</p><a href="gallery.html">Gallery</a><a href="#playground">Playground</a><a href="docs/performance.html#hardware-measurements">Benchmarks</a></div>
       <div><p class="faint">Project</p><a href="https://github.com/tfishhy/Penumbra">GitHub</a><a href="https://www.npmjs.com/package/penumbra-light">npm</a><a href="docs/releases.html">Releases</a><a href="llms.txt">llms.txt</a></div>
     </footer>

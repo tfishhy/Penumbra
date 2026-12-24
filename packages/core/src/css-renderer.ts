@@ -2913,12 +2913,16 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
         a === b ||
         (!!a &&
           !!b &&
-          [a.cx - b.cx, a.cy - b.cy, a.halfW - b.halfW, a.halfH - b.halfH].every(
-            (d) => Math.abs(d) < 0.3,
-          ) &&
-          Math.abs((a.turn ?? 0) - (b.turn ?? 0)) < 0.01 &&
+          // (A turn counts from 0.01 on, and how much of it is to see from 0.03.)
+          [
+            a.cx - b.cx,
+            a.cy - b.cy,
+            a.halfW - b.halfW,
+            a.halfH - b.halfH,
+            30 * ((a.turn ?? 0) - (b.turn ?? 0)),
+            10 * ((a.shows ?? 1) - (b.shows ?? 1)),
+          ].every((d) => Math.abs(d) < 0.3) &&
           a.stays === b.stays &&
-          Math.abs((a.shows ?? 1) - (b.shows ?? 1)) < 0.03 &&
           `${a.clip}` === `${b.clip}`);
       if (
         lit.some((e) => !same(painted.get(e.el), e.box)) ||
@@ -2970,9 +2974,12 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   /** Looked at, and nothing to us: what they run on holds nothing lit, or stays where it is. */
   let idle = new WeakSet<Animation>();
   // What runs by now, said or not: of `element.animate()` there is no event.
+  /** Something may have hidden or shown an element: not for a scroll, where nothing is read. */
+  let changed = false;
   const findMoving = () => {
     // (What an attribute hid at once: a page under reduced motion has no transition to say so.)
-    let some = lit.some((e) => getComputedStyle(e.shown).visibility !== e.visibility);
+    let some = changed && lit.some((e) => getComputedStyle(e.shown).visibility !== e.visibility);
+    changed = false;
     for (const a of document.getAnimations()) {
       const el = (a.effect as KeyframeEffect | null)?.target;
       if (
@@ -3003,7 +3010,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   // Asked for a moment after what may have started one: by then the frame's own
   // work is done, and the answer costs no styles of its own (as in follow.ts).
   let lookTimer: ReturnType<typeof setTimeout> | undefined;
-  const lookSoon = () => {
+  const lookSoon = (scrolled?: boolean) => {
+    changed ||= !scrolled;
     lookTimer ??= setTimeout(() => {
       requestAnimationFrame(() => {
         lookTimer = setTimeout(() => {
@@ -3043,7 +3051,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     attributeFilter: ["style", "class", "hidden", "open"],
   });
   const onInnerScroll = ({ target }: Event) => {
-    lookSoon(); // (what comes into view may slide in)
+    lookSoon(true); // (what comes into view may slide in)
     if (follows() && target !== document && holdsLit(target as Node)) shifted();
   };
   // A transition or an animation that ends some time: at each frame of it.
@@ -3051,9 +3059,10 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   const onMove = ({ type, target }: Event) => {
     if (!(target instanceof Element)) return;
     // (What is after something that opens is pushed along: a transition of its height.)
+    const starts = !/end|cancel/.test(type);
     if (
       follows() &&
-      !/end|cancel/.test(type) &&
+      starts &&
       target
         .getAnimations()
         .some(
@@ -3066,6 +3075,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     )
       moving.add(target);
     if (type === "animationstart") findMoving();
+    if (starts) startTurning(target);
     shifted();
   };
   for (const type of MOVES) document.addEventListener(type, onMove, { passive: true });
@@ -3405,9 +3415,6 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     turning.set(target, turnedAt.get(target) ?? 0);
     turnFrame ||= requestAnimationFrame(turn);
   };
-  const onTurn = ({ target }: Event) => startTurning(target);
-  for (const type of ["transitionrun", "animationstart"])
-    document.addEventListener(type, onTurn, { passive: true });
   const themes = new MutationObserver(() => onTheme());
   for (const el of [document.documentElement, document.body])
     if (el) themes.observe(el, { attributes: true });
@@ -3519,8 +3526,6 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
       componentStyles?.destroy();
       themes.disconnect();
       document.removeEventListener("transitionend", onTheme);
-      for (const type of ["transitionrun", "animationstart"])
-        document.removeEventListener(type, onTurn);
       cancelAnimationFrame(turnFrame);
       resizes.disconnect();
       tokens?.disconnect();
