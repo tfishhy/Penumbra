@@ -30,7 +30,12 @@ const at = (color: string, share: number) =>
 /** An element that is as bright as its light: a rounded box in the page's px. */
 type Face = { el: Element; x: number; y: number; w: number; h: number; radius: number };
 /** A backlight as it is by night: the box it is under, and its colours. */
-export type Behind = Face & { colors: readonly string[]; amount: number };
+export type Behind = Face & {
+  colors: readonly string[];
+  amount: number;
+  /** Emissive itself, not lit from behind: its light goes further, and fainter. */
+  emits?: boolean;
+};
 
 /**
  * The halo as a list of shadows. `glare` is data-glare's: how strong, how far

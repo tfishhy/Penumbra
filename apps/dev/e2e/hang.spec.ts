@@ -271,10 +271,11 @@ test("with `follow` it swings to the next; under reduced motion it jumps", async
           penumbra.setLights([light]);
           (document.querySelector("#b0") as HTMLElement).focus();
         },
-        { ...FOCUS, follow: 4000 },
+        // (Long: on a busy machine a picture is taken a second or two late.)
+        { ...FOCUS, follow: 8000 },
       ),
     );
-    await page.waitForTimeout(4500);
+    await page.waitForTimeout(8500);
     await page.keyboard.press("Tab");
     await page.waitForTimeout(1500);
     return page.evaluate(

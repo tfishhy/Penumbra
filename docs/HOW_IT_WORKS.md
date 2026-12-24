@@ -666,6 +666,18 @@ On a dark page a layer adds light, and "nothing" is black: `1 − (1 − p)(1 �
 
 **What shines isn't lit.** A surface shows the light that falls on it times its colour. A lamp's own face shows its own light, whatever the room does. By night an element with `data-light` in the colour of its face is left as it is.
 
+## Light that is cut, by night and without WebGPU (Phase 109)
+
+**A shadow is a light that is missing.** By night the room at a point is `1 − (1 − f) · Π e^(−2 Eᵢcᵢ)`, one factor for each lamp. In the shadow of lamp 2 its factor is 1, and nothing else changes. In the night's layer the lamps are screened over each other, and `screen(a, 0) = a`. So if a lamp has a layer of its own, its shadows are painted there in black, and what is left is the room without that lamp: right where another lamp shines too, and right where this one never reached, as black on black is black. The slats of a blind are the same thing as a shadow.
+
+**Half open isn't half as bright.** Behind the soft edge of a slat a point has the share `o` of the light, and the room there is `1 − e^(−2Eo)`, not `o` times what it is in the open. With `2E = 2.4` half of the light gives 77 % of the brightness. So the picture of the slats has `(1 − e^(−2Eo)) / (1 − e^(−2E))` in it.
+
+**Stripes break at an edge.** A sheet of blinds hangs `d` px over the page. A sun moves its image by `d · cot ε`, and on a card `z` px up by `(d − z) · cot ε`. The difference is `z · cot ε`, the length of the card's own shadow, and one sees by it how high the card is.
+
+**Air.** A lamp `h` px up lights the page by `(1 + d²/h²)^(−3/2)`: the square of the distance, and the slant of the light on the page. Air has no slant, so it is `h² / (h² + d²)`: the same to the power of ⅔.
+
+**On a dialog.** An open dialog is in the browser's top layer, over every `z-index`. A second sheet of night is shown as a popover over it, cut to its outline. (A manual popover takes no focus and closes nothing.)
+
 ## Light at once (Phase 98)
 
 **A shadow in proportion.** A sun at elevation `ε` moves the shadow of a card `z` px up by `z · cot ε`, and blurs it by `σ = z · softness`. Both are `z` times a constant, and the constant is known before there is a page. So one CSS rule serves every card, `box-shadow: calc(z · 0.84px) calc(z · 0.84px) calc(z · 1.2px)`, with `z` from the markup: `attr(data-depth type(<number>))`. (1.2 for a softness of 0.6: a CSS blur is two sigmas.) That is all of `firstLight()`: no script, so it is there with the first paint.

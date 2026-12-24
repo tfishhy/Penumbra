@@ -5,7 +5,15 @@ import { resolveLight } from "./light.ts";
 
 describe("innerCuts (roadmap 107.2)", () => {
   const view = { scrollX: 0, scrollY: 0, width: 1000, height: 800 };
-  const tools = { landing, footOf, nightShadow, isLamp: () => true, sigmas: 2, most: 48 };
+  const tools = {
+    landing,
+    footOf,
+    nightShadow,
+    isLamp: () => true,
+    boxPath: () => "",
+    sigmas: 2,
+    most: 48,
+  };
   const lamp = resolveLight({ type: "point", x: 500, y: 300, height: 200 });
   const button = { cx: 300, cy: 300, halfW: 40, halfH: 20, z: 18, receiverZ: 8, opacity: 1 };
   const on = [200, 200, 400, 400] as const;

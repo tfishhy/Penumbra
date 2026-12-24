@@ -8,7 +8,11 @@
  * tube it is a capsule: half a circle at each end, and straight between. Its
  * brightness is the mask of a box that lies along the tube, whose background is
  * the colour, from one end's to the other's. Added to the page by a screen.
+ *
+ * And a light's `haze`, the air that it lights (shaders/haze.wgsl), without the dark
+ * shafts behind what stands in it: for those each point looks towards the light.
  */
+import type { FixedFrame, PoolShape } from "./css-renderer.ts";
 import { endOf, type Light } from "./light.ts";
 import { parseColor } from "./material.ts";
 
@@ -27,6 +31,38 @@ export function glowAt(r: number, core: number, size: number, falloff: number) {
     halo: (1 + (r / size) ** 2) ** (-falloff / 2) * edge * edge,
     core: Math.exp(-((r / core) ** 2)),
   };
+}
+
+/** HAZE_GAIN and SUN_HAZE in haze.wgsl. */
+const HAZE_GAIN = 0.6;
+const SUN_HAZE = 0.15;
+/** How bright the air is over a point where a lamp gives the page `e` of its light by night. */
+export const airAt = (haze: number, e: number) => haze * HAZE_GAIN * e ** (2 / 3);
+
+/**
+ * As much of a light over what is there: in its full colour, and as opaque as it is
+ * bright. (Over it and not added to it: a white page is golden in warm air, as with
+ * WebGPU. On a dark one that is the same.)
+ */
+const inAir = (color: Rgb, air: number) => {
+  const peak = Math.max(...color, 1e-3);
+  const rgb = color.map((v) => Math.round((v / peak) * 255)).join(" ");
+  return `rgb(${rgb} / ${a3(air * peak)})`;
+};
+
+/**
+ * The air of the lights as backgrounds. `shapes`: their pools by night, which fall off
+ * as (1 + d²/h²)^(−3/2); the air does as h² / (h² + d²), so by two thirds of that power.
+ * A beam's and a spotlight's cone are in their pools. A beam's air is as bright as what
+ * it lights, and brighter with the light (fs_haze).
+ */
+export function hazeOf(shapes: readonly (PoolShape & { haze: number })[]): string[] {
+  return shapes.map((p) =>
+    p.make((e) => {
+      const air = p.beam ? p.haze * HAZE_GAIN * p.intensity * e : airAt(p.haze, e);
+      return inAir(p.color, air);
+    }),
+  );
 }
 
 const n2 = (v: number) => Math.round(v * 100) / 100;
@@ -158,9 +194,53 @@ const MARK = "data-penumbra-glare";
 /** `box`: where the fallback's layers go; `left`: where that starts, document px. */
 export function createCssGlare(box: HTMLElement, left: () => number) {
   const drawn: { el: HTMLElement; css: string }[] = [];
+  /** The air, and in it that of the lights that stay with the screen. */
+  let air: HTMLElement | null = null;
+  let airCss = "";
   const style = document.createElement("style");
   style.textContent = `@media print, (forced-colors: active) { [${MARK}] { display: none; } }`;
+  const CLEAR = "pointer-events:none;";
   return {
+    /**
+     * Draws the air that is lit, over `place`, by night over the night. `suns`: the
+     * haze of what is as bright everywhere.
+     */
+    air(
+      page: readonly (PoolShape & { haze: number })[],
+      fixed: readonly (PoolShape & { haze: number })[],
+      suns: readonly Light[],
+      place: string,
+      frame: FixedFrame,
+      zIndex: number,
+    ) {
+      const even = suns.map((l) => {
+        const haze = "haze" in l ? (l.haze ?? 0) : 0;
+        const c = inAir(parseColor(l.color) ?? [1, 1, 1], haze * HAZE_GAIN * SUN_HAZE);
+        return `linear-gradient(${c}, ${c})`;
+      });
+      // (Each layer over the next is close to their sum, as faint as they are.)
+      const own = [...hazeOf(page), ...even].join(", ");
+      const stays = hazeOf(fixed).join(", ");
+      const css = own || stays ? `${place}z-index:${zIndex};${CLEAR}background:${own};` : "";
+      if (css + stays === airCss) return;
+      airCss = css + stays;
+      if (!css) {
+        air?.remove();
+        air = null;
+        return;
+      }
+      if (!style.isConnected) document.head.append(style);
+      if (!air) {
+        air = document.createElement("div");
+        air.setAttribute(MARK, "");
+        air.append(document.createElement("div"));
+        box.append(air);
+      }
+      air.style.cssText = css;
+      (air.firstChild as HTMLElement).style.cssText = stays
+        ? `position:fixed;inset:${-(frame.view.margin ?? 0)}px;${CLEAR}background:${stays};`
+        : "";
+    },
     /** Draws the lights that glow; `pointer` in document px. */
     paint(
       lights: readonly Light[],
@@ -190,6 +270,7 @@ export function createCssGlare(box: HTMLElement, left: () => number) {
     },
     destroy() {
       for (const { el } of drawn) el.remove();
+      air?.remove();
       style.remove();
     },
   };

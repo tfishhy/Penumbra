@@ -131,3 +131,274 @@ test("without WebGPU a backlight's halo stays under a header, in its list, and g
   });
   expect(left).toBe(0);
 });
+
+// Roadmap 109.2: only beams and spotlights had a haze without WebGPU, and by day only.
+test("without WebGPU a lamp's haze is as bright as with it, by day and by night", async ({
+  page,
+}) => {
+  const read = async (query: string, night: number, haze: number) => {
+    await waitForScene(page, `/lab.html?light=lamp&theme=dark&haze=0&night=${night}${query}`);
+    await page.evaluate((haze) => {
+      document.documentElement.style.cssText = "--page:#15171c";
+      document.body.innerHTML = "<style>body { margin: 0; background: var(--page) }</style>";
+      const { penumbra } = window as unknown as { penumbra: { setLights(l: object[]): void } };
+      const at = { x: 450, y: 200, height: 160, size: 20, radius: 0 };
+      penumbra.setLights([{ type: "point", ...at, intensity: 0.8, color: "#ffcf90", haze }]);
+    }, haze);
+    if (query) await page.waitForTimeout(900);
+    else await quiet(page);
+    return samplePixels(page, [
+      [450, 210],
+      [560, 260],
+      [450, 420],
+    ]);
+  };
+  for (const night of [0, 0.9]) {
+    const [css, gpu] = [await read("&renderer=css", night, 0.6), await read("", night, 0.6)];
+    const none = await read("&renderer=css", night, 0);
+    test.info().annotations.push({
+      type: `night ${night}: without, with; no haze`,
+      description: [css, gpu, none].map((c) => c.join(" ")).join(" | "),
+    });
+    css.forEach((c, i) => {
+      for (let k = 0; k < 3; k++)
+        expect(Math.abs((c[k] ?? 0) - (gpu[i]?.[k] ?? 0))).toBeLessThan(20);
+    });
+    expect((css[0]?.[0] ?? 0) - (none[0]?.[0] ?? 0)).toBeGreaterThan(40);
+  }
+});
+
+// The shadow of a wide card was as dark as if the lamp were as bright at its edge as
+// in its middle: 30 beside a page of 91, and 53 with WebGPU.
+test("without WebGPU a wide card's shadow by night is no darker than with it", async ({ page }) => {
+  const read = async (query: string) => {
+    await waitForScene(page, `/lab.html?light=lamp&theme=light&haze=0&night=0.8${query}`);
+    await page.evaluate(() => {
+      document.documentElement.style.cssText = "--page:#f2efe9";
+      document.body.innerHTML = `<style>body { margin: 0; background: var(--page) }</style>
+        <div data-depth="12" style="position:absolute;left:300px;top:70px;width:540px;height:220px;border-radius:14px;background:#fff"></div>`;
+      const { penumbra } = window as unknown as { penumbra: { setLights(l: object[]): void } };
+      const at = { x: 450, y: 60, height: 180, size: 20, radius: 0 };
+      penumbra.setLights([
+        { type: "point", ...at, intensity: 1.2, strength: 0.5, color: "#ffcf90" },
+      ]);
+    });
+    if (query) await page.waitForTimeout(900);
+    else await quiet(page);
+    return (await samplePixels(page, [[851, 200]]))[0] ?? [0, 0, 0];
+  };
+  const [css, gpu] = [await read("&renderer=css"), await read("")];
+  test.info().annotations.push({ type: "without, with", description: `${css} | ${gpu}` });
+  css.forEach((v, i) => {
+    expect(Math.abs(v - (gpu[i] ?? 0))).toBeLessThan(16);
+  });
+});
+
+// Roadmap 109.4: a dialog is over everything on the page, so over the night's layer too.
+test("without WebGPU a dialog has the night on it, and is a dialog as before", async ({ page }) => {
+  for (const moon of [false, true]) {
+    await waitForScene(page, "/lab.html?light=lamp&theme=light&haze=0&night=0.9&renderer=css");
+    await page.evaluate((moon) => {
+      document.documentElement.style.cssText = "--page:#eceae6";
+      document.body.innerHTML = `<style>body { margin: 0; height: 1600px; background: var(--page) }
+          dialog { box-sizing: border-box; width: 300px; height: 160px; border: 0; padding: 0; background: #fff }</style>
+        <dialog id="one" data-depth="30"><button autofocus>Close</button></dialog>
+        <dialog id="two" data-depth="30" style="height:60px"></dialog>`;
+      const { penumbra } = window as unknown as { penumbra: { setLights(l: object[]): void } };
+      penumbra.setLights([
+        moon
+          ? { type: "directional", intensity: 0.1, strength: 0.3 }
+          : { type: "point", x: 100, y: 100, height: 160, radius: 0, color: "#ffcf90" },
+      ]);
+    }, moon);
+    const face = async () => {
+      await page.waitForTimeout(700);
+      const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+      const at = await samplePixels(page, [
+        [width / 2 + 100, height / 2 - 50], // the first alone
+        [width / 2 + 100, height / 2], // both
+      ]);
+      return at.map(([r = 0, g = 0, b = 0]) => (r + g + b) / 3);
+    };
+    const open = (id: string) =>
+      page.evaluate((id) => document.querySelector<HTMLDialogElement>(id)?.showModal(), id);
+    await open("#one");
+    const [one = 0] = await face();
+    expect(one).toBeLessThan(140); // it was 255
+    expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("BUTTON");
+    await open("#two"); // over the sheets, which go on top again
+    const [under = 0, second = 0] = await face();
+    expect(second).toBeLessThan(140);
+    expect(Math.abs(under - one)).toBeLessThan(30); // (once, not twice; the other's shadow is on it)
+    await page.mouse.wheel(0, 200);
+    expect(Math.abs(((await face())[1] ?? 0) - second)).toBeLessThan(30);
+    // Moved by a script, with no other light that follows it.
+    await page.evaluate(() => {
+      const two = document.querySelector<HTMLElement>("#two");
+      if (two) two.style.transform = "translate(0, 200px)";
+    });
+    await page.waitForTimeout(300);
+    const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+    const [moved = []] = await samplePixels(page, [[width / 2 + 100, height / 2 + 200]]);
+    expect(moved[0]).toBeLessThan(150);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    // Taken away while it is open, as a framework does.
+    await page.evaluate(() => {
+      const one = document.querySelector<HTMLDialogElement>("#one");
+      one?.showModal();
+      setTimeout(() => one?.remove(), 400);
+    });
+    await expect(page.locator("[data-penumbra-top]").last()).toBeAttached();
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+    await expect(page.locator("[data-penumbra-top]")).toHaveCount(0);
+  }
+});
+
+// Roadmap 107.11: a box-shadow is as dark all round a card, so of one half in a cone the
+// other half had a shadow in the dark, darker than the night.
+test("without WebGPU a card half in a spotlight has no shadow where it isn't lit", async ({
+  page,
+}) => {
+  for (const dark of [false, true]) {
+    const theme = dark ? "dark" : "light";
+    await waitForScene(page, `/lab.html?light=lamp&theme=${theme}&haze=0&night=1&renderer=css`);
+    await page.evaluate((dark) => {
+      document.documentElement.style.cssText = `--page:${dark ? "#15171c" : "#f2efe9"}`;
+      document.body.innerHTML = `<style>body { margin: 0; background: var(--page) }</style>
+        <div data-depth="16" style="position:absolute;left:140px;top:150px;width:660px;height:120px;border-radius:12px;background:${dark ? "#2a2d35" : "#fff"}"></div>`;
+      const { penumbra } = window as unknown as { penumbra: { setLights(l: object[]): void } };
+      const at = { x: 250, y: 20, height: 200, target: { x: 250, y: 270 }, cone: 30 };
+      penumbra.setLights([
+        { type: "spot", ...at, intensity: 1.5, strength: 0.5, color: "#ffe2b0" },
+      ]);
+    }, dark);
+    await page.waitForTimeout(1200);
+    const [inCone = [], lit = [], out = [], beside = []] = await samplePixels(page, [
+      [250, 276], // its shadow, in the light
+      [250, 310], // under that
+      [690, 276], // its shadow, where there is no light
+      [690, 330],
+    ]);
+    const sum = (c: readonly number[]) => c.reduce((a, b) => a + b, 0) / 3;
+    test.info().annotations.push({
+      type: `${theme}: shadow and light in the cone; shadow and night out of it`,
+      description: [inCone, lit, out, beside].join(" | "),
+    });
+    expect(sum(lit) - sum(inCone)).toBeGreaterThan(dark ? 20 : 60);
+    expect(Math.abs(sum(out) - sum(beside))).toBeLessThan(4);
+  }
+});
+
+// Roadmap 109.6: with WebGPU what a coloured lamp adds to a dark page was dimmed by its
+// weakest channel: beside a blue tube 46, 86, 105 were 36, 66, 81, and its core was grey.
+test("by night a coloured tube lights a dark page as brightly with WebGPU as without", async ({
+  page,
+}) => {
+  const read = async (query: string) => {
+    await waitForScene(page, `/lab.html?light=lamp&theme=dark&haze=0&night=1${query}`);
+    await page.evaluate(() => {
+      document.documentElement.style.cssText = "--page:#15171c";
+      document.body.innerHTML = "<style>body { margin: 0; background: var(--page) }</style>";
+      const { penumbra } = window as unknown as { penumbra: { setLights(l: object[]): void } };
+      const at = { x1: 200, y1: 300, x2: 700, y2: 300, height: 90, size: 6, radius: 0 };
+      penumbra.setLights([{ type: "tube", ...at, intensity: 1, color: "#3080ff", glare: 1 }]);
+    });
+    if (query) await page.waitForTimeout(900);
+    else await quiet(page);
+    return samplePixels(page, [
+      [450, 300], // the tube
+      [450, 350], // the page beside it
+      [450, 400],
+    ]);
+  };
+  const [css, gpu] = [await read("&renderer=css"), await read("")];
+  test.info().annotations.push({
+    type: "without, with",
+    description: `${css.join(" ")} | ${gpu.join(" ")}`,
+  });
+  expect(Math.min(...(gpu[0] ?? []))).toBeGreaterThan(200);
+  for (const i of [1, 2]) expect((css[i]?.[2] ?? 0) - (gpu[i]?.[2] ?? 0)).toBeLessThan(25);
+});
+
+test("without WebGPU the night comes on with a dialog that fades in", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=lamp&theme=light&haze=0&night=0.9&renderer=css");
+  await page.evaluate(() => {
+    document.body.innerHTML = `<style>@keyframes in { from { opacity: 0 } }
+      dialog { box-sizing: border-box; width: 300px; height: 160px; border: 0; background: #fff; animation: in 0.5s }</style>
+      <dialog data-depth="30"></dialog>`;
+    const { penumbra } = window as unknown as { penumbra: { setLights(l: object[]): void } };
+    penumbra.setLights([{ type: "point", x: 60, y: 60, height: 120, radius: 0 }]);
+    document.querySelector("dialog")?.showModal();
+  });
+  await expect
+    .poll(async () => {
+      const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+      return ((await samplePixels(page, [[width / 2 + 100, height / 2]]))[0] ?? [])[0];
+    })
+    .toBeLessThan(150);
+  expect(
+    await page
+      .locator("[data-penumbra-top]")
+      .last()
+      .evaluate((e) => e.style.opacity),
+  ).toBe("1");
+});
+
+test("without WebGPU a word keeps its shadow in a spotlight by night", async ({ page }) => {
+  await waitForScene(page, "/lab.html?light=lamp&theme=light&haze=0&night=1&renderer=css");
+  await page.evaluate(() => {
+    document.body.innerHTML = `<h1 data-depth="14" data-depth-shape="text" style="position:absolute;left:200px;top:200px;margin:0;font:800 90px system-ui">Word</h1>
+      <div data-depth="10" style="position:absolute;left:560px;top:200px;width:120px;height:90px;background:#fff"></div>`;
+    const { penumbra } = window as unknown as { penumbra: { setLights(l: object[]): void } };
+    const at = { x: 400, y: 40, height: 300, target: { x: 400, y: 260 }, cone: 45 };
+    penumbra.setLights([{ type: "spot", ...at, intensity: 1.5, strength: 0.5 }]);
+  });
+  await page.waitForTimeout(1200);
+  expect(await page.locator("h1").evaluate((e) => getComputedStyle(e).textShadow)).toMatch(
+    /0\.[3-9]/,
+  );
+});
+
+// Roadmap 109.3: what a lamp's shadow leaves on a dark page. A bar at the screen's edge was
+// in one layer with the lamp, and lost its light there as well; and a white lamp's light
+// lay over the shadows it casts.
+test("without WebGPU a lamp's shadow by night keeps a bar's light, and none of the lamp's", async ({
+  page,
+}) => {
+  const read = async (bar: boolean, lamp: boolean) => {
+    await waitForScene(page, "/lab.html?light=lamp&theme=dark&haze=0&night=1&renderer=css");
+    await page.evaluate(
+      ([bar, lamp]) => {
+        document.documentElement.style.cssText = "--page:#15171c";
+        document.body.innerHTML = `<style>body { margin: 0; background: var(--page) }</style>
+          <div data-depth="24" style="position:absolute;left:300px;top:300px;width:300px;height:120px;border-radius:12px;background:#2a2d35"></div>`;
+        const { penumbra } = window as unknown as { penumbra: { setLights(l: object[]): void } };
+        const at = { x: 450, y: 480, height: 140, size: 10, radius: 0, strength: 0.5 };
+        penumbra.setLights([
+          ...(lamp ? [{ type: "point", ...at, intensity: 1, color: "#ffffff" }] : []),
+          ...(bar ? [{ type: "overhead", height: 400, strength: 0.2, color: "#6090ff" }] : []),
+        ]);
+      },
+      [bar, lamp],
+    );
+    await page.waitForTimeout(1200);
+    // In the lamp's shadow over the card, and the page far to its side.
+    const [shadow = [], page2 = []] = await samplePixels(page, [
+      [450, 291],
+      [250, 291],
+    ]);
+    return { shadow, page: page2 };
+  };
+  const [both, bar, lamp] = [
+    await read(true, true),
+    await read(true, false),
+    await read(false, true),
+  ];
+  test.info().annotations.push({
+    type: "shadow | page: both, the bar, the lamp",
+    description: [both, bar, lamp].map((r) => `${r.shadow} | ${r.page}`).join("; "),
+  });
+  expect((both.shadow[2] ?? 0) / (bar.page[2] ?? 1)).toBeGreaterThan(0.6);
+  expect((lamp.shadow[1] ?? 0) / (lamp.page[1] ?? 1)).toBeLessThan(0.5);
+});

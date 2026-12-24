@@ -14,7 +14,9 @@ import { parseColor } from "./material.ts";
 
 export { createCssBars } from "./css-bars.ts";
 export { castersOf, createInnerPatches, innerCuts } from "./css-inner.ts";
-export { roomLayer } from "./css-room.ts";
+export { holesIn, partsBy } from "./css-parts.ts";
+export { gateIn, roomLayer } from "./css-room.ts";
+export { createTopNight } from "./css-top.ts";
 
 /** Elements looked at in all, and of those the ones that may lie over something. */
 const MAX_KNOWN = 2000;

@@ -1,7 +1,7 @@
 // The shadows on what is lit, by night and without WebGPU: of a button on its card, of
 // the walls of a field. Loaded with css-covers.ts.
 
-import { apart, isSeen } from "./css-bars.ts";
+import { apart, type Bar, isSeen } from "./css-bars.ts";
 import type { Behind } from "./css-glow.ts";
 import type {
   footOf,
@@ -13,6 +13,7 @@ import type {
   Window4,
 } from "./css-renderer.ts";
 import type { Light } from "./light.ts";
+import { parseColor } from "./material.ts";
 import { pointShadow } from "./shadow.ts";
 
 /** What this needs of css-renderer.ts, handed over: importing it back would cut that chunk in two. */
@@ -21,11 +22,26 @@ interface Tools {
   footOf: typeof footOf;
   nightShadow: typeof nightShadow;
   isLamp(l: Light): boolean;
+  boxPath(b: Bar): string;
   /** Px of a CSS blur for each px of σ. */
   sigmas: number;
   /** How many there may be. */
   most: number;
 }
+
+/** Whether it is held on the screen, or something it is in. (Asked once: the answer takes styles.) */
+const held = new WeakMap<Element, boolean>();
+const stays = (el: Element | null): boolean => {
+  if (!el) return false;
+  const known = held.get(el);
+  if (known !== undefined) return known;
+  const is = /fixed|sticky/.test(getComputedStyle(el).position) || stays(el.parentElement);
+  held.set(el, is);
+  return is;
+};
+
+/** How far a backlight's halo reaches, px. */
+const FAR = 170;
 
 /** Something that casts one: on the face `on`, document px; `face`: it has one that nothing stands on. */
 interface Caster {
@@ -200,6 +216,51 @@ export function createInnerPatches(
     const css = path && `path(evenodd, "M-100000 -100000H100000V1000000H-100000z${path}")`;
     if (cut !== css) glows.style.clipPath = cut = css;
   };
+  // A backlight is under its card, and so under the faces of those beside it: over
+  // these its halo paled what is written there. (What is emissive lights those as its
+  // neighbours: css-near.ts.)
+  const under = document.createElement("div");
+  const facesNear = (lamps: readonly Behind[]): string => {
+    const own = lamps.map((b) => b.el);
+    // (What such a one is on is lit by it.)
+    const cards = new Map(
+      page()
+        .lit.filter(
+          ({ el, box }) =>
+            box &&
+            !box.turn &&
+            box.receiverZ < box.z &&
+            !el.dataset.depthShape &&
+            !own.some((o) => el.contains(o)),
+        )
+        .map(({ el, box }) => [el as Element, box as LampBox]),
+    );
+    const isIn = (el: Element | null): boolean => !!el && (cards.has(el) || isIn(el.parentElement));
+    const path = [...cards].flatMap(([el, box]) => {
+      if (isIn(el.parentElement)) return []; // (in that card's outline)
+      const [l, t, r, b] = [
+        Math.max(box.cx - box.halfW, box.clip?.[0] ?? -1e6),
+        Math.max(box.cy - box.halfH, box.clip?.[1] ?? -1e6),
+        Math.min(box.cx + box.halfW, box.clip?.[2] ?? 1e6),
+        Math.min(box.cy + box.halfH, box.clip?.[3] ?? 1e6),
+      ];
+      const near = lamps.some(
+        (o) => o.x - FAR < r && o.x + o.w + FAR > l && o.y - FAR < b && o.y + o.h + FAR > t,
+      );
+      if (!near || r <= l || b <= t) return [];
+      const whole = r - l > 2 * box.halfW - 0.5 && b - t > 2 * box.halfH - 0.5;
+      const c = box.radius ?? 0;
+      return [
+        tools.boxPath({
+          ...{ x: l - left, y: t, w: r - l, h: b - t },
+          radii: whole ? (box.radii ?? [c, c, c, c]) : radii,
+        }),
+      ];
+    });
+    return path.length
+      ? `path(evenodd, "M-100000 -100000H100000V1000000H-100000z${path.join("")}")`
+      : "";
+  };
   let cut = "";
   const onScroll = () => {
     if (glows.isConnected) cutHalos();
@@ -219,28 +280,78 @@ export function createInnerPatches(
      * element's own halo was as dark as the page, when it should show the most.
      * As far and as bright as with WebGPU, where it falls off as if it were
      * BEHIND_LOW px up (night.wgsl), to nothing at BACKLIGHT_REACH and a little.
+     * And round what is emissive: that lights the page around it (bounce.wgsl), which
+     * shows the most by night.
+     * `dark`: how dark the page is. A light one is as bright as the room there, which
+     * is 1 − e^(−G·E·c) in each channel: near a strong pink light it is nearly white.
      */
-    halos(found: readonly Behind[], night: number, at: { left: number; z: number }): void {
-      const { lit, bars } = page();
+    halos(
+      backlit: readonly Behind[],
+      emissive: readonly (ViewRect & { el: Element; color: readonly number[] })[],
+      /** How strong the light of those is (SceneOptions.bounce). */
+      glow: number,
+      night: number,
+      dark: number,
+      at: { left: number; z: number },
+    ): void {
+      const { lit: elements, bars } = page();
       // (One in a header stays with it: its own halo has to do.)
-      const behind = found.filter(({ el }) => !bars.some((bar) => bar.contains(el)));
-      const boxes = behind.map(({ el, x, y, w, h, radius, colors, amount }) => {
+      const emits = emissive.flatMap((r) => {
+        if (stays(r.el) || elements.find((e) => e.el === r.el)?.box?.turn) return [];
+        return [
+          {
+            ...r,
+            radius: r.radius ?? 0,
+            colors: [`rgb(${r.color.map((v) => Math.round(v * 255)).join(" ")})`],
+            amount: Math.min(glow, 1),
+            emits: true,
+          },
+        ];
+      });
+      const behind: Behind[] = [...backlit, ...emits].filter(
+        ({ el }) => !bars.some((bar) => bar.contains(el)),
+      );
+      const strength = Math.min(night, 1) * (1 - 0.68 * dark);
+      const lit = (color: string, e: number) => {
+        const c = dark < 0.5 && parseColor(color);
+        return c
+          ? `rgb(${c.map((v) => Math.round(255 * (1 - Math.exp(-2 * e * v)))).join(" ")})`
+          : color;
+      };
+      const boxes = behind.map(({ el, x, y, w, h, radius, colors, amount, emits }) => {
         // Only where the list it is in shows it.
-        const clip = lit.find((e) => e.el === el)?.box?.clip;
+        const clip = elements.find((e) => e.el === el)?.box?.clip;
         const seen = clip
           ? ` clip-path: inset(${px(clip[1] - y)}px ${px(x + w - clip[2])}px ${px(y + h - clip[3])}px ${px(clip[0] - x)}px);`
           : "";
         const [first = "", second = first] = colors;
-        const side = first === second ? 0 : 12;
+        const two = first !== second;
         const light = (dx: number, blur: number, grow: number, color: string, share: number) =>
-          `${dx}px 0 ${blur}px ${grow}px color-mix(in srgb, ${color} ${Math.round(share * amount * Math.min(night, 1) * ((side && 0.75) || 1) * 100)}%, transparent)`;
-        const list = [[-side, first] as const, ...(side ? [[side, second] as const] : [])].flatMap(
-          ([dx, color]) => [light(dx, 22, 5, color, 0.7), light(dx, 64, 14, color, 0.5)],
+          `${dx}px 0 ${blur}px ${grow}px color-mix(in srgb, ${color} ${Math.round(Math.min(share * amount * strength, 1) * 100)}%, transparent)`;
+        // (Two colours keep to a side each: moved there, and less wide by about as much.)
+        const list = [[-1, first] as const, ...(two ? [[1, second] as const] : [])].flatMap(
+          ([side, color]) =>
+            emits
+              ? [light(0, 140, 25, lit(color, 1.3), 0.8)]
+              : two
+                ? [
+                    light(12 * side, 22, 0, lit(color, 1.3), 0.95),
+                    light(30 * side, 64, -4, lit(color, 1), 0.8),
+                  ]
+                : [light(0, 22, 5, lit(color, 1.3), 0.95), light(0, 64, 22, lit(color, 1), 0.8)],
         );
         return `position: absolute; left: ${px(x - at.left)}px; top: ${px(y)}px; width: ${px(w)}px; height: ${px(h)}px; border-radius: ${px(radius)}px; box-shadow: ${list.join(", ")};${seen}`;
       });
-      const next = night > 0 && boxes.length ? `${at.z}|${boxes.join("|")}` : "";
+      const fill = (el: HTMLElement, all: readonly string[]) => {
+        while (el.children.length > all.length) el.lastChild?.remove();
+        while (el.children.length < all.length) el.append(document.createElement("div"));
+        all.forEach((css, i) => {
+          (el.children[i] as HTMLElement).style.cssText = css;
+        });
+      };
       left = at.left;
+      const cards = behind.length ? facesNear(behind) : "";
+      const next = night > 0 && boxes.length ? `${at.z}|${boxes.join("|")}|${cards}` : "";
       if (next && next === glowing) cutHalos();
       if (next === glowing) return;
       glowing = next;
@@ -248,11 +359,9 @@ export function createInnerPatches(
       if (!next) return;
       cut = "";
       glows.style.cssText = `position: absolute; left: 0; top: 0; z-index: ${at.z}; pointer-events: none;`;
-      while (glows.children.length > boxes.length) glows.lastChild?.remove();
-      while (glows.children.length < boxes.length) glows.append(document.createElement("div"));
-      boxes.forEach((css, i) => {
-        (glows.children[i] as HTMLElement).style.cssText = css;
-      });
+      fill(under, boxes);
+      under.style.clipPath = cards;
+      glows.append(under);
       cutHalos();
     },
     paint(

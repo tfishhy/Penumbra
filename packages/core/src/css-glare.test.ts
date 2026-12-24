@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { capsule, glowAt, glowsOf } from "./css-glare.ts";
+import { airAt, capsule, glowAt, glowsOf, hazeOf } from "./css-glare.ts";
 import { type LightInput, resolveLight } from "./light.ts";
 
 const glows = (...lights: object[]) =>
@@ -50,4 +50,18 @@ it("a capsule is a circle for a lamp, and three parts that meet for a tube", () 
   expect(middle).toContain("100px 0 / 300px 100%");
   expect(right).toContain("100% 0 / 100px 100%");
   expect(middle).toContain("rgb(0 0 0 / 1) 100px"); // brightest along the middle
+});
+
+describe("a light's haze (roadmap 109.2)", () => {
+  it("falls off as h² / (h² + d²), where the lamp's pool does by its power of 3/2", () => {
+    const h = 180;
+    for (const d of [0, 90, 180, 500]) {
+      const pool = (1 + (d / h) ** 2) ** -1.5;
+      expect(airAt(0.5, pool)).toBeCloseTo((0.3 * h * h) / (h * h + d * d));
+    }
+  });
+  it("is the light's full colour, as opaque as it is bright", () => {
+    const shape = { color: [0.5, 0.25, 0], haze: 1, make: (p: (e: number) => string) => p(1) };
+    expect(hazeOf([shape as never])).toEqual(["rgb(255 128 0 / 0.3)"]);
+  });
 });

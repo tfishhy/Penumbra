@@ -149,6 +149,27 @@
         "haze": 0.7
       }
     ],
+    "bar": [
+      {
+        "type": "point",
+        "x": 450,
+        "y": 330,
+        "height": 160,
+        "size": 30,
+        "radius": 0,
+        "intensity": 1,
+        "strength": 0.5,
+        "color": "#ffd9a8"
+      },
+      {
+        "type": "overhead",
+        "height": 260,
+        "offset": 40,
+        "intensity": 0.9,
+        "strength": 0.5,
+        "color": "#7fa8ff"
+      }
+    ],
     "glare": [
       {
         "type": "tube",
@@ -199,6 +220,16 @@
     { "page": "settings", "lights": "haze", "night": 0.8 },
     { "page": "settings", "lights": "haze", "night": 0.8, "dark": true },
     { "page": "settings", "lights": "glare", "night": 0.8 },
-    { "page": "settings", "lights": "glare", "night": 0.8, "dark": true }
+    { "page": "settings", "lights": "glare", "night": 0.8, "dark": true },
+    { "page": "settings", "lights": "bar", "night": 1, "dark": true },
+    { "page": "settings", "lights": "bar", "night": 1 },
+    { "page": "settings", "lights": "bar", "dark": true },
+    { "page": "materials", "lights": "lamp" },
+    { "page": "materials", "lights": "lamp", "dark": true },
+    { "page": "settings", "lights": "haze" },
+    { "page": "settings", "lights": "haze", "dark": true },
+    { "page": "settings", "lights": "blinds" },
+    { "page": "settings", "lights": "spot" },
+    { "page": "settings", "lights": "glare", "dark": true }
   ]
 }

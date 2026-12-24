@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { openAt, REPEAT, sheetCss, sheetOf } from "./css-pattern.ts";
+import { levelsOf, openAt, REPEAT, sheetCss, sheetOf } from "./css-pattern.ts";
 import { type LightInput, resolveLight, shadowStep } from "./light.ts";
 
 const SHAPES = ["window", "blinds", "leaves", "water"] as const;
@@ -86,5 +86,59 @@ describe("a pattern's sheet", () => {
       expect(u).toBeLessThanOrEqual(w + 0.1);
       expect(v).toBeLessThanOrEqual(h + 0.1);
     }
+  });
+});
+
+describe("what stands on the page, by height (roadmap 109.2)", () => {
+  const box = (cx: number, z: number, receiverZ = 0, more: object = {}) => ({
+    ...{ cx, cy: 100, halfW: 50, halfH: 40, z, receiverZ, opacity: 1, radius: 8 },
+    ...more,
+  });
+  const area = { x: 0, y: 0, w: 1000, h: 800 };
+  const path = (b: { x: number; y: number; w: number; h: number; radii: readonly number[] }) =>
+    `[${b.x} ${b.y} ${b.w} ${b.h} ${b.radii[0]}]`;
+  it("is a level for each height, the lowest first, with what casts on it", () => {
+    const [low, high, on] = [box(100, 10), box(300, 24), box(100, 16, 10, { halfW: 20 })];
+    const { page, levels } = levelsOf([high, on, low], [], area, path);
+    expect(levels.map((l) => [l.z, l.path])).toEqual([
+      [10, "[50 60 100 80 8]"],
+      [16, "[80 60 40 80 8]"],
+      [24, "[250 60 100 80 8]"],
+    ]);
+    expect(page).toEqual([high, low]);
+    expect(levels[0]?.casts).toEqual([on]);
+    expect(levels[1]?.casts).toEqual([]);
+  });
+  it("cuts it where its list does, leaves out what is hardly higher, and covers it last", () => {
+    const inList = box(100, 10, 0, { clip: [70, 0, 900, 900] });
+    const menu = { x: 60, y: 60, w: 30, h: 30 };
+    const { levels } = levelsOf(
+      [inList, box(500, 12, 10), box(700, 9, 0, { turn: 1 })],
+      [menu],
+      area,
+      path,
+    );
+    expect(levels.map((l) => [l.z, l.path])).toEqual([
+      [10, "[70 60 80 80 0]"],
+      [0, "[60 60 30 30 0]"],
+    ]);
+  });
+  it("makes one of some that are alike on a page of many heights", () => {
+    const boxes = Array.from({ length: 20 }, (_, i) => box(100, 5 + 2 * i));
+    expect(levelsOf(boxes, [], area, path).levels.length).toBeLessThanOrEqual(5);
+  });
+  it("has a sheet that is nearer to what is higher: moved less far, and sharper", () => {
+    const sun = resolveLight({
+      type: "directional",
+      elevation: 45,
+      angle: 180,
+      softness: 0.1,
+      pattern: { shape: "blinds", distance: 100 },
+    });
+    const [page, card] = [sheetOf(sun, view), sheetOf(sun, view, 30)];
+    expect(card?.at[5]).toBeCloseTo(0.7 * (page?.at[5] ?? 0));
+    expect(card?.blur).toBeCloseTo(7);
+    // (No sharper than 0.6 of what it is on the page, as in goboAt.)
+    expect(sheetOf(sun, view, 80)?.blur).toBeCloseTo(6);
   });
 });

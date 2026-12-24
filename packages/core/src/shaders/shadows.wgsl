@@ -1117,7 +1117,6 @@ fn tinted(k: vec3f, L: vec3f) -> vec4f {
   if (tmin >= 1.0) {
     return c;
   }
-  let beta = 1.0 - tmin;
   // Scaled by the page colour P, the colour layer is exact on the page's
   // background rather than only on white: there the result is
   //   P·kmax·(t − tmin) + P·kmax·tmin = P·k.
@@ -1125,7 +1124,12 @@ fn tinted(k: vec3f, L: vec3f) -> vec4f {
   // glass, brighter than the page, which cost text in it most of its
   // contrast). Text keeps kmin of its own colour plus a tint no brighter
   // than the page's.
-  return vec4f(u.pageColor * kmax * (t - tmin), beta) + c * (1.0 - beta);
+  // The light L is screened over the page with that on it, not under it: there it
+  // was taken off again by β, and by night a coloured lamp lit a dark page with as
+  // little as its weakest channel. So of c only what it leaves of the page is
+  // coloured, left = kmax·(1 − lmax).
+  let left = 1.0 - c.a;
+  return vec4f(c.rgb + u.pageColor * (left * (t - tmin)), 1.0 - left * tmin);
 }
 
 // --- Haze at low resolution (roadmap 1.18) ---------------------------------

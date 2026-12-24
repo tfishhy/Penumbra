@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { holesIn, partsBy } from "./css-parts.ts";
 import {
   anchorRule,
   CSS_DAY_ADD,
@@ -12,13 +13,11 @@ import {
   edgeLight,
   fallbackStylesheet,
   glassShade,
-  holesIn,
   inkShadow,
   type LampBox,
   lampShadow,
   loadBeams,
   nightLayer,
-  partsBy,
   poolLayer,
   sharesOf,
   skyLift,
@@ -1059,10 +1058,34 @@ describe("a tube's shadow by night (roadmap 107.9)", () => {
     // Each says how dark that part is where only it falls; all of them over each
     // other, it was black (0.98) for a lamp that gives a quarter of the light here.
     const all = 1 - alphas.reduce((left, a) => left * (1 - a), 1);
-    const e = 1 / (1 + (135 / 90) ** 2) ** 1.5;
+    // (Where it comes out, past the card's far edge.)
+    const e = 1 / (1 + (240 / 90) ** 2) ** 1.5;
     const without = 1 - 0.12 / (1 - 0.88 * Math.exp(-2 * e));
     expect(all).toBeLessThan(without + 0.08);
-    expect(all).toBeGreaterThan(0.3);
+    expect(all).toBeGreaterThan(0.15);
+  });
+});
+
+describe("a card's shadow by night, by a lamp over it", () => {
+  it("is as dark as what the lamp gives at the card's edge, not in its middle", () => {
+    const lamp = resolveLight({
+      type: "point",
+      x: 500,
+      y: 300,
+      height: 150,
+      shadowColor: "#102040",
+    });
+    const box = { cx: 500, cy: 310, halfW: 400, halfH: 200, z: 10, receiverZ: 0, opacity: 1 };
+    const view = { scrollX: 0, scrollY: 0, width: 900, height: 640, night: 1 };
+    const css = lampShadow(box, [lamp], null, view);
+    // (Black: by night a shadow is only the lack of the lamp.)
+    const alpha = Number(/rgb\(0 0 0 \/ ([\d.]+)\)/.exec(css)?.[1]);
+    const share = (d: number) => {
+      const e = lamp.type === "point" ? lamp.intensity / (1 + (d / 150) ** 2) ** 1.5 : 0;
+      return 1 - 0.12 / (1 - 0.88 * Math.exp(-2 * e));
+    };
+    expect(alpha).toBeLessThan(share(0) - 0.05);
+    expect(Math.abs(alpha - share(210))).toBeLessThan(0.05);
   });
 });
 

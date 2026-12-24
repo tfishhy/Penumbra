@@ -18,6 +18,7 @@
 // does, exactly. A dark page keeps the plain night: there the lamps' colour is light
 // that is added, and two blended layers are more work than one.
 
+import type { Gate } from "./css-pattern.ts";
 import type { FixedFrame, PoolShape } from "./css-renderer.ts";
 import type { Light } from "./light.ts";
 import { parseColor } from "./material.ts";
@@ -34,6 +35,8 @@ interface Tools {
 
 /** Of the light that a night leaves everywhere, how much has no colour (NIGHT_FLOOR in night.wgsl). */
 const FLOOR = 0.03;
+/** BOUNCE_LOW in night.wgsl. */
+const LOW = 30;
 /** WARM_FADE in shadows.wgsl: a warm lamp's light goes red as it gets less. */
 const WARM = [1, 0.6, 0.25];
 
@@ -64,18 +67,22 @@ export function roomFloor(
     const c = parseColor(l.color) ?? [1, 1, 1];
     const even = l.type === "ambient" ? l.strength * sky : l.type === "directional" && l.intensity;
     if (even === false) {
-      all += l.intensity;
+      // (What hangs low lights a small spot, which gives the room little: BOUNCE_LOW.)
+      const h = "height" in l ? l.height : 0;
+      const given = (l.intensity * h * h) / (h * h + LOW * LOW);
+      all += given;
       c.forEach((v, i) => {
-        lamps[i] = (lamps[i] ?? 0) + v * l.intensity;
+        lamps[i] = (lamps[i] ?? 0) + v * given;
       });
     } else
       c.forEach((v, i) => {
         fill[i] = (fill[i] ?? 0) + v * even;
       });
   }
-  // The rest of what a night leaves is the lamps' light off the walls (litBounce there).
+  // The rest of what a night leaves is the lamps' light off the walls (litBounce there):
+  // none by a moon alone.
   const room = fill.map((f, i) => {
-    const left = FLOOR + (1 - dark - FLOOR) * (all > 0 ? (lamps[i] ?? 0) / all : 1);
+    const left = FLOOR + (1 - dark - FLOOR) * (all > 0 ? (lamps[i] ?? 0) / all : 0);
     return 1 - night * (1 - left) * Math.exp(-gain * f);
   });
   // (Less where the sky or a moon fills it: a quarter of the day's light has its colour.)
@@ -85,6 +92,68 @@ export function roomFloor(
   const dim = seen <= 1 - dark + 0.01 ? 1 : 1 - t * t * (3 - 2 * t);
   const s = night * VISION * dim;
   return room.map((v, i) => v * (1 - s) + seen * (BLUE[i] ?? 1) * s);
+}
+
+/** A light's pool, painted with what it gives the room (1 − e^(−G·Eᵢcᵢ)). */
+const poolIn =
+  (gain: number) =>
+  ({
+    make,
+    color,
+    intensity,
+    warmth,
+  }: Pick<PoolShape, "make" | "color" | "intensity" | "warmth">) =>
+    make((e) =>
+      lightOf(
+        color.map((c, i) => {
+          const warm = (WARM[i] ?? 1) ** (warmth * (1 - Math.min(e, 1)));
+          return 1 - Math.exp(-gain * intensity * e * c * warm);
+        }),
+      ),
+    );
+
+/**
+ * A light by itself, as a background: what of it is in the room.
+ * `shape`: its pool; a moon has none, it is as bright everywhere.
+ */
+function gatedLight(gain: number, light: Light, shape: PoolShape | undefined): string {
+  if (light.type === "ambient") return "none";
+  const even = {
+    make: (paint: (e: number) => string) => `linear-gradient(${paint(1)}, ${paint(1)})`,
+    color: parseColor(light.color) ?? ([1, 1, 1] as const),
+    intensity: light.intensity,
+    warmth: 0,
+  };
+  const of = light.type === "directional" ? even : shape;
+  return of ? poolIn(gain)(of) : "none";
+}
+
+/** The lights that come through a pattern, for css-pattern.ts. */
+export function gateIn(
+  tools: Tools,
+  of: {
+    night: HTMLElement;
+    shapeOf(light: Light): PoolShape | undefined;
+    casts: Gate["casts"];
+    footOf: Gate["footOf"];
+    /** What else is in the room. */
+    rest: readonly Light[];
+    n: number;
+    /** How much of a light is added to the page. */
+    adds: number;
+    mask: Gate["mask"];
+  },
+): Gate {
+  return {
+    night: of.night,
+    room: (l) => gatedLight(tools.gain, l, of.shapeOf(l)),
+    added: (l) => (l.type === "directional" && l.sets ? 0 : of.adds),
+    mask: of.mask,
+    casts: of.casts,
+    footOf: of.footOf,
+    gain: tools.gain,
+    floor: Math.max(...roomFloor(tools, of.rest, of.n)),
+  };
 }
 
 /** The night's rule, as nightLayer's. */
@@ -98,17 +167,7 @@ export function roomLayer(
   mask: string,
 ): string {
   const n = Math.min(night, 1);
-  const pools = (all: readonly PoolShape[]) =>
-    all.map(({ make, color, intensity, warmth }) =>
-      make((e) =>
-        lightOf(
-          color.map((c, i) => {
-            const warm = (WARM[i] ?? 1) ** (warmth * (1 - Math.min(e, 1)));
-            return 1 - Math.exp(-tools.gain * intensity * e * c * warm);
-          }),
-        ),
-      ),
-    );
+  const pools = (all: readonly PoolShape[]) => all.map(poolIn(tools.gain));
   const screened = " background-blend-mode: screen;";
   const fixed = pools(shapes.fixed);
   const base = roomFloor(tools, lights, n).map(byte).join(" ");

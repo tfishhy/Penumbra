@@ -132,6 +132,7 @@ Hand this file to any AI or person to explain what the product is and where it s
 - **What stays, without WebGPU** (Phases 105–106, ADR 0056): a header, a sidebar or a toast is lit alike over the cut-outs that scroll under it, through a window in a fixed sheet, with nothing painted anew; what a script moves with `element.animate()` is followed; lists under a `scale()` and a table's sticky head are right in both renderers; the checker reads linked stylesheets and Vue's bound attributes.
 - **Nights without WebGPU** (Phase 107, ADR 0057): a light page by night has the colour of its lamps, by the shader's own formula; tubes and panels light the page in their own shape; the shadows of every light on cards and in fields are as dark as the room without it. With WebGPU, what a mask fades takes its shadow along.
 - **Lamps by night** (Phase 108): backlights show by night as wide as by day, a face in its light's colour isn't dimmed, in both renderers.
+- **Light that is cut, by night** (Phase 109, ADR 0058): without WebGPU, patterns, spotlights and beams have a layer each in the night, so their gaps and shadows are the room without that light; cards catch a pattern at their own height; every light's haze is drawn; an open dialog has the night on it. With WebGPU, a coloured lamp lights a dark page in full.
 
 ## How to run it locally
 

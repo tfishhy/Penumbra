@@ -183,3 +183,69 @@ test("on a dark page the gaps are as dark without WebGPU as with it", async ({ p
     expect(Math.abs(css - gpu)).toBeLessThan(16);
   }
 });
+
+// Roadmap 109.2: by night the shade of a pattern lay under the night, in the day's
+// colour: navy on a white page, and grey on a dark one, where the light added lay over it.
+// And a card has the stripes at its own height: they break at its edge.
+test("by night a pattern looks the same without WebGPU, on the page and on a card", async ({
+  page,
+}) => {
+  const read = async (query: string, dark: boolean) => {
+    await waitForScene(page, `/lab.html?light=sun&theme=${dark ? "dark" : "light"}&haze=0${query}`);
+    await page.evaluate((dark) => {
+      document.documentElement.style.cssText = `--page:${dark ? "#15171c" : "#f2efe9"}`;
+      document.body.innerHTML = `<style>body { margin: 0; background: var(--page) }</style>
+        <div data-depth="24" style="position:absolute;left:300px;top:60px;width:400px;height:460px;border-radius:14px;background:${dark ? "#2a2d35" : "#fff"}"></div>`;
+      const { penumbra } = window as unknown as {
+        penumbra: { setLights(l: object[]): void; setNight(n: number): void };
+      };
+      const pattern = { shape: "blinds", size: 60, distance: 60 };
+      penumbra.setLights([
+        {
+          type: "directional",
+          angle: 180,
+          elevation: 45,
+          softness: 0.05,
+          strength: 0.5,
+          intensity: 0.9,
+          color: "#ffd9a0",
+          pattern,
+        },
+        { type: "ambient", strength: 0.15 },
+      ]);
+      penumbra.setNight(0.8);
+    }, dark);
+    const column = (x: number) =>
+      Array.from({ length: 60 }, (_, i): [number, number] => [x, 140 + 5 * i]);
+    let last = "";
+    let now: readonly number[][] = [];
+    await expect
+      .poll(async () => {
+        now = (await samplePixels(page, [...column(120), ...column(500)])) as number[][];
+        const same = `${now}` === last;
+        last = `${now}`;
+        const green = now.slice(0, 60).map((c) => c[1] ?? 0);
+        return same && Math.max(...green) - Math.min(...green) > 20;
+      })
+      .toBe(true);
+    return now;
+  };
+  for (const dark of [false, true]) {
+    const [css, gpu] = [await read("&renderer=css", dark), await read("", dark)];
+    const off = (from: number) => {
+      let sum = 0;
+      for (let i = from; i < from + 60; i++)
+        for (let c = 0; c < 3; c++) sum += Math.abs((css[i]?.[c] ?? 0) - (gpu[i]?.[c] ?? 0));
+      return sum / 180;
+    };
+    const darkest = css.slice(0, 60).reduce((a, b) => ((b[1] ?? 0) < (a[1] ?? 0) ? b : a));
+    test.info().annotations.push({
+      type: `${dark ? "dark" : "light"}: off on the page, on the card; darkest`,
+      description: `${off(0).toFixed(1)}, ${off(60).toFixed(1)}; ${darkest}`,
+    });
+    expect(off(0)).toBeLessThan(12);
+    expect(off(60)).toBeLessThan(12);
+    // Not blue, as the day's shadows are: what is left there is the room's.
+    expect((darkest[2] ?? 0) - (darkest[0] ?? 0)).toBeLessThan(12);
+  }
+});
