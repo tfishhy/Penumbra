@@ -54,8 +54,10 @@ function mount(fig: HTMLElement) {
   if (!viewport || !frame || !power || !copy || !result || !size || !src) return;
 
   const phone = matchMedia("(max-width: 640px)");
+  let own = 0; // how high the page is itself, once it is there
   const fit = () => {
-    const [width, height] = phone.matches ? size.phone : size.wide;
+    const [width, planned] = phone.matches ? size.phone : size.wide;
+    const height = own || planned;
     frame.width = String(width);
     frame.height = String(height);
     viewport.style.aspectRatio = `${width}/${height}`;
@@ -66,7 +68,16 @@ function mount(fig: HTMLElement) {
 
   let lit = true;
   const tell = () => frame.contentWindow?.postMessage({ penumbraLit: lit }, location.origin);
-  frame.addEventListener("load", tell);
+  frame.addEventListener("load", () => {
+    tell();
+    const page = frame.contentDocument?.querySelector<HTMLElement>("main.page");
+    if (!page) return;
+    // (Its fonts change it, and a phone turned on its side.)
+    new ResizeObserver(() => {
+      own = page.offsetHeight;
+      fit();
+    }).observe(page);
+  });
   power.addEventListener("click", () => {
     lit = !lit;
     power.setAttribute("aria-pressed", String(lit));

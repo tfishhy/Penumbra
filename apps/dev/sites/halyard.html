@@ -5,11 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
     <title>Halyard, deploys | Penumbra example</title>
-    <meta name="description" content="A deploy platform whose pipeline is a signal panel: four lamps cut into its face, coming on one after another." />
+    <meta name="description" content="A deploy platform whose steps are keys in a tray: the one at work stands up, and those that are done stay down." />
     <link rel="icon" type="image/svg+xml" href="../penumbra.svg" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@400;500;600&family=Saira+Semi+Condensed:wght@400;500&display=swap" />
     <style>
-      :root { color-scheme: dark; }
+      :root { color-scheme: light; }
       * { box-sizing: border-box; min-width: 0; }
       h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
       h1, h2, h3 { text-wrap: balance; }
@@ -18,75 +18,71 @@
       button { border: 0; cursor: pointer; }
       a { color: inherit; text-decoration: none; }
       nav a:hover { text-decoration: underline; text-underline-offset: 6px; }
-      body { margin: 0; background: #1b4148; color: #eef6f3; font: 400 17px/1.5 Saira, system-ui, sans-serif; }
+      body { margin: 0; background: #c9cdcb; color: #23292b; font: 400 17px/1.5 Saira, system-ui, sans-serif; }
       .page { max-width: 1280px; margin: 0 auto; padding: 24px 48px 48px; }
       nav { display: flex; align-items: center; gap: 32px; }
       nav b { margin-right: auto; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
-      .panel { margin-top: 40px; padding: 32px 48px 40px; border-radius: 24px; background: #2b5a62; }
-      .panel > p { display: flex; justify-content: space-between; font-size: 18px; }
-      .steps { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 32px; text-align: center; }
-      .steps li { display: grid; justify-items: center; }
-      .socket { width: 136px; height: 136px; padding: 20px; border-radius: 50%; background: #1f474e; }
-      .socket i { display: block; width: 96px; height: 96px; border-radius: 50%; background: #48767c; }
-      .on i { background: #b6ffd0; }
-      .now i { background: #ffd37a; }
-      .steps h2 { margin-top: 24px; font-size: 28px; line-height: 1.2; font-weight: 500; letter-spacing: -0.02em; }
-      .steps p { font-family: "Saira Semi Condensed", Saira, sans-serif; color: #d6e6e2; }
-      .foot { display: grid; grid-template-columns: 1fr 34ch auto; align-items: end; gap: 48px; padding-top: 48px; }
-      h1 { max-width: 14ch; font-size: 60px; line-height: 1; font-weight: 500; letter-spacing: -0.035em; }
-      .foot button { padding: 16px 28px; border-radius: 10px; background: #eef6f3; color: #143238; font-weight: 600; }
-      :focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+      header { display: grid; grid-template-columns: 1fr 34ch auto; align-items: end; gap: 48px; padding: 64px 0 48px; }
+      h1 { max-width: 14ch; font-size: 64px; line-height: 1; font-weight: 500; letter-spacing: -0.035em; }
+      header button { padding: 16px 28px; border-radius: 10px; background: #2c3538; color: #f3f5f4; font-weight: 600; }
+      .panel > p { display: flex; justify-content: space-between; margin-bottom: 16px; font-size: 18px; }
+      /* The keys stand in a tray, and go down one after the other. */
+      .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 16px; border-radius: 20px; background: #b4bab7; }
+      .steps li { display: flex; flex-direction: column; min-height: 224px; padding: 24px; border-radius: 10px; background: #e6e8e6; transition: background-color 0.4s ease-out; }
+      .steps svg { width: 32px; opacity: 0; transition: opacity 0.3s ease-out; }
+      .steps h2 { margin-top: auto; font-size: 28px; line-height: 1.2; font-weight: 500; letter-spacing: -0.02em; }
+      .steps p { color: #4b5558; }
+      .steps .now { background: #fbfaf5; }
+      .steps .on { background: #cbd3cd; }
+      .steps .on svg { opacity: 1; }
+      :focus-visible { outline: 2px solid #23292b; outline-offset: 4px; }
+      @media (prefers-reduced-motion: reduce) { .steps li, .steps svg { transition: none; } }
       @media (max-width: 760px) {
         .page { padding: 16px 16px 32px; }
         nav a { display: none; }
-        .panel { margin-top: 24px; padding: 24px 16px; }
-        .panel > p { font-size: 15px; }
-        .steps { grid-template-columns: repeat(2, 1fr); gap: 32px 0; }
-        .socket { width: 112px; height: 112px; padding: 16px; }
-        .socket i { width: 80px; height: 80px; }
-        .steps h2 { margin-top: 16px; font-size: 24px; }
-        .foot { grid-template-columns: 1fr; gap: 24px; padding-top: 32px; }
-        .foot button { justify-self: start; }
+        header { grid-template-columns: 1fr; gap: 24px; padding: 40px 0; }
+        header button { justify-self: start; }
         h1 { font-size: 44px; }
+        .steps { grid-template-columns: repeat(2, 1fr); padding: 12px; }
+        .steps li { min-height: 152px; padding: 16px; }
+        .steps h2 { font-size: 22px; }
+        .steps p { overflow-wrap: anywhere; font-size: 15px; }
       }
     </style>
   </head>
   <body>
-    <penumbra-scene theme="dark" night="0.6">
-      <penumbra-light type="overhead" height="260" offset="20" size="70" radius="900" intensity="0.8" strength="0.4" color="#e6f4ff"></penumbra-light>
-      <penumbra-light type="ambient" strength="0.36"></penumbra-light>
+    <penumbra-scene theme="light">
+      <penumbra-light type="directional" angle="160" elevation="50" softness="0.14" strength="0.34" intensity="0.9" color="#fffaf0"></penumbra-light>
+      <penumbra-light type="ambient" strength="0.3"></penumbra-light>
       <main class="page">
         <nav aria-label="Halyard"><b>Halyard</b><a href="#panel">Docs</a><a href="#panel">Regions</a><a href="#panel">Pricing</a><a href="#panel">Status</a></nav>
-        <section class="panel" id="panel" data-depth="16" data-bevel="10" aria-label="The latest deploy">
+        <header>
+          <h1>Four steps, and you’re live.</h1>
+          <p>Halyard builds your branch, tests it and moves traffic over. If one step fails, nothing ships.</p>
+          <button type="button" id="go" data-depth="8" data-depth-press="1">Deploy again</button>
+        </header>
+        <section class="panel" id="panel" aria-label="The latest deploy">
           <p><b>storefront</b> <span id="say" aria-live="polite">Moving traffic</span></p>
-          <ol class="steps">
-            <li><div class="socket" data-depth="-9" data-bevel="10"><i data-depth="7" data-bevel="30"></i></div><h2>Built</h2><p>38 seconds</p></li>
-            <li><div class="socket" data-depth="-9" data-bevel="10"><i data-depth="7" data-bevel="30"></i></div><h2>Tested</h2><p>412 tests</p></li>
-            <li><div class="socket" data-depth="-9" data-bevel="10"><i data-depth="7" data-bevel="30"></i></div><h2>Moved</h2><p>3 regions</p></li>
-            <li><div class="socket" data-depth="-9" data-bevel="10"><i data-depth="7" data-bevel="30"></i></div><h2>Live</h2><p>storefront.example</p></li>
+          <ol class="steps" data-depth="-9">
+            <li data-depth="12" data-bevel="6"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg><h2>Build</h2><p>38 seconds</p></li>
+            <li data-depth="12" data-bevel="6"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg><h2>Test</h2><p>412 passed</p></li>
+            <li data-depth="12" data-bevel="6"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg><h2>Move traffic</h2><p>3 regions</p></li>
+            <li data-depth="12" data-bevel="6"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg><h2>Go live</h2><p>storefront.example</p></li>
           </ol>
         </section>
-        <div class="foot">
-          <h1>Four lights, and you’re live.</h1>
-          <p>Halyard builds your branch, tests it and moves traffic over. If one lamp stays out, nothing ships.</p>
-          <button type="button" id="go" data-depth="10" data-depth-hover="14" data-depth-press="1">Deploy again</button>
-        </div>
       </main>
     </penumbra-scene>
     <output id="status" style="position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; overflow: hidden"></output>
     <script>
-      // A step at work burns amber, one that passed green: each lamp lights the panel round it.
+      // The key of a step at work stands up; one that is done stays down in the tray.
       const steps = [...document.querySelectorAll(".steps li")];
-      const says = ["Building", "Testing", "Moving traffic", "Opening the doors", "Live since just now"];
+      const says = ["Building", "Testing", "Moving traffic", "Going live", "Live since just now"];
       let timer = 0;
       const show = (at) => {
         document.querySelector("#say").textContent = says[at];
         steps.forEach((step, i) => {
-          const lamp = step.querySelector("i");
-          const colour = i < at ? "#5dffa0" : i === at ? "#ffb52e" : "";
           step.className = i < at ? "on" : i === at ? "now" : "";
-          if (colour) Object.assign(lamp.dataset, { light: colour, material: "emissive", emission: colour, glare: "1 90", lightStart: "bulb" });
-          else for (const name of ["light", "material", "emission", "glare", "lightStart"]) delete lamp.dataset[name];
+          step.dataset.depth = i < at ? "3" : i === at ? "20" : "12";
         });
         clearTimeout(timer);
         if (at < steps.length) timer = setTimeout(show, 2600, at + 1);

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
     <title>Moor, business banking | Penumbra example</title>
-    <meta name="description" content="A business bank in oxblood, with a brass card that catches a light following the pointer." />
+    <meta name="description" content="A business bank with a solid brass card under one low lamp." />
     <link rel="icon" type="image/svg+xml" href="../penumbra.svg" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Mulish:wght@400;600&display=swap" />
     <style>
@@ -18,7 +18,7 @@
       button { border: 0; cursor: pointer; }
       a { color: inherit; text-decoration: none; }
       nav a:hover { text-decoration: underline; text-underline-offset: 6px; }
-      body { margin: 0; background: #5a1626; color: #fbeee6; font: 400 17px/1.6 Mulish, system-ui, sans-serif; }
+      body { margin: 0; background: #3a2a2d; color: #fbeee6; font: 400 17px/1.6 Mulish, system-ui, sans-serif; }
       html { overflow-x: hidden; }
       .page { max-width: 1280px; margin: 0 auto; padding: 24px 48px 48px; }
       nav { display: flex; align-items: center; gap: 32px; }
@@ -26,14 +26,14 @@
       .stage { display: grid; grid-template-columns: 416px 1fr; gap: 64px; align-items: center; min-height: 648px; }
       h1 { font: 400 72px/1 Marcellus, Georgia, serif; letter-spacing: -0.03em; }
       .copy p { margin: 24px 0 32px; font-size: 19px; }
-      form { display: flex; gap: 8px; padding: 8px; border-radius: 8px; background: #7a2a3a; }
+      form { display: flex; gap: 8px; padding: 8px; border-radius: 8px; background: #514044; }
       form input { flex: 1; padding: 0 16px; border: 0; background: none; outline: none; }
-      form input::placeholder { color: #f6dcd4; opacity: 1; }
+      form input::placeholder { color: #e3d8d4; opacity: 1; }
       form:focus-within { outline: 2px solid #fbeee6; outline-offset: 2px; }
-      form button { padding: 12px 20px; border-radius: 4px; background: #fbeee6; color: #43101c; font-weight: 600; white-space: nowrap; }
-      .card { width: 760px; aspect-ratio: 1.586; padding: 48px 56px; border-radius: 28px; background: #b98c48; color: #2e1b04; display: flex; flex-direction: column; justify-content: space-between;
+      form button { padding: 12px 20px; border-radius: 4px; background: #fbeee6; color: #2f2023; font-weight: 600; white-space: nowrap; }
+      .card { width: 760px; aspect-ratio: 1.586; padding: 48px 56px; border-radius: 28px; background: #b59b7c; color: #2c2415; display: flex; flex-direction: column; justify-content: space-between;
         rotate: -4deg; }
-      .card strong { font: 400 128px/1 Marcellus, Georgia, serif; letter-spacing: -0.02em; color: #5d3d10; width: max-content; }
+      .card strong { font: 400 128px/1 Marcellus, Georgia, serif; letter-spacing: -0.02em; color: #55432f; width: max-content; }
       .card p { display: flex; gap: 48px; font-size: 22px; }
       a:focus-visible, button:focus-visible { outline: 2px solid #fbeee6; outline-offset: 4px; }
       @media (max-width: 760px) {
@@ -51,7 +51,7 @@
   </head>
   <body>
     <penumbra-scene theme="dark" night="0.85">
-      <penumbra-light type="cursor" height="150" size="18" radius="760" intensity="3.6" strength="0.55" color="#ffe0b0"></penumbra-light>
+      <penumbra-light type="point" at="#card" x="150" y="-90" height="170" size="26" radius="820" intensity="2.6" strength="0.55" color="#fff0d9"></penumbra-light>
       <penumbra-light type="ambient" strength="0.5"></penumbra-light>
       <main class="page">
         <nav aria-label="Moor"><b>Moor</b><a href="#card">Accounts</a><a href="#card">Payroll</a><a href="#card">Cards</a><a href="#card">Log in</a></nav>
@@ -61,7 +61,7 @@
             <p>One account for payroll, tax and the money you’re not using yet. The card is solid brass.</p>
             <form><input type="email" placeholder="you@company.com" aria-label="Work email" /><button type="submit">Open an account</button></form>
           </div>
-          <article class="card" id="card" data-depth="34" data-material="metal" data-roughness="0.3" data-bevel="5"><strong data-depth="-3" data-depth-shape="text">Moor</strong><p><span>Ada Lindqvist</span><span>4417</span></p></article>
+          <article class="card" id="card" data-depth="34" data-material="metal" data-roughness="0.6" data-bevel="5"><strong data-depth="-3" data-depth-shape="text">Moor</strong><p><span>Ada Lindqvist</span><span>4417</span></p></article>
         </div>
       </main>
     </penumbra-scene>

@@ -674,20 +674,6 @@ new IntersectionObserver(
   { threshold: 0.25 },
 ).observe(room);
 
-// The sleeve leans under a mouse (as in tilt.html), and catches the light by
-// how it does. Not under a finger, which is there to scroll or to drag.
-const sleeve = $<HTMLElement>("#subject");
-const lean = (x: number, y: number) => {
-  sleeve.style.setProperty("--x", x.toFixed(3));
-  sleeve.style.setProperty("--y", y.toFixed(3));
-};
-sleeve.addEventListener("pointermove", (e) => {
-  if (e.pointerType !== "mouse" || e.buttons) return;
-  const r = sleeve.getBoundingClientRect();
-  lean(((e.clientX - r.left) / r.width) * 2 - 1, ((e.clientY - r.top) / r.height) * 2 - 1);
-});
-sleeve.addEventListener("pointerleave", () => lean(0, 0));
-
 // The page owns the renderer and mood buttons.
 addEventListener("message", (e) => {
   if (e.source !== parent || e.origin !== location.origin) return;

@@ -235,7 +235,8 @@ const hero = $("hero");
 const setAttributes = (el: Element, attrs: Record<string, string> = {}) => {
   for (const name of el.getAttributeNames())
     if (name.startsWith("data-") && !(name in attrs)) el.removeAttribute(name);
-  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  // (The light keeps still under the pointer here.)
+  for (const [k, v] of Object.entries(attrs)) if (k !== "data-depth-hover") el.setAttribute(k, v);
 };
 
 /** The direction around the hero as it is laid out now, then the moves. */

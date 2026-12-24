@@ -16,6 +16,15 @@ function setLit(lit: boolean) {
   from.replaceWith(to);
 }
 
+// In the gallery the page is as high as its frame: a link to a place on it, or a button
+// that takes the focus, would only push its top out of sight.
+if (parent !== window) {
+  addEventListener("scroll", () => scrollTo(0, 0));
+  addEventListener("click", (e) => {
+    if ((e.target as Element).closest('a[href^="#"]')) e.preventDefault();
+  });
+}
+
 addEventListener("message", (e) => {
   if (e.source !== parent || e.origin !== location.origin) return;
   if (typeof e.data?.penumbraLit === "boolean") setLit(e.data.penumbraLit);

@@ -14,7 +14,7 @@ export const DAY: LightInput[] = [
 
 /** The last sun: low and orange, in a room that is getting dark. The lamps do the rest. */
 export const EVENING: LightInput[] = [
-  { type: "directional", ...sunAt(17.6), strength: 0.5, color: "#ffab66", intensity: 0.85 },
+  { type: "directional", ...sunAt(17.6), strength: 0.5, color: "#f4bf94", intensity: 0.85 },
   { type: "ambient", strength: 0.32, color: "#c9b6e8" },
 ];
 export const EVENING_NIGHT = 0.2;

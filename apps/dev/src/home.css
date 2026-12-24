@@ -28,9 +28,9 @@
 }
 /* Evening: the paper takes the colour of the last sun. */
 html.evening {
-  --paper: oklch(89% 0.026 68);
-  --raised: oklch(93.5% 0.028 75);
-  --deep: oklch(85% 0.038 65);
+  --paper: oklch(89% 0.017 68);
+  --raised: oklch(93.5% 0.015 75);
+  --deep: oklch(85% 0.022 65);
   --wood: oklch(74% 0.05 58);
   --ink: oklch(21% 0.025 45);
   --text: oklch(25% 0.025 45);
@@ -233,7 +233,7 @@ h4 {
 }
 @media (hover: hover) and (pointer: fine) {
   .btn:hover {
-    transform: translateY(-1px);
+    filter: brightness(1.12);
   }
 }
 .btn:active {
@@ -796,15 +796,6 @@ iframe.record {
   padding: 4cqw;
   border-radius: 2px;
   overflow: hidden;
-  --x: 0; /* where the mouse is on it, −1 to 1 (record.ts) */
-  --y: 0;
-  transform: perspective(900px) rotateX(calc(var(--y) * -9deg)) rotateY(calc(var(--x) * 9deg));
-  transition: transform 0.25s ease-out;
-}
-@media (prefers-reduced-motion: reduce) {
-  .sleeve {
-    transform: none;
-  }
 }
 .sleeve h3 {
   color: inherit; /* printed: not the page's ink, light at night */

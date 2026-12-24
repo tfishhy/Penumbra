@@ -31,6 +31,10 @@ html.embed .moving {
   color: #ececf2;
   color-scheme: dark;
 }
+/* Live colour: a garden after sunset, and one bright card in it. */
+.moving .play-stage[data-view="colour"] {
+  background: #232b27;
+}
 .moving .play-stage .kinds {
   position: absolute;
   z-index: 10;
@@ -70,7 +74,7 @@ html.embed .moving {
 .sign {
   font-size: clamp(34px, 5vw, 60px) !important;
   text-align: center;
-  color: #d9d3ff !important;
+  color: #f4f1dc !important;
 }
 .ask {
   display: grid;
@@ -79,7 +83,9 @@ html.embed .moving {
   width: min(460px, 100%);
   padding: 22px 24px;
   border-radius: 22px;
-  background: light-dark(#fff, #1b1c25);
+  background: #f8f6ee;
+  color: #173024;
+  color-scheme: light;
   font-size: 16px;
 }
 .ask label {
@@ -110,6 +116,18 @@ html.embed .moving {
   color: light-dark(#fff, #1b1c25);
   font: 600 15px / 1.5 var(--body);
   cursor: pointer;
+}
+
+.ask input {
+  border-color: #6d8174;
+}
+.ask input::placeholder {
+  color: #44574b;
+  opacity: 1;
+}
+.ask button {
+  background: #40584b;
+  color: #f8f6ee;
 }
 
 .days {
@@ -187,6 +205,10 @@ html.embed .moving {
   .moving .play-stage {
     min-height: 560px;
     padding: 160px 20px 40px;
+  }
+  /* Live colour: a garden after sunset, and one bright card in it. */
+  .moving .play-stage[data-view="colour"] {
+    background: #232b27;
   }
   .moving .play-stage .kinds {
     width: calc(100% - 24px);

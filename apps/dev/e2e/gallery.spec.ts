@@ -77,14 +77,24 @@ test("a day passes over the analytics page, and its lamp comes on", async ({ pag
   await expect.poll(corner, { timeout: 60_000 }).toBeLessThan(morning - 50);
 });
 
-test("a deploy's steps light up one after the other", async ({ page }) => {
+test("a deploy's steps go down one after the other", async ({ page }) => {
   const { frame } = await open(page, "halyard");
-  const lit = frame.locator(".steps .on i[data-light]");
-  await expect(lit).toHaveCount(4, { timeout: 30_000 });
+  const done = frame.locator('.steps .on[data-depth="3"]');
+  await expect(done).toHaveCount(4, { timeout: 30_000 });
   await frame.getByRole("button", { name: "Deploy again" }).click();
-  await expect(lit).toHaveCount(0);
-  await expect(frame.locator(".steps .now i[data-light]")).toHaveCount(1);
-  await expect(lit).toHaveCount(4, { timeout: 30_000 });
+  await expect(done).toHaveCount(0);
+  await expect(frame.locator('.steps .now[data-depth="20"]')).toHaveCount(1);
+  await expect(done).toHaveCount(4, { timeout: 30_000 });
+});
+
+test("a frame shows its whole page, whatever is pressed in it", async ({ page }) => {
+  const { frame } = await open(page, "orchard");
+  const at = () => frame.locator("html").evaluate((el) => [scrollY, el.scrollHeight - innerHeight]);
+  await expect.poll(at).toEqual([0, 0]);
+  await frame.getByRole("link", { name: "Pricing" }).click();
+  await frame.getByRole("button", { name: "Send the quote" }).click();
+  await page.waitForTimeout(300);
+  expect(await at()).toEqual([0, 0]);
 });
 
 test("the radio's keys move its dial, and its switches the light", async ({ page }) => {
@@ -117,7 +127,7 @@ test("the customer who needs an answer stands highest", async ({ page }) => {
   await next.getByRole("button", { name: "Send the quote" }).click();
   await expect(next).toHaveCount(1);
   await expect(next).toContainText("Jonas Lind");
-  await expect(next).toHaveAttribute("data-depth", "30");
+  await expect(next).toHaveAttribute("data-depth", "13");
   await expect(page.locator(".people li").first()).toHaveAttribute("data-depth", "3");
   // The keyboard goes along.
   await expect(next.getByRole("button")).toBeFocused();

@@ -18,7 +18,7 @@
       button { border: 0; cursor: pointer; }
       a { color: inherit; text-decoration: none; }
       nav a:hover { text-decoration: underline; text-underline-offset: 6px; }
-      body { margin: 0; background: var(--sky, #b9d3e6); color: #10263a; font: 400 17px/1.5 "Red Hat Text", system-ui, sans-serif; }
+      body { margin: 0; background: var(--sky, #cfd8dc); color: #1f2b35; font: 400 17px/1.5 "Red Hat Text", system-ui, sans-serif; }
       .page { max-width: 1280px; margin: 0 auto; padding: 24px 48px 32px; }
       nav { display: flex; align-items: center; gap: 32px; }
       nav b { margin-right: auto; font: 600 22px/1.2 "Red Hat Display", sans-serif; letter-spacing: -0.02em; }
@@ -29,17 +29,17 @@
       .city { display: grid; grid-template-columns: repeat(16, 1fr); gap: 16px; align-items: end; height: 336px; margin-top: 8px; }
       .city li { display: grid; gap: 8px; text-align: center; font-variant-numeric: tabular-nums; }
       .city i { height: calc(var(--v) * 2.9px); border-radius: 3px; background: #f7fafc; transition: background-color 0.25s ease-out; }
-      .city .now i { background: #ff9f1a; }
+      .city .now i { background: #a8764a; }
       .city .now span { font-weight: 500; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
       .sun { position: relative; height: 56px; margin: 8px 5px 0; }
-      .sun::before { content: ""; position: absolute; inset: 26px 0 auto; height: 4px; border-radius: 2px; background: #10263a40; }
+      .sun::before { content: ""; position: absolute; inset: 26px 0 auto; height: 4px; border-radius: 2px; background: #1f2b3540; }
       .sun input { appearance: none; position: relative; width: 100%; height: 56px; margin: 0; background: none; cursor: grab; }
-      .sun input::-webkit-slider-thumb { appearance: none; width: 48px; height: 48px; border-radius: 50%; background: #ff9f1a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%2310263a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 17l-7 7 7 7M30 17l7 7-7 7'/%3E%3C/svg%3E"); border: 0; }
-      .sun input::-moz-range-thumb { width: 48px; height: 48px; border-radius: 50%; background: #ff9f1a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%2310263a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 17l-7 7 7 7M30 17l7 7-7 7'/%3E%3C/svg%3E"); border: 0; }
-      a:focus-visible { outline: 2px solid #10263a; outline-offset: 4px; }
+      .sun input::-webkit-slider-thumb { appearance: none; width: 48px; height: 48px; border-radius: 50%; background: #a8764a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 17l-7 7 7 7M30 17l7 7-7 7'/%3E%3C/svg%3E"); border: 0; }
+      .sun input::-moz-range-thumb { width: 48px; height: 48px; border-radius: 50%; background: #a8764a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 17l-7 7 7 7M30 17l7 7-7 7'/%3E%3C/svg%3E"); border: 0; }
+      a:focus-visible { outline: 2px solid #1f2b35; outline-offset: 4px; }
       .sun input:focus { outline: 0; }
-      .sun input:focus-visible::-webkit-slider-thumb { outline: 2px solid #10263a; outline-offset: 4px; }
-      .sun input:focus-visible::-moz-range-thumb { outline: 2px solid #10263a; outline-offset: 4px; }
+      .sun input:focus-visible::-webkit-slider-thumb { outline: 2px solid #1f2b35; outline-offset: 4px; }
+      .sun input:focus-visible::-moz-range-thumb { outline: 2px solid #1f2b35; outline-offset: 4px; }
       @media (max-width: 760px) {
         .page { padding: 16px 16px 24px; }
         nav a { display: none; }
@@ -56,7 +56,7 @@
   <body>
     <penumbra-scene theme="light" time="10" night="0.55">
       <main class="page">
-        <penumbra-light id="lamp" type="point" at=".now i" from="top" y="-30" height="150" size="20" radius="780" temperature="2700" intensity="1.7" strength="0.5" off></penumbra-light>
+        <penumbra-light id="lamp" type="point" at=".now i" from="top" y="-30" height="150" size="20" radius="780" temperature="2700" intensity="1.3" strength="0.5" off></penumbra-light>
         <nav aria-label="Daybook"><b>Daybook</b><a href="#day">Reports</a><a href="#day">Alerts</a><a href="#day">Pricing</a><a href="#day">Sign in</a></nav>
         <header>
           <h1>See your shop’s day go by.</h1>
@@ -90,7 +90,7 @@
       const bars = [...document.querySelectorAll(".city li")];
       const notes = [[9, "Quiet. A good time to restock."], [12, "The mid-morning emails are working."], [15, "Lunch is your busiest hour before dark."], [18, "The afternoon dip. Nobody is being rude."], [21, "Evening is when people come back to buy."], [23, "Winding down. The lamp is on."]];
       // The page is the sky: blue by day, apricot as the sun goes, lavender after it.
-      const skies = [[7, "#f3cdb2"], [9.5, "#b9d3e6"], [15.5, "#b9d3e6"], [18, "#f6b28a"], [20, "#b3add6"], [22, "#a3aad3"]];
+      const skies = [[7, "#e4d8ce"], [9.5, "#cfd8dc"], [15.5, "#cfd8dc"], [18, "#dcc0ae"], [20, "#b9b8c6"], [22, "#a9afbd"]];
       const sky = (at) => {
         const k = Math.max(1, skies.findIndex(([h]) => h >= at));
         const [[h0, from], [h1, to]] = [skies[k - 1], skies[k]];

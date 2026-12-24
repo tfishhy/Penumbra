@@ -46,11 +46,11 @@ const VIEWS: Record<
     dark: () => true,
     night: () => 0.35,
     code: () => `<form data-depth="12"
-  data-light="#2fb8ff"
+  data-light="#efdcb4"
   data-light-colors=
-    "#2fb8ff, #7a5cff, #ff6fa8, #7a5cff 16"
-  data-glare="0.7 34">`,
-    note: "Four colours, sixteen seconds a round. Or say “rainbow”. Readers who ask for less motion see one colour that stays.",
+    "#efdcb4, #e3c3a2, #d6d4b0, #e3c3a2 16"
+  data-glare="0.14 40">`,
+    note: "Three warm whites that drift into each other, sixteen seconds a round. Or say “rainbow”. Readers who ask for less motion see one colour that stays.",
   },
   aurora: {
     lights: () => {
@@ -147,6 +147,7 @@ function show(ms = 0) {
   for (const b of $$<HTMLButtonElement>("[data-view]"))
     b.setAttribute("aria-pressed", String(b.dataset.view === view));
   stage.classList.toggle("dark", now.dark());
+  stage.dataset.view = view;
   $("#code").textContent = now.code();
   $("#note").textContent = now.note;
   const theme = $("#theme");

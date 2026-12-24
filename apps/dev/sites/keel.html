@@ -35,7 +35,7 @@
       .lanes b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
       .lanes span { margin-left: auto; font-size: 14px; }
       /* Out of the light a bar is only the shade of its colour. */
-      .a { --lit: #ff9b7d; --dim: #59403a; } .b { --lit: #8fc9f5; --dim: #3b4b58; } .c { --lit: #f7d26a; --dim: #564d37; } .d { --lit: #b9e08c; --dim: #465039; }
+      .a { --lit: #d8a796; --dim: #4a403d; } .b { --lit: #a5bccb; --dim: #3d464c; } .c { --lit: #d6c594; --dim: #4a463b; } .d { --lit: #b3c09f; --dim: #41463c; }
       .lanes li { background: var(--dim); color: #ece7dd; transition: background-color 0.3s ease-out, color 0.3s ease-out; }
       .lanes .in { background: var(--lit); color: #1d1a16; }
       /* The lamp is a slider: it hangs from its own rail, over the week it shows. */
@@ -64,13 +64,13 @@
   </head>
   <body>
     <penumbra-scene theme="dark" night="0.86">
-      <penumbra-light type="point" at="#lamp" y="110" height="210" size="26" radius="640" intensity="1.25" strength="0.55" color="#ffe2ae"></penumbra-light>
+      <penumbra-light type="point" at="#lamp" y="110" height="210" size="26" radius="640" intensity="1.05" strength="0.55" color="#ffeed3"></penumbra-light>
       <penumbra-light type="ambient" strength="0.34"></penumbra-light>
       <main class="page">
         <nav aria-label="Keel"><b>Keel</b><a href="#plan">Product</a><a href="#plan">Customers</a><a href="#plan">Pricing</a><a href="#plan">Log in</a></nav>
         <header>
           <h1>Work on what’s in the light.</h1>
-          <div class="act"><p>Keel shows your team the week it is in. The rest of the plan stays there, just out of the way.</p><a href="#plan" data-depth="8" data-depth-hover="14" data-depth-press="2">Plan your first month</a></div>
+          <div class="act"><p>Keel shows your team the week it is in. The rest of the plan stays there, just out of the way.</p><a href="#plan" data-depth="8" data-depth-press="2">Plan your first month</a></div>
         </header>
         <section class="plan" id="plan" aria-label="The roadmap">
           <div class="rail"><span class="lamp" id="lamp" data-depth="22" data-bevel="14"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5" /></svg></span>
