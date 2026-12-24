@@ -60,7 +60,10 @@
         "x": 640,
         "y": -40,
         "height": 260,
-        "target": { "x": 560, "y": 260 },
+        "target": {
+          "x": 560,
+          "y": 260
+        },
         "cone": 28,
         "strength": 0.5,
         "intensity": 1.6,
@@ -82,7 +85,13 @@
       }
     ],
     "cursor": [
-      { "type": "cursor", "height": 160, "radius": 400, "strength": 0.5, "intensity": 1.4 }
+      {
+        "type": "cursor",
+        "height": 160,
+        "radius": 400,
+        "strength": 0.5,
+        "intensity": 1.4
+      }
     ],
     "moon": [
       {
@@ -94,7 +103,11 @@
         "strength": 0.5,
         "color": "#a9c4ff"
       },
-      { "type": "ambient", "strength": 0.2, "color": "#8fa8ff" }
+      {
+        "type": "ambient",
+        "strength": 0.2,
+        "color": "#8fa8ff"
+      }
     ],
     "white": [
       {
@@ -117,9 +130,14 @@
         "intensity": 0.9,
         "strength": 0.45,
         "color": "#ffe0b0",
-        "pattern": { "shape": "blinds" }
+        "pattern": {
+          "shape": "blinds"
+        }
       },
-      { "type": "ambient", "strength": 0.15 }
+      {
+        "type": "ambient",
+        "strength": 0.15
+      }
     ],
     "leaves": [
       {
@@ -127,12 +145,17 @@
         "x": 450,
         "y": -60,
         "height": 420,
-        "target": { "x": 450, "y": 300 },
+        "target": {
+          "x": 450,
+          "y": 300
+        },
         "cone": 44,
         "strength": 0.5,
         "intensity": 1.6,
         "color": "#fff0c8",
-        "pattern": { "shape": "leaves" }
+        "pattern": {
+          "shape": "leaves"
+        }
       }
     ],
     "haze": [
@@ -184,22 +207,121 @@
         "color": "#58d0ff",
         "glare": 1
       }
+    ],
+    "low": [
+      {
+        "type": "directional",
+        "angle": 100,
+        "elevation": 18,
+        "softness": 0.3,
+        "intensity": 1,
+        "strength": 0.5,
+        "color": "#ffb070"
+      },
+      {
+        "type": "ambient",
+        "strength": 0.2,
+        "color": "#a8c0ff"
+      }
+    ],
+    "cones": [
+      {
+        "type": "spot",
+        "x": 200,
+        "y": -40,
+        "height": 260,
+        "target": {
+          "x": 260,
+          "y": 240
+        },
+        "cone": 26,
+        "strength": 0.5,
+        "intensity": 1.4,
+        "color": "#ff7a90"
+      },
+      {
+        "type": "spot",
+        "x": 700,
+        "y": -40,
+        "height": 260,
+        "target": {
+          "x": 600,
+          "y": 260
+        },
+        "cone": 26,
+        "strength": 0.4,
+        "intensity": 1.4,
+        "color": "#70b0ff"
+      }
     ]
   },
   "scenes": [
-    { "page": "settings", "lights": "lamp", "night": 1 },
-    { "page": "settings", "lights": "lamp", "night": 1, "dark": true },
-    { "page": "settings", "lights": "tube" },
-    { "page": "settings", "lights": "two", "night": 1 },
-    { "page": "settings", "lights": "panel", "night": 1 },
-    { "page": "settings", "lights": "spot", "night": 1 },
-    { "page": "settings", "lights": "beam", "night": 1 },
-    { "page": "settings", "lights": "cursor", "night": 1, "dark": true },
-    { "page": "settings", "lights": "moon", "night": 0.8 },
-    { "page": "materials", "lights": "white" },
-    { "page": "materials", "lights": "white", "dark": true },
-    { "page": "materials", "lights": "white", "night": 0.9 },
-    { "page": "materials", "lights": "white", "night": 0.9, "dark": true },
+    {
+      "page": "settings",
+      "lights": "lamp",
+      "night": 1
+    },
+    {
+      "page": "settings",
+      "lights": "lamp",
+      "night": 1,
+      "dark": true
+    },
+    {
+      "page": "settings",
+      "lights": "tube"
+    },
+    {
+      "page": "settings",
+      "lights": "two",
+      "night": 1
+    },
+    {
+      "page": "settings",
+      "lights": "panel",
+      "night": 1
+    },
+    {
+      "page": "settings",
+      "lights": "spot",
+      "night": 1
+    },
+    {
+      "page": "settings",
+      "lights": "beam",
+      "night": 1
+    },
+    {
+      "page": "settings",
+      "lights": "cursor",
+      "night": 1,
+      "dark": true
+    },
+    {
+      "page": "settings",
+      "lights": "moon",
+      "night": 0.8
+    },
+    {
+      "page": "materials",
+      "lights": "white"
+    },
+    {
+      "page": "materials",
+      "lights": "white",
+      "dark": true
+    },
+    {
+      "page": "materials",
+      "lights": "white",
+      "night": 0.9
+    },
+    {
+      "page": "materials",
+      "lights": "white",
+      "night": 0.9,
+      "dark": true
+    },
     {
       "page": "app",
       "lights": "lamp",
@@ -213,23 +335,349 @@
       "dark": true,
       "before": "document.querySelector('dialog').showModal()"
     },
-    { "page": "settings", "lights": "blinds", "night": 0.8 },
-    { "page": "settings", "lights": "blinds", "night": 0.8, "dark": true },
-    { "page": "settings", "lights": "leaves", "night": 0.8 },
-    { "page": "settings", "lights": "leaves", "night": 0.8, "dark": true },
-    { "page": "settings", "lights": "haze", "night": 0.8 },
-    { "page": "settings", "lights": "haze", "night": 0.8, "dark": true },
-    { "page": "settings", "lights": "glare", "night": 0.8 },
-    { "page": "settings", "lights": "glare", "night": 0.8, "dark": true },
-    { "page": "settings", "lights": "bar", "night": 1, "dark": true },
-    { "page": "settings", "lights": "bar", "night": 1 },
-    { "page": "settings", "lights": "bar", "dark": true },
-    { "page": "materials", "lights": "lamp" },
-    { "page": "materials", "lights": "lamp", "dark": true },
-    { "page": "settings", "lights": "haze" },
-    { "page": "settings", "lights": "haze", "dark": true },
-    { "page": "settings", "lights": "blinds" },
-    { "page": "settings", "lights": "spot" },
-    { "page": "settings", "lights": "glare", "dark": true }
+    {
+      "page": "settings",
+      "lights": "blinds",
+      "night": 0.8
+    },
+    {
+      "page": "settings",
+      "lights": "blinds",
+      "night": 0.8,
+      "dark": true
+    },
+    {
+      "page": "settings",
+      "lights": "leaves",
+      "night": 0.8
+    },
+    {
+      "page": "settings",
+      "lights": "leaves",
+      "night": 0.8,
+      "dark": true
+    },
+    {
+      "page": "settings",
+      "lights": "haze",
+      "night": 0.8
+    },
+    {
+      "page": "settings",
+      "lights": "haze",
+      "night": 0.8,
+      "dark": true
+    },
+    {
+      "page": "settings",
+      "lights": "glare",
+      "night": 0.8
+    },
+    {
+      "page": "settings",
+      "lights": "glare",
+      "night": 0.8,
+      "dark": true
+    },
+    {
+      "page": "settings",
+      "lights": "bar",
+      "night": 1,
+      "dark": true
+    },
+    {
+      "page": "settings",
+      "lights": "bar",
+      "night": 1
+    },
+    {
+      "page": "settings",
+      "lights": "bar",
+      "dark": true
+    },
+    {
+      "page": "materials",
+      "lights": "lamp"
+    },
+    {
+      "page": "materials",
+      "lights": "lamp",
+      "dark": true
+    },
+    {
+      "page": "settings",
+      "lights": "haze"
+    },
+    {
+      "page": "settings",
+      "lights": "haze",
+      "dark": true
+    },
+    {
+      "page": "settings",
+      "lights": "blinds"
+    },
+    {
+      "page": "settings",
+      "lights": "spot"
+    },
+    {
+      "page": "settings",
+      "lights": "glare",
+      "dark": true
+    },
+    {
+      "page": "settings",
+      "lights": "beam"
+    },
+    {
+      "page": "settings",
+      "lights": "spot",
+      "dark": true
+    },
+    {
+      "page": "settings",
+      "lights": "beam",
+      "dark": true
+    },
+    {
+      "page": "settings",
+      "lights": "cones"
+    },
+    {
+      "page": "settings",
+      "lights": "cones",
+      "dark": true
+    },
+    {
+      "page": "settings",
+      "lights": "low"
+    },
+    {
+      "page": "settings",
+      "lights": "low",
+      "dark": true
+    },
+    {
+      "page": "settings",
+      "lights": "two"
+    },
+    {
+      "page": "settings",
+      "lights": "two",
+      "dark": true
+    },
+    {
+      "page": "settings",
+      "lights": "panel"
+    },
+    {
+      "page": "settings",
+      "lights": "panel",
+      "dark": true
+    },
+    {
+      "page": "settings",
+      "lights": "leaves"
+    },
+    {
+      "page": "settings",
+      "lights": "leaves",
+      "dark": true
+    },
+    {
+      "page": "settings",
+      "lights": "cursor"
+    },
+    {
+      "page": "settings",
+      "lights": "spot",
+      "night": 0.3
+    },
+    {
+      "page": "shapes",
+      "lights": "spot"
+    },
+    {
+      "page": "shapes",
+      "lights": "spot",
+      "night": 1
+    },
+    {
+      "page": "shapes",
+      "lights": "spot",
+      "night": 1,
+      "dark": true
+    },
+    {
+      "page": "shapes",
+      "lights": "blinds"
+    },
+    {
+      "page": "shapes",
+      "lights": "blinds",
+      "night": 0.8
+    },
+    {
+      "page": "shapes",
+      "lights": "lamp"
+    },
+    {
+      "page": "shapes",
+      "lights": "lamp",
+      "dark": true
+    },
+    {
+      "page": "shapes",
+      "lights": "lamp",
+      "night": 0.9
+    },
+    {
+      "page": "shapes",
+      "lights": "cursor"
+    },
+    {
+      "page": "shapes",
+      "lights": "tube"
+    },
+    {
+      "page": "shapes",
+      "lights": "bar"
+    },
+    {
+      "page": "shapes",
+      "lights": "cursor",
+      "night": 1
+    },
+    {
+      "page": "app",
+      "lights": "spot",
+      "before": "scrollTo(0, 150)"
+    },
+    {
+      "page": "app",
+      "lights": "spot",
+      "night": 1,
+      "before": "scrollTo(0, 150)"
+    },
+    {
+      "page": "app",
+      "lights": "spot",
+      "dark": true,
+      "night": 0.9,
+      "before": "scrollTo(0, 150)"
+    },
+    {
+      "page": "app",
+      "lights": "cursor",
+      "before": "scrollTo(0, 150)"
+    },
+    {
+      "page": "app",
+      "lights": "cones",
+      "before": "scrollTo(0, 150)"
+    },
+    {
+      "page": "tall",
+      "lights": "haze",
+      "dark": true
+    },
+    {
+      "page": "tall",
+      "lights": "haze"
+    },
+    {
+      "page": "tall",
+      "lights": "haze",
+      "dark": true,
+      "night": 0.8
+    },
+    {
+      "page": "settings",
+      "lights": "lamp",
+      "night": 0.4
+    },
+    {
+      "page": "settings",
+      "lights": "lamp",
+      "night": 0.4,
+      "dark": true
+    },
+    {
+      "page": "settings",
+      "lights": "low",
+      "night": 0.4
+    },
+    {
+      "page": "settings",
+      "lights": "low",
+      "night": 0.4,
+      "dark": true
+    },
+    {
+      "page": "settings",
+      "lights": "tube",
+      "night": 0.4
+    },
+    {
+      "page": "settings",
+      "lights": "studio"
+    },
+    {
+      "page": "settings",
+      "lights": "desk-lamp"
+    },
+    {
+      "page": "settings",
+      "lights": "sunset"
+    },
+    {
+      "page": "settings",
+      "lights": "gallery"
+    },
+    {
+      "page": "settings",
+      "lights": "overcast"
+    },
+    {
+      "page": "settings",
+      "lights": "neon-night",
+      "dark": true
+    },
+    {
+      "page": "settings",
+      "lights": "studio",
+      "dark": true
+    },
+    {
+      "page": "settings",
+      "lights": "desk-lamp",
+      "dark": true
+    },
+    {
+      "page": "settings",
+      "lights": "gallery",
+      "dark": true
+    },
+    {
+      "page": "app",
+      "lights": "desk-lamp",
+      "before": "scrollTo(0, 150)"
+    },
+    {
+      "page": "materials",
+      "lights": "sunset"
+    },
+    {
+      "page": "materials",
+      "lights": "gallery",
+      "dark": true
+    },
+    {
+      "page": "app",
+      "lights": "neon-night",
+      "dark": true,
+      "before": "scrollTo(0, 150)"
+    }
   ]
 }

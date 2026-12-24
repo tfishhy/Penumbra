@@ -16,6 +16,10 @@ export interface ShadowLayer {
 
 /** Layers in a stretched shadow, at most (each is one more box-shadow). */
 const STRETCH_LAYERS = 6;
+/** How far a shadow may show beside an element, px, to be drawn as one copy of it. */
+const THIN = 12;
+/** And how long: the light is about as bright all along it, whatever its radius. */
+const NEAR = 32;
 /** Layers in a stretched shadow off a corner (roadmap 25.3), at most. */
 const STRETCH_CORNER_LAYERS = 10;
 
@@ -147,6 +151,15 @@ export function stretchedShadow(
     }
     return layers;
   }
+  // Around the end of a tube, or its middle: the shadow is a few px wider than the
+  // element to both sides, and longer on one. One copy at the far end has three of its
+  // edges right, and the fourth is under the element; only at the near end of the two
+  // narrow sides a few px are missing. The overlapping layers below had a far edge
+  // that faded away over all of the shadow's length, where the light is cut sharply.
+  const along = Math.abs(fx * tx + fy * ty);
+  const beside = spread + Math.abs(fx * ty - fy * tx);
+  if (short && rest <= NEAR && beside <= THIN && along >= spread)
+    return [{ dx: fx, dy: fy, sigma, spread, alpha: a }];
   // Otherwise (off a panel's corner, past a tube's end: a spread, or a
   // sweep that passes beside the element) a copy moved under the element
   // would show beside it, so tiling would leave a dark overlap band in

@@ -3,17 +3,18 @@
  * by the CSS fallback with a page's first. CSS cuts such an element's
  * box-shadow off with the rest of it, and a filter's shadow too. So the engine
  * draws it beside the element: an SVG over the page with the same outline
- * (mask-outline.ts), of which a filter leaves only the shadows,
+ * (mask-outline.ts), drawn once for each light,
  *
- *   the outline, moved and blurred as each light throws it  (offset, blur, flood)
- *   and none of it where the outline itself is              (out)
+ *   moved, made larger and blurred as that light throws it
+ *   only where a spotlight or a beam shines                 (a mask, its picture)
+ *   and none of it where the outline itself is              (a mask)
  *
  * so the element is not touched. It lies over everything (as shade does with
  * WebGPU), but for what covers the element: that is cut out of it.
  */
 import { createDocumentAnchor, zoomOf } from "./anchor.ts";
 import { apart } from "./css-bars.ts";
-import { type CutLayer, cutLayers } from "./css-layers.ts";
+import { type CutLayer, cutLayers, type Lamps, round } from "./css-layers.ts";
 import type { Light } from "./light.ts";
 import { outlineOf } from "./mask-outline.ts";
 
@@ -28,36 +29,86 @@ export interface CutOut {
   turn?: number;
 }
 
-/** The filter that leaves of a shape (w × h px) its shadows, none where it is itself. */
-export function shadowFilter(
+/** A picture of where a cone's light is, px from the shape's corner. */
+export interface Cone {
+  href: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * The shadows of `path`, a shape of w × h px, as SVG: one for each layer, where the shape
+ * itself isn't. A lamp's is larger than the shape, about its middle, and a spotlight's or
+ * a beam's is only where that shines (`coneOf`). `turn`, `scale`: how far the shape is
+ * turned, radians, and how large it is drawn, for the picture of the cone: that isn't.
+ */
+export function shadowsOf(
   id: string,
+  path: string,
   layers: readonly CutLayer[],
   w: number,
   h: number,
+  coneOf?: (light: Light) => Cone | null,
+  turn = 0,
+  scale = 1,
 ): string {
-  const shades = layers
-    .map(
-      (l, i) =>
-        `<feGaussianBlur in="SourceAlpha" stdDeviation="${l.sigma}"/>` +
-        `<feOffset dx="${l.dx}" dy="${l.dy}" result="b${i}"/>` +
+  const defs: string[] = [];
+  let [far, all] = [0, ""];
+  layers.forEach((l, i) => {
+    const s = l.scale ?? 1;
+    const more = [((s - 1) * w) / 2, ((s - 1) * h) / 2];
+    // As far as three times the blur and the way it falls: past that is nothing.
+    const soft = 3 * l.sigma;
+    const reach = Math.ceil(soft + Math.max(Math.abs(l.dx), Math.abs(l.dy)) + Math.max(...more));
+    far = Math.max(far, reach);
+    defs.push(
+      `<filter id="${id}-${i}" filterUnits="userSpaceOnUse" x="${-reach}" y="${-reach}" ` +
+        `width="${w + 2 * reach}" height="${h + 2 * reach}" color-interpolation-filters="sRGB">` +
+        `<feGaussianBlur in="SourceAlpha" stdDeviation="${l.sigma}" result="b"/>` +
         `<feFlood flood-color="rgb(${l.rgb})" flood-opacity="${l.alpha}"/>` +
-        `<feComposite in2="b${i}" operator="in" result="s${i}"/>`,
-    )
-    .join("");
-  const merged = layers.map((_, i) => `<feMergeNode in="s${i}"/>`).join("");
-  // As far as three times the blur and the way it falls: past that is nothing.
-  const reach = Math.ceil(
-    Math.max(0, ...layers.map((l) => 3 * l.sigma + Math.max(Math.abs(l.dx), Math.abs(l.dy)))),
+        `<feComposite in2="b" operator="in"/></filter>`,
+    );
+    const move = `translate(${round(l.dx - (more[0] ?? 0))} ${round(l.dy - (more[1] ?? 0))})`;
+    const shade = `<g filter="url(#${id}-${i})"><g transform="${move}${s === 1 ? "" : ` scale(${s})`}">${path}</g></g>`;
+    const cone = l.cone && coneOf?.(l.cone);
+    if (l.cone && !cone) return;
+    if (cone) {
+      const undo = `${scale === 1 ? "" : `scale(${Math.round(1e4 / scale) / 1e4}) `}rotate(${round((-turn * 180) / Math.PI)})`;
+      const back =
+        turn || scale !== 1
+          ? ` transform="translate(${w / 2} ${h / 2}) ${undo} translate(${-w / 2} ${-h / 2})"`
+          : "";
+      defs.push(
+        `<mask id="${id}-c${i}" ${EVERYWHERE} style="mask-type:alpha">` +
+          `<image href="${cone.href}" x="${round(cone.x)}" y="${round(cone.y)}" width="${round(cone.w)}" height="${round(cone.h)}" preserveAspectRatio="none"${back}/></mask>`,
+      );
+    }
+    all += cone ? `<g mask="url(#${id}-c${i})">${shade}</g>` : shade;
+  });
+  if (!all) return "";
+  const whole = `x="${-far}" y="${-far}" width="${w + 2 * far}" height="${h + 2 * far}"`;
+  defs.push(
+    `<mask id="${id}" maskUnits="userSpaceOnUse" ${whole}><rect ${whole} fill="#fff"/>${path}</mask>`,
   );
-  return (
-    `<filter id="${id}" filterUnits="userSpaceOnUse" x="${-reach}" y="${-reach}" ` +
-    `width="${w + 2 * reach}" height="${h + 2 * reach}" color-interpolation-filters="sRGB">` +
-    `${shades}<feMerge>${merged}</feMerge><feComposite in2="SourceAlpha" operator="out"/></filter>`
-  );
+  return `<defs>${defs.join("")}</defs><g mask="url(#${id})">${all}</g>`;
 }
+const EVERYWHERE = 'maskUnits="userSpaceOnUse" x="-9999" y="-9999" width="19998" height="19998"';
 
 /** What is painted over an element, and whether some of it stays while the page scrolls. */
 type Over = (el: HTMLElement) => { all: HTMLElement[]; stays: boolean };
+
+/** The lamps of css-renderer.ts, and the picture of a cone, as CSS has it: from the page's corner. */
+export interface OutlineLamps extends Lamps {
+  coneOf(light: Light): string | undefined;
+}
+
+/** How large a style draws its element, by itself. */
+export function ownScale(css: Pick<CSSStyleDeclaration, "transform" | "scale">): number {
+  const [, a = "1", b = "0"] = /^matrix\(([^,]+), ([^,]+)/.exec(css.transform) ?? [];
+  return Math.hypot(Number(a), Number(b)) * (Number.parseFloat(css.scale) || 1) || 1;
+}
 
 const MARK = "data-penumbra-cutout";
 /** What says that something may start to move, or has stopped. */
@@ -77,6 +128,7 @@ export function createCssOutlines(zIndex = 2147483645) {
   let shown: readonly CutOut[] = [];
   let lights: readonly Light[] = [];
   let over: Over | undefined;
+  let lamps: OutlineLamps | undefined;
   let frame = 0;
   let count = 0;
   // Some stay where they are while the page scrolls, or are in a box that does.
@@ -104,7 +156,7 @@ export function createCssOutlines(zIndex = 2147483645) {
       const depth = (e.z - e.receiverZ) / k;
       const [cos, sin] = [Math.cos(e.turn ?? 0), Math.sin(e.turn ?? 0)];
       const px = (v: number) => Math.round(v * 10) / 10;
-      const layers = cutLayers(depth, lights, at).map((l) => ({
+      const layers = cutLayers(depth, lights, at, lamps, e.z).map((l) => ({
         ...l,
         ...(e.turn && { dx: px(l.dx * cos + l.dy * sin), dy: px(l.dy * cos - l.dx * sin) }),
         alpha: Math.round(l.alpha * e.opacity * 100) / 100,
@@ -160,6 +212,11 @@ export function createCssOutlines(zIndex = 2147483645) {
           place,
           w,
           h,
+          turn: e.turn ?? 0,
+          k,
+          // (A `transform` or `scale` of its own: the picture is drawn with it.)
+          scale: ownScale(css),
+          from: [at.cx - (w * k) / 2, at.cy - (h * k) / 2] as const,
           bottom: at.cy + r.height,
           right: at.cx + r.width,
         },
@@ -175,7 +232,7 @@ export function createCssOutlines(zIndex = 2147483645) {
       document.head.append(style);
       anchor.mount();
     }
-    for (const { el, layers, path, place, w, h, right, bottom } of next) {
+    for (const { el, layers, path, place, w, h, k, turn, scale, from, right, bottom } of next) {
       anchor.fit(0, right, bottom);
       let d = drawn.get(el);
       if (!d) {
@@ -187,7 +244,22 @@ export function createCssOutlines(zIndex = 2147483645) {
         drawn.set(el, d);
       }
       const id = `${d.svg.id}-shade`;
-      const html = `${shadowFilter(id, layers, w, h)}<g filter="url(#${id})">${path}</g>`;
+      const coneOf = (light: Light): Cone | null => {
+        const [, href = "", x, y, cw, ch] =
+          /url\("(.+?)"\) (-?[\d.]+)px (-?[\d.]+)px \/ ([\d.]+)px ([\d.]+)px/.exec(
+            lamps?.coneOf(light) ?? "",
+          ) ?? [];
+        return href
+          ? {
+              href,
+              x: (Number(x) - from[0]) / k,
+              y: (Number(y) - from[1]) / k,
+              w: Number(cw) / k,
+              h: Number(ch) / k,
+            }
+          : null;
+      };
+      const html = shadowsOf(id, path, layers, w, h, coneOf, turn, scale);
       d.svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
       if (html !== d.html) d.svg.innerHTML = d.html = html;
       if (place !== d.place) d.svg.style.cssText = d.place = place;
@@ -212,8 +284,14 @@ export function createCssOutlines(zIndex = 2147483645) {
 
   return {
     /** Draw them for these elements and lights, in the next frame. */
-    paint(elements: readonly CutOut[], next: readonly Light[], covers?: Over) {
+    paint(
+      elements: readonly CutOut[],
+      next: readonly Light[],
+      covers?: Over,
+      known?: OutlineLamps,
+    ) {
       over = covers;
+      lamps = known;
       if (elements !== shown) {
         sizes.disconnect();
         sizes.observe(document.body);

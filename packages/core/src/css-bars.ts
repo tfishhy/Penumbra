@@ -123,10 +123,17 @@ export function bandsOf(bars: readonly Band[], was: readonly Band[]): Band[] {
   );
 }
 
-/** `cornersIn`: the corners of an element that is `w` × `h` px. */
+/** Where the bars are on the screen, for the layers that keep their shadows off them (css-pattern.ts). */
+const BARS = "--penumbra-bars";
+
+/**
+ * `cornersIn`: the corners of an element that is `w` × `h` px. `layers`: the element that
+ * all of the layers are in.
+ */
 export function createCssBars(
   path: BoxPath,
   cornersIn: (el: Element, w: number, h: number) => readonly number[],
+  layers?: HTMLElement,
 ) {
   /** Of each layer, one for each band. */
   const patches = new Map<HTMLElement, HTMLElement[]>();
@@ -144,6 +151,7 @@ export function createCssBars(
     return out;
   };
   let shape = "";
+  let at = "";
   /** The layers' own box, document px. */
   let area = { x: 0, y: 0, w: 0, h: 0 };
   let bands: Band[] = [];
@@ -174,6 +182,9 @@ export function createCssBars(
       bands,
     );
     shape = sheetPath(seen, clientWidth, clientHeight, path);
+    const own = seen.length ? `path("${apart(seen).map(path).join("")}")` : "inset(50%)";
+    if (own !== at) layers?.style.setProperty(BARS, own);
+    at = own;
   };
   const put = () => {
     const px = (v: number) => `${Math.max(Math.floor(v), 0)}px`;
@@ -208,7 +219,7 @@ export function createCssBars(
     },
     /** The windows go where the bars are: a sticky one moves until it is stuck. */
     place() {
-      if (!patches.size) return;
+      if (!bars.length) return;
       read();
       put();
     },

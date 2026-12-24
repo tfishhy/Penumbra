@@ -4,33 +4,38 @@ import {
   anchorRule,
   CSS_DAY_ADD,
   CSS_NIGHT_DARK,
-  CSS_TINT_GAIN,
-  CSS_TINT_MAX,
   cornerRadius,
   cssReflection,
   cssShadow,
   EDGE_LIGHT,
   edgeLight,
   fallbackStylesheet,
+  filledBy,
   glassShade,
+  INNER,
   inkShadow,
   type LampBox,
   lampShadow,
   loadBeams,
   nightLayer,
   poolLayer,
-  sharesOf,
   skyLift,
-  tintCuts,
-  tintLayer,
   turnBack,
   turnOf,
 } from "./css-renderer.ts";
+import { CSS_TINT_GAIN, CSS_TINT_MAX, sharesOf, tintLayer as tintFor } from "./css-tint.ts";
+import { tintCuts as cutsFor } from "./css-tint-cuts.ts";
 import { type Light, resolveLight, shadowStep } from "./light.ts";
 import { tubeShape } from "./long-lights.ts";
 import { MATERIALS } from "./material.ts";
-import { lampPool, POOL_SHARE, pointShadow } from "./shadow.ts";
+import { combineShadows, lampPool, POOL_SHARE, pointShadow } from "./shadow.ts";
 import { stretchedShadow } from "./stretched.ts";
+
+const tintCuts = (...of: Parameters<typeof cutsFor> extends [unknown, ...infer R] ? R : never) =>
+  cutsFor(INNER, ...of);
+
+const tintLayer = (...of: Parameters<typeof tintFor> extends [unknown, ...infer R] ? R : never) =>
+  tintFor(INNER, ...of);
 
 /** The material's share of the edge in a rule. */
 const RIM = "var(--penumbra-rim, 0.58)";
@@ -199,6 +204,24 @@ describe("what shows an element's height and material, without WebGPU", () => {
   });
 });
 
+describe("filledBy", () => {
+  it("keeps of a shadow what the other lights leave, as with WebGPU", () => {
+    const at = (strength: number, radius = 0) =>
+      resolveLight({ type: "point", x: 0, y: 0, strength, radius });
+    const [a, b, far] = [at(0.5), at(0.4), at(0.8, 100)];
+    expect(filledBy(a, [a, sky])).toBeCloseTo(0.5);
+    const left = combineShadows([
+      { strength: 0.5, visibility: 0 },
+      { strength: 0.4, visibility: 1 },
+    ]);
+    expect(filledBy(a, [a, b])).toBeCloseTo(1 - left);
+    // One that ends somewhere counts where it reaches, and only so much.
+    expect(filledBy(a, [a, far])).toBeCloseTo(0.5);
+    expect(filledBy(a, [a, far], 1, () => 1)).toBeCloseTo(1 / 6);
+    expect(filledBy(sky, [a, b, sky])).toBe(sky.strength);
+  });
+});
+
 describe("lampShadow", () => {
   // A 100 × 60 card 20 px above the page, centred at (500, 300).
   const card: LampBox = { cx: 500, cy: 300, halfW: 50, halfH: 30, z: 20, receiverZ: 0, opacity: 1 };
@@ -226,8 +249,9 @@ describe("lampShadow", () => {
 
   it("fades with the lamp's reach and a spotlight's cone", () => {
     const far = { ...lamp(300, 300), radius: 260 } as Light;
-    // Taken at the element, 200 px out of a 260 px reach: (1 − (200/260)²)² × 0.6 ≈ 0.1.
-    expect(lampShadow(card, [far], null)).toContain("/ 0.1)");
+    // Around the element, 200 px out of a 260 px reach: (1 − (200/260)²)² × 0.6 ≈ 0.1 at
+    // its middle, and a little more on average, as the near side has most.
+    expect(lampShadow(card, [far], null)).toContain("/ 0.122)");
     expect(lampShadow(card, [{ ...far, radius: 100 } as Light], null)).toBe("0 0 #0000");
     const spot = (tx: number) =>
       resolveLight({
@@ -240,6 +264,15 @@ describe("lampShadow", () => {
       });
     expect(lampShadow(card, [spot(520)], null)).not.toBe("0 0 #0000");
     expect(lampShadow(card, [spot(-600)], null)).toBe("0 0 #0000");
+  });
+
+  it("gives a wide card by a lamp the light around it, not that of its middle", () => {
+    const wide = { ...card, halfW: 400, halfH: 100 };
+    const over = { ...lamp(wide.cx, wide.cy), radius: 300 } as Light;
+    const alpha = Number(/\/ ([\d.]+)\)/.exec(lampShadow(wide, [over], null))?.[1]);
+    // (Its strength is 0.6: six of the eight points are out of reach.)
+    expect(alpha).toBeGreaterThan(0.05);
+    expect(alpha).toBeLessThan(0.2);
   });
 
   it("fades a long light's shadow toward its far end, as its reach does (17.1)", () => {
@@ -591,10 +624,21 @@ describe("poolLayer (roadmap 17.1)", () => {
     const reach = resolveLight({ type: "point", x: 300, y: 400, height: 200, radius: 400 });
     const css = poolLayer([reach], 0.5, view, null);
     expect(css).toContain("circle 400px");
-    expect(css).toContain(`background: rgb(0 0 0 / ${POOL_SHARE / 2})`);
+    // (Half of it, taken off a room that the night has left 0.56 of there.)
+    const dim = POOL_SHARE / 2 / (1 - 0.5 * CSS_NIGHT_DARK);
+    expect(Number(/background: rgb\(0 0 0 \/ ([\d.]+)\)/.exec(css)?.[1])).toBeCloseTo(dim, 2);
     const [, half] = alphas(css).find(([, d]) => d === 200) ?? [];
     expect(half).toBe(200);
     expect(alphas(css).find(([, d]) => d === 200)?.[0]).toBeCloseTo(0.5625, 3); // (1 − ¼)²
+  });
+
+  it("cuts out a box with square corners that glows, in a rule the browser takes", () => {
+    const css = poolLayer([lamp], 0, view, null, 0, [], undefined, [
+      { x: 10, y: 20, w: 80, h: 50 },
+    ]);
+    // (A place and a size are for `mask`, not for `mask-image`.)
+    expect(css).toMatch(/ mask: linear-gradient\(#000, #000\) subtract, .*10px 20px \/ 80px 50px/);
+    expect(css).not.toContain("mask-image");
   });
 
   it("shares one POOL_SHARE among several lamps, weighted by intensity", () => {
@@ -1045,7 +1089,7 @@ describe("a tube's shadow by night (roadmap 107.9)", () => {
   it("is as dark as the room without the tube, however many layers it is made of", () => {
     const tube = resolveLight({
       type: "tube",
-      ...{ x1: 100, y1: 560, x2: 800, y2: 560 },
+      ...{ x1: 300, y1: 560, x2: 600, y2: 560 },
       ...{ height: 90, size: 8, intensity: 1, strength: 0.4 },
     });
     const box = { cx: 440, cy: 425, halfW: 400, halfH: 105, z: 10, receiverZ: 0, opacity: 1 };
@@ -1062,7 +1106,7 @@ describe("a tube's shadow by night (roadmap 107.9)", () => {
     const e = 1 / (1 + (240 / 90) ** 2) ** 1.5;
     const without = 1 - 0.12 / (1 - 0.88 * Math.exp(-2 * e));
     expect(all).toBeLessThan(without + 0.08);
-    expect(all).toBeGreaterThan(0.15);
+    expect(all).toBeGreaterThan(0.12);
   });
 });
 

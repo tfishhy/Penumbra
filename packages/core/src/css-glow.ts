@@ -86,7 +86,9 @@ export function haloOf(
     // The page round it, as WebGPU lights it: 0.28 of the colour at the edge, 0.24 at
     // 25 px and 0.14 at 55. (An edge blurred by σ = 40 px that lies 48 px further out.)
     const round = (x: number, color: string) =>
-      `${24 * x}px 0 80px 48px ${at(color, 0.33 * share)}`;
+      // (Two colours keep to a side each, as far out as one: moved there by 36 px, and
+      // less wide. By 24 px and as wide as one they lay over each other all round, green and violet as blue.)
+      `${36 * x}px 0 80px ${two ? 36 : 48}px ${at(color, 0.33)}`;
     const wide = [round(-lean, first), ...(two ? [round(lean, second)] : [])];
     return [
       ...(glare.length ? [halo(-lean, first)] : []),

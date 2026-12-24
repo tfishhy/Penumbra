@@ -9,10 +9,11 @@
  * brightness is the mask of a box that lies along the tube, whose background is
  * the colour, from one end's to the other's. Added to the page by a screen.
  *
- * And a light's `haze`, the air that it lights (shaders/haze.wgsl), without the dark
- * shafts behind what stands in it: for those each point looks towards the light.
+ * And a light's `haze`, the air that it lights (shaders/haze.wgsl), with the dark shafts
+ * behind what stands in it (css-shafts.ts).
  */
-import type { FixedFrame, PoolShape } from "./css-renderer.ts";
+import type { FixedFrame, LampBox, PoolShape } from "./css-renderer.ts";
+import { shaftImage, shaftsOf } from "./css-shafts.ts";
 import { endOf, type Light } from "./light.ts";
 import { parseColor } from "./material.ts";
 
@@ -190,6 +191,17 @@ function boxCss(glow: Glow, part: "halo" | "core", left: number): string {
 }
 
 const MARK = "data-penumbra-glare";
+/** While something moves its shafts wait until it has stood still for so long, ms. */
+const REST = 120;
+
+/** What stands in the air, and where the lamps are. */
+export interface Standing {
+  /** The layers' box in the document, px. */
+  area: { x: number; y: number; w: number; h: number };
+  boxes(): readonly LampBox[];
+  /** Where a lamp lights a point from: itself, or of a tube or a panel what is nearest. */
+  footOf(light: Light, at: { cx: number; cy: number }): { lx: number; ly: number } | null;
+}
 
 /** `box`: where the fallback's layers go; `left`: where that starts, document px. */
 export function createCssGlare(box: HTMLElement, left: () => number) {
@@ -197,6 +209,54 @@ export function createCssGlare(box: HTMLElement, left: () => number) {
   /** The air, and in it that of the lights that stay with the screen. */
   let air: HTMLElement | null = null;
   let airCss = "";
+  // Each lamp's shafts, as a picture, and what they are of.
+  let shafts: { key: string; place: string; images: string[] } = { key: "", place: "", images: [] };
+  let resting: ReturnType<typeof setTimeout> | undefined;
+  /** What it will be of once nothing moves, and what is to be done then. */
+  let next = "";
+  let then: () => void = () => {};
+  /** The shafts of these lamps by now; `later` if something may still be moving. */
+  const shaftsBy = (
+    lamps: readonly Light[],
+    { area, boxes, footOf }: Standing,
+    later: (() => void) | undefined,
+  ) => {
+    const middle = { cx: area.x + area.w / 2, cy: area.y + area.h / 2 };
+    const feet = lamps.map((l) => (l.type === "beam" ? null : footOf(l, middle)));
+    const all = feet.some(Boolean) ? boxes() : [];
+    const place = JSON.stringify(area);
+    const key = JSON.stringify([
+      lamps.map(({ intensity: _, ...l }: Light & { intensity?: number }) => l),
+      area,
+      all.map((b) => [b.cx, b.cy, b.halfW, b.halfH, b.z, b.opacity, b.turn ?? 0].map(n2)),
+    ]);
+    if (key === shafts.key) {
+      clearTimeout(resting);
+      next = "";
+      return shafts.images;
+    }
+    // (Not over another part of the page: the picture is of its place.)
+    if (later && shafts.images.length === lamps.length && place === shafts.place) {
+      then = later;
+      if (key !== next) {
+        clearTimeout(resting);
+        resting = setTimeout(() => then(), REST);
+      }
+      next = key;
+      return shafts.images;
+    }
+    clearTimeout(resting);
+    next = "";
+    const images = lamps.map((l, i) => {
+      const f = feet[i];
+      const long = l.type === "tube" || l.type === "area";
+      const made =
+        f && shaftsOf(f.lx, f.ly, all, area, long ? (cx, cy) => footOf(l, { cx, cy }) : undefined);
+      return made ? shaftImage(made) : "";
+    });
+    shafts = { key, place, images };
+    return images;
+  };
   const style = document.createElement("style");
   style.textContent = `@media print, (forced-colors: active) { [${MARK}] { display: none; } }`;
   const CLEAR = "pointer-events:none;";
@@ -212,18 +272,38 @@ export function createCssGlare(box: HTMLElement, left: () => number) {
       place: string,
       frame: FixedFrame,
       zIndex: number,
+      standing: Standing,
+      settled = false,
     ) {
       const even = suns.map((l) => {
         const haze = "haze" in l ? (l.haze ?? 0) : 0;
         const c = inAir(parseColor(l.color) ?? [1, 1, 1], haze * HAZE_GAIN * SUN_HAZE);
         return `linear-gradient(${c}, ${c})`;
       });
+      // (Worked out at once at first, and then when nothing has moved for a while: some ms.)
+      const again = () => this.air(page, fixed, suns, place, frame, zIndex, standing, true);
+      const images = shaftsBy(
+        page.map((p) => p.light),
+        standing,
+        settled ? undefined : again,
+      );
       // (Each layer over the next is close to their sum, as faint as they are.)
-      const own = [...hazeOf(page), ...even].join(", ");
+      const airs = hazeOf(page);
+      const own = [...airs.filter((_, i) => !images[i]), ...even].join(", ");
       const stays = hazeOf(fixed).join(", ");
-      const css = own || stays ? `${place}z-index:${zIndex};${CLEAR}background:${own};` : "";
-      if (css + stays === airCss) return;
-      airCss = css + stays;
+      const parts = [
+        stays && `position:fixed;inset:${-(frame.view.margin ?? 0)}px;${CLEAR}background:${stays};`,
+        // What has shafts has a part to itself, with those as its mask.
+        ...airs.map(
+          (air, i) =>
+            images[i] &&
+            `position:absolute;inset:0;${CLEAR}background:${air};mask:url("${images[i]}") 0 0 / 100% 100%;`,
+        ),
+      ].filter((part) => part !== undefined && part !== "");
+      const css =
+        own || parts.length ? `${place}z-index:${zIndex};${CLEAR}background:${own || "none"};` : "";
+      if (css + parts === airCss) return;
+      airCss = css + parts;
       if (!css) {
         air?.remove();
         air = null;
@@ -233,13 +313,16 @@ export function createCssGlare(box: HTMLElement, left: () => number) {
       if (!air) {
         air = document.createElement("div");
         air.setAttribute(MARK, "");
-        air.append(document.createElement("div"));
         box.append(air);
       }
       air.style.cssText = css;
-      (air.firstChild as HTMLElement).style.cssText = stays
-        ? `position:fixed;inset:${-(frame.view.margin ?? 0)}px;${CLEAR}background:${stays};`
-        : "";
+      while (air.children.length > parts.length) air.lastChild?.remove();
+      parts.forEach((part, i) => {
+        const el = (air?.children[i] ?? air?.appendChild(document.createElement("div"))) as
+          | HTMLElement
+          | undefined;
+        if (el) el.style.cssText = part ?? "";
+      });
     },
     /** Draws the lights that glow; `pointer` in document px. */
     paint(
@@ -269,6 +352,7 @@ export function createCssGlare(box: HTMLElement, left: () => number) {
       });
     },
     destroy() {
+      clearTimeout(resting);
       for (const { el } of drawn) el.remove();
       air?.remove();
       style.remove();

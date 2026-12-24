@@ -2845,16 +2845,67 @@ decision: spotlights and beams have a layer each by night, other lamps keep thei
 
 Plan: Phases 107 to 109 looked at nights, and the two renderers are within 4 to 8 levels there. The same for what hasn't been looked at next to each other: days with coloured and hazy light, elements that move, and what a page has besides boxes.
 
-- [ ] **110.1 Days with every kind of light** (coloured lamps, a low sun, haze, glare, a tilted panel; on white and on dark), as scenes of the comparison. What is more than 25 levels off is looked at.
-  - Seen so far (eleven day scenes are in the comparison): 2.6 to 6.8 levels off on average, nothing that stands out but one. A card half in a spotlight by day has its shadow all round, so it is darker than the shade where no light is missing: 107.11 by day. The shade beside a cone is in the "pool" and "shade" layers there, and shadows would have to be cut out of the cone's hole in them.
-- [ ] **110.2 Letters, icons and cut-outs by a spotlight and through a pattern,** by night and without WebGPU: their shadows are still shadows over the page (109.9), and they catch a pattern where the page does.
-- [ ] **110.3 Shafts in haze without WebGPU:** a card in hazy light throws a dark streak away from the lamp. A `conic-gradient` or a clipped wedge for each card, if it can be had without painting anew as the page scrolls.
-- [ ] **110.4 Patterns under a header that stays,** without WebGPU: cards lose their own height there, and cones their layer (ADR 0058). The header's window (`css-bars.ts`) would have to hold those layers too.
+- [x] **110.1 Days with every kind of light** (coloured lamps, a low sun, two spotlights, a beam, the cursor, evenings; on white and on dark), as scenes of the comparison. What is more than 25 levels off is looked at.
+  - Done: a shadow is only where its light is. Spotlights and beams have the layer of 109.2 by day too, cropped to the cone; the cursor and lamps with a `radius` have one for wide elements (`withinReach` in `css-pattern.ts`, ADR 0059). Several lights fill each other's shadows (`filledBy`). A tube's shadow is one copy of the element and no longer fades in steps. Beside a cone the shade is the shader's, by day and at dusk.
+  - Numbers, levels off on average and share of px more than 25 off: the cursor 3.1, 3.9 % → 0.6, 0.1 %; a tube in two colours 8.2, 3.3 % → 7.3, 0.4 %; a tube 2.6, 3.2 % → 1.9, 0.7 %; a beam 2.4, 0.0 % now; a spotlight at a night of 0.3 12.4 → 4.5. Two lamps of strength 0.5 shade each other's shadows to 0.31 of the page in both renderers; it was 0.46.
+  - A frame in which the cursor moves over wide rows takes 20 ms in software, as before; with a mask instead of the white it was 27.
+  - Test: `day-lamps.spec.ts`, `css-pattern.test.ts`, `css-renderer.test.ts` ("filledBy").
+  - ![A spotlight by day: without WebGPU before, without WebGPU now, with WebGPU](images/roadmap/110.1-shadows-by-day-css.png)
+- [x] **110.2 Letters, icons and cut-outs by a spotlight and through a pattern,** without WebGPU.
+  - Done: cut-outs had no shadow at all by the cursor, a tube, a panel or a bar, and one all round beside a spotlight. They have one for each light now, as large as the lamp makes it, inside of the cone only (`shadowsOf` in `css-outline.ts`). Letters that are cut in have the shade of the cursor and of tubes too. Turned cards catch a pattern at their own height.
+  - Numbers, a page of shapes: the cursor 1.2 levels, a lamp 2.9 → 2.5, a spotlight 5.2 → 4.7, a bar and a lamp 6.7 → 5.2.
+  - Left: raised letters and icons catch a pattern where the page does, and by a spotlight their shadow is as dark as at their middle.
+  - Test: `day-lamps.spec.ts` ("a cut-out…"), `css-outline.test.ts`.
+- [x] **110.3 Shafts in haze without WebGPU:** what stands in a hazy lamp's light leaves a dark streak behind it.
+  - Done: how clear the way to the lamp is, worked out for a point every 12 px and drawn as one small picture, the mask of that lamp's air (`css-shafts.ts`). Each box is one step of the sum, not a march. Some milliseconds, once nothing has moved for 120 ms; nothing as the page scrolls.
+  - Numbers: 0.75 of the air's light is left behind a card 40 px up, 0.73 with WebGPU.
+  - Left: a sun's, a beam's and the cursor's.
+  - Test: `css-shafts.test.ts` (against the shader's march), `day-lamps.spec.ts` ("what stands in hazy light…").
+- [x] **110.4 Light that is cut under a header that stays,** without WebGPU: the shadows of cones and of the cursor have their layers there too.
+  - Done: a white sheet in each layer, fixed to the screen and cut to the header, keeps the shadows off it (`--penumbra-bars`, written by `css-bars.ts`). Scrolling writes nothing and keeps 60 frames a second in software.
+  - Numbers, an app with a header: by night 16.2 → 14.6 on a light page, 11.2 → 8.3 on a dark one.
+  - Left: patterns fall on cards there as on the page under them.
+  - Test: `day-lamps.spec.ts` ("shadows end with the light under a header that stays…").
+- [x] **110.5 Two reviews of the finished code,** and what the new tests showed: seventeen faults that no test had. Among them: a header that was as bright as by day beside a cone by night, fixed and sticky cards that left their shadow behind, the shadows of turned cards on the wrong side, and shadows over cut-outs and dialogs that stand higher. Two were older: by a lamp, something that glows and has square corners made the rule of the shade and the night invalid (nothing was cut out of them), and a wide card's shadow by night was 30 where WebGPU has 44 (39 now).
 
-Handoff (2026-12-24, noon): Phases 29 to 108 are done. Phase 109 too. Next: 110.1. Left open for want of hardware: compile times on a real graphics card (98.5, Owner checks), and a bar over cards on an iPhone without WebGPU (ADR 0056). Notes:
+decision: only elements more than 0.3 of a light's radius to a side have the layer; a smaller one has the same light all round.
+
+### Checkpoint: Phase 110, and what is done of 111
+
+- ADR 0059. HOW_IT_WORKS ("A day's shadows, without WebGPU"), api.md, REBRIEF and the changeset updated.
+- Unit: core 979, MCP 64; lint and types clean. The browser tests that touch the fallback (385 in 45 files) on the finished code: all passed but one new one, whose limit was wrong and which passes since. The rest of the suite was left to CI, as nothing of the WebGPU renderer changed.
+- The WebGPU renderer hasn't changed, so there is no bench for it. Core and renderer 30.98 KB gzip with WebGPU, 30.48 KB without. The veil of coloured lights and the shadows cut out of it moved to files that are loaded late (`css-tint.ts`, `css-tint-cuts.ts`).
+- Several shadows at once are lighter without WebGPU than they were, as each light fills the others' (Owner checks).
+
+## Phase 111 — What is left between the two renderers
+
+Plan: the comparison has 80 scenes now, the presets among them (0.2 to 3.2 levels off on average). What it still shows, the most visible first.
+
+- [x] **111.0 A low sun and neighbours of the same height,** without WebGPU (the `sunset` preset): a shadow longer than the gap between two cards lay on the next one's face, as a `box-shadow` is over all that comes before it in the page.
+  - Done: a sun whose shadows are more than 1.6 times as long as things are high (under 32°) has a layer as cones do, with a sheet for each height (`fromLow` in `css-pattern.ts`). The edge it lights stays in the element's own list. Dialogs, letters and what stays with the screen keep their `box-shadow`.
+  - Numbers: `sunset` 1.5, 1.5 % → 0.7, 0.0 %; a low sun on a dark page 1.6 → 1.0.
+  - Left: a card that rises with a `transition` on its `box-shadow` has its shadow at the new place at once, by such a sun.
+  - Test: `day-lamps.spec.ts` ("a low sun's shadows…").
+- [ ] **111.1 Colour in the shade, by day and without WebGPU:** what a backlight or an emissive card adds to the page lies under the shade beside a spotlight, and is dull there: a green one is navy. With WebGPU light is added after the shade. The most of what an app by a spotlight is off (18.8 levels).
+- [ ] **111.2 Shadows of one lamp over each other,** without WebGPU: a button's on its card and the card's on the page are dark twice where they meet, and a lamp is only missing once.
+- [ ] **111.3 The shadow of a header that stays by a spotlight or the cursor,** without WebGPU: all along it, as it is a `box-shadow` still.
+- [x] **111.4 Several spotlights,** by day and without WebGPU: where one shone there was no shade at all, though the light of the others is missing there. The `gallery` preset on a dark page was 13 levels too bright.
+  - Done: with two cones or more the shade is worked out by the shader's own sum on a coarse grid and drawn as one picture (`missingAt` in `beam-image.ts`). Masks can only multiply.
+  - Numbers: `gallery` 6.0 → 1.8 on a light page, 13.1 → 3.2 on a dark one; two coloured spotlights 3.6 → 2.8 and 6.5 → 1.2.
+  - Test: `day-lamps.spec.ts` ("a card in one of three spotlights…"), `beam-image.test.ts` ("missingAt").
+  - ![The gallery preset on a dark page, and sunset: without WebGPU before, without WebGPU now, with WebGPU](images/roadmap/111-presets-css.png)
+- [x] **111.6 A backlight in two colours, by day** and without WebGPU: green on the left and violet on the right were blue all round, as the two halos lay over each other. Each keeps to its side now (`haloOf`).
+- [x] **111.7 A cut-out over another's shadow** kept it off its whole box. It has a sheet of its own now, cut by its own `clip-path` or `mask`, and catches a pattern there at its height: the page of shapes behind blinds 8.4 → 6.8 levels by day, 6.2 → 3.8 by night.
+- [ ] **111.5 Shafts of the cursor and of beams,** without WebGPU, if a small picture for each frame can be had in a millisecond.
+
+Handoff (2026-12-24, evening): Phases 29 to 110 are done. Next: 111.1. Left open for want of hardware: compile times on a real graphics card (98.5, Owner checks), and a bar over cards on an iPhone without WebGPU (ADR 0056). Notes:
 - On a machine where every WebGPU test finds an unlit page, the canvas isn't in the screenshots: set `PW_ANGLE=swiftshader` (107.10). It holds for the browser tests, the bench, `smoke.ts` and `apps/next/check.mjs`.
 - `pnpm bench` may not finish on a machine where its page, opened by itself, does (`?n=100&quality=medium&duration=4&auto`, then `window.__bench.scroll`): 12 s here, on `main` as well.
-- The fallback has 0.03 KB of its budget left: what is new goes in a file that is loaded late (`css-top.ts`, `css-pattern.ts` and `css-inner.ts` have room), and `css-renderer.ts` only hands things over.
+- The fallback has 0.5 KB of its budget left: what is new goes in a file that is loaded late (`css-pattern.ts`, `css-shafts.ts`, `beam-image.ts` and `css-inner.ts` have room), and `css-renderer.ts` only hands things over.
+- A masked layer that changes costs the browser half as long again as the same without. In a layer that is multiplied, white of `1 − E` over it does what a mask of `E` does (ADR 0059).
+- Masks and layers multiply. What is a sum in the shader (several cones, 111.4; the way through haze, 110.3) is worked out on a coarse grid and drawn as one picture.
+- White that is multiplied with nothing stays white: such a layer needs an opaque black under it, and a fixed sheet in it a `clip-path` round it, as `overflow` doesn't cut what is fixed.
+- The gallery's pool ("the pool's colours light the deck") fails on a slow machine, on `main` as well: its page gets no picture done in 60 s in software.
 - What found the most: one page in both renderers next to each other (`node apps/dev/scripts/compare.ts`). Pages that found faults: a settings page by each kind of light, by day and by night, on white and on dark; every material with a word, a cut-out, a `data-light` and a backlight; an app with a sticky header, a list and a dialog, scrolled.
 - A part of the fallback that is loaded late has to paint when it arrives: `writeNight()` or `relayout()`, not `schedule()`, which takes a page that hasn't moved for scrolled.
 - Without WebGPU, what is on a layer's mask is painted anew when it changes, 70 ms in software. What moves with the pointer gets a small element of its own (`createInnerPatches`).
@@ -2924,6 +2975,7 @@ Handoff (2026-12-24, noon): Phases 29 to 108 are done. Phase 109 too. Next: 110.
 
 ## Owner checks (needs real hardware or eyes)
 
+- After Phase 110: a page without WebGPU (`?renderer=css`) with a sun and a lamp. Its shadows are lighter than they were, by a third at a strength of 0.4 each, as with WebGPU. And the cursor's light over a wide card, with a header over it that stays: does it follow smoothly on the iPhone?
 - After 109.6: a dark page with coloured lamps by night, with WebGPU (`/lab.html?light=tube&theme=dark&night=1`, the neon preset). The lamps' light is as bright as their colour now, up to twice what it was. Too much anywhere?
 - After Phase 106: an iPhone without WebGPU, or `?renderer=css`, on a page by a lamp with a header over cards: does the header stay lit alike while a finger scrolls?
 - After 98.5: on the PC, `pnpm --filter @penumbra/dev build`, start `vite preview` there and run `node apps/dev/scripts/compile-times.ts --gpu`. Is one effect far slower to compile than the plain page?
@@ -3431,3 +3483,9 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-24 · 108.1–108.9 · lamps by night: backlights, faces that shine, cut-outs on dark pages; a review with eleven faults; imports in the checker.
 - 2026-12-24 · 107.3, 107.5, 107.7–107.10 · nights without WebGPU: every light's shadows, the lamps' colour on a light page, tubes and panels in their own shape; the preview tool on machines where it showed no light.
 - 2026-12-24 · 107.11, 109.2–109.9 · light that is cut, by night: patterns, spotlights and beams have a layer each without WebGPU; haze of every light; dialogs in the night; coloured lamps on dark pages with WebGPU in full.
+- 2026-12-24 · 110.1, 110.2, 110.4 · without WebGPU a day's shadows are only where their light is, filled by the other lights, for cut-outs as well, and under a header that stays. decision: a layer for wide elements only.
+- 2026-12-24 · 110.3 · shafts in haze without WebGPU, as one small picture for each lamp.
+- 2026-12-24 · 110.5 · two reviews: seventeen faults fixed.
+- 2026-12-24 · 111.0, 111.7 · a low sun's shadows stay off the next card, and off cut-outs as they are cut.
+- 2026-12-24 · 111.4, 111.6 · several spotlights miss each other's light; a backlight in two colours has both.
+- 2026-12-24 · checkpoint: phase 110. A cursor move and a scroll cost what they did (software: 18 and 16.7 ms a frame).

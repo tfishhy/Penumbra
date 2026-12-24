@@ -134,8 +134,6 @@ export function gateIn(
   of: {
     night: HTMLElement;
     shapeOf(light: Light): PoolShape | undefined;
-    casts: Gate["casts"];
-    footOf: Gate["footOf"];
     /** What else is in the room. */
     rest: readonly Light[];
     n: number;
@@ -149,8 +147,6 @@ export function gateIn(
     room: (l) => gatedLight(tools.gain, l, of.shapeOf(l)),
     added: (l) => (l.type === "directional" && l.sets ? 0 : of.adds),
     mask: of.mask,
-    casts: of.casts,
-    footOf: of.footOf,
     gain: tools.gain,
     floor: Math.max(...roomFloor(tools, of.rest, of.n)),
   };

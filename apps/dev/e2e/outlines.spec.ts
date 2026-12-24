@@ -217,7 +217,8 @@ test.describe("without WebGPU", () => {
     await waitForScene(page, "/outlines.html?renderer=css");
     await expect(page.locator(shade)).toHaveCount(3); // the tag, the badge, the stamp
     const [beside, corner, face] = await under(page);
-    expect(beside).toBeLessThan(150);
+    // (The page has two suns, and each fills the shadow of the other: 150 with WebGPU.)
+    expect(beside).toBeLessThan(158);
     expect(corner).toBeGreaterThan(200); // the open page is 212
     const own = light([47, 93, 80]);
     expect(Math.abs(face - own)).toBeLessThan(3);
@@ -250,10 +251,10 @@ test.describe("without WebGPU", () => {
       document.querySelector("main")?.replaceChildren(scroller);
     });
     await expect(page.locator(shade)).toHaveCount(1);
-    await expect.poll(async () => (await under(page))[0]).toBeLessThan(150);
+    await expect.poll(async () => (await under(page))[0]).toBeLessThan(158);
     // Up by 90: its shadow is there, and none above the box.
     await page.evaluate(() => document.querySelector("#scroller")?.scrollTo(0, 90));
-    await expect.poll(async () => (await under(page))[0]).toBeLessThan(150);
+    await expect.poll(async () => (await under(page))[0]).toBeLessThan(158);
     const s = await box(page, "#scroller");
     const b = await box(page, "#badge");
     const [above] = await at(page, [[b.x + 10, s.y - 3]]);
@@ -305,7 +306,7 @@ test.describe("without WebGPU", () => {
         [b.cx + 60, b.bottom - 27],
         [b.cx + 52, b.cy + 40],
       ]);
-      expect(beside).toBeLessThan(150);
+      expect(beside).toBeLessThan(158);
       expect(Math.abs(face - light([47, 93, 80]))).toBeLessThan(3);
     }).toPass({ timeout: 15_000 });
   });

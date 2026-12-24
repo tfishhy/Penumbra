@@ -13,9 +13,11 @@ import type { LampBox } from "./css-renderer.ts";
 import { parseColor } from "./material.ts";
 
 export { createCssBars } from "./css-bars.ts";
-export { castersOf, createInnerPatches, innerCuts } from "./css-inner.ts";
+export { castersOf, createInnerPatches, forgetStays, innerCuts, stays } from "./css-inner.ts";
 export { holesIn, partsBy } from "./css-parts.ts";
 export { gateIn, roomLayer } from "./css-room.ts";
+export { tintLayer } from "./css-tint.ts";
+export { tintCuts } from "./css-tint-cuts.ts";
 export { createTopNight } from "./css-top.ts";
 
 /** Elements looked at in all, and of those the ones that may lie over something. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { beamReach } from "./beam.ts";
-import { beamGrid, beamImage, longGrid, shadeLayer } from "./beam-image.ts";
+import { beamGrid, beamImage, longGrid, missingAt, shadeLayer } from "./beam-image.ts";
 import { lampShadow, loadBeams, type PoolShape, poolLayer } from "./css-renderer.ts";
 import { type BeamLight, type Light, type LightInput, resolveLight } from "./light.ts";
 
@@ -59,7 +59,7 @@ describe("a beam in the fallback's layers", () => {
     expect(lampShadow(box, [l], null)).toBe("0 0 #0000");
     await loadBeams();
     // The page beside it is in its shadow (½) and out of its pool (7 %).
-    expect(poolLayer([l], 0, view, null)).toContain("/ 0.57)");
+    expect(poolLayer([l], 0, view, null)).toContain("/ 0.535)");
     // Its shadow falls away from the opening, straight down here...
     expect(lampShadow(box, [l], null)).toMatch(/^0px \d/);
     // ...and an element beside the beam or behind it casts none.
@@ -119,5 +119,26 @@ describe("shadeLayer (roadmap 93.4)", () => {
     expect(shade("spot", 0, 0)).toBe("");
     expect(shade("spot", 1, 1)).toBe("");
     expect(shade("spot", 0, 1)).toContain("background: rgb(0 0 0 / ");
+  });
+});
+
+describe("missingAt (roadmap 111.4)", () => {
+  const spot = (x: number, radius = 0) =>
+    resolveLight({
+      ...{ type: "spot", x, y: 0, target: { x, y: 200 }, height: 200 },
+      ...{ cone: 20, strength: 0.3, radius },
+    });
+  it("is what the other cones leave out, where one shines", () => {
+    const three = [spot(200), spot(1000), spot(1800)];
+    const w = 0.3 / 0.7;
+    expect(missingAt(three, 200, 200)).toBeCloseTo((2 * w) / (1 + 3 * w), 3);
+    expect(missingAt(three, 600, 900)).toBeCloseTo((3 * w) / (1 + 3 * w), 3);
+    // One that doesn't reach so far has no part in it.
+    expect(missingAt([spot(200), spot(1800, 300)], 200, 200)).toBeCloseTo(0, 3);
+  });
+  it("counts the light of lamps that shine to all sides", () => {
+    const lamp = resolveLight({ type: "point", x: 0, y: 0, strength: 0.5, radius: 0 });
+    const w = 0.3 / 0.7;
+    expect(missingAt([spot(1000), lamp], 0, 900)).toBeCloseTo(w / (2 + w), 3);
   });
 });

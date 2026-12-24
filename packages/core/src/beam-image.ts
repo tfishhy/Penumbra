@@ -4,7 +4,7 @@
 // a coarse grid with the same function the shader is checked against
 // (beamField) and the browser smooths it back up. The image is of the shape
 // alone: moving the light only moves the picture.
-import { BEAM_KIND, BEAM_SOFT, beamField, beamShape } from "./beam.ts";
+import { BEAM_KIND, BEAM_SOFT, beamField, beamReach, beamShape } from "./beam.ts";
 
 export { beamPoint, beamReach } from "./beam.ts";
 
@@ -337,10 +337,75 @@ const thousandths = (v: number) => Math.round(v * 1000) / 1000;
 /** What a shadow leaves of a black page at least (SHADOW_FLOOR in shadow-pass.ts). */
 const DARK_KEEPS = 0.7;
 
+const weigh = (strength: number) => 1 / (1 - Math.min(Math.max(strength, 0), 0.95)) - 1;
+
+/**
+ * How much of the page's light the cones of several spotlights and beams leave out at a
+ * point: Σ w (1 − E) / (1 + Σ w), as the shader has it, each light's w by how far it
+ * reaches (combineShadows in shadow.ts). A cut for each cone can only multiply: where one
+ * of three shone there was no shade at all, though the other two are missing there.
+ */
+export function missingAt(lights: readonly Light[], x: number, y: number): number {
+  let [lost, all] = [0, 1];
+  for (const l of lights) {
+    if (l.type === "ambient" || l.type === "cursor") continue;
+    const reach =
+      "x" in l && l.type !== "beam" ? falloff(Math.hypot(x - l.x, y - l.y), l.radius) : 1;
+    const w = weigh(l.strength * reach);
+    all += w;
+    if (l.type === "spot") lost += w * (1 - spotReach(l, x, y));
+    else if (l.type === "beam") lost += w * (1 - beamReach(l, x, y));
+  }
+  return lost / all;
+}
+
+/** Points of the picture of that, and of one that changes from frame to frame. */
+const SHADE_CELLS = 30_000;
+const SHADE_CELLS_MOVING = 6_000;
+let shadeOf = { key: "", time: -Infinity, moves: false };
+
+/** That as a picture over all of the layers. `most`: no darker than this. */
+function shadePicture(lights: readonly Light[], view: LampView, most: number, rgb: string): string {
+  const m = view.margin ?? 0;
+  const [w, h] = [view.width + 2 * m, view.height + 2 * m];
+  const shape = JSON.stringify([
+    lights.filter((l) => l.type !== "ambient" && l.type !== "cursor"),
+    [view.scrollX, view.scrollY, w, h],
+  ]);
+  const now = performance.now();
+  if (shape !== shadeOf.key) shadeOf = { key: shape, time: now, moves: now - shadeOf.time < STILL };
+  else if (now - shadeOf.time >= STILL) shadeOf.moves = false;
+  if (shadeOf.moves) {
+    clearTimeout(rest);
+    rest = window.setTimeout(() => onRest(), STILL + 50);
+  }
+  const cells = shadeOf.moves ? SHADE_CELLS_MOVING : SHADE_CELLS;
+  const url = remember(images, `shade ${shape} ${cells} ${most} ${rgb}`, () => {
+    const cell = Math.sqrt((w * h) / cells);
+    const [cols, rows] = [Math.ceil(w / cell), Math.ceil(h / cell)];
+    const values = new Float32Array(cols * rows);
+    for (let j = 0; j < rows; j++)
+      for (let i = 0; i < cols; i++)
+        values[j * cols + i] = missingAt(
+          lights,
+          view.scrollX + ((i + 0.5) * w) / cols,
+          view.scrollY + ((j + 0.5) * h) / rows,
+        );
+    return draw(
+      { x: 0, y: 0, width: w, height: h, cols, rows, values },
+      (v) => `rgb(${rgb} / ${thousandths(Math.min(v, most))})`,
+    );
+  });
+  return url ? `url("${url}") 0 0 / ${w}px ${h}px no-repeat` : "none";
+}
+
 /**
  * The shade beside a spotlight or a beam on a dark page, where poolLayer only
  * adds light: as on a light one, but no darker than any shadow gets there, for
  * the sake of light text. Night has a dark of its own. Empty without one.
+ *
+ * With several of them, on any page: `missingAt`. `room`: how bright it is out there by
+ * night (see poolLayer), `rgb` the colour of a shadow.
  */
 export function shadeLayer(
   { poolShapes, cutPools }: ShadeTools,
@@ -348,16 +413,26 @@ export function shadeLayer(
   night: number,
   view: LampView,
   dark: number,
+  room = 1,
+  rgb = "0 0 0",
+  /** What shines itself, as layers of the mask: none of the shade is on that. */
+  bright: readonly string[] = [],
 ): string {
   const day = 1 - Math.min(Math.max(night, 0), 1);
-  if (!(dark > 0) || !(day > 0)) return "";
+  if (!(day > 0)) return "";
+  const cones = lights.filter((l) => l.type === "spot" || l.type === "beam");
+  if (cones.length > 1) {
+    const most = 1 - Math.min(dark, 1) * DARK_KEEPS;
+    const picture = shadePicture(lights, view, most, dark < 0.5 ? rgb : "0 0 0");
+    return `[data-penumbra-layer="shade"] { position: fixed; inset: 0; pointer-events: none; z-index: 2147483646; opacity: ${thousandths(Math.min(day / room, 1))}; background: ${picture};${cutPools(bright)} }`;
+  }
+  if (!(dark > 0)) return "";
   const cuts = poolShapes(lights, view, null).flatMap((p) => p.cut ?? []);
   if (!cuts.length) return "";
-  const weigh = (l: Light) =>
-    l.type === "ambient" ? 0 : 1 / (1 - Math.min(Math.max(l.strength, 0), 0.95)) - 1;
-  const all = 1 + lights.reduce((sum, l) => sum + weigh(l), 0);
-  const share = cuts.reduce((sum, c) => sum + weigh(c.light), 0) / all;
+  const weight = (l: Light) => (l.type === "ambient" ? 0 : weigh(l.strength));
+  const all = 1 + lights.reduce((sum, l) => sum + weight(l), 0);
+  const share = cuts.reduce((sum, c) => sum + weight(c.light), 0) / all;
   const a = thousandths(Math.min(share, 1 - DARK_KEEPS) * day * Math.min(dark, 1));
   const lit = cuts.map((c) => c.make((e) => `rgb(0 0 0 / ${thousandths(e)})`));
-  return `[data-penumbra-layer="shade"] { position: fixed; inset: 0; pointer-events: none; z-index: 2147483646; background: rgb(0 0 0 / ${a});${cutPools(lit)} }`;
+  return `[data-penumbra-layer="shade"] { position: fixed; inset: 0; pointer-events: none; z-index: 2147483646; background: rgb(0 0 0 / ${a});${cutPools([...bright, ...lit])} }`;
 }

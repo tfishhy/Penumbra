@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { levelsOf, openAt, REPEAT, sheetCss, sheetOf } from "./css-pattern.ts";
+import {
+  besideCone,
+  cropTo,
+  levelsOf,
+  openAt,
+  REPEAT,
+  sheetCss,
+  sheetOf,
+  turnedPath,
+} from "./css-pattern.ts";
 import { type LightInput, resolveLight, shadowStep } from "./light.ts";
 
 const SHAPES = ["window", "blinds", "leaves", "water"] as const;
@@ -113,15 +122,28 @@ describe("what stands on the page, by height (roadmap 109.2)", () => {
     const inList = box(100, 10, 0, { clip: [70, 0, 900, 900] });
     const menu = { x: 60, y: 60, w: 30, h: 30 };
     const { levels } = levelsOf(
-      [inList, box(500, 12, 10), box(700, 9, 0, { turn: 1 })],
+      [inList, box(500, 12, 10), box(700, 9, 0, { turn: Math.PI / 2 })],
       [menu],
       area,
       path,
     );
     expect(levels.map((l) => [l.z, l.path])).toEqual([
+      // (One that is turned has an outline of its own.)
+      [9, expect.stringMatching(/^M[\d.]+ [\d.]+L/)],
       [10, "[70 60 80 80 0]"],
       [0, "[60 60 30 30 0]"],
     ]);
+  });
+  it("cuts what CSS cuts as that does, in a box of its own", () => {
+    const { levels } = levelsOf(
+      [box(100, 10, 0, { cut: "clip-path:circle(50%)" })],
+      [],
+      area,
+      path,
+    );
+    expect(levels).toHaveLength(1);
+    expect(levels[0]?.path).toBe("");
+    expect(levels[0]?.cuts?.[0]?.css).toContain("clip-path:circle(50%);background:#fff");
   });
   it("makes one of some that are alike on a page of many heights", () => {
     const boxes = Array.from({ length: 20 }, (_, i) => box(100, 5 + 2 * i));
@@ -141,4 +163,42 @@ describe("what stands on the page, by height (roadmap 109.2)", () => {
     // (No sharper than 0.6 of what it is on the page, as in goboAt.)
     expect(sheetOf(sun, view, 80)?.blur).toBeCloseTo(6);
   });
+});
+
+describe("cropTo (roadmap 110.1)", () => {
+  const area = { x: 100, y: 200, w: 1000, h: 800 };
+  const picture = (x: number, y: number) =>
+    `url("data:image/png;base64,AA==") ${x}px ${y}px / 600px 500px no-repeat`;
+
+  it("keeps of the layers what a cone's picture covers, and moves that to its corner", () => {
+    expect(cropTo(picture(50.5, 60), area)).toEqual({
+      ...{ x: 51, y: 60, w: 599, h: 500 },
+      image: picture(-0.5, 0),
+    });
+    // Out over the edges of the layers it is cut there.
+    expect(cropTo(picture(-200, 700), area)).toMatchObject({ x: 0, y: 700, w: 400, h: 100 });
+  });
+
+  it("has nothing for a cone that isn't on the screen, or isn't drawn yet", () => {
+    expect(cropTo(picture(1200, 60), area)).toBeUndefined();
+    expect(cropTo("linear-gradient(transparent, transparent)", area)).toBeUndefined();
+  });
+});
+
+describe("besideCone (roadmap 110.1)", () => {
+  it("is what the page beside a spotlight misses: its share of all the light", () => {
+    const at = { x: 0, y: 0, target: { x: 9, y: 9 } };
+    const spot = resolveLight({ type: "spot", ...at, strength: 0.5 });
+    const sun = resolveLight({ type: "directional", strength: 0.5 });
+    const sky = resolveLight({ type: "ambient", strength: 0.3 });
+    expect(besideCone(spot, [spot, sky])).toBeCloseTo(0.5);
+    expect(besideCone(spot, [spot, sun])).toBeCloseTo(1 / 3);
+  });
+});
+
+it("cuts a sheet to a box that is turned, round corners and all", () => {
+  const box = { cx: 200, cy: 100, halfW: 60, halfH: 20, z: 10, receiverZ: 0, opacity: 1 };
+  const path = turnedPath({ ...box, radius: 5, turn: Math.PI / 2 }, { x: 0, y: 0 });
+  // Its top left corner is at the top right now: 20 to the right, 55 up.
+  expect(path).toMatch(/^M220 45L220 155A5 5 0 0 1 215 160L/);
 });

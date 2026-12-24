@@ -15,7 +15,7 @@ import { chromium } from "@playwright/test";
 
 interface Scene {
   page: string;
-  /** One of the sets of lights in scenes.json. */
+  /** One of the sets of lights in scenes.json, or the name of a preset. */
   lights: string;
   night?: number;
   dark?: boolean;
@@ -24,6 +24,7 @@ interface Scene {
 }
 interface Engine {
   setLights(lights: object[]): void;
+  setPreset(name: string): void;
   settled(): Promise<void>;
   stats(): { frames: number };
   gpu?: { device: { queue: { onSubmittedWorkDone(): Promise<void> } } } | null;
@@ -75,12 +76,13 @@ async function shoot(query: string): Promise<string[]> {
         await penumbra.settled();
         document.documentElement.style.cssText = colours;
         document.body.innerHTML = html;
-        penumbra.setLights(lights);
+        if (typeof lights === "string") penumbra.setPreset(lights);
+        else penumbra.setLights(lights);
       },
       [
         await readFile(join(here, `${s.page}.html`), "utf8"),
         s.dark ? DARK : LIGHT,
-        file.lights[s.lights] ?? [],
+        file.lights[s.lights] ?? s.lights,
       ] as const,
     );
     if (s.before) {

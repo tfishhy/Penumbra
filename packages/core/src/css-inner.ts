@@ -29,9 +29,12 @@ interface Tools {
   most: number;
 }
 
-/** Whether it is held on the screen, or something it is in. (Asked once: the answer takes styles.) */
-const held = new WeakMap<Element, boolean>();
-const stays = (el: Element | null): boolean => {
+/** Whether it is held on the screen, or something it is in. (Asked once between two readings of the page: the answer takes styles.) */
+let held = new WeakMap<Element, boolean>();
+export const forgetStays = () => {
+  held = new WeakMap();
+};
+export const stays = (el: Element | null): boolean => {
   if (!el) return false;
   const known = held.get(el);
   if (known !== undefined) return known;

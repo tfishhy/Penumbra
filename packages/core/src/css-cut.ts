@@ -14,7 +14,7 @@
  * And their round edges (data-bevel), raised or cut in: roundLayer.
  */
 
-import { type CutLayer, cutLayers, round } from "./css-layers.ts";
+import { type CutLayer, cutLayers, type Lamps, round } from "./css-layers.ts";
 import { lightOn } from "./css-texture.ts";
 import type { Light } from "./light.ts";
 import { inStyle } from "./material.ts";
@@ -81,7 +81,7 @@ export function createCssCut(root: Element) {
   let marked = new Set<Element>();
   let drawn = "";
   return {
-    paint(lights: readonly Light[]) {
+    paint(lights: readonly Light[], lamps?: Lamps) {
       const filters = new Map<string, string>(); // a filter → its id
       const rules = new Map<string, string>(); // an id → what goes with it
       const now = new Set<Element>();
@@ -97,7 +97,10 @@ export function createCssCut(root: Element) {
           cx: r.left + r.width / 2 + window.scrollX,
           cy: r.top + r.height / 2 + window.scrollY,
         };
-        const layers = cutLayers(Math.abs(depth), lights, at);
+        const layers = cutLayers(Math.abs(depth), lights, at, lamps).flatMap((l) => {
+          const alpha = l.cone && lamps ? round3(l.alpha * lamps.inCone(l.cone, at)) : l.alpha;
+          return alpha < 0.01 ? [] : [{ ...l, alpha }];
+        });
         const to = bevel > 0 ? lightOn(lights, at) : null;
         const edge = to
           ? roundLayer(

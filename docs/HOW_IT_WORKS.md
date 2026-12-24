@@ -678,6 +678,24 @@ On a dark page a layer adds light, and "nothing" is black: `1 − (1 − p)(1 �
 
 **On a dialog.** An open dialog is in the browser's top layer, over every `z-index`. A second sheet of night is shown as a popover over it, cut to its outline. (A manual popover takes no focus and closes nothing.)
 
+## A day's shadows, without WebGPU (Phase 110)
+
+**Lights fill each other's shadows.** A light of strength `s` is worth `w = s / (1 − s)` of the page's own light. With several, the page has `1 + Σ w` in all, and a shadow takes one of them away: it is `w / (1 + Σ w)` dark. One light of 0.5 has `w = 1` and a shadow of `1 / 2`, as its strength says. Two of them have a shadow of `1 / 3` each, and where both are blocked `2 / 3` is missing.
+
+**A shadow ends where its light does.** The page keeps `1 − s · E · c` of its light at a point, `E` the light that would be there and `c` how much of it is covered. A `box-shadow` is `c` times one number. So the shadows are painted at full darkness in a layer of their own, and the light decides in each pixel how much of them counts. The layer is multiplied with the page, and white of an opacity `1 − E` over the shadows leaves `E` of them: `(1 − E) + E · shadow`. A mask of `E` is the same sum, but the browser has to set the layer aside for it, which took as long as all the rest. Beside a spotlight `E` is 0, and so is the shadow.
+
+**When that is worth it.** Over a card much smaller than the light's radius `E` hardly changes, and a `box-shadow` is as good and costs nothing. Past 0.3 of the radius to a side it shows, and there the layer is used.
+
+**A lamp's shadow is larger than the thing.** From `h` px up, over something with its top at `z` and what it stands on at `z₀`, the shadow is the shape about the lamp's foot, `(h − z₀) / (h − z)` times as large. For a cut-out that is a move of its middle and a scale, in SVG.
+
+**A window in a layer that scrolls.** In a layer that is multiplied with the page white does nothing. So to keep its shadows off a header that stays, something white lies over them in the layer, fixed to the screen, with the header's outline.
+
+**Three spotlights.** In the light of one of them the other two are missing: the page is short of `Σ w (1 − E) / (1 + Σ w)`, a sum over all of them. Masks and layers multiply, and a product of cuts comes to nothing where any one of them is 0, so a card in one cone had no shade at all. The sum is worked out on a grid of 8 px and drawn as one picture.
+
+**Shafts in the air.** Hazy air at a point glows as much as the way from there to the lamp is clear, what is near counting for more: weights `e^(−2t)`, `t` from 0 at the point to 1 at the lamp. The shader walks along that way in 16 steps. On the CPU a box is on it from `t₀` to `t₁`, and the weights between those add up to `(e^(−2t₀) − e^(−2t₁)) / (1 − e^(−2))`, so each box is one step. Air changes slowly, so one point every 12 px is enough: a small picture that the browser stretches, as the mask of the lamp's glow. It takes some milliseconds, so while something moves the last one stays.
+
+**Between day and night.** With `n` of a night the page has `room − (1 − n)(1 − k)` of its light, `k` what the day's shadows leave. Two layers can only multiply: `room · (1 − d)`. They are equal for `d = (1 − n)(1 − k) / room`. Without that division the shade beside a spotlight was too bright at dusk, though by day (`room = 1`) and by night (`1 − n = 0`) it was right.
+
 ## Light at once (Phase 98)
 
 **A shadow in proportion.** A sun at elevation `ε` moves the shadow of a card `z` px up by `z · cot ε`, and blurs it by `σ = z · softness`. Both are `z` times a constant, and the constant is known before there is a page. So one CSS rule serves every card, `box-shadow: calc(z · 0.84px) calc(z · 0.84px) calc(z · 1.2px)`, with `z` from the markup: `attr(data-depth type(<number>))`. (1.2 for a softness of 0.6: a CSS blur is two sigmas.) That is all of `firstLight()`: no script, so it is there with the first paint.
