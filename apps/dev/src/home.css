@@ -26,6 +26,19 @@
   --wrap: 1500px;
   --gutter: clamp(24px, 4vw, 52px);
 }
+/* Evening: the paper takes the colour of the last sun. */
+html.evening {
+  --paper: oklch(89% 0.026 68);
+  --raised: oklch(93.5% 0.028 75);
+  --deep: oklch(85% 0.038 65);
+  --wood: oklch(74% 0.05 58);
+  --ink: oklch(21% 0.025 45);
+  --text: oklch(25% 0.025 45);
+  --muted: oklch(36% 0.028 50);
+  --faint: oklch(39% 0.028 50);
+  --rule: oklch(25% 0.04 45 / 0.14);
+  --amber-deep: oklch(42% 0.12 48);
+}
 /* Night: the page itself goes dark, and the lamps light it. */
 html.night {
   --paper: oklch(17% 0.012 260);
@@ -807,8 +820,8 @@ iframe.record {
   background:
     repeating-linear-gradient(transparent 0 1.4cqw, #f6e8cf 1.4cqw 1.8cqw) bottom / 100% 45%
     no-repeat,
-    radial-gradient(circle at 50% 60%, #ec592d 0 15cqw, transparent 15.2cqw),
-    linear-gradient(transparent 55%, #292831 55%);
+    radial-gradient(circle at 50% 60%, #ec592d 0 15cqw, transparent 15.2cqw) no-repeat,
+    linear-gradient(transparent 55%, #292831 55%) no-repeat;
 }
 .sleeve footer {
   position: absolute;

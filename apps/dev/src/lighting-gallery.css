@@ -5,7 +5,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 28px;
+  margin-bottom: 40px;
 }
 .examples a {
   padding: 10px 16px;
@@ -26,123 +26,63 @@
   }
 }
 .lg-shot {
+  scroll-margin-top: 24px;
   margin: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.85fr);
-  align-items: center;
-  gap: 5%;
-  padding-block: clamp(36px, 5vw, 70px);
-  border-top: 1px solid var(--rule);
+  padding-block: 0 clamp(64px, 8vw, 112px);
 }
 .lg-shot figcaption {
-  grid-column: 1;
-  grid-row: 1;
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 52ch);
+  align-items: end;
+  gap: 12px 48px;
+  margin-bottom: 24px;
 }
 .lg-shot h2 {
-  margin-block: 8px;
+  margin: 0;
   font-size: clamp(32px, 3vw, 46px);
 }
-.lg-viewport {
-  grid-column: 2;
+.lg-shot p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.5;
 }
 .lg-viewport {
   position: relative;
-  aspect-ratio: 520 / 330;
-  border-radius: 20px;
+  border-radius: 18px;
   overflow: hidden;
   background: var(--deep);
   box-shadow:
     0 0 0 1px var(--rule),
     0 24px 48px -28px oklch(20% 0.02 60 / 0.55);
 }
-
 .lg-viewport iframe {
   position: absolute;
   inset: 0;
-
   transform-origin: top left;
   border: 0;
   display: block;
-  background: transparent;
-  pointer-events: none;
 }
-/* The pages of the gallery to be used, not only looked at. */
-:is(#bar, #tables, #records, #radio, #notebook, #pool) iframe {
-  pointer-events: auto;
-}
-
-.lg-shot figcaption {
-  display: grid;
-  gap: 6px;
-  padding: 0 2px;
-}
-
-.lg-shot .mono {
-  color: var(--faint);
-}
-
-.lg-shot p {
-  margin: 0;
-  color: var(--muted);
-  font-size: 16px;
-  line-height: 1.45;
-}
-
-.lg-shot button {
-  justify-self: start;
-  margin-top: 6px;
-  border: 1px solid var(--rule);
-  padding: 12px 18px;
-  color: var(--ink);
-  background: var(--raised);
-  font: 500 14px var(--body);
-  border-radius: 24px;
-  cursor: pointer;
-}
-
 .controls {
-  margin-top: 16px;
-}
-.controls fieldset,
-.actions {
   display: flex;
-  gap: 6px;
   flex-wrap: wrap;
-  margin: 0;
-  padding: 0;
-  border: none;
-}
-.controls legend {
-  color: var(--muted);
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
   font-size: 14px;
-  margin-bottom: 3px;
-  padding: 0;
 }
 .controls button {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 10px 13px;
+  gap: 8px;
   min-height: 42px;
-}
-.controls [data-tint] {
-  background: transparent;
-}
-.controls [data-tint]::before {
-  content: "";
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--tint);
-  box-shadow: inset 0 0 0 1px #17191e12;
-}
-.controls [data-tint][aria-pressed="true"] {
-  border-color: var(--ink);
+  padding: 10px 17px;
+  border: 1px solid var(--rule);
+  border-radius: 24px;
+  color: var(--ink);
   background: var(--raised);
-}
-.actions {
-  margin-top: 12px;
-  gap: 10px;
+  font: 500 14px var(--body);
+  cursor: pointer;
 }
 .controls .power {
   background: var(--ink);
@@ -162,20 +102,12 @@
 .controls .power[aria-pressed="false"]::before {
   background: var(--faint);
 }
+.controls a {
+  padding: 10px 8px;
+  text-underline-offset: 4px;
+}
 .controls output {
-  display: block;
-  min-height: 22px;
-  font-size: 13px;
-  margin-top: 5px;
   color: var(--muted);
-}
-.controls textarea {
-  width: 100%;
-  min-height: 110px;
-}
-.lg-shot small {
-  color: var(--muted);
-  font-size: 12px;
 }
 .gallery-next {
   border-top: 1px solid var(--rule);
@@ -188,96 +120,15 @@
 .gallery-next .btn {
   margin-right: 16px;
 }
-.lg-shot .mono {
-  font-size: 12px;
-}
-@media (max-width: 950px) {
-  .lg-shot {
+@media (max-width: 760px) {
+  .lg-shot figcaption {
     grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
   }
   .lg-viewport {
-    grid-column: 1;
     border-radius: 12px;
   }
   .examples a {
     font-size: 13px;
-    padding-inline: 10px;
-  }
-}
-
-@media (max-width: 950px) {
-  #gallery {
-    max-width: 760px;
-  }
-  .lg-shot {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 20px;
-  }
-  .lg-shot figcaption {
-    display: contents;
-  }
-  .lg-shot h2 {
-    margin: 0;
-  }
-  .lg-shot .mono {
-    margin-bottom: -12px;
-  }
-  .lg-viewport {
-    order: 1;
-  }
-  .controls {
-    order: 2;
-    margin-top: 0;
-  }
-  .lg-shot small {
-    order: 3;
-  }
-}
-@media (max-width: 420px) {
-  #gallery {
-    padding-inline: 16px;
-  }
-  .controls button {
-    font-size: 13px;
-    padding: 10px;
-  }
-  .lg-shot .mono {
-    font-size: 11px;
-  }
-  .examples a {
-    font-size: 12px;
-    padding: 10px;
-  }
-}
-
-.lg-shot .zoom {
-  display: none;
-}
-@media (max-width: 600px) {
-  .lg-shot .zoom {
-    display: block;
-    order: 1;
-    align-self: flex-end;
-    margin-block: -16px -44px;
-    border: 0;
-    background: transparent;
-    padding: 8px 4px;
-    text-decoration: underline;
-    text-underline-offset: 4px;
-    z-index: 1;
-  }
-  .lg-viewport.expanded {
-    overflow: auto;
-    aspect-ratio: auto !important;
-    height: min(440px, 60vh);
-  }
-  .lg-viewport.expanded iframe {
-    transform: none !important;
-  }
-  .lg-shot .controls {
-    margin-top: 12px;
+    padding: 10px 12px;
   }
 }

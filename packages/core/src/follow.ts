@@ -116,7 +116,19 @@ export function createFollow(
     const moves = effect?.getKeyframes().some((k) => Object.keys(k).some(counts));
     return moves && isLit(el) ? el : null;
   };
+  // An attribute that isn't watched for the lighting, or a sibling's state, can hide
+  // an element at once, with no transition whose end would say so (a page under
+  // reduced motion has none): it kept its shadow and its glow.
+  const seen = new WeakMap<Element, boolean>();
+  const lookForHidden = () => {
+    for (const lit of parts?.find(LIT) ?? root.querySelectorAll(LIT)) {
+      const is = lit.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+      if ((seen.get(lit) ?? is) !== is) reread(lit);
+      seen.set(lit, is);
+    }
+  };
   const look = () => {
+    lookForHidden();
     let found = false;
     for (const a of [...roots].flatMap((r) => r.getAnimations())) {
       if (known.has(a) || a.playState !== "running") continue;

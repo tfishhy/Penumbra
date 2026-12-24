@@ -1904,11 +1904,13 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   const readBright = () => {
     brightAt ??= [...glowing].slice(0, 24).flatMap((el) => {
       const r = el.getBoundingClientRect();
-      const { borderTopLeftRadius } = getComputedStyle(el);
+      const { borderTopLeftRadius, visibility } = getComputedStyle(el);
       const radius = cornerRadius(borderTopLeftRadius, r.width, r.height);
       const color = parseColor(el.style.getPropertyValue("--penumbra-glow")) ?? [1, 1, 1];
       const [x, y] = [r.left + window.scrollX, r.top + window.scrollY];
-      return r.width && r.height ? [{ el, color, x, y, w: r.width, h: r.height, radius }] : [];
+      return r.width && visibility !== "hidden"
+        ? [{ el, color, x, y, w: r.width, h: r.height, radius }]
+        : [];
     });
     return brightAt;
   };
@@ -2521,6 +2523,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     /** Glass's colour (for its tinted shadow), else null. */
     albedo: Rgb | null;
     box: LampBox | null;
+    /** Whether it could be seen when it was measured last. */
+    visibility?: string;
     shadow: string;
     /** The part of it that is of what glows beside it (css-near.ts). */
     near: string;
@@ -2661,13 +2665,13 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
     const x = window.scrollX;
     const y = window.scrollY;
     const rects = lit.map((e) => e.shown.getBoundingClientRect()); // reads, then no writes
-    const shows = new Map<Element, readonly number[]>();
+    const shows = new Map<Element, readonly [number, number, number, number]>();
     const windowOf = (c: Element) => {
       let w = shows.get(c);
       if (!w) {
         const inside = insideOf(c, c.getBoundingClientRect());
         w = inside
-          ? inside.map((v, side) => v + (side % 2 ? y : x))
+          ? (inside.map((v, side) => v + (side % 2 ? y : x)) as [number, number, number, number])
           : [-Infinity, -Infinity, Infinity, Infinity];
         shows.set(c, w);
       }
@@ -2693,7 +2697,7 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
         Math[most](...all.map((w) => w[k] as number));
       // (Scrolled out of its list, it lights nothing and nothing lights it.)
       const out = all.some(
-        ([left = 0, top = 0, right = 0, bottom = 0]) =>
+        ([left, top, right, bottom]) =>
           !r ||
           r.right + x < left - FAR ||
           r.left + x > right + FAR ||
@@ -2701,8 +2705,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
           r.top + y > bottom + FAR,
       );
       // (Nor does what can't be seen: faded out, it had a shadow in the light still.)
-      const { visibility } = getComputedStyle(e.shown);
-      const shows = visibility === "hidden" ? 0 : showsOf(e.shown);
+      e.visibility = getComputedStyle(e.shown).visibility;
+      const shows = e.visibility === "hidden" ? 0 : showsOf(e.shown);
       e.box =
         r && !out && shows > 0
           ? {
@@ -2929,10 +2933,9 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
         [moved, nearMoved] = before;
         patches?.place(); // (a header that slides away moves nothing lit)
       }
-      for (const el of moving)
-        if (!el.isConnected || !el.getAnimations().some(isPassing)) moving.delete(el);
-      for (const el of endless)
-        if (!el.isConnected || !el.getAnimations().some(isEndless)) endless.delete(el);
+      // (What is out of the page has none.)
+      for (const el of moving) if (!el.getAnimations().some(isPassing)) moving.delete(el);
+      for (const el of endless) if (!el.getAnimations().some(isEndless)) endless.delete(el);
       if (moving.size) shifted();
       // (Not while all are paused, as under the pointer: looked at again then.)
       else if ([...endless].some((el) => el.getAnimations().some(isRunning)))
@@ -2968,8 +2971,8 @@ export function createCssRenderer(options: CssRendererOptions): Renderer {
   let idle = new WeakSet<Animation>();
   // What runs by now, said or not: of `element.animate()` there is no event.
   const findMoving = () => {
-    if (!lit.length) return;
-    let some = false;
+    // (What an attribute hid at once: a page under reduced motion has no transition to say so.)
+    let some = lit.some((e) => getComputedStyle(e.shown).visibility !== e.visibility);
     for (const a of document.getAnimations()) {
       const el = (a.effect as KeyframeEffect | null)?.target;
       if (

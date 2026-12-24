@@ -2,15 +2,15 @@ import { existsSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { firstLight } from "penumbra-light/first";
 import { defineConfig } from "vite";
-import { EVENING } from "./src/home-evening.ts";
+import { DAY } from "./src/home-lights.ts";
 
-function docsPages(): Record<string, string> {
-  const dir = resolve(import.meta.dirname, "docs");
+function pagesIn(folder: string): Record<string, string> {
+  const dir = resolve(import.meta.dirname, folder);
   if (!existsSync(dir)) return {};
   return Object.fromEntries(
     readdirSync(dir)
       .filter((f) => f.endsWith(".html"))
-      .map((f) => [`docs-${f.slice(0, -5)}`, resolve(dir, f)]),
+      .map((f) => [`${folder}-${f.slice(0, -5)}`, resolve(dir, f)]),
   );
 }
 
@@ -37,7 +37,7 @@ export default defineConfig({
           ? [
               {
                 tag: "style",
-                children: firstLight({ lights: EVENING }),
+                children: firstLight({ lights: DAY }),
                 injectTo: "head",
               },
             ]
@@ -132,9 +132,10 @@ export default defineConfig({
         play: resolve(import.meta.dirname, "play.html"),
         record: resolve(import.meta.dirname, "record.html"),
         moving: resolve(import.meta.dirname, "moving.html"),
-        swim: resolve(import.meta.dirname, "swim.html"),
+        // The gallery's example sites.
+        ...pagesIn("sites"),
         // The docs pages, generated from docs/*.md by scripts/docs.ts.
-        ...docsPages(),
+        ...pagesIn("docs"),
       },
     },
   },

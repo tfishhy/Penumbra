@@ -253,3 +253,20 @@ test("a table's head that stays covers the chips that scroll under it", async ({
   test.info().annotations.push({ type: "stained", description: `${found}` });
   expect(found).toBeLessThan(6);
 });
+
+// A record's sleeve lies over the record, and the stripes of its picture were
+// taken for something that covers the record: no light of the sleeve's own there.
+test("what is part of a lit card is no cover over the one behind it", async ({ page }) => {
+  await open(
+    page,
+    "",
+    `<style>body { margin: 0; background: #e8e8e8 }
+      .disc { position: absolute; left: 260px; top: 120px; width: 260px; height: 260px; border-radius: 50%; background: #444 }
+      .sleeve { position: absolute; left: 120px; top: 110px; width: 280px; height: 280px; background: #fff; overflow: hidden }
+      .stripes { position: absolute; inset: 60% 0 10%; background: #fbcfe8 }
+    </style><div class="disc" data-depth="4"></div>
+    <div class="sleeve" data-depth="14"><div class="stripes"></div></div>`,
+  );
+  await expect(page.locator(".sleeve")).toHaveCount(1);
+  expect(await page.locator("[data-penumbra-cover]").count()).toBe(0);
+});

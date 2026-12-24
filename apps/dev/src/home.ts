@@ -1,5 +1,5 @@
-import { createScene, type LightInput, type Quality, type Scene, sunAt } from "penumbra-light";
-import { EVENING } from "./home-evening.ts";
+import { createScene, type LightInput, type Quality, type Scene } from "penumbra-light";
+import { DAY, EVENING, EVENING_NIGHT } from "./home-lights.ts";
 
 // The product page (index.html): Penumbra's landing page, lit by Penumbra.
 //
@@ -31,11 +31,11 @@ const hasWebGPU = "gpu" in navigator;
 let renderer: Renderer =
   (params.get("renderer") as Renderer | null) ?? (hasWebGPU ? "webgpu" : "css");
 if (renderer === "webgpu" && !hasWebGPU) renderer = "css";
-let mood: Mood = (params.get("mood") as Mood | null) ?? "lamp";
-if (!["day", "lamp", "night"].includes(mood)) mood = "lamp";
+let mood: Mood = (params.get("mood") as Mood | null) ?? "day";
+if (!["day", "lamp", "night"].includes(mood)) mood = "day";
 let lampOn = true;
-// The head's shadows are the evening's: none of them in another light, or in none.
-if (mood !== "lamp" || renderer === "off") document.documentElement.dataset.penumbraLit = "";
+// The head's shadows are the day's: none of them in another light, or in none.
+if (mood !== "day" || renderer === "off") document.documentElement.dataset.penumbraLit = "";
 
 const status = $<HTMLOutputElement>("#status");
 let scene: Scene | null = null;
@@ -95,18 +95,13 @@ function readingLights(): LightInput[] {
 /** Everything the page is lit by now, and how dark the room is. */
 function lighting(): { lights: LightInput[]; night: number } {
   const own = lampOn ? [heroLamp()] : [];
-  if (mood === "day")
-    return {
-      lights: [{ type: "directional", ...sunAt(10) }, ...own, { type: "ambient", strength: 0.36 }],
-      night: 0,
-    };
+  if (mood === "day") return { lights: [...DAY, ...own], night: 0 };
   if (mood === "night")
     return {
       lights: [...own, ...readingLights(), { type: "ambient", strength: 0.22 }],
       night: 0.48,
     };
-  // Evening: a warm afternoon sun across the page, and the hero's light.
-  return { lights: [...EVENING, ...own], night: 0 };
+  return { lights: [...EVENING, ...own], night: EVENING_NIGHT };
 }
 
 function show(text: string, state: string) {
@@ -201,8 +196,8 @@ function relightSoon() {
 }
 
 /**
- * Night turns the page itself dark (home.css html.night), not just the
- * lighting: colours glide across while .switching is on.
+ * Evening and night change the page's own colours (home.css html.evening,
+ * html.night), not just the lighting: colours glide across while .switching is on.
  */
 let switching = 0;
 function paintNight(glide: boolean) {
@@ -212,6 +207,7 @@ function paintNight(glide: boolean) {
     clearTimeout(switching);
     switching = window.setTimeout(() => root.classList.remove("switching"), 950);
   }
+  root.classList.toggle("evening", mood === "lamp");
   root.classList.toggle("night", mood === "night");
 }
 

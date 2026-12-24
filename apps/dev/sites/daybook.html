@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Daybook, sales by the hour | Penumbra example</title>
+    <meta name="description" content="A sales page whose bars stand like a skyline: the slider moves the sun over them and picks the hour, until the lamps come on." />
+    <link rel="icon" type="image/svg+xml" href="../penumbra.svg" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;500;600&family=Red+Hat+Text:wght@400;500&display=swap" />
+    <style>
+      :root { color-scheme: light; }
+      * { box-sizing: border-box; min-width: 0; }
+      h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
+      h1, h2, h3 { text-wrap: balance; }
+      ul, ol { list-style: none; }
+      button, input { font: inherit; color: inherit; }
+      button { border: 0; cursor: pointer; }
+      a { color: inherit; text-decoration: none; }
+      nav a:hover { text-decoration: underline; text-underline-offset: 6px; }
+      body { margin: 0; background: var(--sky, #b9d3e6); color: #10263a; font: 400 17px/1.5 "Red Hat Text", system-ui, sans-serif; }
+      .page { max-width: 1280px; margin: 0 auto; padding: 24px 48px 32px; }
+      nav { display: flex; align-items: center; gap: 32px; }
+      nav b { margin-right: auto; font: 600 22px/1.2 "Red Hat Display", sans-serif; letter-spacing: -0.02em; }
+      header { display: flex; align-items: end; justify-content: space-between; gap: 48px; padding: 40px 0 0; }
+      h1 { max-width: 15ch; font: 500 64px/1 "Red Hat Display", sans-serif; letter-spacing: -0.035em; }
+      .hour { width: 300px; font-size: 18px; }
+      .hour strong { display: block; font: 500 28px/1.2 "Red Hat Display", sans-serif; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+      .city { display: grid; grid-template-columns: repeat(16, 1fr); gap: 16px; align-items: end; height: 336px; margin-top: 8px; }
+      .city li { display: grid; gap: 8px; text-align: center; font-variant-numeric: tabular-nums; }
+      .city i { height: calc(var(--v) * 2.9px); border-radius: 3px; background: #f7fafc; transition: background-color 0.25s ease-out; }
+      .city .now i { background: #ff9f1a; }
+      .city .now span { font-weight: 500; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+      .sun { position: relative; height: 56px; margin: 8px 5px 0; }
+      .sun::before { content: ""; position: absolute; inset: 26px 0 auto; height: 4px; border-radius: 2px; background: #10263a40; }
+      .sun input { appearance: none; position: relative; width: 100%; height: 56px; margin: 0; background: none; cursor: grab; }
+      .sun input::-webkit-slider-thumb { appearance: none; width: 48px; height: 48px; border-radius: 50%; background: #ff9f1a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%2310263a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 17l-7 7 7 7M30 17l7 7-7 7'/%3E%3C/svg%3E"); border: 0; }
+      .sun input::-moz-range-thumb { width: 48px; height: 48px; border-radius: 50%; background: #ff9f1a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%2310263a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 17l-7 7 7 7M30 17l7 7-7 7'/%3E%3C/svg%3E"); border: 0; }
+      a:focus-visible { outline: 2px solid #10263a; outline-offset: 4px; }
+      .sun input:focus { outline: 0; }
+      .sun input:focus-visible::-webkit-slider-thumb { outline: 2px solid #10263a; outline-offset: 4px; }
+      .sun input:focus-visible::-moz-range-thumb { outline: 2px solid #10263a; outline-offset: 4px; }
+      @media (max-width: 760px) {
+        .page { padding: 16px 16px 24px; }
+        nav a { display: none; }
+        header { display: block; padding-top: 32px; }
+        h1 { margin-bottom: 24px; font-size: 44px; }
+        .hour { width: auto; }
+        .city { gap: 4px; height: 288px; }
+        .city i { height: calc(var(--v) * 2.4px); }
+        .city li:nth-child(even) span { visibility: hidden; }
+        .city span { font-size: 14px; }
+      }
+    </style>
+  </head>
+  <body>
+    <penumbra-scene theme="light" time="10" night="0.55">
+      <main class="page">
+        <penumbra-light id="lamp" type="point" at=".now i" from="top" y="-30" height="150" size="20" radius="780" temperature="2700" intensity="1.7" strength="0.5" off></penumbra-light>
+        <nav aria-label="Daybook"><b>Daybook</b><a href="#day">Reports</a><a href="#day">Alerts</a><a href="#day">Pricing</a><a href="#day">Sign in</a></nav>
+        <header>
+          <h1>See your shop’s day go by.</h1>
+          <p class="hour" aria-live="polite"><strong id="count">10:00, 48 orders</strong><span id="note">The mid-morning emails are working.</span></p>
+        </header>
+        <ol class="city" id="day" aria-label="Orders by the hour">
+            <li style="--v: 6"><i data-depth="8"></i><span>7</span></li>
+            <li style="--v: 14"><i data-depth="11"></i><span>8</span></li>
+            <li style="--v: 31"><i data-depth="17"></i><span>9</span></li>
+            <li style="--v: 48" class=now><i data-depth="22"></i><span>10</span></li>
+            <li style="--v: 57"><i data-depth="25"></i><span>11</span></li>
+            <li style="--v: 74"><i data-depth="31"></i><span>12</span></li>
+            <li style="--v: 88"><i data-depth="36"></i><span>13</span></li>
+            <li style="--v: 71"><i data-depth="30"></i><span>14</span></li>
+            <li style="--v: 52"><i data-depth="24"></i><span>15</span></li>
+            <li style="--v: 46"><i data-depth="22"></i><span>16</span></li>
+            <li style="--v: 58"><i data-depth="26"></i><span>17</span></li>
+            <li style="--v: 83"><i data-depth="34"></i><span>18</span></li>
+            <li style="--v: 96"><i data-depth="39"></i><span>19</span></li>
+            <li style="--v: 79"><i data-depth="33"></i><span>20</span></li>
+            <li style="--v: 41"><i data-depth="20"></i><span>21</span></li>
+            <li style="--v: 18"><i data-depth="12"></i><span>22</span></li>
+        </ol>
+        <div class="sun"><input type="range" id="hour" min="7" max="22" step="0.1" value="10" aria-label="Time of day" /></div>
+      </main>
+    </penumbra-scene>
+    <output id="status" style="position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; overflow: hidden"></output>
+    <script>
+      // The slider is the sun and the hour at once. The lamp at the chosen bar comes on when the sun is down.
+      const hour = document.querySelector("#hour");
+      const bars = [...document.querySelectorAll(".city li")];
+      const notes = [[9, "Quiet. A good time to restock."], [12, "The mid-morning emails are working."], [15, "Lunch is your busiest hour before dark."], [18, "The afternoon dip. Nobody is being rude."], [21, "Evening is when people come back to buy."], [23, "Winding down. The lamp is on."]];
+      // The page is the sky: blue by day, apricot as the sun goes, lavender after it.
+      const skies = [[7, "#f3cdb2"], [9.5, "#b9d3e6"], [15.5, "#b9d3e6"], [18, "#f6b28a"], [20, "#b3add6"], [22, "#a3aad3"]];
+      const sky = (at) => {
+        const k = Math.max(1, skies.findIndex(([h]) => h >= at));
+        const [[h0, from], [h1, to]] = [skies[k - 1], skies[k]];
+        return `color-mix(in oklab, ${to} ${Math.round(((at - h0) / (h1 - h0)) * 100)}%, ${from})`;
+      };
+      const show = () => {
+        const at = Number(hour.value);
+        const index = Math.round(at) - 7;
+        bars.forEach((bar, i) => { bar.classList.toggle("now", i === index); });
+        document.body.style.setProperty("--sky", sky(at));
+        document.querySelector("penumbra-scene")?.setAttribute("time", String(at));
+        document.querySelector("#lamp").toggleAttribute("off", at < 18.4);
+        document.querySelector("#count").textContent = `${index + 7}:00, ${bars[index].style.getPropertyValue("--v").trim()} orders`;
+        document.querySelector("#note").textContent = notes.find(([until]) => index + 7 < until)[1];
+      };
+      hour.addEventListener("input", show);
+    </script>
+    <script type="module" src="/src/site-page.ts"></script>
+  </body>
+</html>

@@ -53,7 +53,7 @@ test("moves change the scene, show in the code and the link, and start over", as
     "Bookbinder's bench",
     "Instrument panel",
     "Northern lights",
-    "Morning window",
+    "Late-night blinds",
   ]) {
     await page.keyboard.press("ArrowDown");
     await expect(page.getByRole("radio", { name })).toHaveAttribute("aria-checked", "true");
@@ -98,7 +98,7 @@ test("a pasted page is lit, and nothing in it runs", async ({ page }) => {
 });
 
 // Roadmap 30.2: a direction in a colour of one's own.
-test("your own colour goes to the sign, and a window stays daylight", async ({ page }) => {
+test("your own colour goes to the sign, and sunlight stays its own", async ({ page }) => {
   const errors = errorsOf(page);
   const colors = () =>
     page.evaluate(() =>
@@ -117,8 +117,8 @@ test("your own colour goes to the sign, and a window stays daylight", async ({ p
   await page.getByLabel("In your colour").uncheck();
   await expect.poll(async () => blue((await colors())[0])).toBeLessThan(-60);
   expect(page.url()).not.toContain("accent");
-  // Choosing a colour switches it on. The sun through a window keeps its own.
-  await page.getByRole("radio", { name: "Morning window" }).click();
+  // Choosing a colour switches it on. The sun through the leaves keeps its own.
+  await page.getByRole("radio", { name: "Under the trees" }).click();
   const [sun, sky] = await colors();
   await page.getByLabel("Your colour", { exact: true }).fill("#1f3fff");
   await expect.poll(async () => (await colors())[1]).not.toBe(sky);

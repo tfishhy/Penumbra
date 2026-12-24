@@ -146,3 +146,25 @@ test("the CSS divider reveals the unlit layout and Off clears the comparison", a
   await expect(handle).toBeHidden();
   await expect(frame.locator(".unlit")).toHaveCount(0);
 });
+
+// Owner review, 2026-12-24: the page opens on the day, and the evening is one:
+// its paper and its light change, not only the shadows.
+test("the page opens on the day, and evening changes its light", async ({ page }) => {
+  await page.route(/play\.html|record\.html|moving-frame/, (route) => route.abort());
+  await waitForScene(page, "/?renderer=webgpu&quality=low");
+  const day = page.locator('.moods [data-mood="day"]');
+  await expect(day).toHaveAttribute("aria-pressed", "true");
+  const paper = async () => {
+    const [rgb = [0, 0, 0]] = await samplePixels(page, [[24, 300]]);
+    return rgb;
+  };
+  const before = await paper();
+  await page.locator('.moods [data-mood="lamp"]').click();
+  await expect(page.locator("html")).toHaveClass(/evening/);
+  // Darker, and much warmer.
+  await expect
+    .poll(async () => (await paper())[2], { timeout: 30_000 })
+    .toBeLessThan(before[2] - 40);
+  const [r, , b] = await paper();
+  expect(r - b).toBeGreaterThan(before[0] - before[2] + 25);
+});

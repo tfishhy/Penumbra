@@ -1,49 +1,105 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { box, samplePixels } from "./pixels.ts";
 
-// The gallery's bar (roadmap 53.1): switches.html, live in the published page.
-test("the bar's switches work its lights, and the page can be copied", async ({
-  page,
-  context,
-}) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+// The gallery: whole example pages in frames, each a page of its own.
+
+type Scened = HTMLElement & {
+  scene: { mode: string; theme: string; lights: { type: string }[] } | null;
+};
+
+/** The gallery with one example near: the others' frames stay empty, for one software GPU. */
+async function open(page: Page, id: string) {
+  await page.route(/\/(sites\/\w+|desk|notebook)\.html$/, (route) =>
+    route.request().url().endsWith(`${id}.html`) ? route.continue() : route.abort(),
+  );
+  await page.goto("/gallery.html");
+  const fig = page.locator(".lg-shot", { has: page.locator(`iframe[data-src$="${id}.html"]`) });
+  await fig.scrollIntoViewIfNeeded();
+  const frame = fig.frameLocator("iframe");
+  await expect
+    .poll(
+      () => frame.locator("penumbra-scene").evaluate((el) => (el as Scened).scene?.mode ?? ""),
+      { timeout: 90_000 },
+    )
+    .toBe("webgpu");
+  return { fig, frame };
+}
+
+test("an example's links and buttons work in its frame", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("/gallery.html");
-  await page.locator("#bar").scrollIntoViewIfNeeded();
-  const bar = page.frameLocator("#bar iframe");
-  const lights = () =>
-    bar.locator("penumbra-scene").evaluate((el) => {
-      const { scene } = el as HTMLElement & { scene: { theme: string; lights: object[] } | null };
-      return scene ? `${scene.theme} ${scene.lights.length}` : "";
-    });
-  // The sun, the sky and the lamp (the sign is an element's own).
-  await expect.poll(lights, { timeout: 30_000 }).toBe("dark 3");
-  await bar.locator("#lamp").uncheck();
-  await expect.poll(lights).toBe("dark 2");
-  await bar.locator("#room").check();
-  await expect.poll(lights).toBe("light 2");
-  await page.locator("#bar .snippet").click();
-  await expect(page.locator("#bar output")).toHaveText("Page copied");
-  const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied).toContain('night-switch="#room"');
-  expect(copied).toContain('import "penumbra-light/element"');
-  expect(copied).not.toContain("data-penumbra");
+  const { frame } = await open(page, "notebook");
+  // A link to a place on the page used to load the gallery into the frame.
+  await frame.getByRole("link", { name: /Racks of drying cod/ }).click();
+  await page.waitForTimeout(500);
+  await expect(frame.locator("h1")).toHaveText("North");
+  await expect(frame.locator(".lg-shot")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
-test("the radio's keys move its dial, and its switches the light", async ({ page }) => {
-  await page.goto("/gallery.html");
-  await page.locator("#radio").scrollIntoViewIfNeeded();
-  const radio = page.frameLocator("#radio iframe");
-  const lit = () =>
-    radio
+test("the lighting switches off and on, and the page can be copied", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const { fig, frame } = await open(page, "keel");
+  const canvas = frame.locator("canvas[data-penumbra-overlay]");
+  await expect(canvas).toHaveCount(1);
+  await fig.getByRole("button", { name: "Lighting on" }).click();
+  await expect(canvas).toHaveCount(0);
+  // Only the light is gone.
+  await frame.getByLabel("Move the lamp to a week").fill("4.6");
+  await expect(frame.locator("#due")).toHaveText("Week of 31 Mar: 4 things under way");
+  await fig.getByRole("button", { name: "Lighting off" }).click();
+  await expect(canvas).toHaveCount(1);
+
+  await fig.getByRole("button", { name: "Copy the page" }).click();
+  await expect(fig.locator("output")).toHaveText("Page copied");
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain('<penumbra-light type="point" at="#lamp"');
+  expect(copied).toContain('import "penumbra-light/element"');
+  expect(copied).not.toContain("data-penumbra");
+});
+
+test("a day passes over the analytics page, and its lamp comes on", async ({ page }) => {
+  const { fig, frame } = await open(page, "daybook");
+  const lamps = () =>
+    frame
       .locator("penumbra-scene")
-      .evaluate((el) => (el as HTMLElement & { scene: { mode: string } | null }).scene?.mode);
-  await expect.poll(lit, { timeout: 90_000 }).toBe("webgpu");
+      .evaluate((el) => (el as Scened).scene?.lights.filter((l) => l.type === "point").length);
+  expect(await lamps()).toBe(0);
+  const corner = async () => {
+    const b = await box(page, `#${await fig.getAttribute("id")} .lg-viewport`);
+    const [[r = 0] = []] = await samplePixels(page, [[b.x + 14, b.y + b.height - 14]]);
+    return r;
+  };
+  const morning = await corner();
+  await frame.getByLabel("Time of day").fill("21");
+  await expect(frame.locator("#count")).toHaveText("21:00, 41 orders");
+  await expect.poll(lamps).toBe(1);
+  await expect.poll(corner, { timeout: 60_000 }).toBeLessThan(morning - 50);
+});
+
+test("a deploy's steps light up one after the other", async ({ page }) => {
+  const { frame } = await open(page, "halyard");
+  const lit = frame.locator(".steps .on i[data-light]");
+  await expect(lit).toHaveCount(4, { timeout: 30_000 });
+  await frame.getByRole("button", { name: "Deploy again" }).click();
+  await expect(lit).toHaveCount(0);
+  await expect(frame.locator(".steps .now i[data-light]")).toHaveCount(1);
+  await expect(lit).toHaveCount(4, { timeout: 30_000 });
+});
+
+test("the radio's keys move its dial, and its switches the light", async ({ page }) => {
+  const { frame: radio } = await open(page, "desk");
   await radio.getByRole("button", { name: "3" }).click();
   await expect(radio.locator("h1 output")).toHaveText("99.5 MHz");
   await expect(radio.locator("#tune")).toHaveValue("99.5");
+  // The knob is where the slider is: at 11.5 of 20 along the scale.
+  const at = async () => {
+    const dial = await radio.locator(".dial").boundingBox();
+    const grab = await radio.locator(".grab").boundingBox();
+    if (!dial || !grab) return 0;
+    return (grab.x + grab.width / 2 - dial.x) / dial.width;
+  };
+  await expect.poll(at).toBeCloseTo(0.57, 1);
   // The front, between the name and the frequency.
   const front = async () => {
     const b = await box(page, "#radio .lg-viewport");
@@ -55,53 +111,27 @@ test("the radio's keys move its dial, and its switches the light", async ({ page
   await expect.poll(front, { timeout: 90_000 }).toBeLessThan(day - 40);
 });
 
-test("the tables' lamps and the records work in their frames", async ({ page }) => {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("/gallery.html");
-  const lamps = (id: string) =>
-    page
-      .frameLocator(`#${id} iframe`)
-      .locator("penumbra-scene")
-      .evaluate((el) => {
-        const { scene } = el as HTMLElement & { scene: { lights: { type: string }[] } | null };
-        return scene?.lights.filter((l) => l.type === "point").length;
-      });
-  await page.locator("#tables").scrollIntoViewIfNeeded();
-  await expect.poll(() => lamps("tables"), { timeout: 30_000 }).toBe(2);
-  await page.frameLocator("#tables iframe").getByRole("switch").first().click();
-  await expect.poll(() => lamps("tables")).toBe(1);
-  await page.locator("#records").scrollIntoViewIfNeeded();
-  await expect.poll(() => lamps("records"), { timeout: 30_000 }).toBe(1);
-  const sleeve = page.frameLocator("#records iframe").locator(".records a").first();
-  await sleeve.hover({ position: { x: 10, y: 10 } });
-  await expect
-    .poll(() => sleeve.evaluate((el) => Number(el.style.getPropertyValue("--x"))))
-    .toBeLessThan(-0.5);
-  expect(errors).toEqual([]);
+test("the customer who needs an answer stands highest", async ({ page }) => {
+  await page.goto("/sites/orchard.html");
+  const next = page.locator(".people .next");
+  await next.getByRole("button", { name: "Send the quote" }).click();
+  await expect(next).toHaveCount(1);
+  await expect(next).toContainText("Jonas Lind");
+  await expect(next).toHaveAttribute("data-depth", "30");
+  await expect(page.locator(".people li").first()).toHaveAttribute("data-depth", "3");
+  // The keyboard goes along.
+  await expect(next.getByRole("button")).toBeFocused();
 });
 
-test("the pool's colours light the deck, day and night", async ({ page }) => {
-  await page.goto("/gallery.html");
-  await page.locator("#pool").scrollIntoViewIfNeeded();
-  const pool = page.frameLocator("#pool iframe");
-  const state = () =>
-    pool.locator("penumbra-scene").evaluate((el) => {
-      const { scene } = el as HTMLElement & { scene: { mode: string; theme: string } | null };
-      return scene ? `${scene.mode} ${scene.theme}` : "";
+for (const id of ["orchard", "tandem", "moor"])
+  test(`${id} lights, and fits a phone`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/sites/${id}.html`);
+    await expect(page.locator("#status")).toHaveAttribute("data-state", "ready", {
+      timeout: 60_000,
     });
-  await expect.poll(state, { timeout: 90_000 }).toBe("webgpu dark");
-  // The deck, right under the water: lit by it, or not.
-  const deck = async () => {
-    const b = await box(page, "#pool .lg-viewport");
-    const [rgb = [0, 0, 0]] = await samplePixels(page, [
-      [b.cx + 0.15 * b.width, b.y + 0.79 * b.height],
-    ]);
-    return rgb[2];
-  };
-  await expect.poll(deck, { timeout: 60_000 }).toBeGreaterThan(70);
-  await pool.getByLabel("Pool lights").uncheck();
-  await expect.poll(deck, { timeout: 60_000 }).toBeLessThan(50);
-  await pool.getByLabel("Daylight").check();
-  await expect.poll(state).toBe("webgpu light");
-});
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    expect(errors).toEqual([]);
+  });

@@ -1,9 +1,9 @@
 import { createScene, type Scene } from "penumbra-light";
 import {
+  DIRECTIONS as ALL,
   applyMoves,
   composeDirection,
   type DesignOptions,
-  DIRECTIONS,
   type Direction,
   MOVE_IDS,
   MOVES,
@@ -217,7 +217,9 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const params = new URLSearchParams(location.search);
 const css = params.get("renderer") === "css";
 const pinned = params.get("quality");
-const first = DIRECTIONS[0] as Direction;
+/** The page shows all but one: panes of a window say little over a page of text. */
+const DIRECTIONS = ALL.filter((d) => d.id !== "morning-window");
+const first = DIRECTIONS.find((d) => d.id === "candle-table") as Direction;
 let current = DIRECTIONS.find((d) => d.id === params.get("d")) ?? first;
 let moves = (params.get("moves") ?? "").split(",").filter((m) => MOVE_IDS.includes(m));
 let scene: Scene | null = null;

@@ -277,6 +277,15 @@ export function createCovers({ boxesIn, zOf, isOpened, passes, reread }: Tools):
         }
         return false;
       };
+      /** Whether a box is a part of a lit element, and doesn't hang over its edge. */
+      const inside = (box: Element, r: Box, el: Element, o: Box) => {
+        const at = outOf(el);
+        return (
+          at !== box &&
+          at.contains(box) &&
+          (past(r, o) <= BESIDE || getComputedStyle(el).overflow !== "visible")
+        );
+      };
       for (const el of on && lit.length ? placed : []) {
         if (!el.isConnected) {
           placed.delete(el);
@@ -287,6 +296,10 @@ export function createCovers({ boxesIn, zOf, isOpened, passes, reread }: Tools):
           if (wanted.has(box) || !box.checkVisibility(SEEN)) continue;
           const r = rectOf(box);
           if (isPart(box, r)) continue;
+          // The cards it is a part of. It covers what is in them too, as a table's head does,
+          // and nothing that is behind them. (A picture on a card was marked for being over
+          // the next one: a plate of its own, that cut the light of a card that glows.)
+          const cards = lit.filter(({ e, o }) => inside(box, r, e.el, o));
           const held = holds(box);
           let highest = Number.NEGATIVE_INFINITY;
           for (const { e: under, o: own, stays } of lit) {
@@ -298,7 +311,7 @@ export function createCovers({ boxesIn, zOf, isOpened, passes, reread }: Tools):
             if (Math.min(r.right, o.right) - Math.max(r.left, o.left) <= BESIDE) continue;
             if (!bar && Math.min(r.bottom, o.bottom) - Math.max(r.top, o.top) <= BESIDE) continue;
             const at = outOf(under.el);
-            if (box.contains(at)) continue;
+            if (box.contains(at) || cards.some(({ e }) => !outOf(e.el).contains(at))) continue;
             // On a card, it is a part of that, unless it hangs over its edge.
             const covered = at.contains(box)
               ? past(r, o) > BESIDE && getComputedStyle(under.el).overflow === "visible"

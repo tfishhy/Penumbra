@@ -19,12 +19,21 @@
       output { font-variant-numeric: tabular-nums; }
       .tuner { display: grid; gap: 10px; }
       .dial { position: relative; height: 84px; border-radius: 14px; background: #f0c987; }
-      .scale { margin: 0 22px; display: flex; justify-content: space-between; font-size: 15px;
+      .scale { margin: 0 34px; display: flex; justify-content: space-between; font-size: 15px;
         font-variant-numeric: tabular-nums; }
+      /* A tick for each MHz, a longer one at the numbers. */
+      .ticks { position: absolute; inset: auto 34px 0; height: 24px; background:
+        repeating-linear-gradient(90deg, #5a3d12 0 1px, transparent 1px calc((100% - 1px) / 5)) 0 100% / 100% 24px no-repeat,
+        repeating-linear-gradient(90deg, #5a3d1299 0 1px, transparent 1px calc((100% - 1px) / 20)) 0 100% / 100% 12px no-repeat; }
       .scale span { width: 0; display: flex; justify-content: center; }
-      .needle { --at: 0.41; position: absolute; left: calc(22px + var(--at) * (100% - 44px) - 2.5px); top: 12px; bottom: 12px;
+      .needle { --at: 0.41; position: absolute; left: calc(34px + var(--at) * (100% - 68px) - 2.5px); top: 8px; bottom: 8px;
         width: 5px; border-radius: 3px; background: #b5301a; transition: left 0.3s ease-out; }
-      .dial input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+      .dial:active .needle { transition: none; }
+      /* What to take hold of: arrows both ways, on a knob the size of a thumb. */
+      .grab { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 46px; height: 46px; border-radius: 50%;
+        display: grid; place-items: center; background: #fff4e2; color: #b5301a; }
+      .grab svg { width: 24px; height: 24px; }
+      .dial input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: grab; }
       .dial:has(:focus-visible), .track:has(:focus-visible), button:focus-visible { outline: 2px solid #2c251c; outline-offset: 3px; }
       .row { display: grid; grid-template-columns: 1.5fr 1fr; gap: 32px; align-items: center; }
       .keys { margin: 0; border: 0; min-width: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 12px; border-radius: 18px; background: #c4b594; }
@@ -55,7 +64,8 @@
           <h1>Kestrel 4 <output for="tune">96.2 MHz</output></h1>
           <div class="tuner">
             <div class="dial" data-depth="-9" data-light="#ffbf6b" data-light-switch="#dial-light">
-              <div class="needle" data-depth="5"></div>
+              <div class="ticks" aria-hidden="true"></div>
+              <div class="needle" data-depth="5"><span class="grab" data-depth="9" data-bevel="14"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 7 4 12l4.5 5M15.5 7l4.5 5-4.5 5" /></svg></span></div>
               <input type="range" id="tune" min="88" max="108" step="0.1" value="96.2" aria-label="Tune, in MHz" />
             </div>
             <div class="scale" aria-hidden="true"><span>88</span><span>92</span><span>96</span><span>100</span><span>104</span><span>108</span></div>
@@ -69,7 +79,7 @@
             </fieldset>
             <div class="set">
               <label>Daylight <span class="track" data-depth="-6"><input type="checkbox" id="day" checked /><i class="knob" data-depth="9" data-bevel="14"></i></span></label>
-              <label>Dial light <span class="track" data-depth="-6"><input type="checkbox" id="dial-light" /><i class="knob" data-depth="9" data-bevel="14"></i></span></label>
+              <label>Dial light <span class="track" data-depth="-6"><input type="checkbox" id="dial-light" checked /><i class="knob" data-depth="9" data-bevel="14"></i></span></label>
             </div>
           </div>
           <div class="grille" aria-hidden="true">
@@ -97,13 +107,6 @@
       if (new URLSearchParams(location.search).get("renderer") === "css")
         Object.defineProperty(navigator, "gpu", { value: undefined });
     </script>
-    <script type="module">
-      import "penumbra-light/element";
-
-      // For the tests: the scene, and when it is ready.
-      window.penumbra = document.querySelector("penumbra-scene").scene;
-      await window.penumbra.ready;
-      document.querySelector("#status").dataset.state = "ready";
-    </script>
+    <script type="module" src="/src/site-page.ts"></script>
   </body>
 </html>

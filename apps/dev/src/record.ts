@@ -5,8 +5,8 @@ import {
   presetLights,
   type Quality,
   type Scene,
-  sunAt,
 } from "penumbra-light";
+import { DAY, EVENING, EVENING_NIGHT } from "./home-lights.ts";
 
 // The record playground (record.html). The home page shows it in a frame
 // so its knobs light this scene only, never the page around it: bounce,
@@ -24,7 +24,7 @@ const $$ = <T extends Element>(s: string) => [...document.querySelectorAll<T>(s)
 const params = new URLSearchParams(location.search);
 let renderer: Renderer =
   (params.get("renderer") as Renderer | null) ?? ("gpu" in navigator ? "webgpu" : "css");
-let mood: Mood = (params.get("mood") as Mood | null) ?? "lamp";
+let mood: Mood = (params.get("mood") as Mood | null) ?? "day";
 /** The source is lit only while the room is on screen (candle and neon animate). */
 let onScreen = true;
 
@@ -258,6 +258,20 @@ function shift(light: LightInput, dx: number, dy: number): LightInput {
   return l as unknown as LightInput;
 }
 
+/** The page's sun, as strong as the Shadows knob says. */
+const sun = (lights: LightInput[]) =>
+  lights.flatMap((l) =>
+    l.type === "directional"
+      ? [
+          {
+            ...l,
+            strength: (l.strength ?? 0.5) * fx.shadows,
+            intensity: (l.intensity ?? 1) * fx.shadows,
+          },
+        ]
+      : [],
+  );
+
 /** The room's lights: the page's mood (or a preset rig) plus the source. */
 function lighting(): { lights: LightInput[]; night: number } {
   const own = onScreen ? [playLight()] : [];
@@ -271,11 +285,7 @@ function lighting(): { lights: LightInput[]; night: number } {
   const fill = 0.18 + fx.ao * 0.4;
   if (mood === "day")
     return {
-      lights: [
-        { type: "directional", ...sunAt(10), intensity: fx.shadows } as LightInput,
-        ...own,
-        { type: "ambient", strength: fill },
-      ],
+      lights: [...sun(DAY), ...own, { type: "ambient", strength: fill }],
       night: 0,
     };
   if (mood === "night")
@@ -284,17 +294,8 @@ function lighting(): { lights: LightInput[]; night: number } {
       night: 0.48,
     };
   return {
-    lights: [
-      {
-        type: "directional",
-        ...sunAt(15.5),
-        strength: 0.55 * fx.shadows,
-        intensity: fx.shadows,
-      } as LightInput,
-      ...own,
-      { type: "ambient", strength: fill },
-    ],
-    night: 0,
+    lights: [...sun(EVENING), ...own, { type: "ambient", strength: fill }],
+    night: EVENING_NIGHT,
   };
 }
 
@@ -334,10 +335,11 @@ function clipToRoom() {
   const round = "round 12px";
   const inset = (b: DOMRect) =>
     `inset(${r.top - b.top}px ${b.right - r.right}px ${b.bottom - r.bottom}px ${r.left - b.left}px ${round})`;
-  clipRule.textContent = `html::before, html::after { clip-path: ${inset(new DOMRect(0, 0, innerWidth, innerHeight))} !important; }`;
+  // Only on change: the observers below see our own writes, too.
+  const rule = `html::before, html::after { clip-path: ${inset(new DOMRect(0, 0, innerWidth, innerHeight))} !important; }`;
+  if (clipRule.textContent !== rule) clipRule.textContent = rule;
   for (const el of document.querySelectorAll<HTMLElement>(LAYERS)) {
     const clip = inset(el.getBoundingClientRect());
-    // Only on change: the observer below sees our own write, too.
     if (el.style.getPropertyValue("clip-path") !== clip)
       el.style.setProperty("clip-path", clip, "important");
     if (!watched.has(el)) {
@@ -346,8 +348,10 @@ function clipToRoom() {
     }
   }
 }
-// Layers come and go with the renderer.
-new MutationObserver(clipToRoom).observe(document.body, { childList: true });
+// Layers come and go with the renderer, and its stylesheets make them larger.
+const layers = new MutationObserver(clipToRoom);
+layers.observe(document.body, { childList: true, subtree: true });
+layers.observe(document.head, { childList: true, subtree: true });
 addEventListener("resize", clipToRoom);
 
 /** Scene-wide settings from the knobs, without rebuilding the scene. */
@@ -383,8 +387,9 @@ function relightSoon() {
   });
 }
 
-/** The frame's own colours follow the mood (home.css html.night). */
+/** The frame's own colours follow the mood (home.css html.evening, html.night). */
 function paintNight() {
+  document.documentElement.classList.toggle("evening", mood === "lamp");
   document.documentElement.classList.toggle("night", mood === "night");
 }
 

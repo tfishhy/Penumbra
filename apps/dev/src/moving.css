@@ -95,6 +95,12 @@ html.embed .moving {
   color: inherit;
   font: inherit;
 }
+/* The line under it says where you type: a box round it would be one more. */
+.ask input:focus {
+  outline: 0;
+  border-color: currentColor;
+  box-shadow: 0 1px 0 currentColor;
+}
 .ask button,
 .flip {
   padding: 10px 20px;

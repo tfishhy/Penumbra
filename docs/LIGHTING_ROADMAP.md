@@ -3002,7 +3002,23 @@ Plan: what the comparison still shows, the largest differences first. Dark pages
 - [x] **113.6 What a pointer's move costs without WebGPU:** half of it was for the page's own colour, read at each move with all rules written anew, though no light had changed. Neither is done for the pointer alone now, and what holds light back is kept from move to move (`onFaces`), as are the masks' pictures (`maskRect`).
   - Numbers: 150 cards with muted words, a lamp and a cursor light by night, beside four other browsers: 58 ms of script a move with the first version of 112.2, 37 now, about 31 before this phase. Scrolling costs what it did.
 
-Handoff (2026-12-24, evening): Phases 29 to 112 are done. Next: 113.5. Left open for want of hardware: compile times on a real graphics card (98.5, Owner checks), and a bar over cards on an iPhone without WebGPU (ADR 0056). Notes:
+## Phase 114 — The public site, after a review by the owner
+
+The gallery's pages looked alike, some of their links loaded the gallery inside itself, and evening changed only the shadows. In the new examples the light has something to say, and the page would be harder to read without it.
+
+- [x] **114.1 Six company sites in the gallery** (`apps/dev/sites/`), made up, each with its own layout, type and colours: Keel (a lamp slides along a roadmap), Orchard (who needs an answer stands highest), Tandem (a bill that doesn't agree lifts off the pile), Halyard (a deploy in four signal lamps), Moor (a brass card under the pointer's light), Daybook (one slider for the sun and the hour). They took the place of the music player, travel guide, pricing, bar, restaurant, record shop and night swim.
+  - Done: each example is a page of its own in a frame, so its links and buttons work as they do when it is opened alone. The lighting can be switched off to compare.
+  - Test: `gallery.spec.ts`.
+- [x] **114.2 Day first, and an evening that is one:** the home page opens on the day. Evening has a low orange sun, warm paper and a darker room; it was a second afternoon.
+  - Test: `home.spec.ts` ("the page opens on the day…").
+- [x] **114.3 A gap in the glow of the record's sleeve:** its stripes were taken for something that covers the record behind it. What is part of a lit card is no cover over what is behind that card (`covers.ts`).
+  - Test: `covers.spec.ts` ("what is part of a lit card…").
+- [x] **114.4 Smaller things:** Directions is published, and doesn't open on the window's shadow; the radio's dial has a knob and marks; the text field in "Light that changes" shows its focus on its line and not in a box.
+- [ ] **114.5 A turned card in something with `overflow-x: clip`** that cuts it at the side is not lit at all (found with Moor's card; the page uses `overflow-x: hidden` on `html` instead).
+- [x] **114.6 A hidden sign that still glowed** in the playground. Under reduced motion there is no transition, so none ended to say that the sign was gone, and the attribute that hid it is none the engine watches. After each change of the page and each input the lit elements are now asked whether they can be seen (`follow.ts`; `findMoving` without WebGPU). And without WebGPU a hidden element that is emissive glowed in any case (`readBright`), over the sleeve as well.
+  - Test: `hidden.spec.ts`, with WebGPU and without. To find such faults, run a page with `reducedMotion: "reduce"` too.
+
+Handoff (2026-12-24, evening): Phases 29 to 112 are done. Next: 114.5, then 113.5. Left open for want of hardware: compile times on a real graphics card (98.5, Owner checks), and a bar over cards on an iPhone without WebGPU (ADR 0056). Notes:
 - On a machine where every WebGPU test finds an unlit page, the canvas isn't in the screenshots: set `PW_ANGLE=swiftshader` (107.10). It holds for the browser tests, the bench, `smoke.ts` and `apps/next/check.mjs`.
 - `pnpm bench` may not finish on a machine where its page, opened by itself, does (`?n=100&quality=medium&duration=4&auto`, then `window.__bench.scroll`): 12 s here, on `main` as well.
 - Neither renderer has more than 0.01 KB of its budget left: what is new goes in a file that is loaded late (`css-pattern.ts`, `css-shafts.ts`, `beam-image.ts` and `css-inner.ts` have room), and `css-renderer.ts` only hands things over.
@@ -3012,7 +3028,6 @@ Handoff (2026-12-24, evening): Phases 29 to 112 are done. Next: 113.5. Left open
 - A masked layer that changes costs the browser half as long again as the same without. In a layer that is multiplied, white of `1 − E` over it does what a mask of `E` does (ADR 0059).
 - Masks and layers multiply. What is a sum in the shader (several cones, 111.4; the way through haze, 110.3) is worked out on a coarse grid and drawn as one picture.
 - White that is multiplied with nothing stays white: such a layer needs an opaque black under it, and a fixed sheet in it a `clip-path` round it, as `overflow` doesn't cut what is fixed.
-- The gallery's pool ("the pool's colours light the deck") fails on a slow machine, on `main` as well: its page gets no picture done in 60 s in software.
 - A test that waits for a fixed time fails about once in 40 runs beside other browsers (`fallback-moves.spec.ts`, 104 and 105): `expect.poll` for what it is about.
 - What is fixed to the screen inside of a layer that is cut to many outlines is painted anew at each step of a scroll (111.3): over those, it costs nothing.
 - What found the most: one page in both renderers next to each other (`node apps/dev/scripts/compare.ts`, with `--keep` for work on the fallback). Pages that found faults: a settings page by each kind of light, by day and by night, on white and on dark; every material with a word, a cut-out, a `data-light` and a backlight; an app with a sticky header, a list and a dialog, scrolled.
@@ -3030,7 +3045,7 @@ Handoff (2026-12-24, evening): Phases 29 to 112 are done. Next: 113.5. Left open
 - After some loads a full reading of the page waits for the next frame, which on an idle page is the first change (45 style reads, once). `stylesheet.spec.ts` counted it half of the time and failed; it makes one change first now.
 - `<html data-penumbra-lit>` says that a page is lit in full (it was `data-penumbra-fading` on the canvas). `waitForScene` waits for it.
 - What a page loads for its first light: `apps/dev/vite.config.ts` (`HOME_NEEDS`) names the chunks, and the build fails if one is gone.
-- Only `index`, `gallery`, `play` and `record` are published. Something new on those pages has to be in them (`moving-frame.ts`, the gallery's `srcdoc`), or it is a hole on the site.
+- Published are `index`, `gallery`, `play`, `record`, `directions`, `directions-page`, `desk` and `notebook`, and all of `docs/` and `sites/` (`.github/workflows/pages.yml`). A new page that these link to or frame has to be added there, or it is a hole on the site.
 - Pausing the browsers of a running suite (for a bench, say) makes its tests time out: two failed that way, and passed alone.
 - A limit in a new contrast test needs some room: labels measure up to 0.2 lower on CI.
 - The first compile waits for `settled()`: a pass that nobody asks it of never draws.
@@ -3102,7 +3117,6 @@ Handoff (2026-12-24, evening): Phases 29 to 112 are done. Next: 113.5. Left open
 
 - After Phase 67: open `/desk.html` on the PC and the iPhone. Do the dial, the switches and the grille look cut into the radio? Press a key and hold it: does it go down below the face? Turn the daylight off and the dial's light on. And `/letters.html` with `data-depth="-7"` on the heading: carved, or printed?
 
-- **The published site has a dead link in its menu.** "Directions" (`/directions.html`) is a 404 there, in the menu, the docs and the sitemap: `.github/workflows/pages.yml` publishes only `index`, `gallery`, `play` and `record`. To publish it, and the page of lamps, change the line in "Assemble site" to `index.html|gallery.html|play.html|record.html|directions.html|directions-page.html|lamps.html) ;;`. What is published is the owner's decision, so it was left as it is; the gallery links to the lamps in the docs, which are published.
 
 - After Phase 54: on a page of yours with Penumbra, follow a link and come back with the back button, in Chrome and on the iPhone. Is it lit at once, and right?
 - After Phase 41: open `/lamps.html` in Firefox, or with `?renderer=css`. Do the sign, the word and the bolt look switched on there too? On the iPhone, does scrolling past them stay smooth?
@@ -3612,3 +3626,4 @@ Newest last. Format: `YYYY-MM-DD · item · commit · what changed (numbers)`.
 - 2026-12-24 · 112.6 · a pattern of your own shape (`outline`), and how much of it is open (`open`). decision: one hole in each cell, repeated; a single one is what a `beam` with an `outline` is for.
 - 2026-12-24 · 112.3 · decision: a sun's shadows still add up where they meet, so that they can glide.
 - 2026-12-24 · 113.1–113.4, 113.6 · without WebGPU: dusk and two lights on a dark page, velvet's rim, edges by night, a halo on the lower cards beside it, and a pointer's move without asking for the page's colour.
+- 2026-12-24 · 114.1–114.4, 114.6 · six company sites in the gallery, day first and a real evening, no glow of what is hidden, no gap in a card's glow, Directions published. decision: no shadow of a window on the example pages, at the owner's wish.

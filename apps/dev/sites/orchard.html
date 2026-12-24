@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Orchard, customer records | Penumbra example</title>
+    <meta name="description" content="A CRM where height means attention: the customer to write to next stands highest, and sinks back once you have." />
+    <link rel="icon" type="image/svg+xml" href="../penumbra.svg" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400;500;600&display=swap" />
+    <style>
+      :root { color-scheme: light; }
+      * { box-sizing: border-box; min-width: 0; }
+      h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
+      h1, h2, h3 { text-wrap: balance; }
+      ul, ol { list-style: none; }
+      button, input { font: inherit; color: inherit; }
+      button { border: 0; cursor: pointer; }
+      a { color: inherit; text-decoration: none; }
+      nav a:hover { text-decoration: underline; text-underline-offset: 6px; }
+      body { margin: 0; background: #cfdf7f; color: #17301d; font: 400 17px/1.5 Gabarito, system-ui, sans-serif; }
+      .page { max-width: 1280px; margin: 0 auto; padding: 24px 48px 48px; }
+      nav { display: flex; align-items: center; gap: 32px; }
+      nav b { margin-right: auto; font-size: 24px; font-weight: 600; letter-spacing: -0.03em; }
+      .stage { display: grid; grid-template-columns: 5fr 7fr; gap: 72px; align-items: center; min-height: 648px; }
+      h1 { font-size: 72px; line-height: 0.98; font-weight: 500; letter-spacing: -0.035em; }
+      .copy p { max-width: 34ch; margin: 24px 0 32px; font-size: 20px; }
+      .copy a { display: inline-block; padding: 16px 24px; border-radius: 12px; background: #17301d; color: #f6fadf; font-weight: 500; }
+      .people { display: grid; gap: 16px; }
+      .people li { display: grid; grid-template-columns: 64px 1fr auto; gap: 16px; align-items: center; padding: 16px 24px 16px 16px; border-radius: 16px; background: #dbe897;
+        transition: background-color 0.4s ease-out, scale 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+      .people .next { background: #fff; scale: 1.045; }
+      .face { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #fff; font-size: 24px; font-weight: 500; }
+      .people h2 { font-size: 22px; line-height: 1.2; font-weight: 500; letter-spacing: -0.01em; }
+      .people p { color: #324a34; }
+      .people button { padding: 12px 20px; border-radius: 10px; background: #c23a22; color: #fff; font-weight: 500; }
+      .people li:not(.next) button { visibility: hidden; }
+      :focus-visible { outline: 2px solid #17301d; outline-offset: 4px; }
+      @media (prefers-reduced-motion: reduce) { .people li { transition: none; } }
+      @media (max-width: 760px) {
+        .page { padding: 16px 16px 32px; }
+        nav a { display: none; }
+        .stage { grid-template-columns: 1fr; gap: 40px; padding-top: 40px; }
+        h1 { font-size: 48px; }
+        .people .next { scale: 1; }
+        .people li { grid-template-columns: 48px 1fr; padding: 16px; }
+        .face { width: 48px; height: 48px; font-size: 19px; }
+        .people button { grid-column: 2; justify-self: start; }
+        .people li:not(.next) button { display: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <penumbra-scene theme="light">
+      <penumbra-light type="directional" angle="203" elevation="36" softness="0.09" strength="0.42" intensity="0.95" color="#fff3cf"></penumbra-light>
+      <penumbra-light type="ambient" strength="0.3" color="#e6f0c4"></penumbra-light>
+      <main class="page">
+        <nav aria-label="Orchard"><b>Orchard</b><a href="#today">Product</a><a href="#today">Guides</a><a href="#today">Pricing</a><a href="#today">Sign in</a></nav>
+        <div class="stage">
+          <div class="copy">
+            <h1>The next person to write to stands out.</h1>
+            <p>Orchard reads your calls, notes and promises, and lifts one customer above the rest.</p>
+            <a href="#today">Connect your inbox</a>
+          </div>
+          <ol class="people" id="today" aria-label="Who to write to">
+            <li class="next" data-depth="30" data-depth-hover="34"><span class="face" style="--c: #c23a22" aria-hidden="true">A</span><div><h2>Amara Obi, Harbour Clinics</h2><p>Signed today. Waiting for your quote.</p></div><button type="button" data-depth="6" data-depth-press="1">Send the quote</button></li>
+            <li data-depth="3" data-depth-hover="7"><span class="face" style="--c: #2f6b4a" aria-hidden="true">J</span><div><h2>Jonas Lind, Norrland Rail</h2><p>You promised him new prices by Thursday.</p></div><button type="button" data-depth="6" data-depth-press="1">Send the prices</button></li>
+            <li data-depth="3" data-depth-hover="7"><span class="face" style="--c: #8a4b1f" aria-hidden="true">P</span><div><h2>Priya Nair, Loom &amp; Larder</h2><p>Asked for four more seats this morning.</p></div><button type="button" data-depth="6" data-depth-press="1">Add the seats</button></li>
+            <li data-depth="3" data-depth-hover="7"><span class="face" style="--c: #27506e" aria-hidden="true">T</span><div><h2>Tom Ashby, Pike Street Press</h2><p>Quiet since January. Ask how the move went.</p></div><button type="button" data-depth="6" data-depth-press="1">Say hello</button></li>
+          </ol>
+        </div>
+      </main>
+    </penumbra-scene>
+    <output id="status" style="position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; overflow: hidden"></output>
+    <script>
+      // Written to: they sink back into the list, and the next one rises.
+      const people = [...document.querySelectorAll(".people li")];
+      people.forEach((person, i) => {
+        person.querySelector("button").addEventListener("click", () => {
+          people.forEach((other, k) => {
+            const next = k === (i + 1) % people.length;
+            other.classList.toggle("next", next);
+            other.dataset.depth = next ? "30" : "3";
+            other.dataset.depthHover = next ? "34" : "7";
+          });
+          people[(i + 1) % people.length].querySelector("button").focus({ preventScroll: true });
+        });
+      });
+    </script>
+    <script type="module" src="/src/site-page.ts"></script>
+  </body>
+</html>
