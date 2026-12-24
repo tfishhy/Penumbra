@@ -31,29 +31,25 @@ npx penumbra-light skill
 
 It installs a skill that Claude Code, Codex, Cursor, Copilot, Gemini CLI and other agents that read `SKILL.md` pick up. Your agent can run it too.
 
-| Without Penumbra | With Penumbra |
-|---|---|
-| ![A smart-home dashboard on a flat dark page: a music card, an amber glass card, an energy card and a metal ball, with no light or shadow](https://raw.githubusercontent.com/tfishhy/Penumbra/main/docs/images/hero-off.webp) | ![The same dashboard at night under a warm lamp: shadows fall away from the light, the amber glass glows, the play button and album art light their card](https://raw.githubusercontent.com/tfishhy/Penumbra/main/docs/images/hero-evening.webp) |
+![One page in two halves: flat on the left; on the right the same cards and bars cast shadows, a ball is round, and three sheets of coloured glass throw their colours on the card below](https://raw.githubusercontent.com/tfishhy/Penumbra/main/docs/images/readme-before-after.webp)
 
-Same HTML, same CSS. The only difference is one `createScene` call with a lamp hanging over the middle of the page. Shadows point away from it and get longer the farther a card sits. The amber glass lets amber light through, and the album art and play button light up the card they sit on.
+Same HTML, same CSS. The left half is the plain page, and the right half has a sun over it. Every shadow falls away from that one light and gets longer the higher an element sits. Coloured glass lets its colour through.
+
+## One page, four lights
+
+![The same page four times: without light, in daylight, by moonlight, and under one lamp in the top right corner](https://raw.githubusercontent.com/tfishhy/Penumbra/main/docs/images/readme-lights.webp)
+
+No light, daylight, moonlight, and one lamp in the corner. Between daylight and moonlight only the lights and the page's colours change, and you can ease from one to the other.
 
 ## On other pages
 
-| Papers in the sun | A lamp you slide along a roadmap |
-|---|---|
-| ![A spend management page: an order, a bill and a delivery slip as papers at different heights, the bill lifted off the pile with a longer shadow](https://raw.githubusercontent.com/tfishhy/Penumbra/main/docs/images/readme-tandem.webp) | ![A dark project planning page: a lamp hangs over one week of a roadmap, and only the work due then is in its light](https://raw.githubusercontent.com/tfishhy/Penumbra/main/docs/images/readme-keel.webp) |
+[![Four company sites: a list of customers where one stands out, a dark roadmap under a lamp, papers in the sun, and a chart like a skyline](https://raw.githubusercontent.com/tfishhy/Penumbra/main/docs/images/readme-sites.webp)](https://tfishhy.github.io/Penumbra/gallery.html)
 
-On the left, the bill that doesn't match its order lifts off the pile, and its shadow says so. On the right, the lamp shows what is due this week, and the rest of the plan waits in the dark. Six pages like these are in the [gallery](https://tfishhy.github.io/Penumbra/gallery.html), with their code to copy.
+These are live in the [gallery](https://tfishhy.github.io/Penumbra/gallery.html), with two more and their code to copy. The customer who needs an answer stands highest. The lamp shows what is due this week. The slider under the chart moves the sun.
 
 ## Light that changes with the page
 
-| A day that passes as you scroll | A lamp, a sign and the room, each on a checkbox |
-|---|---|
-| ![One page at four points of its scroll: pink morning light with long shadows, forenoon, low orange evening sun, and night with one lamp lit](https://raw.githubusercontent.com/tfishhy/Penumbra/main/docs/images/readme-day.webp) | ![A bar's page with its switches: lamp and sign lit in the dark, the room's light on, the lamp alone, the sign alone](https://raw.githubusercontent.com/tfishhy/Penumbra/main/docs/images/readme-switches.webp) |
-
-| Fields, switches and trays cut into the surface | Leather, linen and paper, with no image on the page |
-|---|---|
-| ![A radio's front with its dial, keys, switches and grille sunk into it, by day and by the light of its dial](https://raw.githubusercontent.com/tfishhy/Penumbra/main/docs/images/readme-radio.webp) | ![A leather notebook on a linen cloth under a lamp, its title pressed into the cover, with paper cards and a brass pen beside it](https://raw.githubusercontent.com/tfishhy/Penumbra/main/docs/images/readme-notebook.webp) |
+A page can follow the time of day, and a checkbox can switch a lamp:
 
 ```html
 <penumbra-scene theme="page" time="6:30 21:30" night="0.6">…</penumbra-scene>
@@ -62,7 +58,7 @@ On the left, the bill that doesn't match its order lifts off the pile, and its s
 <penumbra-light temperature="2600" start-up="bulb" switch="#lamp"></penumbra-light>
 ```
 
-The first two pages have no script of their own. A `data-depth` below 0 cuts an element in, `data-bevel` rounds its edge and `data-texture` gives it a grain. Shadows also follow whatever you animate, and elements that fade in bring their shadow along. They are in the [recipes](https://github.com/tfishhy/Penumbra/blob/main/docs/recipes.md).
+Neither needs a script. A `data-depth` below 0 cuts an element in, `data-bevel` rounds its edge and `data-texture` gives it a grain. Shadows also follow whatever you animate, and elements that fade in bring their shadow along. There are pages for all of this in the [recipes](https://github.com/tfishhy/Penumbra/blob/main/docs/recipes.md).
 
 ## Why
 

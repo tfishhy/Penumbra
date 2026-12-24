@@ -126,6 +126,7 @@ export default defineConfig({
         fixture: resolve(import.meta.dirname, "fixture.html"),
         preload: resolve(import.meta.dirname, "preload.html"),
         hero: resolve(import.meta.dirname, "hero.html"),
+        readme: resolve(import.meta.dirname, "readme.html"),
         readmeArticle: resolve(import.meta.dirname, "readme-article.html"),
         readmePricing: resolve(import.meta.dirname, "readme-pricing.html"),
         standing: resolve(import.meta.dirname, "standing.html"),
